@@ -27,6 +27,7 @@ pub(super) enum Statement<'a> {
     Signal(Token<'a>, ExprId),
     Call(ExprId),
     If(Token<'a>, ExprId, Vec<Statement<'a>>),
+    Panel(ExprId, Vec<Statement<'a>>),
 }
 
 pub(super) struct Program<'a> {
@@ -179,7 +180,12 @@ impl<'a> Parser<'a> {
         let signal = self.accept("signal")?.is_some();
         let name = self.expect("name")?;
         if !signal && self.lookahead.kind == "(" {
-            return Ok(Statement::Call(self.call(name, 0)?));
+            let is_panel = name.text == "panel";
+            let call = self.call(name, 0)?;
+            if is_panel && self.lookahead.kind == "{" {
+                return Ok(Statement::Panel(call, self.block(depth + 1)?));
+            }
+            return Ok(Statement::Call(call));
         }
         self.expect("=")?;
         let value = self.expression(1, 0)?;

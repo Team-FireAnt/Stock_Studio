@@ -3,6 +3,11 @@ use std::fmt::Write as _;
 
 pub type Result<T> = std::result::Result<T, String>;
 
+// 저장된 모듈로도 한도를 우회할 수 없도록 컴파일러와 로더가 함께 쓴다.
+pub const MAX_STOP_LOSS: i64 = 300_000; // 30%
+pub const MAX_ORDER_SHARES: i64 = 10_000;
+pub const MAX_INDICATORS: usize = 100;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Value {
     Number(i64),
@@ -38,6 +43,8 @@ pub enum Window {
     Average,
     Highest,
     Lowest,
+    Exponential,
+    Strength,
 }
 
 #[derive(Clone)]
@@ -49,12 +56,38 @@ pub enum Node {
     Lag(usize, usize),
     Window(Window, usize, usize),
     Cross(bool, usize, usize),
+    /// 사건 노드와 돌아볼 시간(분)
+    Within(usize, usize),
+}
+
+impl Node {
+    /// 봉마다 상태를 갱신해야 하는 노드인지 알려 준다.
+    pub fn is_indicator(&self) -> bool {
+        matches!(self, Node::Window(..) | Node::Cross(..) | Node::Within(..))
+    }
+}
+
+pub struct Plot {
+    pub name: String,
+    pub node: usize,
+    /// `#RRGGBB`. 비어 있으면 화면의 기본색을 쓴다.
+    pub color: String,
+    /// 비어 있으면 가격과 같은 칸에 그린다.
+    pub panel: String,
+}
+
+pub struct Marker {
+    pub when: usize,
+    pub label: String,
+    pub color: String,
+    pub shape: String,
 }
 
 pub enum Output {
     Eval(usize),
     Signal(String, usize),
-    Plot(String, usize),
+    Plot(Plot),
+    Marker(Marker),
     Order(bool, usize, i64),
 }
 
@@ -138,9 +171,12 @@ impl Module {
                         Window::Average => "SMA",
                         Window::Highest => "HIGHEST",
                         Window::Lowest => "LOWEST",
+                        Window::Exponential => "EMA",
+                        Window::Strength => "RSI",
                     };
                     writeln!(text, "{opcode} {arg} {size}")
                 }
+                Node::Within(event, minutes) => writeln!(text, "WITHIN {event} {minutes}"),
                 Node::Cross(above, a, b) => {
                     let opcode = if *above {
                         "CROSSES_ABOVE"
@@ -157,7 +193,23 @@ impl Module {
             match output {
                 Output::Eval(node) => writeln!(text, "EVAL {node}"),
                 Output::Signal(name, node) => writeln!(text, "SIGNAL {} {node}", encode(name)),
-                Output::Plot(name, node) => writeln!(text, "PLOT {} {node}", encode(name)),
+                Output::Plot(plot) => {
+                    write!(text, "PLOT {} {}", encode(&plot.name), plot.node)
+                        .expect("writing to a String cannot fail");
+                    if plot.color.is_empty() && plot.panel.is_empty() {
+                        writeln!(text)
+                    } else {
+                        writeln!(text, " {} {}", encode(&plot.color), encode(&plot.panel))
+                    }
+                }
+                Output::Marker(marker) => writeln!(
+                    text,
+                    "MARKER {} {} {} {}",
+                    marker.when,
+                    encode(&marker.label),
+                    encode(&marker.color),
+                    encode(&marker.shape)
+                ),
                 Output::Order(buy, test, shares) => {
                     let opcode = if *buy { "BUY" } else { "SELL" };
                     writeln!(text, "{opcode} {test} {shares}")
@@ -180,7 +232,7 @@ impl Module {
         };
         let minutes = parse::<u16>(period)?;
         let guard = parse::<i64>(guard)?;
-        if minutes == 0 || !(0..1_000_000).contains(&guard) {
+        if minutes == 0 || !(0..=MAX_STOP_LOSS).contains(&guard) {
             return Err("유효하지 않은 주기 또는 손절 규칙".into());
         }
         let mut module = Self {
@@ -218,6 +270,11 @@ impl Module {
         Ok(index)
     }
 
+    pub(crate) fn has_too_many_indicators(&self) -> bool {
+        let indicators = self.nodes.iter().filter(|node| node.is_indicator());
+        indicators.count() > MAX_INDICATORS
+    }
+
     pub(crate) fn save_history(&mut self, index: usize, lag: usize) {
         if lag > 0 {
             let limit = self.history.entry(index).or_default();
@@ -242,7 +299,7 @@ impl Module {
                 self.save_history(arg, lag);
                 Node::Lag(arg, lag)
             }
-            [op @ ("SMA" | "HIGHEST" | "LOWEST"), arg, size] => {
+            [op @ ("SMA" | "HIGHEST" | "LOWEST" | "EMA" | "RSI"), arg, size] => {
                 let size = usize::from(parse::<u16>(size)?);
                 if size == 0 {
                     return Err("창 크기는 양수여야 합니다.".into());
@@ -250,9 +307,18 @@ impl Module {
                 let operation = match *op {
                     "SMA" => Window::Average,
                     "HIGHEST" => Window::Highest,
+                    "EMA" => Window::Exponential,
+                    "RSI" => Window::Strength,
                     _ => Window::Lowest,
                 };
                 Node::Window(operation, self.reference(arg)?, size)
+            }
+            ["WITHIN", event, minutes] => {
+                let minutes = usize::from(parse::<u16>(minutes)?);
+                if minutes == 0 {
+                    return Err("돌아볼 시간은 양수여야 합니다.".into());
+                }
+                Node::Within(self.reference(event)?, minutes)
             }
             [op @ ("CROSSES_ABOVE" | "CROSSES_BELOW"), a, b] => {
                 let (a, b) = (self.reference(a)?, self.reference(b)?);
@@ -281,6 +347,9 @@ impl Module {
             _ => return Err(format!("올바르지 않은 명령: {}", fields.join(" "))),
         };
         self.nodes.push(node);
+        if self.has_too_many_indicators() {
+            return Err(format!("지표는 {MAX_INDICATORS}개까지 쓸 수 있습니다."));
+        }
         Ok(())
     }
 
@@ -288,11 +357,28 @@ impl Module {
         let output = match fields {
             ["EVAL", node] => Output::Eval(self.reference(node)?),
             ["SIGNAL", name, node] => Output::Signal(decode(name)?, self.reference(node)?),
-            ["PLOT", name, node] => Output::Plot(decode(name)?, self.reference(node)?),
+            ["PLOT", name, node] => Output::Plot(Plot {
+                name: decode(name)?,
+                node: self.reference(node)?,
+                color: String::new(),
+                panel: String::new(),
+            }),
+            ["PLOT", name, node, color, panel] => Output::Plot(Plot {
+                name: decode(name)?,
+                node: self.reference(node)?,
+                color: decode(color)?,
+                panel: decode(panel)?,
+            }),
+            ["MARKER", when, label, color, shape] => Output::Marker(Marker {
+                when: self.reference(when)?,
+                label: decode(label)?,
+                color: decode(color)?,
+                shape: decode(shape)?,
+            }),
             [op @ ("BUY" | "SELL"), test, shares] => {
                 let shares = parse::<i64>(shares)?;
                 if shares <= 0
-                    || shares > i64::MAX / 1_000_000
+                    || shares > MAX_ORDER_SHARES
                     || (*op == "BUY" && self.stop_loss.is_none())
                 {
                     return Err("수량 또는 매수 손절 규칙이 올바르지 않습니다.".into());

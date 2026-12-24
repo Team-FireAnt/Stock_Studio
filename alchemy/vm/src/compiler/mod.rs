@@ -8,7 +8,10 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 use crate::engine::{rounded, SCALE};
-use crate::module::{Binary, Module, Node, Output, Unary, Value, Window};
+use crate::module::{
+    Binary, Marker, Module, Node, Output, Plot, Unary, Value, Window, MAX_INDICATORS,
+    MAX_ORDER_SHARES, MAX_STOP_LOSS,
+};
 
 use lexer::{is_keyword, korean_unit, Token};
 use parser::{Expr, ExprId, ExprKind, Statement};
@@ -58,6 +61,7 @@ enum Kind {
     Bool,
     Text,
     Timestamp,
+    Event,
 }
 use Kind::*;
 
@@ -78,6 +82,7 @@ impl Kind {
             Bool => "bool",
             Text => "string",
             Timestamp => "timestamp",
+            Event => "event",
         }
     }
 }
@@ -96,7 +101,12 @@ fn field(name: &str) -> Option<Kind> {
         | "position.avg_entry_price" => Price,
         "volume" | "day_volume" | "position.shares" => Quantity,
         "traded_value" | "day_traded_value" => Money,
-        "stock.ticker" | "stock.exchange" | "market.name" => Text,
+        "stock.ticker" | "stock.exchange" | "market.name" | "market.sidecar.direction" => Text,
+        "stock.vi.active" => Bool,
+        "stock.vi.started"
+        | "stock.vi.ended"
+        | "market.sidecar.started"
+        | "market.sidecar.ended" => Event,
         "bar_open_time" | "bar_close_time" => Timestamp,
         "change_from_prev_close_pct" | "position.return_pct" => Ratio,
         _ => return None,
@@ -108,6 +118,8 @@ fn window(name: &str) -> Option<Window> {
         "sma" => Window::Average,
         "highest" => Window::Highest,
         "lowest" => Window::Lowest,
+        "ema" => Window::Exponential,
+        "rsi" => Window::Strength,
         _ => return None,
     })
 }
@@ -130,10 +142,41 @@ fn is_reserved(name: &str) -> bool {
                 | "candle"
                 | "stop_loss"
                 | "plot"
-                | "plot_marker"
+                | "marker"
+                | "panel"
+                | "within"
                 | "buy"
                 | "sell"
         )
+}
+
+fn named_color(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "빨강" | "red" => "#E53935",
+        "주황" | "orange" => "#FB8C00",
+        "노랑" | "yellow" => "#FDD835",
+        "초록" | "green" => "#43A047",
+        "파랑" | "blue" => "#1E88E5",
+        "보라" | "purple" => "#8E24AA",
+        "회색" | "gray" => "#757575",
+        "검정" | "black" => "#212121",
+        _ => return None,
+    })
+}
+
+fn is_hex_color(text: &str) -> bool {
+    text.strip_prefix('#')
+        .is_some_and(|hex| hex.len() == 6 && hex.bytes().all(|b| b.is_ascii_hexdigit()))
+}
+
+fn marker_shape(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "원" | "circle" => "circle",
+        "별" | "star" => "star",
+        "위" | "up" => "up",
+        "아래" | "down" => "down",
+        _ => return None,
+    })
 }
 
 fn unescape_string(text: &str) -> String {
@@ -231,7 +274,8 @@ fn binary_kind(op: Binary, mut a: Kind, mut b: Kind, token: &Token<'_>) -> Resul
     }
     Ok(match op {
         And | Or if a == Bool && b == Bool => Bool,
-        Eq | Ne if a == b => Bool,
+        Eq | Ne | Lt | Le | Gt | Ge if matches!((a, b), (Number, Ratio) | (Ratio, Number)) => Bool,
+        Eq | Ne if a == b && a != Event => Bool,
         Lt | Le | Gt | Ge if a == b && (a.numeric() || a == Timestamp) => Bool,
         Add | Sub if a == b && a.numeric() => a,
         Mul if a == Number && b.numeric() => b,
@@ -330,7 +374,7 @@ impl<'p, 'a> Compiler<'p, 'a> {
                 let lag = self
                     .expression(*lag, depth)?
                     .integer(token, 0, "E_HISTORY")?;
-                if !value.series {
+                if !value.series || value.kind == Event {
                     return Err(token.error("E_HISTORY", "시계열만 이력을 참조할 수 있습니다."));
                 }
                 self.module.save_history(value.node, lag);
@@ -384,10 +428,21 @@ impl<'p, 'a> Compiler<'p, 'a> {
         })
     }
 
+    fn push_indicator(&mut self, token: &Token<'_>, node: Node, kind: Kind) -> Result<Typed> {
+        let result = self.push(node, kind, true, None);
+        if self.module.has_too_many_indicators() {
+            return Err(token.error(
+                "E_RESOURCE",
+                format!("지표는 {MAX_INDICATORS}개까지 쓸 수 있습니다."),
+            ));
+        }
+        Ok(result)
+    }
+
     fn function(&mut self, token: &Token<'_>, args: &[ExprId], depth: usize) -> Result<Typed> {
         let name = token.text.as_ref();
         let window = window(name);
-        if window.is_none() && !is_cross(name) {
+        if window.is_none() && !is_cross(name) && name != "within" {
             return Err(token.error("E_NAME", format!("지원하지 않는 값 반환 함수: {name}")));
         }
         let [a, b] = args else {
@@ -395,6 +450,9 @@ impl<'p, 'a> Compiler<'p, 'a> {
         };
         let a = self.expression(*a, depth)?;
         let b = self.expression(*b, depth)?;
+        if name == "within" {
+            return self.within(token, a, b);
+        }
         if let Some(op) = window {
             let size = b.integer(
                 token,
@@ -405,22 +463,46 @@ impl<'p, 'a> Compiler<'p, 'a> {
                     "E_UNIT"
                 },
             )?;
+            let is_price_only = matches!(op, Window::Exponential | Window::Strength);
+            if is_price_only && (!a.series || a.kind != Price) {
+                return Err(token.error("E_TYPE", "가격 시계열이 필요합니다."));
+            }
             if !a.series || !matches!(a.kind, Price | Quantity) {
                 return Err(token.error("E_TYPE", "가격 또는 거래량 시계열이 필요합니다."));
             }
-            return Ok(self.push(Node::Window(op, a.node, size), a.kind, true, None));
+            let kind = match op {
+                Window::Strength => Number,
+                _ => a.kind,
+            };
+            return self.push_indicator(token, Node::Window(op, a.node, size), kind);
         }
         if !a.series || !b.series || a.kind != b.kind || !a.kind.numeric() {
             return Err(token.error("E_UNIT", "단위가 같은 두 수치 시계열이 필요합니다."));
         }
         self.module.save_history(a.node, 1);
         self.module.save_history(b.node, 1);
-        Ok(self.push(
+        self.push_indicator(
+            token,
             Node::Cross(name == "crosses_above", a.node, b.node),
             Bool,
-            true,
-            None,
-        ))
+        )
+    }
+
+    fn within(&mut self, token: &Token<'_>, event: Typed, lookback: Typed) -> Result<Typed> {
+        if event.kind != Event {
+            return Err(token.error(
+                "E_TYPE",
+                "within의 첫 인자에는 stock.vi.started 같은 사건이 필요합니다.",
+            ));
+        }
+        let minutes = lookback
+            .fixed
+            .filter(|value| lookback.kind == Duration && *value >= SCALE)
+            .and_then(|value| u16::try_from(value / SCALE).ok())
+            .ok_or_else(|| {
+                token.error("E_UNIT", "돌아볼 시간은 10m처럼 1~65535분으로 적으세요.")
+            })?;
+        self.push_indicator(token, Node::Within(event.node, usize::from(minutes)), Bool)
     }
 
     fn statement(&mut self, stmt: &'p Statement<'a>, condition: Option<usize>) -> Result<()> {
@@ -441,6 +523,7 @@ impl<'p, 'a> Compiler<'p, 'a> {
                 }
                 return Ok(());
             }
+            Statement::Panel(call, body) => return self.panel(*call, body),
             Statement::Call(expr) => return self.action(*expr, condition),
             Statement::Bind(token, value) => (token, *value, false),
             Statement::Signal(token, value) => (token, *value, true),
@@ -449,7 +532,7 @@ impl<'p, 'a> Compiler<'p, 'a> {
         if is_reserved(name) || self.names.contains(name) {
             return Err(token.error("E_NAME", format!("이미 사용 중인 이름: {name}")));
         }
-        let mut value = self.expression(value, 0)?;
+        let value = self.expression(value, 0)?;
         self.names.insert(name);
         if signal {
             if value.kind != Bool {
@@ -459,13 +542,128 @@ impl<'p, 'a> Compiler<'p, 'a> {
                 .outputs
                 .push(Output::Signal(name.into(), value.node));
         } else {
-            if value.kind == Krw {
-                value.kind = Money;
-            }
             self.locals.insert(name, value);
             self.module.outputs.push(Output::Eval(value.node));
         }
         Ok(())
+    }
+
+    fn panel(&mut self, id: ExprId, body: &[Statement<'_>]) -> Result<()> {
+        let expressions = self.expressions;
+        let token = &expressions[id].token;
+        let ExprKind::Call(args) = &expressions[id].kind else {
+            unreachable!()
+        };
+        let [title] = args.as_slice() else {
+            return Err(token.error("E_CALL", "panel에는 칸 이름 하나가 필요합니다."));
+        };
+        let title = self.text(*title)?;
+        if title.is_empty() || body.is_empty() {
+            return Err(token.error("E_SYNTAX", "panel에는 이름과 plot이 필요합니다."));
+        }
+        for statement in body {
+            let plot = match statement {
+                Statement::Call(call) if expressions[*call].token.text == "plot" => *call,
+                _ => return Err(token.error("E_SYNTAX", "panel 안에는 plot만 쓸 수 있습니다.")),
+            };
+            let ExprKind::Call(args) = &expressions[plot].kind else {
+                unreachable!()
+            };
+            let output = self.plot(&expressions[plot].token, args, &title)?;
+            self.module.outputs.push(output);
+        }
+        Ok(())
+    }
+
+    fn plot(&mut self, token: &Token<'_>, args: &[ExprId], panel: &str) -> Result<Output> {
+        let (value_id, color) = match args {
+            [value] => (*value, String::new()),
+            [value, color] => (*value, self.color(*color)?),
+            _ => return Err(token.error("E_CALL", "plot 호출의 위치 또는 인자 수를 확인하세요.")),
+        };
+        let value = self.expression(value_id, 0)?;
+        if !value.kind.numeric() || !value.series {
+            return Err(token.error("E_TYPE", "plot에는 수치 시계열이 필요합니다."));
+        }
+        let name = match &self.expressions[value_id].kind {
+            ExprKind::Name(name) => name.to_string(),
+            _ => format!("plot_{}_{}", token.location.line, token.location.column),
+        };
+        Ok(Output::Plot(Plot {
+            name,
+            node: value.node,
+            color,
+            panel: panel.into(),
+        }))
+    }
+
+    fn marker(&mut self, token: &Token<'_>, args: &[ExprId]) -> Result<Output> {
+        let (when, label, style) = match args {
+            [when, label, style @ ..] if style.len() <= 2 => (*when, *label, style),
+            _ => {
+                return Err(token.error(
+                    "E_CALL",
+                    "marker(조건, \"글자\", \"색\", \"모양\") 순서로 적으세요. 색과 모양은 생략할 수 있습니다.",
+                ))
+            }
+        };
+        let test = self.expression(when, 0)?;
+        if test.kind != Bool || !test.series {
+            return Err(token.error("E_TYPE", "marker의 첫 인자에는 시계열 조건이 필요합니다."));
+        }
+        let label = self.text(label)?;
+        let color = match style.first() {
+            Some(color) => self.color(*color)?,
+            None => String::new(),
+        };
+        let shape = match style.get(1) {
+            Some(shape) => self.shape(*shape)?,
+            None => "circle",
+        };
+        Ok(Output::Marker(Marker {
+            when: test.node,
+            label,
+            color,
+            shape: shape.into(),
+        }))
+    }
+
+    fn text(&self, id: ExprId) -> Result<String> {
+        let expr = &self.expressions[id];
+        if !matches!(expr.kind, ExprKind::Literal) || expr.token.kind != "string" {
+            return Err(expr
+                .token
+                .error("E_TYPE", "큰따옴표로 감싼 글자가 필요합니다."));
+        }
+        let text = unescape_string(&expr.token.text);
+        // 탭은 VM 출력의 칸을 나누는 문자라 글자에 들어가면 결과가 깨진다.
+        if text.chars().any(char::is_control) {
+            return Err(expr
+                .token
+                .error("E_LITERAL", "글자에 탭 같은 제어 문자를 쓸 수 없습니다."));
+        }
+        Ok(text)
+    }
+
+    fn color(&self, id: ExprId) -> Result<String> {
+        let text = self.text(id)?;
+        if is_hex_color(&text) {
+            return Ok(text.to_ascii_uppercase());
+        }
+        named_color(&text).map(str::to_string).ok_or_else(|| {
+            self.expressions[id].token.error(
+                "E_COLOR",
+                "색은 빨강, 주황, 노랑, 초록, 파랑, 보라, 회색, 검정 또는 #RRGGBB로 적으세요.",
+            )
+        })
+    }
+
+    fn shape(&self, id: ExprId) -> Result<&'static str> {
+        marker_shape(&self.text(id)?).ok_or_else(|| {
+            self.expressions[id]
+                .token
+                .error("E_SHAPE", "모양은 원, 별, 위, 아래 중 하나로 적으세요.")
+        })
     }
 
     fn action(&mut self, id: ExprId, condition: Option<usize>) -> Result<()> {
@@ -476,17 +674,8 @@ impl<'p, 'a> Compiler<'p, 'a> {
         };
         let name = token.text.as_ref();
         let output = match (name, condition, args.as_slice()) {
-            ("plot", None, [arg]) => {
-                let value = self.expression(*arg, 0)?;
-                if !value.kind.numeric() || !value.series {
-                    return Err(token.error("E_TYPE", "plot에는 수치 시계열이 필요합니다."));
-                }
-                let label = match &self.expressions[*arg].kind {
-                    ExprKind::Name(name) => name.to_string(),
-                    _ => format!("plot_{}_{}", token.location.line, token.location.column),
-                };
-                Output::Plot(label, value.node)
-            }
+            ("plot", None, args) => self.plot(token, args, "")?,
+            ("marker", None, args) => self.marker(token, args)?,
             ("buy" | "sell", Some(test), [arg]) => {
                 let value = self.expression(*arg, 0)?;
                 let quantity = value
@@ -500,7 +689,14 @@ impl<'p, 'a> Compiler<'p, 'a> {
                         token.error("E_GUARD", "매수에는 guard { stop_loss = 3% }가 필요합니다.")
                     );
                 }
-                Output::Order(name == "buy", test, (quantity / SCALE) as i64)
+                let shares = quantity / SCALE;
+                if shares > i128::from(MAX_ORDER_SHARES) {
+                    return Err(token.error(
+                        "E_LIMIT",
+                        format!("한 번에 {MAX_ORDER_SHARES}주까지 주문할 수 있습니다."),
+                    ));
+                }
+                Output::Order(name == "buy", test, shares as i64)
             }
             _ => {
                 return Err(token.error(
@@ -550,11 +746,11 @@ pub fn compile(source: &str) -> Result<Module> {
         let value = compiler.expression(guard, 0)?;
         let limit = value
             .fixed
-            .filter(|v| value.kind == Ratio && (1..SCALE).contains(v))
+            .filter(|v| value.kind == Ratio && (1..=i128::from(MAX_STOP_LOSS)).contains(v))
             .ok_or_else(|| {
                 program.expressions[guard]
                     .token
-                    .error("E_GUARD", "손절은 0% 초과, 100% 미만의 상수여야 합니다.")
+                    .error("E_GUARD", "손절은 0% 초과, 30% 이하의 상수여야 합니다.")
             })?;
         compiler.module.stop_loss = Some(limit as i64);
     }

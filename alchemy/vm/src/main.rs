@@ -70,8 +70,17 @@ fn value(name: &str, input: &str) -> Result<Value> {
     if input.is_empty() {
         return Ok(Value::Missing);
     }
-    if matches!(name, "stock.ticker" | "stock.exchange" | "market.name") {
+    if matches!(
+        name,
+        "stock.ticker" | "stock.exchange" | "market.name" | "market.sidecar.direction"
+    ) {
         return Ok(Value::Text(input.into()));
+    }
+    if name.starts_with("stock.vi.") || name.starts_with("market.sidecar.") {
+        return input
+            .parse::<bool>()
+            .map(Value::Bool)
+            .map_err(|_| format!("{name}에는 true 또는 false가 필요합니다: {input}"));
     }
     if name == "bar_open_time" || name == "bar_close_time" {
         return input

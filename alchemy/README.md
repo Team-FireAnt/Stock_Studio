@@ -1,6 +1,6 @@
 # Alchemy 첫 실행
 
-Python 3.10 이상과 Rust/Cargo가 필요하다. 저장소의 `alchemy` 폴더에서 실행한다. Python 패키지나 Rust 외부 크레이트를 설치할 필요가 없다.
+처음 설치할 도구와 Windows 빌드 요구사항은 [설치 요구사항](REQUIREMENTS.md)에 있다. 아래 예제는 저장소의 `alchemy` 폴더에서 실행한다.
 
 ```powershell
 python -m compiler check examples/first_signal.alc

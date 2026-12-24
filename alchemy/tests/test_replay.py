@@ -57,6 +57,16 @@ class AlchemyReplay(unittest.TestCase):
 """
         self.assertEqual(self.replay(source, "bar_close_time\n60\n")[0][3], "even")
 
+    def test_money_variable_and_ratio_comparison(self):
+        source = """on candle(1m) {
+    threshold = 3만원
+    signal up = close > threshold
+    signal busy = volume / sma(volume[1], 1) >= 2
+}
+"""
+        bars = "bar_close_time\tclose\tvolume\n60\t29000\t10\n120\t31000\t20\n"
+        rows = self.replay(source, bars)
+        self.assertEqual([(row[0], row[3]) for row in rows], [("2", "up"), ("2", "busy")])    
     def test_invalid_strategies(self):
         cases = {
             "E_HISTORY": "signal bad = close[-1] > open",

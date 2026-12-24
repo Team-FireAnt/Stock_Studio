@@ -133,6 +133,8 @@ class Compiler:
             b = a
         if op in ("and", "or") and a == b == "bool":
             return "bool"
+        if op in COMPARISONS and {a, b} == {"number", "ratio"}:
+            return "bool"
         if op in COMPARISONS and a == b and (a in NUMERIC or a == "timestamp" or op in {"==", "!="}):
             return "bool"
         if op in {"+", "-"} and a == b and a in NUMERIC:
@@ -197,8 +199,7 @@ class Compiler:
                     raise CompileError(token, "E_TYPE", "신호에는 논리식이 필요합니다.")
                 self.outputs.append(f"SIGNAL x{name.encode().hex()} {value.index}")
             else:
-                kind = "money" if value.type == "krw" else value.type
-                self.bindings[name] = Value(value.index, kind, value.series, value.fixed)
+                self.bindings[name] = value
                 self.outputs.append(f"EVAL {value.index}")
 
     def action(self, token, args, condition):

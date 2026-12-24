@@ -1,0 +1,6 @@
+guard { stop_loss = 1% + 2% }
+on candle(1m) {
+if close > 105원 { buy(10주) }
+if close < 101KRW { sell(4shares) }
+plot(position.shares)
+}

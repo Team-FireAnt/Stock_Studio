@@ -2,5 +2,8 @@
 name = "alchemy-vm"
 version = "0.1.0"
 edition = "2021"
+default-run = "alchemy-vm"
 
 [dependencies]
+unicode-ident = "1"
+unicode-normalization = "0.1"

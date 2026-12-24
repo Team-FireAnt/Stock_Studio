@@ -1,13 +1,12 @@
-mod engine;
-mod module;
-
 use std::collections::HashSet;
 use std::env;
 use std::fs::{self, File};
 use std::io::{BufRead, BufReader};
+use std::path::Path;
 
-use engine::{Bar, Engine, SCALE};
-use module::{Module, Node, Output, Result, Value};
+use alchemy_vm::compiler;
+use alchemy_vm::engine::{Bar, Engine, SCALE};
+use alchemy_vm::module::{Module, Node, Output, Result, Value};
 
 fn fixed(text: &str) -> Result<i64> {
     let unsigned = text.strip_prefix('-').unwrap_or(text);
@@ -90,12 +89,24 @@ fn value(name: &str, input: &str) -> Result<Value> {
     Ok(Value::Number(value))
 }
 
+fn load_strategy(path: &Path) -> Result<Module> {
+    let text = fs::read_to_string(path).map_err(|e| e.to_string())?;
+    if path
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("alc"))
+    {
+        compiler::compile(&text).map_err(|e| e.to_string())
+    } else {
+        Module::load(&text)
+    }
+}
+
 fn run() -> Result<()> {
     let args = env::args_os().skip(1).collect::<Vec<_>>();
-    let [module_path, input] = args.as_slice() else {
-        return Err("사용법: alchemy-vm <module.albc> <bars.tsv>".into());
+    let [strategy, input] = args.as_slice() else {
+        return Err("사용법: alchemy-vm <strategy.alc|module.albc> <bars.tsv>".into());
     };
-    let module = Module::load(&fs::read_to_string(module_path).map_err(|e| e.to_string())?)?;
+    let module = load_strategy(Path::new(strategy))?;
     let reader = BufReader::new(File::open(input).map_err(|e| e.to_string())?);
     let mut lines = reader.lines();
     let header = lines

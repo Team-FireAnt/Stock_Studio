@@ -1,0 +1,255 @@
+=== 01
+2:23 E_GUARD 매수에는 guard { stop_loss = 3% }가 필요합니다.
+on candle(1m) {
+    if close > open { buy(10주) }
+}
+
+=== 02
+1:21 E_GUARD 손절은 0% 초과, 100% 미만의 상수여야 합니다.
+guard { stop_loss = 0% }
+on candle(1m) {
+
+}
+
+=== 03
+1:21 E_GUARD 손절은 0% 초과, 100% 미만의 상수여야 합니다.
+guard { stop_loss = 100% }
+on candle(1m) {
+
+}
+
+=== 04
+1:21 E_GUARD 손절은 0% 초과, 100% 미만의 상수여야 합니다.
+guard { stop_loss = close }
+on candle(1m) {
+
+}
+
+=== 05
+1:9 E_GUARD stop_loss 설정이 필요합니다.
+guard { loss = 3% }
+on candle(1m) {
+
+}
+
+=== 06
+3:23 E_UNIT 주문 수량은 1주 이상의 정수 상수여야 합니다.
+guard { stop_loss = 3% }
+on candle(1m) {
+    if close > open { buy(10원) }
+}
+
+=== 07
+2:23 E_UNIT 주문 수량은 1주 이상의 정수 상수여야 합니다.
+on candle(1m) {
+    if close > open { sell(0주) }
+}
+
+=== 08
+2:23 E_UNIT 주문 수량은 1주 이상의 정수 상수여야 합니다.
+on candle(1m) {
+    if close > open { sell(-2주) }
+}
+
+=== 09
+2:23 E_UNIT 주문 수량은 1주 이상의 정수 상수여야 합니다.
+on candle(1m) {
+    if close > open { sell(position.shares) }
+}
+
+=== 10
+2:5 E_CALL buy 호출의 위치 또는 인자 수를 확인하세요.
+on candle(1m) {
+    buy(1주)
+}
+
+=== 11
+2:23 E_CALL sell 호출의 위치 또는 인자 수를 확인하세요.
+on candle(1m) {
+    if close > open { sell(1주, 2주) }
+}
+
+=== 12
+2:23 E_CALL plot 호출의 위치 또는 인자 수를 확인하세요.
+on candle(1m) {
+    if close > open { plot(close) }
+}
+
+=== 13
+2:5 E_TYPE if 조건에는 논리식이 필요합니다.
+on candle(1m) {
+    if close { sell(1주) }
+}
+
+=== 14
+2:5 E_TYPE plot에는 수치 시계열이 필요합니다.
+on candle(1m) {
+    plot(2)
+}
+
+=== 15
+2:5 E_SYNTAX if 본문에는 매수·매도만 쓸 수 있습니다.
+on candle(1m) {
+    if close > open {}
+}
+
+=== 16
+2:5 E_SYNTAX if 본문에는 매수·매도만 쓸 수 있습니다.
+on candle(1m) {
+    if close > open { x = close }
+}
+
+=== 17
+2:5 E_SYNTAX if 본문에는 매수·매도만 쓸 수 있습니다.
+on candle(1m) {
+    if close > open { if close > open { sell(1주) } }
+}
+
+=== 18
+2:30 E_SYNTAX 비교를 and로 연결하세요.
+on candle(1m) {
+    signal bad = low < close < high
+}
+
+=== 19
+2:26 E_SYNTAX not 표현식을 괄호로 묶으세요.
+on candle(1m) {
+    signal bad = close > not false
+}
+
+=== 20
+2:16 E_HISTORY 0~65535 범위의 정수 상수가 필요합니다.
+on candle(1m) {
+    bad = close[-1]
+}
+
+=== 21
+2:16 E_HISTORY 0~65535 범위의 정수 상수가 필요합니다.
+on candle(1m) {
+    bad = close[volume]
+}
+
+=== 22
+2:12 E_HISTORY 시계열만 이력을 참조할 수 있습니다.
+on candle(1m) {
+    bad = 7[1]
+}
+
+=== 23
+2:11 E_WINDOW 1~65535 범위의 정수 상수가 필요합니다.
+on candle(1m) {
+    bad = sma(close, 0)
+}
+
+=== 24
+2:11 E_ARITY highest에는 인자 두 개가 필요합니다.
+on candle(1m) {
+    bad = highest(close)
+}
+
+=== 25
+2:11 E_UNIT 1~65535 범위의 정수 상수가 필요합니다.
+on candle(1m) {
+    bad = sma(close, 3m)
+}
+
+=== 26
+2:11 E_NAME 지원하지 않는 값 반환 함수: zzz
+on candle(1m) {
+    bad = zzz(close)
+}
+
+=== 27
+2:11 E_NAME 정의되지 않은 변수: stock.adjusted_close
+on candle(1m) {
+    bad = stock.adjusted_close
+}
+
+=== 28
+2:5 E_NAME 이미 사용 중인 이름: close
+on candle(1m) {
+    close = open
+}
+
+=== 29
+3:5 E_NAME 이미 사용 중인 이름: 가
+on candle(1m) {
+    가 = close
+    가 = open
+}
+
+=== 30
+2:12 E_TYPE 신호에는 논리식이 필요합니다.
+on candle(1m) {
+    signal bad = close
+}
+
+=== 31
+2:22 E_DELIMITER 기대하는 닫는 기호: ]
+on candle(1m) {
+    bad = sma(close[1), 2)
+}
+
+=== 32
+1:15 E_DELIMITER }가 필요합니다.
+on candle(1m) {
+    value = open
+
+=== 33
+2:11 E_LITERAL 숫자 또는 단위 표기가 올바르지 않습니다.
+on candle(1m) {
+    bad = 03
+}
+
+=== 34
+2:11 E_LITERAL 분과 주 수량은 정수여야 합니다.
+on candle(1m) {
+    bad = 1.2shares
+}
+
+=== 35
+2:11 E_LITERAL 주 수량은 정수여야 합니다.
+on candle(1m) {
+    bad = 0.000001만주
+}
+
+=== 36
+2:11 E_LITERAL 소수 6자리 또는 수치 범위를 초과했습니다.
+on candle(1m) {
+    bad = 0.0000001
+}
+
+=== 37
+2:11 E_LITERAL 문자열 또는 이스케이프가 올바르지 않습니다.
+on candle(1m) {
+    bad = "invalid\q"
+}
+
+=== 38
+2:11 E_LITERAL 분과 주 수량은 정수여야 합니다.
+on candle(1m) {
+    bad = 1.2m
+}
+
+=== 39
+1:11 E_TYPE 양의 정수 분 주기가 필요합니다.
+on candle(0m) {
+}
+
+=== 40
+2:16 E_LEX 알 수 없는 문자 '@'
+on candle(1m) {
+    가격 = close @ 2
+}
+
+=== 41
+2:17 E_ZERO 0으로 나눌 수 없습니다.
+on candle(1m) {
+    bad = close / (2 - 2)
+}
+
+=== 42
+2:25 E_RANGE 상수 연산의 범위를 초과했습니다.
+on candle(1m) {
+    bad = 9223372036854 + 10
+}

@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::fmt::Write as _;
 
 pub type Result<T> = std::result::Result<T, String>;
 
@@ -81,7 +82,92 @@ fn decode(text: &str) -> Result<String> {
     String::from_utf8(bytes).map_err(|e| e.to_string())
 }
 
+fn encode(text: &str) -> String {
+    let mut output = String::with_capacity(1 + text.len() * 2);
+    output.push('x');
+    for byte in text.bytes() {
+        write!(output, "{byte:02x}").expect("writing to a String cannot fail");
+    }
+    output
+}
+
 impl Module {
+    pub fn to_text(&self) -> Result<String> {
+        use Binary::*;
+        let mut text = format!(
+            "ALCHEMY 1 {} {}\n",
+            self.minutes,
+            self.stop_loss.unwrap_or(0)
+        );
+        for node in &self.nodes {
+            match node {
+                Node::Const(Value::Number(value)) => writeln!(text, "NUM {value}"),
+                Node::Const(Value::Bool(value)) => writeln!(text, "FLAG {value}"),
+                Node::Const(Value::Text(value)) => writeln!(text, "TEXT {}", encode(value)),
+                Node::Const(Value::Missing) => {
+                    return Err("값없음은 상수 명령으로 저장할 수 없습니다.".into())
+                }
+                Node::Field(name) => writeln!(text, "FIELD {name}"),
+                Node::Unary(op, arg) => {
+                    let opcode = match op {
+                        Unary::Neg => "NEG",
+                        Unary::Not => "NOT",
+                    };
+                    writeln!(text, "{opcode} {arg}")
+                }
+                Node::Binary(op, a, b) => {
+                    let opcode = match op {
+                        Add => "ADD",
+                        Sub => "SUB",
+                        Mul => "MUL",
+                        Div => "DIV",
+                        Eq => "EQ",
+                        Ne => "NE",
+                        Lt => "LT",
+                        Le => "LE",
+                        Gt => "GT",
+                        Ge => "GE",
+                        And => "AND",
+                        Or => "OR",
+                    };
+                    writeln!(text, "{opcode} {a} {b}")
+                }
+                Node::Lag(arg, lag) => writeln!(text, "LAG {arg} {lag}"),
+                Node::Window(op, arg, size) => {
+                    let opcode = match op {
+                        Window::Average => "SMA",
+                        Window::Highest => "HIGHEST",
+                        Window::Lowest => "LOWEST",
+                    };
+                    writeln!(text, "{opcode} {arg} {size}")
+                }
+                Node::Cross(above, a, b) => {
+                    let opcode = if *above {
+                        "CROSSES_ABOVE"
+                    } else {
+                        "CROSSES_BELOW"
+                    };
+                    writeln!(text, "{opcode} {a} {b}")
+                }
+            }
+            .expect("writing to a String cannot fail");
+        }
+        text.push_str("OUTPUTS\n");
+        for output in &self.outputs {
+            match output {
+                Output::Eval(node) => writeln!(text, "EVAL {node}"),
+                Output::Signal(name, node) => writeln!(text, "SIGNAL {} {node}", encode(name)),
+                Output::Plot(name, node) => writeln!(text, "PLOT {} {node}", encode(name)),
+                Output::Order(buy, test, shares) => {
+                    let opcode = if *buy { "BUY" } else { "SELL" };
+                    writeln!(text, "{opcode} {test} {shares}")
+                }
+            }
+            .expect("writing to a String cannot fail");
+        }
+        Ok(text)
+    }
+
     pub fn load(text: &str) -> Result<Self> {
         let mut lines = text.lines();
         let header = lines
@@ -132,7 +218,7 @@ impl Module {
         Ok(index)
     }
 
-    fn save_history(&mut self, index: usize, lag: usize) {
+    pub(crate) fn save_history(&mut self, index: usize, lag: usize) {
         if lag > 0 {
             let limit = self.history.entry(index).or_default();
             *limit = (*limit).max(lag);

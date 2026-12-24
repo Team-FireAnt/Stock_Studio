@@ -1,0 +1,6 @@
+1	1767139260	plot	prior_avg_close	null
+2	1767139320	plot	prior_avg_close	null
+3	1767139380	plot	prior_avg_close	null
+4	1767139440	signal	above_avg_close
+4	1767139440	plot	prior_avg_close	101
+5	1767139500	plot	prior_avg_close	102

@@ -2,28 +2,48 @@
 
 처음 설치할 도구와 Windows 빌드 요구사항은 [설치 요구사항](REQUIREMENTS.md)에 있다. 아래 예제는 저장소의 `alchemy` 폴더에서 실행한다.
 
+`.alc` 소스가 컴파일되고 VM에서 봉 단위로 실행되는 과정은 [Alchemy 구현 내부 구조](ARCHITECTURE.md)에 정리했다.
+
+컴파일러, VM과 회귀 테스트는 **Rust와 Cargo**로 실행한다. [9가지 조합의 성능·메모리 비교와 Rust 선택 근거](benchmarks/README.md)
+
+## 소스에서 바로 실행하기
+
 ```powershell
-python -m compiler check examples/first_signal.alc
-python -m compiler disasm examples/first_signal.alc
-python -m compiler compile examples/first_signal.alc -o examples/first_signal.albc
-cargo run --offline --manifest-path vm/Cargo.toml -- examples/first_signal.albc examples/five-bars.tsv
+cargo run --locked --manifest-path vm/Cargo.toml -- examples/first_signal.alc examples/five-bars.tsv
+cargo run --locked --manifest-path vm/Cargo.toml -- examples/stop_loss.alc examples/seven-bars.tsv
+cargo test --locked --manifest-path vm/Cargo.toml
+```
+
+기본 실행 파일은 `alchemy-vm`이다. `.alc` 소스를 지정하면 Rust 컴파일러가 모듈을 한 번 만들고 VM이 그 모듈로 전체 시세를 재생한다. 중간 파일은 만들지 않는다.
+
+## 명령을 확인하거나 모듈을 저장하기
+
+한 전략을 여러 시세 파일로 반복 검증할 때는 `compile`로 한 번 저장해 두고 `.albc`를 재사용할 수 있다.
+
+```powershell
+cargo build --locked --manifest-path vm/Cargo.toml --bins
+cargo run --locked --manifest-path vm/Cargo.toml --bin alchemy-compiler -- check examples/first_signal.alc
+cargo run --locked --manifest-path vm/Cargo.toml --bin alchemy-compiler -- disasm examples/first_signal.alc
+cargo run --locked --manifest-path vm/Cargo.toml --bin alchemy-compiler -- compile examples/first_signal.alc -o examples/first_signal.albc
+cargo run --locked --manifest-path vm/Cargo.toml --bin alchemy-vm -- examples/first_signal.albc examples/five-bars.tsv
 ```
 
 네 번째 봉에서만 `above_avg_close` 신호가 나온다. 출력 열은 봉 번호, 마감 Unix 초, 출력 종류, 이름 또는 주문 방향, 그리고 해당 출력의 값이다. 첫 세 봉의 이동평균은 `null`이다.
 
 ```powershell
-python -m compiler compile examples/stop_loss.alc -o examples/stop_loss.albc
-cargo run --offline --manifest-path vm/Cargo.toml -- examples/stop_loss.albc examples/seven-bars.tsv
-python -m unittest discover -s tests -v
+cargo run --locked --manifest-path vm/Cargo.toml --bin alchemy-compiler -- compile examples/stop_loss.alc -o examples/stop_loss.albc
+cargo run --locked --manifest-path vm/Cargo.toml --bin alchemy-vm -- examples/stop_loss.albc examples/seven-bars.tsv
 ```
 
 모의 주문 예제는 다섯 번째 봉 시가 103원에 10주를 사고, 일곱 번째 봉 시가 98원에 10주를 손절한다. 수수료를 제외한 손익은 -50원이다.
+
+[회귀 테스트](vm/tests/regression.rs)는 최종 명령 파일과 VM 출력을 고정한 데이터와 비교한다. [오류 42개](vm/tests/fixtures/diagnostics.txt)의 코드, 줄·열과 메시지도 함께 검사한다.
 
 ## 시세를 바꿔 시험하기
 
 - 입력은 하나의 종목에서 이미 확정된 봉을 담은 UTF-8 TSV다. `bar_close_time`은 필수이고 중복 없이 증가하는 Unix 초를 쓴다. `bar_open_time`을 넣으면 핸들러 주기와 일치하는지 검사한다.
 - 전략에 쓰는 시세 이름을 열 헤더로 넣는다. 예를 들어 `high`, `volume`, `traded_value`다. 빈 칸은 값없음이다. 파일 전체에 필수 열이 없으면 재생 전에 오류를 낸다. 전일 대비 등락률은 `close`와 `prev_day_close`로 계산한다. `day_` 값과 거래소 기준가격은 입력에서 공급한다.
-- `lexer.py`의 토큰과 `parser.py`의 연산자 우선순위를 바꾼 뒤 `check` 또는 `disasm`으로 확인한다. 타입과 코드는 `compiler/codegen.py`, 연산과 봉 상태는 `vm/src/engine.rs`에 있다. `ALCHEMY 1` 모듈은 수정·검증이 쉬운 텍스트 명령열이고 Rust 로더가 버전, 피연산자, 이전 명령 참조를 검사한다.
+- 어휘와 문법은 `vm/src/compiler/lexer.rs`와 `parser.rs`, 타입 검사와 명령 생성은 `vm/src/compiler/mod.rs`에 있다. 봉 상태와 주문 실행은 `vm/src/engine.rs`에서 처리한다. 두 CLI가 공유하는 `Module`을 파일로 저장할 때는 `ALCHEMY 1` 텍스트 형식을 사용한다.
 
 ## 첫 구현의 범위
 

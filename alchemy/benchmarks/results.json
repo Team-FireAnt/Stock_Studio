@@ -1,0 +1,2109 @@
+{
+  "inputs": {
+    "stop": {
+      "source": "e36ad904c835c8b2ffab970fe6c4c4e5e6b95c5bc4c5cd7809bd643fe433276a",
+      "bars": "c6c49692561f512f4e9d345d08f7c933e73778372d85ab41842fc2f0e68b9337",
+      "module": "68f002132b7e53c18dbdf24261e60710560dcb87d76783f09fe4d7e46ad50147",
+      "sma_xor": 989717,
+      "nodes": 7,
+      "events": "e875df5fd5de89aa2a6e34cbcdc350b781e6559800a06b885b79e17dfe172f6c",
+      "lines": 4
+    },
+    "long": {
+      "source": "f808f187142cdfc1548ac227b553f2eef3850a6431d31621e2b227c395665708",
+      "bars": "ca6bc42f3bb59c695ea36e5d7df9c7b26ca55e1c0aa8d348152805b1f4645e26",
+      "module": "ea737ac1a1243009235759ec49aff5898e3fa16545dd6c524c7362d5aaf9a015",
+      "sma_xor": 73142193707,
+      "nodes": 18,
+      "events": "84ce873940be6dd1bd977b437c739c6bf734db631f78ee0ab7f48a501669c7d1",
+      "lines": 13984
+    },
+    "wide": {
+      "source": "c1e96dd8e7e4d875df4baa5b2b5e66580323d609add244ec9a1554327dc4c048",
+      "bars": "cfd9b34703af1a55d6f99f33a31cf70390af4efc1d944ecf53b90472624c2dc2",
+      "module": "b51b9559208b037b795e8d8dbbb983df2c640ff18f10740cb6ef7e3431b36cc7",
+      "sma_xor": 5159960706,
+      "nodes": 4006,
+      "events": "e1559be1218e982fcda50430a28d8c6855689e87a65d34026b3b19551b773bf6",
+      "lines": 368
+    }
+  },
+  "cold": [
+    {
+      "round": 1,
+      "case": "long",
+      "compiler": "C",
+      "vm": "Python",
+      "cc": 55.9322,
+      "replay": 956.729,
+      "cc_mib": 4.6171875,
+      "vm_mib": 43.1953125,
+      "total": 1012.6612,
+      "peak": 43.1953125
+    },
+    {
+      "round": 1,
+      "case": "wide",
+      "compiler": "Rust",
+      "vm": "C",
+      "cc": 57.3488,
+      "replay": 123.025,
+      "cc_mib": 5.1171875,
+      "vm_mib": 8.3359375,
+      "total": 180.3738,
+      "peak": 8.3359375
+    },
+    {
+      "round": 1,
+      "case": "long",
+      "compiler": "Rust",
+      "vm": "Python",
+      "cc": 57.4613,
+      "replay": 1298.9729,
+      "cc_mib": 5.1171875,
+      "vm_mib": 43.1875,
+      "total": 1356.4342,
+      "peak": 43.1875
+    },
+    {
+      "round": 1,
+      "case": "long",
+      "compiler": "C",
+      "vm": "Rust",
+      "cc": 72.9784,
+      "replay": 84.1158,
+      "cc_mib": 4.62109375,
+      "vm_mib": 7.93359375,
+      "total": 157.0942,
+      "peak": 7.93359375
+    },
+    {
+      "round": 1,
+      "case": "wide",
+      "compiler": "Python",
+      "vm": "Python",
+      "cc": 275.98,
+      "replay": 4496.6545,
+      "cc_mib": 20.234375,
+      "vm_mib": 24.4453125,
+      "total": 4772.6345,
+      "peak": 24.4453125
+    },
+    {
+      "round": 1,
+      "case": "long",
+      "compiler": "Python",
+      "vm": "Rust",
+      "cc": 260.9631,
+      "replay": 75.5387,
+      "cc_mib": 19.296875,
+      "vm_mib": 7.91796875,
+      "total": 336.5018,
+      "peak": 19.296875
+    },
+    {
+      "round": 1,
+      "case": "wide",
+      "compiler": "Python",
+      "vm": "Rust",
+      "cc": 254.1488,
+      "replay": 125.7096,
+      "cc_mib": 20.421875,
+      "vm_mib": 8.8828125,
+      "total": 379.8584,
+      "peak": 20.421875
+    },
+    {
+      "round": 1,
+      "case": "wide",
+      "compiler": "C",
+      "vm": "Rust",
+      "cc": 48.8877,
+      "replay": 136.8205,
+      "cc_mib": 4.6171875,
+      "vm_mib": 8.875,
+      "total": 185.7082,
+      "peak": 8.875
+    },
+    {
+      "round": 1,
+      "case": "long",
+      "compiler": "Rust",
+      "vm": "C",
+      "cc": 69.9405,
+      "replay": 75.9763,
+      "cc_mib": 5.1171875,
+      "vm_mib": 5.95703125,
+      "total": 145.9168,
+      "peak": 5.95703125
+    },
+    {
+      "round": 1,
+      "case": "wide",
+      "compiler": "Rust",
+      "vm": "Python",
+      "cc": 90.876,
+      "replay": 4136.6509,
+      "cc_mib": 5.12109375,
+      "vm_mib": 24.44921875,
+      "total": 4227.5269,
+      "peak": 24.44921875
+    },
+    {
+      "round": 1,
+      "case": "wide",
+      "compiler": "C",
+      "vm": "C",
+      "cc": 57.7432,
+      "replay": 122.4146,
+      "cc_mib": 4.6171875,
+      "vm_mib": 8.33203125,
+      "total": 180.1578,
+      "peak": 8.33203125
+    },
+    {
+      "round": 1,
+      "case": "wide",
+      "compiler": "Rust",
+      "vm": "Rust",
+      "cc": 56.7204,
+      "replay": 130.5317,
+      "cc_mib": 5.1171875,
+      "vm_mib": 8.8828125,
+      "total": 187.2521,
+      "peak": 8.8828125
+    },
+    {
+      "round": 1,
+      "case": "wide",
+      "compiler": "Python",
+      "vm": "C",
+      "cc": 200.9945,
+      "replay": 106.2129,
+      "cc_mib": 20.1796875,
+      "vm_mib": 8.3359375,
+      "total": 307.2074,
+      "peak": 20.1796875
+    },
+    {
+      "round": 1,
+      "case": "long",
+      "compiler": "C",
+      "vm": "C",
+      "cc": 46.615,
+      "replay": 61.2571,
+      "cc_mib": 4.62109375,
+      "vm_mib": 5.9453125,
+      "total": 107.8721,
+      "peak": 5.9453125
+    },
+    {
+      "round": 1,
+      "case": "long",
+      "compiler": "Python",
+      "vm": "C",
+      "cc": 184.7886,
+      "replay": 59.8591,
+      "cc_mib": 19.29296875,
+      "vm_mib": 5.9375,
+      "total": 244.6477,
+      "peak": 19.29296875
+    },
+    {
+      "round": 1,
+      "case": "long",
+      "compiler": "Rust",
+      "vm": "Rust",
+      "cc": 49.207,
+      "replay": 59.6684,
+      "cc_mib": 5.1171875,
+      "vm_mib": 7.95703125,
+      "total": 108.8754,
+      "peak": 7.95703125
+    },
+    {
+      "round": 1,
+      "case": "wide",
+      "compiler": "C",
+      "vm": "Python",
+      "cc": 47.154,
+      "replay": 2931.3312,
+      "cc_mib": 4.6171875,
+      "vm_mib": 24.390625,
+      "total": 2978.4852,
+      "peak": 24.390625
+    },
+    {
+      "round": 1,
+      "case": "long",
+      "compiler": "Python",
+      "vm": "Python",
+      "cc": 173.8176,
+      "replay": 816.8631,
+      "cc_mib": 19.3671875,
+      "vm_mib": 43.19921875,
+      "total": 990.6807,
+      "peak": 43.19921875
+    },
+    {
+      "round": 2,
+      "case": "wide",
+      "compiler": "Rust",
+      "vm": "Rust",
+      "cc": 49.697,
+      "replay": 122.4101,
+      "cc_mib": 5.12109375,
+      "vm_mib": 8.875,
+      "total": 172.1071,
+      "peak": 8.875
+    },
+    {
+      "round": 2,
+      "case": "wide",
+      "compiler": "Python",
+      "vm": "C",
+      "cc": 194.5315,
+      "replay": 111.0606,
+      "cc_mib": 20.20703125,
+      "vm_mib": 8.3359375,
+      "total": 305.5921,
+      "peak": 20.20703125
+    },
+    {
+      "round": 2,
+      "case": "wide",
+      "compiler": "Python",
+      "vm": "Python",
+      "cc": 192.6366,
+      "replay": 2840.9274,
+      "cc_mib": 20.171875,
+      "vm_mib": 24.453125,
+      "total": 3033.564,
+      "peak": 24.453125
+    },
+    {
+      "round": 2,
+      "case": "wide",
+      "compiler": "C",
+      "vm": "Rust",
+      "cc": 48.951,
+      "replay": 129.8309,
+      "cc_mib": 4.6171875,
+      "vm_mib": 8.8671875,
+      "total": 178.7819,
+      "peak": 8.8671875
+    },
+    {
+      "round": 2,
+      "case": "long",
+      "compiler": "Python",
+      "vm": "C",
+      "cc": 190.1035,
+      "replay": 59.1731,
+      "cc_mib": 19.30078125,
+      "vm_mib": 5.9296875,
+      "total": 249.2766,
+      "peak": 19.30078125
+    },
+    {
+      "round": 2,
+      "case": "long",
+      "compiler": "C",
+      "vm": "Python",
+      "cc": 48.4042,
+      "replay": 879.5964,
+      "cc_mib": 4.62109375,
+      "vm_mib": 43.1953125,
+      "total": 928.0006,
+      "peak": 43.1953125
+    },
+    {
+      "round": 2,
+      "case": "long",
+      "compiler": "Rust",
+      "vm": "Rust",
+      "cc": 49.3552,
+      "replay": 59.9798,
+      "cc_mib": 5.12109375,
+      "vm_mib": 7.91015625,
+      "total": 109.335,
+      "peak": 7.91015625
+    },
+    {
+      "round": 2,
+      "case": "long",
+      "compiler": "Python",
+      "vm": "Rust",
+      "cc": 177.7206,
+      "replay": 59.1773,
+      "cc_mib": 19.296875,
+      "vm_mib": 7.91796875,
+      "total": 236.8979,
+      "peak": 19.296875
+    },
+    {
+      "round": 2,
+      "case": "long",
+      "compiler": "Rust",
+      "vm": "C",
+      "cc": 49.3516,
+      "replay": 58.7912,
+      "cc_mib": 5.1171875,
+      "vm_mib": 5.92578125,
+      "total": 108.1428,
+      "peak": 5.92578125
+    },
+    {
+      "round": 2,
+      "case": "wide",
+      "compiler": "C",
+      "vm": "Python",
+      "cc": 49.6303,
+      "replay": 3907.4402,
+      "cc_mib": 4.62109375,
+      "vm_mib": 24.45703125,
+      "total": 3957.0705,
+      "peak": 24.45703125
+    },
+    {
+      "round": 2,
+      "case": "wide",
+      "compiler": "Python",
+      "vm": "Rust",
+      "cc": 442.5043,
+      "replay": 182.8465,
+      "cc_mib": 20.17578125,
+      "vm_mib": 8.875,
+      "total": 625.3508,
+      "peak": 20.17578125
+    },
+    {
+      "round": 2,
+      "case": "long",
+      "compiler": "Rust",
+      "vm": "Python",
+      "cc": 71.0428,
+      "replay": 1298.6084,
+      "cc_mib": 5.12109375,
+      "vm_mib": 43.09375,
+      "total": 1369.6512,
+      "peak": 43.09375
+    },
+    {
+      "round": 2,
+      "case": "long",
+      "compiler": "Python",
+      "vm": "Python",
+      "cc": 262.8542,
+      "replay": 915.3563,
+      "cc_mib": 19.29296875,
+      "vm_mib": 43.1953125,
+      "total": 1178.2105,
+      "peak": 43.1953125
+    },
+    {
+      "round": 2,
+      "case": "wide",
+      "compiler": "C",
+      "vm": "C",
+      "cc": 50.6881,
+      "replay": 117.0128,
+      "cc_mib": 4.61328125,
+      "vm_mib": 8.3359375,
+      "total": 167.7009,
+      "peak": 8.3359375
+    },
+    {
+      "round": 2,
+      "case": "wide",
+      "compiler": "Rust",
+      "vm": "C",
+      "cc": 55.5202,
+      "replay": 130.5946,
+      "cc_mib": 5.1171875,
+      "vm_mib": 8.33203125,
+      "total": 186.1148,
+      "peak": 8.33203125
+    },
+    {
+      "round": 2,
+      "case": "long",
+      "compiler": "C",
+      "vm": "C",
+      "cc": 50.8556,
+      "replay": 65.7848,
+      "cc_mib": 4.62109375,
+      "vm_mib": 5.93359375,
+      "total": 116.6404,
+      "peak": 5.93359375
+    },
+    {
+      "round": 2,
+      "case": "long",
+      "compiler": "C",
+      "vm": "Rust",
+      "cc": 53.1561,
+      "replay": 66.2687,
+      "cc_mib": 4.6171875,
+      "vm_mib": 7.94140625,
+      "total": 119.4248,
+      "peak": 7.94140625
+    },
+    {
+      "round": 2,
+      "case": "wide",
+      "compiler": "Rust",
+      "vm": "Python",
+      "cc": 52.1574,
+      "replay": 5798.2525,
+      "cc_mib": 5.12109375,
+      "vm_mib": 24.4765625,
+      "total": 5850.4099,
+      "peak": 24.4765625
+    },
+    {
+      "round": 3,
+      "case": "long",
+      "compiler": "Rust",
+      "vm": "Rust",
+      "cc": 80.3095,
+      "replay": 122.7406,
+      "cc_mib": 5.12109375,
+      "vm_mib": 7.93359375,
+      "total": 203.0501,
+      "peak": 7.93359375
+    },
+    {
+      "round": 3,
+      "case": "long",
+      "compiler": "Python",
+      "vm": "Python",
+      "cc": 339.5446,
+      "replay": 1499.0643,
+      "cc_mib": 19.44140625,
+      "vm_mib": 43.19140625,
+      "total": 1838.6089,
+      "peak": 43.19140625
+    },
+    {
+      "round": 3,
+      "case": "long",
+      "compiler": "Python",
+      "vm": "Rust",
+      "cc": 380.261,
+      "replay": 110.7069,
+      "cc_mib": 19.44140625,
+      "vm_mib": 7.91796875,
+      "total": 490.9679,
+      "peak": 19.44140625
+    },
+    {
+      "round": 3,
+      "case": "long",
+      "compiler": "Rust",
+      "vm": "Python",
+      "cc": 115.0721,
+      "replay": 1650.4042,
+      "cc_mib": 5.11328125,
+      "vm_mib": 43.09765625,
+      "total": 1765.4763,
+      "peak": 43.09765625
+    },
+    {
+      "round": 3,
+      "case": "wide",
+      "compiler": "Python",
+      "vm": "Rust",
+      "cc": 253.4208,
+      "replay": 150.0717,
+      "cc_mib": 20.17578125,
+      "vm_mib": 8.8671875,
+      "total": 403.4925,
+      "peak": 20.17578125
+    },
+    {
+      "round": 3,
+      "case": "wide",
+      "compiler": "C",
+      "vm": "Python",
+      "cc": 57.4313,
+      "replay": 3422.2774,
+      "cc_mib": 4.6171875,
+      "vm_mib": 24.453125,
+      "total": 3479.7087,
+      "peak": 24.453125
+    },
+    {
+      "round": 3,
+      "case": "wide",
+      "compiler": "Python",
+      "vm": "C",
+      "cc": 283.4793,
+      "replay": 133.346,
+      "cc_mib": 20.28515625,
+      "vm_mib": 8.33203125,
+      "total": 416.8253,
+      "peak": 20.28515625
+    },
+    {
+      "round": 3,
+      "case": "long",
+      "compiler": "Rust",
+      "vm": "C",
+      "cc": 56.9975,
+      "replay": 74.7427,
+      "cc_mib": 5.12109375,
+      "vm_mib": 5.94921875,
+      "total": 131.7402,
+      "peak": 5.94921875
+    },
+    {
+      "round": 3,
+      "case": "long",
+      "compiler": "C",
+      "vm": "Python",
+      "cc": 60.296,
+      "replay": 1094.0337,
+      "cc_mib": 4.61328125,
+      "vm_mib": 43.19140625,
+      "total": 1154.3297,
+      "peak": 43.19140625
+    },
+    {
+      "round": 3,
+      "case": "wide",
+      "compiler": "C",
+      "vm": "Rust",
+      "cc": 68.9192,
+      "replay": 161.6049,
+      "cc_mib": 4.62109375,
+      "vm_mib": 8.875,
+      "total": 230.5241,
+      "peak": 8.875
+    },
+    {
+      "round": 3,
+      "case": "wide",
+      "compiler": "Rust",
+      "vm": "Python",
+      "cc": 70.3247,
+      "replay": 3972.5142,
+      "cc_mib": 5.125,
+      "vm_mib": 24.4609375,
+      "total": 4042.8389,
+      "peak": 24.4609375
+    },
+    {
+      "round": 3,
+      "case": "wide",
+      "compiler": "Rust",
+      "vm": "C",
+      "cc": 62.2115,
+      "replay": 125.0496,
+      "cc_mib": 5.1171875,
+      "vm_mib": 8.33203125,
+      "total": 187.2611,
+      "peak": 8.33203125
+    },
+    {
+      "round": 3,
+      "case": "long",
+      "compiler": "C",
+      "vm": "C",
+      "cc": 51.7823,
+      "replay": 62.8379,
+      "cc_mib": 4.61328125,
+      "vm_mib": 5.94921875,
+      "total": 114.6202,
+      "peak": 5.94921875
+    },
+    {
+      "round": 3,
+      "case": "wide",
+      "compiler": "Python",
+      "vm": "Python",
+      "cc": 208.738,
+      "replay": 3277.3186,
+      "cc_mib": 20.203125,
+      "vm_mib": 24.3046875,
+      "total": 3486.0566,
+      "peak": 24.3046875
+    },
+    {
+      "round": 3,
+      "case": "wide",
+      "compiler": "Rust",
+      "vm": "Rust",
+      "cc": 49.6541,
+      "replay": 114.8776,
+      "cc_mib": 5.1171875,
+      "vm_mib": 8.87109375,
+      "total": 164.5317,
+      "peak": 8.87109375
+    },
+    {
+      "round": 3,
+      "case": "long",
+      "compiler": "Python",
+      "vm": "C",
+      "cc": 179.2154,
+      "replay": 61.0399,
+      "cc_mib": 19.296875,
+      "vm_mib": 5.96875,
+      "total": 240.2553,
+      "peak": 19.296875
+    },
+    {
+      "round": 3,
+      "case": "long",
+      "compiler": "C",
+      "vm": "Rust",
+      "cc": 48.2858,
+      "replay": 61.9813,
+      "cc_mib": 4.62109375,
+      "vm_mib": 7.94921875,
+      "total": 110.2671,
+      "peak": 7.94921875
+    },
+    {
+      "round": 3,
+      "case": "wide",
+      "compiler": "C",
+      "vm": "C",
+      "cc": 48.4455,
+      "replay": 123.0937,
+      "cc_mib": 4.6171875,
+      "vm_mib": 8.3359375,
+      "total": 171.5392,
+      "peak": 8.3359375
+    },
+    {
+      "round": 4,
+      "case": "wide",
+      "compiler": "Python",
+      "vm": "C",
+      "cc": 195.6112,
+      "replay": 106.3551,
+      "cc_mib": 20.1640625,
+      "vm_mib": 8.33203125,
+      "total": 301.9663,
+      "peak": 20.1640625
+    },
+    {
+      "round": 4,
+      "case": "long",
+      "compiler": "Python",
+      "vm": "Rust",
+      "cc": 197.4554,
+      "replay": 71.0351,
+      "cc_mib": 19.2890625,
+      "vm_mib": 7.90234375,
+      "total": 268.4905,
+      "peak": 19.2890625
+    },
+    {
+      "round": 4,
+      "case": "wide",
+      "compiler": "C",
+      "vm": "Rust",
+      "cc": 53.4268,
+      "replay": 143.2695,
+      "cc_mib": 4.62109375,
+      "vm_mib": 8.875,
+      "total": 196.6963,
+      "peak": 8.875
+    },
+    {
+      "round": 4,
+      "case": "wide",
+      "compiler": "Python",
+      "vm": "Python",
+      "cc": 224.6304,
+      "replay": 3168.6594,
+      "cc_mib": 20.20703125,
+      "vm_mib": 24.44921875,
+      "total": 3393.2898,
+      "peak": 24.44921875
+    },
+    {
+      "round": 4,
+      "case": "wide",
+      "compiler": "Rust",
+      "vm": "Rust",
+      "cc": 57.2962,
+      "replay": 119.0672,
+      "cc_mib": 5.12109375,
+      "vm_mib": 8.87890625,
+      "total": 176.3634,
+      "peak": 8.87890625
+    },
+    {
+      "round": 4,
+      "case": "long",
+      "compiler": "Python",
+      "vm": "C",
+      "cc": 175.3092,
+      "replay": 58.3554,
+      "cc_mib": 19.30078125,
+      "vm_mib": 5.91015625,
+      "total": 233.6646,
+      "peak": 19.30078125
+    },
+    {
+      "round": 4,
+      "case": "wide",
+      "compiler": "Python",
+      "vm": "Rust",
+      "cc": 212.194,
+      "replay": 131.2958,
+      "cc_mib": 20.17578125,
+      "vm_mib": 8.875,
+      "total": 343.4898,
+      "peak": 20.17578125
+    },
+    {
+      "round": 4,
+      "case": "long",
+      "compiler": "Rust",
+      "vm": "C",
+      "cc": 55.7401,
+      "replay": 65.2474,
+      "cc_mib": 5.12109375,
+      "vm_mib": 5.953125,
+      "total": 120.9875,
+      "peak": 5.953125
+    },
+    {
+      "round": 4,
+      "case": "long",
+      "compiler": "Python",
+      "vm": "Python",
+      "cc": 181.9023,
+      "replay": 894.9516,
+      "cc_mib": 19.30859375,
+      "vm_mib": 43.13671875,
+      "total": 1076.8539,
+      "peak": 43.13671875
+    },
+    {
+      "round": 4,
+      "case": "long",
+      "compiler": "C",
+      "vm": "Python",
+      "cc": 47.6855,
+      "replay": 1032.7115,
+      "cc_mib": 4.62109375,
+      "vm_mib": 43.12109375,
+      "total": 1080.397,
+      "peak": 43.12109375
+    },
+    {
+      "round": 4,
+      "case": "wide",
+      "compiler": "Rust",
+      "vm": "Python",
+      "cc": 82.2796,
+      "replay": 3576.0075,
+      "cc_mib": 5.11328125,
+      "vm_mib": 24.45703125,
+      "total": 3658.2871,
+      "peak": 24.45703125
+    },
+    {
+      "round": 4,
+      "case": "long",
+      "compiler": "Rust",
+      "vm": "Python",
+      "cc": 73.2265,
+      "replay": 923.2299,
+      "cc_mib": 5.1171875,
+      "vm_mib": 43.1875,
+      "total": 996.4564,
+      "peak": 43.1875
+    },
+    {
+      "round": 4,
+      "case": "long",
+      "compiler": "C",
+      "vm": "Rust",
+      "cc": 49.5636,
+      "replay": 62.6323,
+      "cc_mib": 4.62109375,
+      "vm_mib": 7.89453125,
+      "total": 112.1959,
+      "peak": 7.89453125
+    },
+    {
+      "round": 4,
+      "case": "wide",
+      "compiler": "Rust",
+      "vm": "C",
+      "cc": 49.4832,
+      "replay": 110.5553,
+      "cc_mib": 5.125,
+      "vm_mib": 8.3359375,
+      "total": 160.0385,
+      "peak": 8.3359375
+    },
+    {
+      "round": 4,
+      "case": "wide",
+      "compiler": "C",
+      "vm": "C",
+      "cc": 47.8849,
+      "replay": 113.3516,
+      "cc_mib": 4.6171875,
+      "vm_mib": 8.3359375,
+      "total": 161.2365,
+      "peak": 8.3359375
+    },
+    {
+      "round": 4,
+      "case": "long",
+      "compiler": "Rust",
+      "vm": "Rust",
+      "cc": 56.6853,
+      "replay": 68.2763,
+      "cc_mib": 5.1171875,
+      "vm_mib": 7.90625,
+      "total": 124.9616,
+      "peak": 7.90625
+    },
+    {
+      "round": 4,
+      "case": "wide",
+      "compiler": "C",
+      "vm": "Python",
+      "cc": 54.4581,
+      "replay": 3187.1576,
+      "cc_mib": 4.61328125,
+      "vm_mib": 24.453125,
+      "total": 3241.6157,
+      "peak": 24.453125
+    },
+    {
+      "round": 4,
+      "case": "long",
+      "compiler": "C",
+      "vm": "C",
+      "cc": 50.0036,
+      "replay": 64.3092,
+      "cc_mib": 4.61328125,
+      "vm_mib": 5.93359375,
+      "total": 114.3128,
+      "peak": 5.93359375
+    },
+    {
+      "round": 5,
+      "case": "wide",
+      "compiler": "Python",
+      "vm": "Rust",
+      "cc": 261.4195,
+      "replay": 129.2563,
+      "cc_mib": 20.1640625,
+      "vm_mib": 8.87109375,
+      "total": 390.6758,
+      "peak": 20.1640625
+    },
+    {
+      "round": 5,
+      "case": "long",
+      "compiler": "Python",
+      "vm": "Python",
+      "cc": 210.3191,
+      "replay": 829.1519,
+      "cc_mib": 19.30078125,
+      "vm_mib": 43.19921875,
+      "total": 1039.471,
+      "peak": 43.19921875
+    },
+    {
+      "round": 5,
+      "case": "wide",
+      "compiler": "Rust",
+      "vm": "Python",
+      "cc": 56.0885,
+      "replay": 3290.8369,
+      "cc_mib": 5.1171875,
+      "vm_mib": 24.40625,
+      "total": 3346.9254,
+      "peak": 24.40625
+    },
+    {
+      "round": 5,
+      "case": "long",
+      "compiler": "C",
+      "vm": "Rust",
+      "cc": 48.1883,
+      "replay": 67.7323,
+      "cc_mib": 4.6171875,
+      "vm_mib": 7.9140625,
+      "total": 115.9206,
+      "peak": 7.9140625
+    },
+    {
+      "round": 5,
+      "case": "wide",
+      "compiler": "Python",
+      "vm": "C",
+      "cc": 207.9237,
+      "replay": 125.2731,
+      "cc_mib": 20.19921875,
+      "vm_mib": 8.3359375,
+      "total": 333.1968,
+      "peak": 20.19921875
+    },
+    {
+      "round": 5,
+      "case": "wide",
+      "compiler": "C",
+      "vm": "C",
+      "cc": 54.0498,
+      "replay": 126.4177,
+      "cc_mib": 4.62109375,
+      "vm_mib": 8.3359375,
+      "total": 180.4675,
+      "peak": 8.3359375
+    },
+    {
+      "round": 5,
+      "case": "long",
+      "compiler": "Python",
+      "vm": "Rust",
+      "cc": 198.3685,
+      "replay": 66.7249,
+      "cc_mib": 19.48046875,
+      "vm_mib": 7.8984375,
+      "total": 265.0934,
+      "peak": 19.48046875
+    },
+    {
+      "round": 5,
+      "case": "wide",
+      "compiler": "C",
+      "vm": "Python",
+      "cc": 51.5194,
+      "replay": 3169.4899,
+      "cc_mib": 4.62109375,
+      "vm_mib": 24.44921875,
+      "total": 3221.0093,
+      "peak": 24.44921875
+    },
+    {
+      "round": 5,
+      "case": "long",
+      "compiler": "C",
+      "vm": "Python",
+      "cc": 51.6798,
+      "replay": 879.2776,
+      "cc_mib": 4.6171875,
+      "vm_mib": 43.1875,
+      "total": 930.9574,
+      "peak": 43.1875
+    },
+    {
+      "round": 5,
+      "case": "wide",
+      "compiler": "Rust",
+      "vm": "C",
+      "cc": 49.7202,
+      "replay": 114.0405,
+      "cc_mib": 5.11328125,
+      "vm_mib": 8.33203125,
+      "total": 163.7607,
+      "peak": 8.33203125
+    },
+    {
+      "round": 5,
+      "case": "long",
+      "compiler": "Rust",
+      "vm": "Python",
+      "cc": 56.2122,
+      "replay": 860.0524,
+      "cc_mib": 5.1171875,
+      "vm_mib": 43.1953125,
+      "total": 916.2646,
+      "peak": 43.1953125
+    },
+    {
+      "round": 5,
+      "case": "long",
+      "compiler": "C",
+      "vm": "C",
+      "cc": 49.158,
+      "replay": 65.4476,
+      "cc_mib": 4.6171875,
+      "vm_mib": 5.953125,
+      "total": 114.6056,
+      "peak": 5.953125
+    },
+    {
+      "round": 5,
+      "case": "long",
+      "compiler": "Python",
+      "vm": "C",
+      "cc": 195.5749,
+      "replay": 62.8145,
+      "cc_mib": 19.28125,
+      "vm_mib": 5.953125,
+      "total": 258.3894,
+      "peak": 19.28125
+    },
+    {
+      "round": 5,
+      "case": "long",
+      "compiler": "Rust",
+      "vm": "Rust",
+      "cc": 49.8902,
+      "replay": 59.3775,
+      "cc_mib": 5.1171875,
+      "vm_mib": 7.87890625,
+      "total": 109.2677,
+      "peak": 7.87890625
+    },
+    {
+      "round": 5,
+      "case": "long",
+      "compiler": "Rust",
+      "vm": "C",
+      "cc": 51.4242,
+      "replay": 62.0244,
+      "cc_mib": 5.1171875,
+      "vm_mib": 5.95703125,
+      "total": 113.4486,
+      "peak": 5.95703125
+    },
+    {
+      "round": 5,
+      "case": "wide",
+      "compiler": "C",
+      "vm": "Rust",
+      "cc": 50.9409,
+      "replay": 121.1319,
+      "cc_mib": 4.6171875,
+      "vm_mib": 8.87109375,
+      "total": 172.0728,
+      "peak": 8.87109375
+    },
+    {
+      "round": 5,
+      "case": "wide",
+      "compiler": "Rust",
+      "vm": "Rust",
+      "cc": 61.0639,
+      "replay": 133.2887,
+      "cc_mib": 5.14453125,
+      "vm_mib": 8.87890625,
+      "total": 194.3526,
+      "peak": 8.87890625
+    },
+    {
+      "round": 5,
+      "case": "wide",
+      "compiler": "Python",
+      "vm": "Python",
+      "cc": 228.4274,
+      "replay": 3301.3132,
+      "cc_mib": 20.16015625,
+      "vm_mib": 24.30078125,
+      "total": 3529.7406,
+      "peak": 24.30078125
+    }
+  ],
+  "warm": [
+    {
+      "case": "wide",
+      "compiler": "Python",
+      "vm": "C",
+      "cc": [
+        17.019479999999998,
+        17.7691,
+        16.7132,
+        16.578020000000002,
+        17.51478
+      ],
+      "replay": [
+        59.3528,
+        59.0546,
+        57.9046,
+        56.3635,
+        61.0539
+      ],
+      "cc_batch": 5
+    },
+    {
+      "case": "long",
+      "compiler": "Rust",
+      "vm": "Python",
+      "cc": [
+        0.0278877,
+        0.0190547,
+        0.0126593,
+        0.0121867,
+        0.0089995
+      ],
+      "replay": [
+        618.1155,
+        895.1876,
+        871.5984,
+        844.1202,
+        880.6469
+      ],
+      "cc_batch": 1000
+    },
+    {
+      "case": "wide",
+      "compiler": "Rust",
+      "vm": "Rust",
+      "cc": [
+        0.25626,
+        0.26578,
+        0.30904,
+        0.40676,
+        0.34668
+      ],
+      "replay": [
+        108.0964,
+        101.1778,
+        97.5197,
+        100.3709,
+        107.8974
+      ],
+      "cc_batch": 5
+    },
+    {
+      "case": "long",
+      "compiler": "Rust",
+      "vm": "C",
+      "cc": [
+        0.0363114,
+        0.0222467,
+        0.0179438,
+        0.0190748,
+        0.0130506
+      ],
+      "replay": [
+        14.5236,
+        13.837,
+        14.7428,
+        15.0015,
+        16.4082
+      ],
+      "cc_batch": 1000
+    },
+    {
+      "case": "wide",
+      "compiler": "C",
+      "vm": "C",
+      "cc": [
+        0.19218,
+        0.22074,
+        0.22838,
+        0.3134,
+        0.26812
+      ],
+      "replay": [
+        79.5415,
+        74.9302,
+        73.4288,
+        71.5279,
+        70.2467
+      ],
+      "cc_batch": 5
+    },
+    {
+      "case": "long",
+      "compiler": "C",
+      "vm": "C",
+      "cc": [
+        0.0041852,
+        0.0595969,
+        0.0230237,
+        0.0237467,
+        0.0152118
+      ],
+      "replay": [
+        11.2892,
+        11.5344,
+        11.2822,
+        11.0132,
+        11.3563
+      ],
+      "cc_batch": 1000
+    },
+    {
+      "case": "wide",
+      "compiler": "Python",
+      "vm": "Rust",
+      "cc": [
+        20.52186,
+        17.802619999999997,
+        18.19864,
+        17.38682,
+        16.98096
+      ],
+      "replay": [
+        64.3207,
+        65.6554,
+        64.2275,
+        66.8039,
+        63.3669
+      ],
+      "cc_batch": 5
+    },
+    {
+      "case": "wide",
+      "compiler": "Rust",
+      "vm": "C",
+      "cc": [
+        0.1633,
+        0.1699,
+        0.18558,
+        0.18554,
+        0.16784
+      ],
+      "replay": [
+        57.3093,
+        56.9384,
+        55.2242,
+        56.6328,
+        55.4895
+      ],
+      "cc_batch": 5
+    },
+    {
+      "case": "wide",
+      "compiler": "Python",
+      "vm": "Python",
+      "cc": [
+        20.23972,
+        20.940559999999998,
+        26.63308,
+        22.86846,
+        23.9782
+      ],
+      "replay": [
+        3818.984,
+        4550.2492,
+        3667.2482,
+        3078.6488,
+        3275.2945
+      ],
+      "cc_batch": 5
+    },
+    {
+      "case": "wide",
+      "compiler": "Rust",
+      "vm": "Python",
+      "cc": [
+        0.17024,
+        0.17628,
+        0.17434,
+        0.21582,
+        0.21012
+      ],
+      "replay": [
+        5260.471,
+        4257.6018,
+        2926.9111,
+        2904.7849,
+        3203.4254
+      ],
+      "cc_batch": 5
+    },
+    {
+      "case": "long",
+      "compiler": "Python",
+      "vm": "Rust",
+      "cc": [
+        0.10009820000000001,
+        0.10675180000000001,
+        0.10097669999999999,
+        0.1171347,
+        0.1167295
+      ],
+      "replay": [
+        8.7643,
+        8.5641,
+        9.8508,
+        8.9676,
+        9.1313
+      ],
+      "cc_batch": 1000
+    },
+    {
+      "case": "wide",
+      "compiler": "C",
+      "vm": "Python",
+      "cc": [
+        0.14894,
+        0.1834,
+        0.19214,
+        0.20014,
+        0.23078
+      ],
+      "replay": [
+        3865.5581,
+        3731.203,
+        2959.9675,
+        2631.0135,
+        2667.1382
+      ],
+      "cc_batch": 5
+    },
+    {
+      "case": "long",
+      "compiler": "Rust",
+      "vm": "Rust",
+      "cc": [
+        0.0211515,
+        0.0154914,
+        0.0114582,
+        0.0107492,
+        0.0077782
+      ],
+      "replay": [
+        7.7964,
+        8.7245,
+        7.781,
+        9.8001,
+        7.7207
+      ],
+      "cc_batch": 1000
+    },
+    {
+      "case": "wide",
+      "compiler": "C",
+      "vm": "Rust",
+      "cc": [
+        0.13498,
+        0.16436,
+        0.17226,
+        0.16976,
+        0.17038
+      ],
+      "replay": [
+        63.5493,
+        61.5782,
+        60.9039,
+        61.7199,
+        59.666
+      ],
+      "cc_batch": 5
+    },
+    {
+      "case": "long",
+      "compiler": "Python",
+      "vm": "Python",
+      "cc": [
+        0.1176488,
+        0.1532087,
+        0.11078310000000001,
+        0.1020672,
+        0.1192766
+      ],
+      "replay": [
+        549.7778,
+        558.1154,
+        612.1171,
+        604.9928,
+        555.4988
+      ],
+      "cc_batch": 1000
+    },
+    {
+      "case": "long",
+      "compiler": "Python",
+      "vm": "C",
+      "cc": [
+        0.0992183,
+        0.0973392,
+        0.0980774,
+        0.0961626,
+        0.10035909999999999
+      ],
+      "replay": [
+        11.3826,
+        12.4279,
+        11.2234,
+        10.4824,
+        10.9708
+      ],
+      "cc_batch": 1000
+    },
+    {
+      "case": "long",
+      "compiler": "C",
+      "vm": "Python",
+      "cc": [
+        0.0033685,
+        0.0496363,
+        0.0199122,
+        0.025955,
+        0.0123477
+      ],
+      "replay": [
+        662.7048,
+        812.913,
+        769.7953,
+        707.2742,
+        746.3468
+      ],
+      "cc_batch": 1000
+    },
+    {
+      "case": "long",
+      "compiler": "C",
+      "vm": "Rust",
+      "cc": [
+        0.0038578,
+        0.050559,
+        0.0203179,
+        0.0221044,
+        0.0142303
+      ],
+      "replay": [
+        9.7431,
+        9.1281,
+        10.4128,
+        9.2479,
+        9.7391
+      ],
+      "cc_batch": 1000
+    }
+  ],
+  "idle": [
+    {
+      "lang": "Rust",
+      "ms": 50.4612,
+      "mib": 5.078125
+    },
+    {
+      "lang": "Python",
+      "ms": 196.5705,
+      "mib": 19.3125
+    },
+    {
+      "lang": "C",
+      "ms": 54.1247,
+      "mib": 4.60546875
+    },
+    {
+      "lang": "Rust",
+      "ms": 61.9727,
+      "mib": 5.0859375
+    },
+    {
+      "lang": "Python",
+      "ms": 208.2224,
+      "mib": 19.2734375
+    },
+    {
+      "lang": "C",
+      "ms": 52.6041,
+      "mib": 4.60546875
+    },
+    {
+      "lang": "Rust",
+      "ms": 96.2997,
+      "mib": 5.078125
+    },
+    {
+      "lang": "C",
+      "ms": 104.9409,
+      "mib": 4.60546875
+    },
+    {
+      "lang": "Python",
+      "ms": 398.217,
+      "mib": 19.28515625
+    },
+    {
+      "lang": "Rust",
+      "ms": 56.1836,
+      "mib": 5.08203125
+    },
+    {
+      "lang": "Python",
+      "ms": 186.2044,
+      "mib": 19.3671875
+    },
+    {
+      "lang": "C",
+      "ms": 48.1358,
+      "mib": 4.60546875
+    },
+    {
+      "lang": "Rust",
+      "ms": 48.6753,
+      "mib": 5.0859375
+    },
+    {
+      "lang": "C",
+      "ms": 46.8003,
+      "mib": 4.59765625
+    },
+    {
+      "lang": "Python",
+      "ms": 194.8033,
+      "mib": 19.37109375
+    }
+  ],
+  "negative": {
+    "sources": 19,
+    "modules": 10,
+    "bars": 6
+  },
+  "alternating": [
+    {
+      "case": "long",
+      "round": 0,
+      "lang": "C",
+      "ms": [
+        10.5941,
+        10.1569,
+        9.5973
+      ],
+      "median": 10.1569
+    },
+    {
+      "case": "long",
+      "round": 0,
+      "lang": "Rust",
+      "ms": [
+        9.5361,
+        8.7328,
+        11.6619
+      ],
+      "median": 9.5361
+    },
+    {
+      "case": "wide",
+      "round": 0,
+      "lang": "C",
+      "ms": [
+        81.6274,
+        71.2128,
+        75.754
+      ],
+      "median": 75.754
+    },
+    {
+      "case": "wide",
+      "round": 0,
+      "lang": "Rust",
+      "ms": [
+        84.9836,
+        74.5237,
+        76.1168
+      ],
+      "median": 76.1168
+    },
+    {
+      "case": "long",
+      "round": 1,
+      "lang": "Rust",
+      "ms": [
+        9.0654,
+        9.3641,
+        9.5087
+      ],
+      "median": 9.3641
+    },
+    {
+      "case": "long",
+      "round": 1,
+      "lang": "C",
+      "ms": [
+        10.8764,
+        12.1927,
+        12.1446
+      ],
+      "median": 12.1446
+    },
+    {
+      "case": "wide",
+      "round": 1,
+      "lang": "Rust",
+      "ms": [
+        66.8657,
+        64.6736,
+        66.885
+      ],
+      "median": 66.8657
+    },
+    {
+      "case": "wide",
+      "round": 1,
+      "lang": "C",
+      "ms": [
+        58.9007,
+        55.2889,
+        61.5238
+      ],
+      "median": 58.9007
+    },
+    {
+      "case": "wide",
+      "round": 2,
+      "lang": "C",
+      "ms": [
+        56.1491,
+        57.822,
+        55.3551
+      ],
+      "median": 56.1491
+    },
+    {
+      "case": "wide",
+      "round": 2,
+      "lang": "Rust",
+      "ms": [
+        60.7461,
+        58.808,
+        59.9309
+      ],
+      "median": 59.9309
+    },
+    {
+      "case": "long",
+      "round": 2,
+      "lang": "C",
+      "ms": [
+        9.1968,
+        9.6869,
+        9.4416
+      ],
+      "median": 9.4416
+    },
+    {
+      "case": "long",
+      "round": 2,
+      "lang": "Rust",
+      "ms": [
+        8.7293,
+        7.6843,
+        8.7049
+      ],
+      "median": 8.7049
+    },
+    {
+      "case": "wide",
+      "round": 3,
+      "lang": "Rust",
+      "ms": [
+        63.6155,
+        65.4561,
+        68.565
+      ],
+      "median": 65.4561
+    },
+    {
+      "case": "wide",
+      "round": 3,
+      "lang": "C",
+      "ms": [
+        56.2712,
+        55.2896,
+        58.8595
+      ],
+      "median": 56.2712
+    },
+    {
+      "case": "long",
+      "round": 3,
+      "lang": "Rust",
+      "ms": [
+        7.8188,
+        8.4995,
+        7.751
+      ],
+      "median": 7.8188
+    },
+    {
+      "case": "long",
+      "round": 3,
+      "lang": "C",
+      "ms": [
+        9.759,
+        9.2224,
+        9.6887
+      ],
+      "median": 9.6887
+    },
+    {
+      "case": "long",
+      "round": 4,
+      "lang": "C",
+      "ms": [
+        8.7241,
+        10.0331,
+        9.2559
+      ],
+      "median": 9.2559
+    },
+    {
+      "case": "long",
+      "round": 4,
+      "lang": "Rust",
+      "ms": [
+        8.2998,
+        9.1256,
+        9.3685
+      ],
+      "median": 9.1256
+    },
+    {
+      "case": "wide",
+      "round": 4,
+      "lang": "C",
+      "ms": [
+        56.7309,
+        55.9686,
+        55.2211
+      ],
+      "median": 55.9686
+    },
+    {
+      "case": "wide",
+      "round": 4,
+      "lang": "Rust",
+      "ms": [
+        71.289,
+        76.444,
+        73.2986
+      ],
+      "median": 73.2986
+    },
+    {
+      "case": "long",
+      "round": 5,
+      "lang": "Rust",
+      "ms": [
+        9.6181,
+        9.2089,
+        9.1491
+      ],
+      "median": 9.2089
+    },
+    {
+      "case": "long",
+      "round": 5,
+      "lang": "C",
+      "ms": [
+        9.9523,
+        10.3868,
+        9.5269
+      ],
+      "median": 9.9523
+    },
+    {
+      "case": "wide",
+      "round": 5,
+      "lang": "Rust",
+      "ms": [
+        66.0488,
+        62.3839,
+        61.6444
+      ],
+      "median": 62.3839
+    },
+    {
+      "case": "wide",
+      "round": 5,
+      "lang": "C",
+      "ms": [
+        66.5984,
+        66.9933,
+        59.1242
+      ],
+      "median": 66.5984
+    },
+    {
+      "case": "wide",
+      "round": 6,
+      "lang": "C",
+      "ms": [
+        56.2261,
+        54.9908,
+        55.4099
+      ],
+      "median": 55.4099
+    },
+    {
+      "case": "wide",
+      "round": 6,
+      "lang": "Rust",
+      "ms": [
+        60.5091,
+        59.6469,
+        63.3688
+      ],
+      "median": 60.5091
+    },
+    {
+      "case": "long",
+      "round": 6,
+      "lang": "C",
+      "ms": [
+        10.2495,
+        9.0788,
+        9.3618
+      ],
+      "median": 9.3618
+    },
+    {
+      "case": "long",
+      "round": 6,
+      "lang": "Rust",
+      "ms": [
+        7.76,
+        9.165,
+        7.3101
+      ],
+      "median": 7.76
+    },
+    {
+      "case": "wide",
+      "round": 7,
+      "lang": "Rust",
+      "ms": [
+        60.9261,
+        59.6212,
+        60.87
+      ],
+      "median": 60.87
+    },
+    {
+      "case": "wide",
+      "round": 7,
+      "lang": "C",
+      "ms": [
+        60.1998,
+        54.7814,
+        56.125
+      ],
+      "median": 56.125
+    },
+    {
+      "case": "long",
+      "round": 7,
+      "lang": "Rust",
+      "ms": [
+        9.6498,
+        7.8687,
+        8.0968
+      ],
+      "median": 8.0968
+    },
+    {
+      "case": "long",
+      "round": 7,
+      "lang": "C",
+      "ms": [
+        9.1697,
+        9.7995,
+        9.7746
+      ],
+      "median": 9.7746
+    },
+    {
+      "case": "long",
+      "round": 8,
+      "lang": "C",
+      "ms": [
+        10.0809,
+        8.9656,
+        9.8111
+      ],
+      "median": 9.8111
+    },
+    {
+      "case": "long",
+      "round": 8,
+      "lang": "Rust",
+      "ms": [
+        8.4806,
+        8.0681,
+        7.8656
+      ],
+      "median": 8.0681
+    },
+    {
+      "case": "wide",
+      "round": 8,
+      "lang": "C",
+      "ms": [
+        55.8119,
+        59.1833,
+        54.2895
+      ],
+      "median": 55.8119
+    },
+    {
+      "case": "wide",
+      "round": 8,
+      "lang": "Rust",
+      "ms": [
+        68.0984,
+        63.8574,
+        77.0817
+      ],
+      "median": 68.0984
+    },
+    {
+      "case": "long",
+      "round": 9,
+      "lang": "Rust",
+      "ms": [
+        9.2945,
+        9.8631,
+        10.0245
+      ],
+      "median": 9.8631
+    },
+    {
+      "case": "long",
+      "round": 9,
+      "lang": "C",
+      "ms": [
+        11.888,
+        11.6291,
+        11.8123
+      ],
+      "median": 11.8123
+    },
+    {
+      "case": "wide",
+      "round": 9,
+      "lang": "Rust",
+      "ms": [
+        65.3327,
+        65.1387,
+        64.815
+      ],
+      "median": 65.1387
+    },
+    {
+      "case": "wide",
+      "round": 9,
+      "lang": "C",
+      "ms": [
+        57.9656,
+        56.333,
+        55.9943
+      ],
+      "median": 56.333
+    },
+    {
+      "case": "wide",
+      "round": 10,
+      "lang": "C",
+      "ms": [
+        54.8003,
+        56.001,
+        54.9042
+      ],
+      "median": 54.9042
+    },
+    {
+      "case": "wide",
+      "round": 10,
+      "lang": "Rust",
+      "ms": [
+        60.2352,
+        62.7174,
+        62.01
+      ],
+      "median": 62.01
+    },
+    {
+      "case": "long",
+      "round": 10,
+      "lang": "C",
+      "ms": [
+        8.7444,
+        10.187,
+        8.6942
+      ],
+      "median": 8.7444
+    },
+    {
+      "case": "long",
+      "round": 10,
+      "lang": "Rust",
+      "ms": [
+        8.2685,
+        7.5952,
+        8.0888
+      ],
+      "median": 8.0888
+    },
+    {
+      "case": "wide",
+      "round": 11,
+      "lang": "Rust",
+      "ms": [
+        59.8407,
+        59.9735,
+        61.6327
+      ],
+      "median": 59.9735
+    },
+    {
+      "case": "wide",
+      "round": 11,
+      "lang": "C",
+      "ms": [
+        66.4878,
+        58.5863,
+        63.4053
+      ],
+      "median": 63.4053
+    },
+    {
+      "case": "long",
+      "round": 11,
+      "lang": "Rust",
+      "ms": [
+        8.5441,
+        7.5279,
+        8.8319
+      ],
+      "median": 8.5441
+    },
+    {
+      "case": "long",
+      "round": 11,
+      "lang": "C",
+      "ms": [
+        9.8599,
+        9.5884,
+        10.0548
+      ],
+      "median": 9.8599
+    }
+  ],
+  "reference_inputs": {
+    "long": {
+      "module": "9eb2a6929ea2f63eb0444435164099f5c314068baa130fe3dc01e10a750d7716",
+      "events": "f810d9974622f8a0a74e10b3a2e041aae16348f71dc3d59c507aa961395950e5",
+      "bars": "2faab110be9675e7624e6bb11628a1695c2168837905677e0d43c13aaa848791",
+      "source": "f808f187142cdfc1548ac227b553f2eef3850a6431d31621e2b227c395665708",
+      "lines": 13984,
+      "fills": 6992,
+      "stops": 0,
+      "nodes": 21
+    },
+    "wide": {
+      "module": "bdad9f9a4ccd63e3961a419e7667eb7a6e205ed148a5471e7aa859426679d90f",
+      "events": "d5026be5c6a903f0385a0de1f4fcbcc298b4f3735212d8d9664afd4ff124b639",
+      "bars": "2e96d9c0cc627ca91a5b59ff22006fed1c9fe1bdbd46897b979355cb6d159517",
+      "source": "c1e96dd8e7e4d875df4baa5b2b5e66580323d609add244ec9a1554327dc4c048",
+      "lines": 368,
+      "fills": 184,
+      "stops": 0,
+      "nodes": 5006
+    }
+  }
+}

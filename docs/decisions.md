@@ -72,6 +72,8 @@
 | Area | 결정한 팀 기준. 시세·그래프 → `Backend`, 언어 → `Alchemy`, 화면 → `Frontend` |
 | Status | 다른 팀의 확인이 필요하면 `In review`, 아니면 `Done` |
 
+새 이슈는 보드의 `Todo`에 자동으로 들어간다. `Todo`는 투두 자리이므로, 결정은 만든 뒤 Status를 꼭 `In review`나 `Done`으로 바꾼다. 할 일은 결정이 아니라 `docs/todos.md`의 형식으로 올린다.
+
 `Done`으로 넣은 결정은 이슈도 닫는다. `In review`인 결정은 영향받는 팀이 모두 댓글로 확인한 뒤 체크하고, `Done`으로 바꾸고 닫는다.
 
 ### 올리는 방법

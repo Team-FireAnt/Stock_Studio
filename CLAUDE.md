@@ -10,6 +10,7 @@
 |---|---|
 | 기획, 팀, 이번 범위, 1분 가격 모양 | `docs/project.md` |
 | 결정을 이슈로 남기기 | `docs/decisions.md` |
+| 할 일 확인하기, 투두를 이슈로 남기기, 상태 바꾸기 | `docs/todos.md` |
 | Alchemy 문법 | `Alchemy` 브랜치의 `alchemy/spec/language.md`. 500줄이 넘으니 `git show origin/Alchemy:alchemy/spec/language.md \| grep -n '^#'`로 제목을 보고 필요한 절만 읽는다 |
 
 작업할 폴더에 `CLAUDE.md`가 있으면, 계획만 세울 때도 그것을 먼저 읽는다.
@@ -24,3 +25,7 @@
 ## 결정사항 기록
 
 팀원이 "결정:", "결정 기록해줘", "이걸로 정했어"처럼 정한 내용을 말하면, **먼저 `docs/decisions.md`를 끝까지 읽고** 그 순서와 형식대로 GitHub 이슈를 만들어 팀 보드에 올린다. 읽지 않고 기억이나 짐작으로 쓰지 않는다.
+
+## 투두 기록
+
+팀의 할 일은 [팀별 투두 보드](https://github.com/orgs/Team-FireAnt/projects/1/views/6)에 있다. 팀원이 "오늘 할 일 뭐야", "투두 올려줘", "이거 막혔어", "이거 끝났어"처럼 말하면, **먼저 `docs/todos.md`를 끝까지 읽고** 그대로 이슈와 보드를 읽거나 고친다. 투두 본문은 "오늘 할 일"과 "되면 끝"으로 쓰고, 결정 형식을 쓰지 않는다.

@@ -82,6 +82,7 @@ def make_candles(code, stock):
         yield {
             "code": code,
             "time": (DAY + timedelta(minutes=minute)).isoformat(),
+            "bar_close_time": (DAY + timedelta(minutes=minute + 1)).isoformat(),
             "session": session,
             "open": opening,
             "high": high,
@@ -99,8 +100,9 @@ def write_tsv(path, candles):
     rows = ["\t".join(columns)]
     for candle in candles:
         start = int(datetime.fromisoformat(candle["time"]).timestamp())
+        end = int(datetime.fromisoformat(candle["bar_close_time"]).timestamp())
         rows.append("\t".join(str(value) for value in [
-            start, start + 60, candle["open"], candle["high"], candle["low"], candle["close"],
+            start, end, candle["open"], candle["high"], candle["low"], candle["close"],
             candle["volume"], candle["prev_close"], candle["code"]]))
     path.write_text("\n".join(rows) + "\n", encoding="utf-8", newline="\n")
 

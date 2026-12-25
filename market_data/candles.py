@@ -74,6 +74,7 @@ WITH
 SELECT
     b.symbol AS code,
     formatDateTime(b.bar_open, '%Y-%m-%dT%H:%i:%S+09:00', 'Asia/Seoul') AS time,
+    formatDateTime(b.bar_open + toIntervalMinute({minutes:UInt32}), '%Y-%m-%dT%H:%i:%S+09:00', 'Asia/Seoul') AS bar_close_time,
     multiIf(
         formatDateTime(b.bar_open, '%H:%i', 'Asia/Seoul') < '09:00', 'pre',
         formatDateTime(b.bar_open, '%H:%i', 'Asia/Seoul') < '15:40', 'regular',

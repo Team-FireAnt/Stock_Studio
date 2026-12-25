@@ -2,8 +2,8 @@
 
 코스피와 코스닥 2,657종목의 체결을 실시간으로 저장하고, 그 기록으로 분봉을 만든다. 차트와 전략이 같은 분봉을 쓴다. "제안"과 "안 정한 것"은 확정이 아니다.
 
-- 분봉 코드: `market_data/candles.py`. 서버의 실제 체결로 확인했다. 삼성전자 12월 24일 09:30~09:34의 1분봉 5개가 토스증권의 통합 1분봉과 가격, 거래량까지 같았다. 12월 23일까지의 과거 체결은 따로 받고 있고, 이 코드가 그 체결까지 읽게 고치는 일이 남았다.
-- 연습용 가짜 시세: `samples/`. 분봉과 같은 모양이라 실제 데이터 없이 개발할 때 쓴다.
+- 분봉 코드: `market_data/candles.py`. 서버의 실제 체결로 확인했다. 삼성전자 12월 24일 09:30~09:34의 1분봉 5개가 토스증권의 통합 1분봉과 가격, 거래량까지 같았다. SK하이닉스와 한미반도체의 12월 24일 하루치(각 691봉)도 TSV로 뽑았는데, 거래량과 거래대금이 LS증권의 누적값과 맞았고 Alchemy VM에서 전략이 끝까지 돌았다. 12월 23일까지의 과거 체결은 따로 받고 있고, 이 코드가 그 체결까지 읽게 고치는 일이 남았다.
+- 샘플: `samples/`. SK하이닉스와 한미반도체의 12월 24일 실제 1분봉으로, 데이터베이스에 연결하지 않고 개발할 때 쓴다. 실제 시세라서 공개 저장소에는 올리지 않고 따로 나눈다.
 
 ## 정한 것
 
@@ -16,8 +16,10 @@
 | 주문 방식 | 주문에 `order_type` 칸만 두고, 중간가 주문 기능은 미룬다 | 가상 매매에서는 중간가에 체결됐을지 정확히 알 수 없다 | [#1](https://github.com/Team-FireAnt/Stock_Studio/issues/1) | 언어 |
 | 주문 거래소 | 주문에 `KRX`, `NXT`, `SOR`(증권사가 유리한 곳을 골라 줌) 중 하나를 적는 칸만 둔다 | 유리한 곳을 고르는 기능은 증권사에 이미 있다 | [#12](https://github.com/Team-FireAnt/Stock_Studio/issues/12) | 언어 |
 | 과거 체결 | LS증권에서 받을 수 있는 12월 11일부터 23일까지, 거래일 9일 치를 모든 종목에 대해 받아 둔다 | 데이터가 많을수록 좋다. 12월 10일 이전 체결은 LS증권에서 나오지 않는다 | [#58](https://github.com/Team-FireAnt/Stock_Studio/issues/58) | 없음 |
+| 수집 종목 | 거래 정지가 풀린 종목과 새로 상장한 종목은 수집에 넣지 않는다. 새로 정지된 종목은 빼지 않고 그대로 둔다 | 증권사 API가 한 번에 받을 수 있는 종목 수에 한도가 있다 | [#63](https://github.com/Team-FireAnt/Stock_Studio/issues/63) | 없음 |
+| 시장 이벤트 | VI, 사이드카와 서킷브레이커 같은 장 상태, 거래 정지도 받아 `market_events` 표에 저장한다. 12월 26일에 적용한다. VI, 사이드카, 서킷브레이커는 전략에서도 쓰게 언어 팀에 준다. 언어 팀은 서킷브레이커를 다음 주(12월 28일부터)에 붙인다 | 봉이 비어 있을 때 거래가 없었는지, 정지됐는지 구분할 수 있다 | [#64](https://github.com/Team-FireAnt/Stock_Studio/issues/64) | 없음 |
 | 분봉 저장 | 저장하지 않고 필요할 때 체결 기록에서 계산한다 | 새 봉이 계속 생기고 1분, 5분처럼 종류도 많다. 체결만 있으면 언제든 다시 만들 수 있다 | 없음 | 없음 |
-| 분봉 형식 | 화면에는 JSON, 언어 팀의 VM에는 TSV로 준다 | VM이 TSV 파일을 읽는다 | [#57](https://github.com/Team-FireAnt/Stock_Studio/issues/57) | 언어, 화면 |
+| 분봉 형식 | 화면에는 JSON, 언어 팀의 VM에는 TSV로 준다 | VM이 TSV 파일을 읽는다 | [#57](https://github.com/Team-FireAnt/Stock_Studio/issues/57) | 화면 (언어는 확인함) |
 | 종목 정보표 | 종목 코드, 이름, 시장을 표 하나로 미리 만들어 둔다 | 거의 바뀌지 않아서 요청마다 합칠 필요가 없다 | 없음 | 없음 |
 
 ## 분봉 모양
@@ -27,14 +29,14 @@
 화면에는 분봉 하나를 JSON 한 줄로 준다.
 
 ```json
-{"code": "000660", "time": "2026-12-19T09:30:00+09:00", "bar_close_time": "2026-12-19T09:31:00+09:00", "session": "regular", "open": 101100, "high": 101100, "low": 100900, "close": 101100, "volume": 3297, "prev_close": 100000}
+{"code": "000660", "time": "2026-12-19T09:30:00+09:00", "bar_close_time": "2026-12-19T09:31:00+09:00", "session": "regular", "open": 101100, "high": 101100, "low": 100900, "close": 101100, "volume": 3297, "traded_value": 333106900, "prev_close": 100000}
 ```
 
-언어 팀의 VM에는 TSV로 준다. 칸은 탭으로 나누고, 첫 줄은 칸 이름이다. 파일 하나에는 한 종목의 한 가지 봉만 넣는다. 아래는 보기 쉽게 탭을 공백으로 바꾼 것이고, 진짜 파일은 `samples/fake-000660.tsv`에 있다. 실제 시세를 TSV로 내보내는 코드는 아직 없다([#45](https://github.com/Team-FireAnt/Stock_Studio/issues/45)).
+언어 팀의 VM에는 TSV로 준다. 칸은 탭으로 나누고, 첫 줄은 칸 이름이다. 파일 하나에는 한 종목의 한 가지 봉만 넣는다. 아래는 보기 쉽게 탭을 공백으로 바꾼 것이고, 실제 파일은 `candles.py`에 `--format tsv`를 붙이면 이 모양으로 나온다.
 
 ```text
-bar_open_time  bar_close_time  open    high    low     close   volume  prev_day_close  stock.ticker
-1797640200     1797640260      101100  101100  100900  101100  3297    100000          000660
+bar_open_time  bar_close_time  open    high    low     close   volume  traded_value  prev_day_close  stock.ticker
+1797640200     1797640260      101100  101100  100900  101100  3297    333106900     100000          000660
 ```
 
 | JSON 칸 | TSV 칸 | 뜻 |
@@ -46,7 +48,8 @@ bar_open_time  bar_close_time  open    high    low     close   volume  prev_day_
 | `open`, `close` | `open`, `close` | 그 시간의 첫 체결가와 마지막 체결가(원). 어느 거래소인지는 따지지 않는다 |
 | `high`, `low` | `high`, `low` | 두 거래소를 통틀어 가장 비싼 체결가와 가장 싼 체결가(원) |
 | `volume` | `volume` | 그 시간 동안 거래된 주식 수. 두 거래소를 합친 값이고, 하루 누적이 아니다 |
-| `prev_close` | `prev_day_close` | 직전 거래일의 KRX 정규장 종가(원). 그날의 모든 봉에서 같다. 서버에 전날 기록이 없으면 JSON은 `null`이다 |
+| `traded_value` | `traded_value` | 그 시간의 거래대금(원). 체결가와 체결 수량을 곱해 모두 더한 값이다. 못 받은 체결은 그 봉의 평균 체결가로 계산한다 |
+| `prev_close` | `prev_day_close` | 직전 거래일의 KRX 정규장 종가(원). 그날의 모든 봉에서 같다. 서버에 전날 기록이 없으면 LS증권이 체결마다 주는 전일 대비로 구한다. 그것도 없으면 JSON은 `null`, TSV는 빈 칸이다 |
 
 ## 쓸 때 알아 둘 규칙
 

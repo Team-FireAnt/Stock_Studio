@@ -20,6 +20,8 @@ out/
 
 # 수집한 시세·로그
 /data/
+samples/*.tsv
+samples/*.jsonl
 *.log
 *.db
 *.sqlite3

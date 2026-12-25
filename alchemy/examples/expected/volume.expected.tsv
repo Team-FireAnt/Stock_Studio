@@ -1,0 +1,4 @@
+3	180	intent	buy	3	strategy
+4	240	fill	buy	3	103
+7	420	intent	sell	3	strategy
+8	480	fill	sell	3	100	-9

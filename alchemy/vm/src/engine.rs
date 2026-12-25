@@ -86,7 +86,111 @@ impl Rolling {
             Window::Average => rounded(self.sum, size as i128)?,
             Window::Highest => self.items.iter().flatten().copied().max().unwrap(),
             Window::Lowest => self.items.iter().flatten().copied().min().unwrap(),
+            Window::Exponential | Window::Strength => {
+                return Err("EMA와 RSI는 이동창으로 계산하지 않습니다.".into())
+            }
         }))
+    }
+}
+
+/// 직전 값을 이어받아 계산하는 지표. 값이 빠지면 처음부터 다시 준비한다.
+#[derive(Default)]
+struct Smoothed {
+    previous: Option<i64>,
+    samples: usize,
+    up: i128,
+    down: i128,
+}
+
+impl Smoothed {
+    fn push(&mut self, value: Value, size: usize, op: Window) -> Result<Value> {
+        let price = match value {
+            Number(price) => price,
+            Missing => {
+                *self = Self::default();
+                return Ok(Missing);
+            }
+            _ => return Err("지표에 수치 입력이 필요합니다.".into()),
+        };
+        match op {
+            Window::Exponential => self.exponential(price, size),
+            _ => self.strength(price, size),
+        }
+    }
+
+    /// 첫 값은 `size`개의 산술평균이다. 준비되기 전에는 `up`에 합을 모은다.
+    fn exponential(&mut self, price: i64, size: usize) -> Result<Value> {
+        let count = size as i128;
+        if let Some(average) = self.previous {
+            let weighted = i128::from(average) * (count - 1) + i128::from(price) * 2;
+            self.previous = Some(rounded(weighted, count + 1)?);
+        } else {
+            self.up += i128::from(price);
+            self.samples += 1;
+            if self.samples == size {
+                self.previous = Some(rounded(self.up, count)?);
+            }
+        }
+        Ok(self.previous.map_or(Missing, Number))
+    }
+
+    /// `up`과 `down`은 준비 중에는 합, 준비된 뒤에는 평균 상승분과 평균 하락분이다.
+    fn strength(&mut self, price: i64, size: usize) -> Result<Value> {
+        let Some(previous) = self.previous.replace(price) else {
+            return Ok(Missing);
+        };
+        let change = i128::from(price) - i128::from(previous);
+        let (gain, loss) = (change.max(0), (-change).max(0));
+        let count = size as i128;
+        if self.samples < size {
+            self.samples += 1;
+            self.up += gain;
+            self.down += loss;
+            if self.samples < size {
+                return Ok(Missing);
+            }
+            self.up = i128::from(rounded(self.up, count)?);
+            self.down = i128::from(rounded(self.down, count)?);
+        } else {
+            self.up = i128::from(rounded(self.up * (count - 1) + gain, count)?);
+            self.down = i128::from(rounded(self.down * (count - 1) + loss, count)?);
+        }
+        let total = self.up + self.down;
+        if total == 0 {
+            return Ok(Number(rounded(50 * SCALE, 1)?));
+        }
+        Ok(Number(rounded(100 * SCALE * self.up, total)?))
+    }
+}
+
+/// 최근 사건을 찾는다. 확인하지 못한 시간이 있으면 "없었다"고 단정하지 않는다.
+#[derive(Default)]
+struct Occurrence {
+    last_event: Option<i64>,
+    unknown_until: Option<i64>,
+}
+
+impl Occurrence {
+    fn push(&mut self, event: Value, time: i64, bar_start: i64, lookback: i64) -> Result<Value> {
+        // 첫 봉보다 앞은 관측하지 않은 시간이다.
+        self.unknown_until.get_or_insert(bar_start);
+        match event {
+            Bool(true) => self.last_event = Some(time),
+            Bool(false) => {}
+            Missing => self.unknown_until = Some(time),
+            _ => return Err("사건 입력에는 true 또는 false가 필요합니다.".into()),
+        }
+        let window_start = time - lookback;
+        if self.last_event.is_some_and(|event| event > window_start) {
+            return Ok(Bool(true));
+        }
+        if self
+            .unknown_until
+            .is_some_and(|unknown| unknown > window_start)
+        {
+            return Ok(Missing);
+        }
+        Ok(Bool(false))
     }
 }
 
@@ -156,6 +260,8 @@ pub struct Engine<'a> {
     cache: Vec<Option<Value>>,
     history: HashMap<usize, VecDeque<Value>>,
     windows: HashMap<usize, Rolling>,
+    smoothed: HashMap<usize, Smoothed>,
+    occurrences: HashMap<usize, Occurrence>,
     state_nodes: Vec<usize>,
     position: Position,
 }
@@ -166,15 +272,15 @@ impl<'a> Engine<'a> {
             .nodes
             .iter()
             .enumerate()
-            .filter_map(|(index, node)| {
-                matches!(node, Node::Window(..) | Node::Cross(..)).then_some(index)
-            })
+            .filter_map(|(index, node)| node.is_indicator().then_some(index))
             .collect();
         Self {
             module,
             cache: vec![None; module.nodes.len()],
             history: HashMap::new(),
             windows: HashMap::new(),
+            smoothed: HashMap::new(),
+            occurrences: HashMap::new(),
             state_nodes,
             position: Position::default(),
         }
@@ -213,6 +319,26 @@ impl<'a> Engine<'a> {
             }
             Node::Lag(arg, 0) => self.eval(arg, bar, depth + 1)?,
             Node::Lag(arg, lag) => self.prior(arg, lag),
+            Node::Window(op @ (Window::Exponential | Window::Strength), arg, size) => {
+                let value = self.eval(arg, bar, depth + 1)?;
+                self.smoothed
+                    .entry(index)
+                    .or_default()
+                    .push(value, size, op)?
+            }
+            Node::Within(arg, minutes) => {
+                let event = self.eval(arg, bar, depth + 1)?;
+                let Some(&Number(time)) = bar.get("bar_close_time") else {
+                    return Err("사건을 찾으려면 봉의 마감 시각이 필요합니다.".into());
+                };
+                let bar_start = time - i64::from(self.module.minutes) * 60;
+                self.occurrences.entry(index).or_default().push(
+                    event,
+                    time,
+                    bar_start,
+                    minutes as i64 * 60,
+                )?
+            }
             Node::Window(op, arg, size) => {
                 let value = self.eval(arg, bar, depth + 1)?;
                 self.windows
@@ -282,9 +408,19 @@ impl<'a> Engine<'a> {
                 Output::Signal(name, index) if self.eval(*index, bar, 0)? == Bool(true) => {
                     events.push(format!("signal\t{name}"));
                 }
-                Output::Plot(name, index) => {
-                    let value = self.eval(*index, bar, 0)?;
-                    events.push(format!("plot\t{name}\t{}", display(&value)));
+                Output::Plot(plot) => {
+                    let value = self.eval(plot.node, bar, 0)?;
+                    let mut event = format!("plot\t{}\t{}", plot.name, display(&value));
+                    if !plot.color.is_empty() || !plot.panel.is_empty() {
+                        event.push_str(&format!("\t{}\t{}", plot.color, plot.panel));
+                    }
+                    events.push(event);
+                }
+                Output::Marker(marker) if self.eval(marker.when, bar, 0)? == Bool(true) => {
+                    events.push(format!(
+                        "marker\t{}\t{}\t{}",
+                        marker.label, marker.color, marker.shape
+                    ));
                 }
                 Output::Order(buy, test, shares)
                     if !stop && self.eval(*test, bar, 0)? == Bool(true) =>

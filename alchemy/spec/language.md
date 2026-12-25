@@ -369,7 +369,7 @@ v0.2의 사용자 지표·차트 색상은 앞에서 선언한 변수나 신호�
 | `spread = high - low / 2`와 `spread = (high - low) / 2` (각각 별도 프로그램) | 고가 110원·저가 100원일 때 각각 60원과 5원 | 파서의 AST·VM의 값 |
 | `close[1` 다음에 `}` | `E_DELIMITER`. 닫는 `]`와 원래 `[` 위치 안내 | 파서 |
 | `signal breakout = close = high` | `E_SYNTAX`. 식 안의 동등 비교는 `==` | 파서 |
-| `threshold = 30000KRW` 뒤 `signal up = close > threshold` | `E_UNIT`. 단독 선언된 총액과 주당 가격 비교. `close > 30000KRW`는 유효 | 타입 검사기 |
+| `threshold = 30000KRW` 뒤 `signal up = close > threshold` | 통과. 변수에 담은 원화는 가격과 총액 어느 쪽과도 비교할 수 있다 | 타입 검사기 |
 | `close > volume` 또는 `sma(close, 20m)` | `E_UNIT`. 각각 주당 가격 대 수량, 봉 개수 대 시간 | 타입 검사기 |
 | `close = 1`, 미정의 `closing_price`, 같은 범위의 이중 선언 | `E_NAME`. 심벌 종류와 해당 선언 위치를 진단 | 이름 해석기 |
 | `sma(close, 0)`, `close[-1]`, `close[volume]` | 창 크기 `E_WINDOW`, 미래·동적 참조 `E_HISTORY` | 상수·타입 검사기 |
@@ -427,7 +427,7 @@ v0.2의 사용자 지표·차트 색상은 앞에서 선언한 변수나 신호�
 
 ## 7. 버전별 내장 함수
 
-이 표는 **최초 지원을 목표로 하는 버전**을 나타낸다. v0.1은 원문 문법을 기준으로 한다. v0.2의 차트 출력과 v0.3의 매매 예시는 2·4장의 검토안에 있는 `plot`, `if`, `guard`, `10주` 표기를 따른다. 색상 인자와 `plot_marker`는 그 검토안에서 추가로 제안하는 차트 문법이다.
+이 표는 **최초 지원을 목표로 하는 버전**을 나타낸다. v0.1은 원문 문법을 기준으로 한다. v0.2의 차트 출력과 v0.3의 매매 예시는 2·4장의 검토안에 있는 `plot`, `if`, `guard`, `10주` 표기를 따른다. 색상 인자와 `marker`, `panel`은 그 검토안에 추가한 차트 문법이다.
 
 ### 함수 서명 읽는 법
 
@@ -451,21 +451,25 @@ v0.2의 사용자 지표·차트 색상은 앞에서 선언한 변수나 신호�
 
 | 함수명 | 인자 (순서대로) | 반환 타입 | 전략 예시와 의미 |
 | --- | --- | --- | --- |
-| `plot` | `value: Series<N>`, 선택 `color: Const<String>` | `Unit` | `plot(ma, "#2563EB")` — 이동평균을 파란 선으로 표시한다. `plot(ma)`는 기본색을 쓴다. 값이 없는 봉에서는 선을 끊는다. |
-| `plot_marker` | `when: Series<Bool>`, `label: Const<String>`, `color: Const<String>` | `Unit` | `plot_marker(crosses_above(close, ma), "이평선 돌파", "#E05A47")` — 돌파한 봉에만 지정 색상과 문구를 표시한다. 거짓·값없음은 표식을 만들지 않는다. |
+| `plot` | `value: Series<N>`, 선택 `color: Const<String>` | `Unit` | `plot(ma, "파랑")` — 이동평균을 파란 선으로 표시한다. `"#2563EB"`처럼 직접 정할 수도 있다. `plot(ma)`는 기본색을 쓴다. 값이 없는 봉에서는 선을 끊는다. |
+| `marker` | `when: Series<Bool>`, `label: Const<String>`, 선택 `color`, 선택 `shape: Const<String>` | `Unit` | `marker(crosses_above(close, ma), "돌파", "노랑", "별")` — 돌파한 봉에만 노란 별과 글자를 표시한다. 모양은 `원`(기본), `별`, `위`, `아래`다. 거짓·값없음은 표식을 만들지 않는다. |
+| `panel` | `title: Const<String>`, `{ plot … }` | `Unit` | `panel("RSI") { plot(rsi(close, 14)) }` — 가격 아래에 별도 칸을 만들어 그린다. 안에는 `plot`만 쓴다. |
 | `ema` | `source: Series<Price>`, `bars: Bars` | `Series<Price>` | `fast_line = ema(close, 12)` — 최근 가격에 더 큰 가중치를 주는 12봉 이동평균을 계산한다. |
 | `rsi` | `source: Series<Price>`, `bars: Bars` | `Series<Number>` | `signal low_rsi = rsi(close, 14) < 30` — 14봉 상대강도지수가 30 미만인 봉을 표시한다. 반환 범위는 0~100이다. |
 
-차트 함수는 핸들러 본문의 독립 문장으로 호출한다. 색상은 `#RRGGBB` 형식의 문자열 상수다. 사용자 지표는 계산한 식에 이름을 붙이고 `plot`에 넘긴다. 시연에서 선 하나를 그리는 데 필요한 최소 호출은 `ma = sma(close, 20)` 다음 줄의 `plot(ma)`다.
+차트 함수는 핸들러 본문의 독립 문장으로 호출한다. 색상은 `빨강`, `주황`, `노랑`, `초록`, `파랑`, `보라`, `회색`, `검정` 또는 `#RRGGBB` 형식의 문자열 상수다. 색 이름은 컴파일할 때 `#RRGGBB`로 바뀐다. 사용자 지표는 계산한 식에 이름을 붙이고 `plot`에 넘긴다. 시연에서 선 하나를 그리는 데 필요한 최소 호출은 `ma = sma(close, 20)` 다음 줄의 `plot(ma)`다.
 
-2장의 검토 EBNF에서 v0.2의 `plot` 문장 대안은 아래 두 호출을 받는다. 인자 타입은 파싱 후 위 서명으로 검사한다.
+2장의 검토 EBNF에서 v0.2의 `plot` 문장 대안은 아래 세 호출을 받는다. `panel` 안의 `plot`은 선을 그리는 호출만 뜻한다. 인자 타입은 파싱 후 위 서명으로 검사한다.
 
 ```ebnf
 plot = "plot", "(", expr, [ ",", expr ], ")"
-     | "plot_marker", "(", expr, ",", expr, ",", expr, ")" ;
+     | "marker", "(", expr, ",", expr, [ ",", expr, [ ",", expr ] ], ")"
+     | "panel", "(", expr, ")", "{", plot, { NL, plot }, "}" ;
 ```
 
 **Alchemy의 지표 초기화 규칙.** EMA는 첫 N개의 연속 가격의 산술평균에서 시작하고, 이후 가중치 `2/(N+1)`로 새 가격과 직전 EMA를 결합한다. RSI는 N+1개 가격에서 나온 N개 변화량의 평균 상승분·평균 하락분(양의 크기)으로 시작한다. 이후 각 평균을 `(직전 평균 × (N−1) + 이번 값) / N`으로 갱신한다. RSI는 `100 × 평균 상승분 / (평균 상승분 + 평균 하락분)`이며, Alchemy에서는 양쪽이 모두 0이면 50으로 정한다. 둘 모두 입력 결측·수집 단절 뒤에는 다시 준비한다. [지수이동평균의 계산 원리](https://www.tradingview.com/support/solutions/43000592270-exponential-moving-average/) · [RSI의 계산 원리](https://www.tradingview.com/support/solutions/43000502338-relative-strength-index-rsi/)
+
+**VM 출력.** 색이나 칸을 정한 선은 `plot`, 이름, 값, 색, 칸을 내보내고, 정하지 않은 선은 이름과 값만 내보낸다. 표식은 `marker`, 글자, 색, 모양(`circle`, `star`, `up`, `down`)을 조건이 참인 봉에만 내보낸다. 빈 색은 화면의 기본색, 빈 칸 이름은 가격 칸을 뜻한다.
 
 ### v0.3 · 모의 주문과 위험 관리
 
@@ -476,6 +480,8 @@ plot = "plot", "(", expr, [ ",", expr ], ")"
 | `tick_size` | `price: Series<Price>` | `Series<Price>` | `one_tick_spread = best_ask - best_bid == tick_size(best_bid)` — 최우선 매도·매수 호가 차이가 매수 호가 기준 한 호가 단위인지 확인한다. |
 
 `buy`·`sell`은 검토안의 `if` 본문에서만 호출하고 수량은 1주 이상의 정수 상수다. 참인 조건에서 주문 의도를 남기며, 시연 체결 모델은 **다음 봉 시가**를 쓴다. 다음 봉이 없으면 미체결이다. 보유 중 추가 매수는 무시하고, 초과 매도는 보유 수량까지만 처리한다. 손절은 `guard { stop_loss = 3% }` 선언으로 지정하며 같은 봉의 다른 주문보다 우선한다. 주문 서비스는 중복과 계좌 손실 한도를 집행한다. `tick_size`는 거래소·종목·적용일의 규칙표가 준비된 뒤 활성화하는 확장 함수다. 규칙표 전체가 없으면 이 함수를 사용하는 전략은 시작 전에 진단하고, 해당 날짜의 호가 단위를 확인할 수 없으면 값없음이다.
+
+**한도 (제안).** 손절은 최대 30%, 주문은 한 번에 최대 10,000주, 지표 함수는 전략 하나에 최대 100개다. 넘으면 차례로 `E_GUARD`, `E_LIMIT`, `E_RESOURCE`다. 저장된 모듈을 읽을 때도 같은 한도를 검사한다. 값은 `vm/src/module.rs` 맨 위에 있다.
 
 ### v0.4 · 기업 관계와 다중 종목
 
@@ -518,6 +524,8 @@ on bar_close(1m) {
 VI는 종목에 적용된다. 사이드카는 소속 시장의 해당 방향 프로그램매매 호가에 적용되므로 전략에서는 시장 신호로 읽는다. 사건과 현재 상태는 따로 기록한다. 예를 들어 한 봉 안에서 발동과 해제가 모두 확인되면 두 사건 조건이 참일 수 있고 평가 시점의 상태는 이미 해제일 수 있다. 위 예제는 봉 마감에서 조회한다. 조회창을 봉 주기보다 길게 잡으면 같은 사건이 여러 봉의 조건을 만족할 수 있다. [KRX VI](https://regulation.krx.co.kr/contents/RGL/03/03010409/RGL03010409.jsp) · [KRX 사이드카](https://regulation.krx.co.kr/contents/RGL/03/03010404/RGL03010404.jsp)
 
 수집기는 확인된 발동·해제에 시장 또는 종목 키, 발생 시각, 시스템에서 사용 가능해진 시각, 원천 사건 식별자를 붙인다. 발동 예고는 발동 사건으로 세지 않는다. 데이터 공백에서는 가격 등락이나 고정 경과 시간으로 사건을 만들어 넣지 않는다. 늦게 받은 사건의 소급 처리와 값없음은 5장의 규칙을 따른다.
+
+**현재 구현과 입력 모양 (제안, 시세팀 확인 전).** `within`과 `stock.vi.active`, `market.sidecar.direction`을 실행한다. `event_count`, 뉴스, 공시는 아직 없다. 사건 열(`stock.vi.started`, `stock.vi.ended`, `market.sidecar.started`, `market.sidecar.ended`)에는 **지난 봉이 끝난 뒤부터 이 봉이 끝날 때까지 사건이 있었는지**를 `true` 또는 `false`로 넣는다. 확인하지 못했으면 빈칸이다. 사건 시각은 봉의 마감 시각으로 본다.
 
 ### v1.0 · 저장·백테스트·실시간 감시
 

@@ -239,3 +239,238 @@ fn fixed_point_half_ties_round_to_even() {
     stdout(compile(&source, &module));
     assert_eq!(replay(&module, &bars), "1\t60\tsignal\teven\n");
 }
+
+/// 소스를 바로 실행한 결과와 저장한 모듈을 실행한 결과가 같은지도 함께 확인한다.
+fn run_source(source: &str, bars: &str) -> String {
+    let directory = Scratch::new();
+    let source = directory.write("strategy.alc", source);
+    let bars = directory.write("bars.tsv", bars);
+    let module = directory.0.join("strategy.albc");
+    stdout(compile(&source, &module));
+    let output = replay(&source, &bars);
+    assert_eq!(replay(&module, &bars), output);
+    output
+}
+
+fn compile_error(source: &str) -> String {
+    let directory = Scratch::new();
+    let source = directory.write("strategy.alc", source);
+    let result = compile(&source, &directory.0.join("strategy.albc"));
+    assert_eq!(result.status.code(), Some(1), "expected a compile error");
+    String::from_utf8(result.stderr).unwrap()
+}
+
+fn close_bars(closes: &[i64]) -> String {
+    let mut bars = String::from("bar_close_time\tclose\n");
+    for (index, close) in closes.iter().enumerate() {
+        bars.push_str(&format!("{}\t{close}\n", (index + 1) * 60));
+    }
+    bars
+}
+
+fn last_values(output: &str) -> Vec<&str> {
+    output
+        .lines()
+        .map(|line| line.rsplit('\t').next().unwrap())
+        .collect()
+}
+
+#[test]
+fn money_variable_compares_with_price_and_total() {
+    let source = "on candle(1m) {
+    limit = 3만원
+    signal price_up = close > limit
+    signal traded = traded_value > limit
+}
+";
+    let bars = "bar_close_time\tclose\ttraded_value\n60\t29000\t40000\n120\t31000\t20000\n";
+    assert_eq!(
+        run_source(source, bars),
+        "1\t60\tsignal\ttraded\n2\t120\tsignal\tprice_up\n"
+    );
+}
+
+#[test]
+fn ratio_compares_with_number() {
+    let source = "on candle(1m) {
+    signal busy = volume / sma(volume[1], 1) >= 2
+}
+";
+    let bars = "bar_close_time\tvolume\n60\t10\n120\t19\n180\t38\n";
+    assert_eq!(run_source(source, bars), "3\t180\tsignal\tbusy\n");
+}
+
+#[test]
+fn ema_starts_from_the_simple_average() {
+    let output = run_source(
+        "on candle(1m) {\n    plot(ema(close, 3))\n}\n",
+        &close_bars(&[100, 102, 104, 106]),
+    );
+    assert_eq!(last_values(&output), ["null", "null", "102", "104"]);
+}
+
+#[test]
+fn ema_prepares_again_after_a_missing_price() {
+    let output = run_source(
+        "on candle(1m) {\n    plot(ema(close, 2))\n}\n",
+        "bar_close_time\tclose\n60\t100\n120\t102\n180\t\n240\t200\n300\t202\n",
+    );
+    assert_eq!(last_values(&output), ["null", "101", "null", "null", "201"]);
+}
+
+#[test]
+fn rsi_covers_flat_rising_and_mixed_prices() {
+    let source = "on candle(1m) {\n    plot(rsi(close, 14))\n}\n";
+    let flat = run_source(source, &close_bars(&[100; 15]));
+    assert_eq!(last_values(&flat)[13..], ["null", "50"]);
+    let rising = run_source(source, &close_bars(&(100..115).collect::<Vec<_>>()));
+    assert_eq!(last_values(&rising)[14], "100");
+    // 변화 +2, -1 → 평균 1, 0.5. 다음 변화 +1 → 평균 1, 0.25.
+    let mixed = run_source(
+        "on candle(1m) {\n    plot(rsi(close, 2))\n}\n",
+        &close_bars(&[100, 102, 101, 102]),
+    );
+    assert_eq!(last_values(&mixed), ["null", "null", "66.666667", "80"]);
+}
+
+#[test]
+fn chart_styles_reach_the_screen() {
+    let source = "on candle(1m) {
+    average = sma(close, 2)
+    plot(average, \"파랑\")
+    plot(close, \"#ff00aa\")
+    marker(crosses_above(close, average), \"돌파\", \"노랑\", \"별\")
+    marker(close > 100원, \"높음\")
+    panel(\"RSI\") {
+        plot(rsi(close, 2), \"보라\")
+        plot(close)
+    }
+}
+";
+    let output = run_source(source, &close_bars(&[100, 99, 103]));
+    assert_eq!(
+        output.lines().skip(8).collect::<Vec<_>>(),
+        [
+            "3\t180\tplot\taverage\t101\t#1E88E5\t",
+            "3\t180\tplot\tclose\t103\t#FF00AA\t",
+            "3\t180\tmarker\t돌파\t#FDD835\tstar",
+            "3\t180\tmarker\t높음\t\tcircle",
+            "3\t180\tplot\tplot_8_9\t80\t#8E24AA\tRSI",
+            "3\t180\tplot\tclose\t103\t\tRSI",
+        ]
+    );
+}
+
+#[test]
+fn chart_mistakes_are_rejected() {
+    let cases = [
+        ("plot(close, \"연두\")", "E_COLOR"),
+        ("plot(close, \"#12345\")", "E_COLOR"),
+        ("plot(close, close)", "E_TYPE"),
+        ("marker(close, \"표시\")", "E_TYPE"),
+        ("marker(close > open)", "E_CALL"),
+        (
+            "marker(close > open, \"표시\", \"빨강\", \"세모\")",
+            "E_SHAPE",
+        ),
+        ("marker(close > open, \"a\tb\")", "E_LITERAL"),
+        ("panel(\"RSI\")", "E_CALL"),
+        ("panel(\"RSI\") { }", "E_SYNTAX"),
+        (
+            "panel(\"RSI\") { marker(close > open, \"표시\") }",
+            "E_SYNTAX",
+        ),
+    ];
+    for (line, code) in cases {
+        let error = compile_error(&format!("on candle(1m) {{\n    {line}\n}}\n"));
+        assert!(error.contains(code), "{line}: {error}");
+    }
+}
+
+#[test]
+fn stop_loss_shares_and_indicator_limits() {
+    let strategy = |stop: &str, shares: &str| {
+        format!(
+            "guard {{ stop_loss = {stop} }}\non candle(1m) {{\n    if close > open {{ buy({shares}) }}\n}}\n"
+        )
+    };
+    let indicators = |count: usize| {
+        let lines = (0..count)
+            .map(|index| format!("    a{index} = sma(close, {})\n", index + 1))
+            .collect::<String>();
+        format!("on candle(1m) {{\n{lines}}}\n")
+    };
+    let bars = "bar_close_time\topen\tclose\n60\t100\t100\n";
+    run_source(&strategy("30%", "1만주"), bars);
+    run_source(&indicators(100), bars);
+    assert!(compile_error(&strategy("30.1%", "1주")).contains("E_GUARD"));
+    assert!(compile_error(&strategy("3%", "10001주")).contains("E_LIMIT"));
+    assert!(compile_error(&indicators(101)).contains("E_RESOURCE"));
+}
+
+#[test]
+fn saved_module_cannot_bypass_limits() {
+    let directory = Scratch::new();
+    let bars = directory.write("bars.tsv", "bar_close_time\topen\tclose\n60\t100\t100\n");
+    let too_many = format!(
+        "ALCHEMY 1 1 0\nFIELD close\n{}OUTPUTS\n",
+        "SMA 0 5\n".repeat(101)
+    );
+    let modules = [
+        "ALCHEMY 1 1 990000\nOUTPUTS\n",
+        "ALCHEMY 1 1 30000\nFLAG true\nOUTPUTS\nBUY 0 10001\n",
+        &too_many,
+    ];
+    for module in modules {
+        let module = directory.write("strategy.albc", module);
+        let result = Command::new(VM).arg(module).arg(&bars).output().unwrap();
+        assert_eq!(result.status.code(), Some(1));
+        assert!(result.stdout.is_empty());
+    }
+}
+
+#[test]
+fn vi_and_sidecar_conditions() {
+    let source = "on candle(1m) {
+    signal recent = within(stock.vi.ended, 2m)
+    signal quiet = not within(stock.vi.ended, 2m)
+    signal halted = stock.vi.active
+    signal selling_limited = market.sidecar.direction == \"sell\"
+}
+";
+    let bars = "bar_close_time\tstock.vi.ended\tstock.vi.active\tmarket.sidecar.direction
+60\tfalse\ttrue\t
+120\ttrue\tfalse\t
+180\tfalse\tfalse\tsell
+240\tfalse\tfalse\t
+300\t\tfalse\t
+360\tfalse\tfalse\t
+420\tfalse\tfalse\t
+";
+    // 1번 봉은 그 앞을 모르고, 5·6번 봉은 빈칸이 있어 "없었다"고 하지 않는다.
+    assert_eq!(
+        run_source(source, bars),
+        "1\t60\tsignal\thalted
+2\t120\tsignal\trecent
+3\t180\tsignal\trecent
+3\t180\tsignal\tselling_limited
+4\t240\tsignal\tquiet
+7\t420\tsignal\tquiet
+"
+    );
+}
+
+#[test]
+fn events_only_work_inside_within() {
+    let cases = [
+        ("signal a = stock.vi.started", "E_TYPE"),
+        ("signal a = stock.vi.started == stock.vi.ended", "E_UNIT"),
+        ("signal a = within(stock.vi.started[1], 1m)", "E_HISTORY"),
+        ("signal a = within(stock.vi.active, 10m)", "E_TYPE"),
+        ("signal a = within(stock.vi.started, 10)", "E_UNIT"),
+    ];
+    for (line, code) in cases {
+        let error = compile_error(&format!("on candle(1m) {{\n    {line}\n}}\n"));
+        assert!(error.contains(code), "{line}: {error}");
+    }
+}

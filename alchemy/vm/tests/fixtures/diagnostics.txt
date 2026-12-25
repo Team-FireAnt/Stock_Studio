@@ -5,21 +5,21 @@ on candle(1m) {
 }
 
 === 02
-1:21 E_GUARD 손절은 0% 초과, 100% 미만의 상수여야 합니다.
+1:21 E_GUARD 손절은 0% 초과, 30% 이하의 상수여야 합니다.
 guard { stop_loss = 0% }
 on candle(1m) {
 
 }
 
 === 03
-1:21 E_GUARD 손절은 0% 초과, 100% 미만의 상수여야 합니다.
+1:21 E_GUARD 손절은 0% 초과, 30% 이하의 상수여야 합니다.
 guard { stop_loss = 100% }
 on candle(1m) {
 
 }
 
 === 04
-1:21 E_GUARD 손절은 0% 초과, 100% 미만의 상수여야 합니다.
+1:21 E_GUARD 손절은 0% 초과, 30% 이하의 상수여야 합니다.
 guard { stop_loss = close }
 on candle(1m) {
 

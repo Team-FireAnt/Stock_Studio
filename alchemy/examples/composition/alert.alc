@@ -1,0 +1,5 @@
+on candle(1m) {
+    peak = highest(close, 3)
+    breakout_now = close > peak[1]
+    signal breakout = breakout_now
+}

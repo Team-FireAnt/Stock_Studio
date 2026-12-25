@@ -9,7 +9,7 @@ use std::fmt;
 
 use crate::engine::{rounded, SCALE};
 use crate::module::{
-    Binary, Marker, Module, Node, Output, Plot, Unary, Value, Window, MAX_INDICATORS,
+    Binary, Level, Marker, Module, Node, Output, Plot, Unary, Value, Window, MAX_INDICATORS,
     MAX_ORDER_SHARES, MAX_STOP_LOSS,
 };
 
@@ -143,12 +143,15 @@ fn is_reserved(name: &str) -> bool {
                 | "stop_loss"
                 | "plot"
                 | "marker"
+                | "hline"
                 | "panel"
                 | "within"
                 | "buy"
                 | "sell"
         )
 }
+
+const PANEL_CONTENT: &str = "panel 안에는 plot과 hline만 쓸 수 있습니다.";
 
 fn named_color(name: &str) -> Option<&'static str> {
     Some(match name {
@@ -559,17 +562,21 @@ impl<'p, 'a> Compiler<'p, 'a> {
         };
         let title = self.text(*title)?;
         if title.is_empty() || body.is_empty() {
-            return Err(token.error("E_SYNTAX", "panel에는 이름과 plot이 필요합니다."));
+            return Err(token.error("E_SYNTAX", "panel에는 이름과 plot 또는 hline이 필요합니다."));
         }
         for statement in body {
-            let plot = match statement {
-                Statement::Call(call) if expressions[*call].token.text == "plot" => *call,
-                _ => return Err(token.error("E_SYNTAX", "panel 안에는 plot만 쓸 수 있습니다.")),
+            let Statement::Call(call) = statement else {
+                return Err(token.error("E_SYNTAX", PANEL_CONTENT));
             };
-            let ExprKind::Call(args) = &expressions[plot].kind else {
+            let ExprKind::Call(args) = &expressions[*call].kind else {
                 unreachable!()
             };
-            let output = self.plot(&expressions[plot].token, args, &title)?;
+            let token = &expressions[*call].token;
+            let output = match token.text.as_ref() {
+                "plot" => self.plot(token, args, &title)?,
+                "hline" => self.hline(token, args, &title)?,
+                _ => return Err(token.error("E_SYNTAX", PANEL_CONTENT)),
+            };
             self.module.outputs.push(output);
         }
         Ok(())
@@ -598,12 +605,17 @@ impl<'p, 'a> Compiler<'p, 'a> {
     }
 
     fn marker(&mut self, token: &Token<'_>, args: &[ExprId]) -> Result<Output> {
+        // 가격은 글자가 아니므로 색과 모양을 생략해도 마지막 인자로 구분할 수 있다.
+        let (args, price) = match args {
+            [rest @ .., last] if rest.len() >= 2 && !self.is_text(*last) => (rest, Some(*last)),
+            _ => (args, None),
+        };
         let (when, label, style) = match args {
             [when, label, style @ ..] if style.len() <= 2 => (*when, *label, style),
             _ => {
                 return Err(token.error(
                     "E_CALL",
-                    "marker(조건, \"글자\", \"색\", \"모양\") 순서로 적으세요. 색과 모양은 생략할 수 있습니다.",
+                    "marker(조건, \"글자\", \"색\", \"모양\", 가격) 순서로 적으세요. 색, 모양, 가격은 생략할 수 있습니다.",
                 ))
             }
         };
@@ -620,17 +632,61 @@ impl<'p, 'a> Compiler<'p, 'a> {
             Some(shape) => self.shape(*shape)?,
             None => "circle",
         };
+        let price = price.map(|price| self.marker_price(price)).transpose()?;
         Ok(Output::Marker(Marker {
             when: test.node,
             label,
             color,
             shape: shape.into(),
+            price,
         }))
+    }
+
+    fn marker_price(&mut self, id: ExprId) -> Result<usize> {
+        let price = self.expression(id, 0)?;
+        if !matches!(price.kind, Price | Krw) {
+            return Err(self.expressions[id].token.error(
+                "E_UNIT",
+                "표식의 위치에는 low나 80000원 같은 가격이 필요합니다.",
+            ));
+        }
+        Ok(price.node)
+    }
+
+    fn hline(&mut self, token: &Token<'_>, args: &[ExprId], panel: &str) -> Result<Output> {
+        let (value, color) = match args {
+            [value] => (*value, String::new()),
+            [value, color] => (*value, self.color(*color)?),
+            _ => return Err(token.error("E_CALL", "hline(값, \"색\") 순서로 적으세요.")),
+        };
+        let level = self.expression(value, 0)?;
+        if level.fixed.is_none() {
+            return Err(token.error(
+                "E_TYPE",
+                "hline에는 80000원이나 30처럼 고정된 값이 필요합니다. 움직이는 값은 plot으로 그리세요.",
+            ));
+        }
+        if panel.is_empty() && level.kind != Krw {
+            return Err(token.error(
+                "E_UNIT",
+                "가격 칸의 hline에는 80000원처럼 원 단위가 필요합니다.",
+            ));
+        }
+        Ok(Output::Level(Level {
+            node: level.node,
+            color,
+            panel: panel.into(),
+        }))
+    }
+
+    fn is_text(&self, id: ExprId) -> bool {
+        let expr = &self.expressions[id];
+        matches!(expr.kind, ExprKind::Literal) && expr.token.kind == "string"
     }
 
     fn text(&self, id: ExprId) -> Result<String> {
         let expr = &self.expressions[id];
-        if !matches!(expr.kind, ExprKind::Literal) || expr.token.kind != "string" {
+        if !self.is_text(id) {
             return Err(expr
                 .token
                 .error("E_TYPE", "큰따옴표로 감싼 글자가 필요합니다."));
@@ -676,6 +732,7 @@ impl<'p, 'a> Compiler<'p, 'a> {
         let output = match (name, condition, args.as_slice()) {
             ("plot", None, args) => self.plot(token, args, "")?,
             ("marker", None, args) => self.marker(token, args)?,
+            ("hline", None, args) => self.hline(token, args, "")?,
             ("buy" | "sell", Some(test), [arg]) => {
                 let value = self.expression(*arg, 0)?;
                 let quantity = value

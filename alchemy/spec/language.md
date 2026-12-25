@@ -452,24 +452,26 @@ v0.2의 사용자 지표·차트 색상은 앞에서 선언한 변수나 신호�
 | 함수명 | 인자 (순서대로) | 반환 타입 | 전략 예시와 의미 |
 | --- | --- | --- | --- |
 | `plot` | `value: Series<N>`, 선택 `color: Const<String>` | `Unit` | `plot(ma, "파랑")` — 이동평균을 파란 선으로 표시한다. `"#2563EB"`처럼 직접 정할 수도 있다. `plot(ma)`는 기본색을 쓴다. 값이 없는 봉에서는 선을 끊는다. |
-| `marker` | `when: Series<Bool>`, `label: Const<String>`, 선택 `color`, 선택 `shape: Const<String>` | `Unit` | `marker(crosses_above(close, ma), "돌파", "노랑", "별")` — 돌파한 봉에만 노란 별과 글자를 표시한다. 모양은 `원`(기본), `별`, `위`, `아래`다. 거짓·값없음은 표식을 만들지 않는다. |
-| `panel` | `title: Const<String>`, `{ plot … }` | `Unit` | `panel("RSI") { plot(rsi(close, 14)) }` — 가격 아래에 별도 칸을 만들어 그린다. 안에는 `plot`만 쓴다. |
+| `marker` | `when: Series<Bool>`, `label: Const<String>`, 선택 `color`, 선택 `shape: Const<String>`, 선택 `price: Series<Price>` | `Unit` | `marker(crosses_above(close, ma), "돌파", "노랑", "별")` — 돌파한 봉에만 노란 별과 글자를 표시한다. 모양은 `원`(기본), `별`, `위`, `아래`다. 거짓·값없음은 표식을 만들지 않는다. 마지막에 `low`나 `80000원` 같은 가격을 적으면 그 높이에 그리고, 없으면 화면이 자리를 정한다. |
+| `hline` | `value: Const<Price>`, 선택 `color: Const<String>` | `Unit` | `hline(80000원, "회색")` — 가로 기준선을 그린다. 가격 칸에는 원 단위, `panel` 안에는 `30` 같은 숫자도 쓸 수 있다. 움직이는 값은 `plot`으로 그린다. |
+| `panel` | `title: Const<String>`, `{ plot 또는 hline … }` | `Unit` | `panel("RSI") { plot(rsi(close, 14)) }` — 가격 아래에 별도 칸을 만들어 그린다. 안에는 `plot`과 `hline`만 쓴다. |
 | `ema` | `source: Series<Price>`, `bars: Bars` | `Series<Price>` | `fast_line = ema(close, 12)` — 최근 가격에 더 큰 가중치를 주는 12봉 이동평균을 계산한다. |
 | `rsi` | `source: Series<Price>`, `bars: Bars` | `Series<Number>` | `signal low_rsi = rsi(close, 14) < 30` — 14봉 상대강도지수가 30 미만인 봉을 표시한다. 반환 범위는 0~100이다. |
 
 차트 함수는 핸들러 본문의 독립 문장으로 호출한다. 색상은 `빨강`, `주황`, `노랑`, `초록`, `파랑`, `보라`, `회색`, `검정` 또는 `#RRGGBB` 형식의 문자열 상수다. 색 이름은 컴파일할 때 `#RRGGBB`로 바뀐다. 사용자 지표는 계산한 식에 이름을 붙이고 `plot`에 넘긴다. 시연에서 선 하나를 그리는 데 필요한 최소 호출은 `ma = sma(close, 20)` 다음 줄의 `plot(ma)`다.
 
-2장의 검토 EBNF에서 v0.2의 `plot` 문장 대안은 아래 세 호출을 받는다. `panel` 안의 `plot`은 선을 그리는 호출만 뜻한다. 인자 타입은 파싱 후 위 서명으로 검사한다.
+2장의 검토 EBNF에서 v0.2의 `plot` 문장 대안은 아래 네 호출을 받는다. `panel` 안의 `plot`은 선을 그리는 호출만 뜻한다. 인자 타입은 파싱 후 위 서명으로 검사한다.
 
 ```ebnf
 plot = "plot", "(", expr, [ ",", expr ], ")"
-     | "marker", "(", expr, ",", expr, [ ",", expr, [ ",", expr ] ], ")"
-     | "panel", "(", expr, ")", "{", plot, { NL, plot }, "}" ;
+     | "marker", "(", expr, ",", expr, [ ",", expr, [ ",", expr ] ], [ ",", expr ], ")"
+     | "hline", "(", expr, [ ",", expr ], ")"
+     | "panel", "(", expr, ")", "{", ( plot | hline ), { NL, ( plot | hline ) }, "}" ;
 ```
 
 **Alchemy의 지표 초기화 규칙.** EMA는 첫 N개의 연속 가격의 산술평균에서 시작하고, 이후 가중치 `2/(N+1)`로 새 가격과 직전 EMA를 결합한다. RSI는 N+1개 가격에서 나온 N개 변화량의 평균 상승분·평균 하락분(양의 크기)으로 시작한다. 이후 각 평균을 `(직전 평균 × (N−1) + 이번 값) / N`으로 갱신한다. RSI는 `100 × 평균 상승분 / (평균 상승분 + 평균 하락분)`이며, Alchemy에서는 양쪽이 모두 0이면 50으로 정한다. 둘 모두 입력 결측·수집 단절 뒤에는 다시 준비한다. [지수이동평균의 계산 원리](https://www.tradingview.com/support/solutions/43000592270-exponential-moving-average/) · [RSI의 계산 원리](https://www.tradingview.com/support/solutions/43000502338-relative-strength-index-rsi/)
 
-**VM 출력.** 색이나 칸을 정한 선은 `plot`, 이름, 값, 색, 칸을 내보내고, 정하지 않은 선은 이름과 값만 내보낸다. 표식은 `marker`, 글자, 색, 모양(`circle`, `star`, `up`, `down`)을 조건이 참인 봉에만 내보낸다. 빈 색은 화면의 기본색, 빈 칸 이름은 가격 칸을 뜻한다.
+**VM 출력.** 색이나 칸을 정한 선은 `plot`, 이름, 값, 색, 칸을 내보내고, 정하지 않은 선은 이름과 값만 내보낸다. 표식은 `marker`, 글자, 색, 모양(`circle`, `star`, `up`, `down`)을 조건이 참인 봉에만 내보낸다. 표식에 가격을 정했으면 맨 끝에 가격을 붙인다. `hline`은 값, 색, 칸을 첫 봉에서 한 번만 내보낸다. 빈 색은 화면의 기본색, 빈 칸 이름은 가격 칸을 뜻한다.
 
 ### v0.3 · 모의 주문과 위험 관리
 

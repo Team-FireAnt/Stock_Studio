@@ -264,6 +264,7 @@ pub struct Engine<'a> {
     occurrences: HashMap<usize, Occurrence>,
     state_nodes: Vec<usize>,
     position: Position,
+    is_first_bar: bool,
 }
 
 impl<'a> Engine<'a> {
@@ -283,6 +284,7 @@ impl<'a> Engine<'a> {
             occurrences: HashMap::new(),
             state_nodes,
             position: Position::default(),
+            is_first_bar: true,
         }
     }
 
@@ -417,9 +419,23 @@ impl<'a> Engine<'a> {
                     events.push(event);
                 }
                 Output::Marker(marker) if self.eval(marker.when, bar, 0)? == Bool(true) => {
-                    events.push(format!(
+                    let mut event = format!(
                         "marker\t{}\t{}\t{}",
                         marker.label, marker.color, marker.shape
+                    );
+                    if let Some(price) = marker.price {
+                        let price = self.eval(price, bar, 0)?;
+                        event.push_str(&format!("\t{}", display(&price)));
+                    }
+                    events.push(event);
+                }
+                Output::Level(level) if self.is_first_bar => {
+                    let value = self.eval(level.node, bar, 0)?;
+                    events.push(format!(
+                        "hline\t{}\t{}\t{}",
+                        display(&value),
+                        level.color,
+                        level.panel
                     ));
                 }
                 Output::Order(buy, test, shares)
@@ -430,6 +446,7 @@ impl<'a> Engine<'a> {
                 _ => {}
             }
         }
+        self.is_first_bar = false;
         let mut completed = Vec::new();
         for (&index, &size) in &self.module.history {
             completed.push((index, size, self.eval(index, bar, 0)?));

@@ -139,6 +139,7 @@ fn run() -> Result<()> {
     let mut previous = None;
     let mut stream = None;
     let mut engine = Engine::new(&module);
+    let mut bar_count = 0;
     for (index, line) in lines.enumerate() {
         let line = line.map_err(|e| e.to_string())?;
         let cells = line.split('\t').collect::<Vec<_>>();
@@ -188,6 +189,10 @@ fn run() -> Result<()> {
         {
             println!("{}\t{time}\t{event}", index + 1);
         }
+        bar_count = index + 1;
+    }
+    if let (Some(time), Some(event)) = (previous, engine.finish()) {
+        println!("{bar_count}\t{time}\t{event}");
     }
     Ok(())
 }

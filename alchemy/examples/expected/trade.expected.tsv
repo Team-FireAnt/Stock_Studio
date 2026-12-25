@@ -1,0 +1,15 @@
+1	60	plot	average	null
+2	120	plot	average	null
+3	180	plot	average	null
+4	240	plot	average	101
+4	240	intent	buy	5	strategy
+5	300	fill	buy	5	103
+5	300	plot	average	102
+6	360	plot	average	102.666667
+7	420	plot	average	104
+7	420	intent	sell	2	strategy
+8	480	fill	sell	2	102	-2
+8	480	intent	sell	3	stop_loss
+8	480	plot	average	104
+9	540	fill	sell	3	98	-15
+9	540	plot	average	102.333333

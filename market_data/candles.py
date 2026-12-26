@@ -30,6 +30,7 @@ FIRST_REALTIME_DAY = "2026-12-24"
 # - prev_close는 그 전에 저장된 마지막 날의 KRX 정규장 종가다.
 #   15:30 종가 거래는 몇 초 늦게 찍힐 수 있어 15:40 전까지 본다.
 #   저장된 날이 없으면 LS가 체결마다 주는 전일 대비(change)로 거꾸로 구한다. 그것도 없으면 null이다.
+#   이때 읽는 원본(raw)은 커서 오래 걸리므로 저장된 날이 없는 종목만 읽는다.
 # - 과거 체결(ticks_trade_history)에는 누적 거래량이 없어 체결 수량을 차례로 더해서 만든다.
 #   거래소 안의 순서(seq)는 정확하지만, 같은 초에 KRX와 NXT 중 어느 쪽이 먼저인지는 기록이 없다.
 #   그래서 각 거래소의 체결이 그 1초 안에 고르게 퍼져 있다고 보고 섞는다.
@@ -128,6 +129,7 @@ WITH
                           ['1', '2', '3', '4', '5'], [1, 1, 0, -1, -1], 9) AS direction
             FROM ticks_trade
             WHERE symbol IN {codes:Array(String)}
+              AND symbol NOT IN (SELECT symbol FROM prev_closes)
               AND ts >= day_start AND ts < day_start + INTERVAL 1 DAY
         )
         WHERE change IS NOT NULL AND direction != 9

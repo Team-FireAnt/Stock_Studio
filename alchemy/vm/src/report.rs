@@ -110,12 +110,15 @@ impl Report {
                 side,
                 shares,
                 price,
-                ..
+                profit,
+                reason,
             } => self.fills.push(Fill {
                 bar_close_time,
                 side: side.name(),
                 shares,
                 price: to_json_number(price),
+                reason,
+                profit: profit.and_then(to_json_number),
             }),
             Event::Unfilled {
                 side,
@@ -181,6 +184,8 @@ struct Fill {
     side: &'static str,
     shares: i64,
     price: Option<Number>,
+    reason: &'static str,
+    profit: Option<Number>,
 }
 
 #[derive(Serialize)]

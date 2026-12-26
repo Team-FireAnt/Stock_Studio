@@ -53,6 +53,8 @@ pub enum Event {
         price: i64,
         /// 매도에만 있다.
         profit: Option<i64>,
+        /// 주문을 낸 이유. 탭 출력에서는 같은 주문의 `intent` 줄에 있다.
+        reason: &'static str,
     },
     Unfilled {
         side: Side,
@@ -101,6 +103,7 @@ impl Display for Event {
                 shares,
                 price,
                 profit,
+                ..
             } => {
                 let price = format_value(&Value::Number(*price));
                 write!(output, "fill\t{}\t{shares}\t{price}", side.name())?;

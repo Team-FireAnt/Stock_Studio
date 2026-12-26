@@ -199,6 +199,7 @@ impl Occurrence {
 struct Order {
     side: Side,
     shares: i64,
+    reason: &'static str,
 }
 
 impl Order {
@@ -227,25 +228,26 @@ impl Position {
             return Ok(Some(order.unfilled("no_price")));
         };
         match order.side {
-            Side::Buy if self.shares == 0 => Ok(Some(self.buy(order.shares, price))),
-            Side::Sell if self.shares > 0 => self.sell(order.shares, price).map(Some),
+            Side::Buy if self.shares == 0 => Ok(Some(self.buy(order, price))),
+            Side::Sell if self.shares > 0 => self.sell(order, price).map(Some),
             _ => Ok(None),
         }
     }
 
-    fn buy(&mut self, shares: i64, price: i64) -> Event {
+    fn buy(&mut self, order: Order, price: i64) -> Event {
         self.entry = Some(price);
-        self.shares = shares;
+        self.shares = order.shares;
         Event::Fill {
             side: Side::Buy,
-            shares,
+            shares: order.shares,
             price,
             profit: None,
+            reason: order.reason,
         }
     }
 
-    fn sell(&mut self, ordered_shares: i64, price: i64) -> Result<Event> {
-        let shares = self.shares.min(ordered_shares);
+    fn sell(&mut self, order: Order, price: i64) -> Result<Event> {
+        let shares = self.shares.min(order.shares);
         let entry = self.entry.ok_or("보유분 매입가가 없습니다.")?;
         let profit = rounded(
             (i128::from(price) - i128::from(entry)) * i128::from(shares),
@@ -260,6 +262,7 @@ impl Position {
             shares,
             price,
             profit: Some(profit),
+            reason: order.reason,
         })
     }
 
@@ -498,7 +501,11 @@ impl<'a> Engine<'a> {
         if self.position.pending.is_some() {
             return;
         }
-        self.position.pending = Some(Order { side, shares });
+        self.position.pending = Some(Order {
+            side,
+            shares,
+            reason,
+        });
         events.push(Event::Intent {
             side,
             shares,

@@ -1,9 +1,9 @@
 """저장한 하루의 1분봉을 실제 장처럼 시간 순서대로 화면에 보낸다.
 
 실행: python replay.py                    samples 폴더의 봉으로 튼다
-      python replay.py --source server   서버에 쌓인 체결로 봉을 만들어 튼다
+      python replay.py --source server   서버에 쌓인 체결로 봉을 만들어 튼다. 장중 봉(live.py)도 함께 나간다
 시험 화면: http://127.0.0.1:8100
-주고받는 말의 모양은 market-data.md의 "재생기"에 있다.
+주고받는 말의 모양은 market-data.md의 "재생기"와 "장중 1분봉"에 있다.
 """
 
 import argparse
@@ -12,7 +12,8 @@ import json
 import logging
 import time as clock
 from bisect import bisect_right
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 from typing import Annotated, Literal
@@ -22,7 +23,9 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
-from candles import read_candles
+from candles import read_candles, read_forming_candles
+from live import Live, show
+from messages import Codes, to_error_message
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -37,7 +40,7 @@ CandleLoader = Callable[[date, list[str]], list[dict]]
 class Start(BaseModel):
     type: Literal["start"]
     day: date
-    codes: list[Annotated[str, Field(pattern=r"^[0-9A-Z]{6}$")]] = Field(min_length=1, max_length=20)
+    codes: Codes
     at: time = time(8, 0)
     speed: Speed = 1
 
@@ -136,6 +139,10 @@ def load_from_server(day: date, codes: list[str]) -> list[dict]:
     return list(read_candles(day, 1, codes))
 
 
+def load_forming_from_server(since: datetime, codes: list[str]) -> list[dict]:
+    return list(read_forming_candles(since, codes))
+
+
 async def play(socket: WebSocket, load: CandleLoader) -> None:
     """연결 하나가 재생 하나다. 한 사람이 멈춰도 다른 사람의 재생은 그대로 간다."""
     playback: Playback | None = None
@@ -160,8 +167,7 @@ async def play(socket: WebSocket, load: CandleLoader) -> None:
             try:
                 command = Command.validate_json(text)
             except ValidationError as error:
-                reasons = [f"{'.'.join(map(str, item['loc']))}: {item['msg']}" for item in error.errors()]
-                await socket.send_json({"type": "error", "message": "; ".join(reasons)})
+                await socket.send_json(to_error_message(error))
                 continue
 
             if isinstance(command, Start):
@@ -198,8 +204,15 @@ async def play(socket: WebSocket, load: CandleLoader) -> None:
         incoming.cancel()
 
 
-def create_app(load: CandleLoader) -> FastAPI:
-    app = FastAPI(title="재생기")
+def create_app(load: CandleLoader, live: Live | None = None) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        reading = asyncio.create_task(live.run()) if live else None
+        yield
+        if reading:
+            reading.cancel()
+
+    app = FastAPI(title="재생기", lifespan=lifespan)
 
     @app.get("/")
     def test_page() -> FileResponse:
@@ -210,6 +223,15 @@ def create_app(load: CandleLoader) -> FastAPI:
         await socket.accept()
         await play(socket, load)
 
+    @app.websocket("/live")
+    async def show_live(socket: WebSocket) -> None:
+        await socket.accept()
+        if live:
+            await show(socket, live)
+        else:
+            await socket.send_json({"type": "error", "message": "장중 봉은 --source server로 켰을 때만 나옵니다."})
+            await socket.close()
+
     return app
 
 
@@ -219,8 +241,11 @@ def main() -> None:
     parser.add_argument("--host", default="127.0.0.1", help="다른 컴퓨터에서도 붙게 하려면 0.0.0.0")
     parser.add_argument("--port", type=int, default=8100)
     arguments = parser.parse_args()
-    load = load_from_samples if arguments.source == "samples" else load_from_server
-    uvicorn.run(create_app(load), host=arguments.host, port=arguments.port)
+    if arguments.source == "samples":
+        app = create_app(load_from_samples)
+    else:
+        app = create_app(load_from_server, Live(load_from_server, load_forming_from_server))
+    uvicorn.run(app, host=arguments.host, port=arguments.port)
 
 
 if __name__ == "__main__":

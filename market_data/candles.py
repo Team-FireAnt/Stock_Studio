@@ -161,26 +161,69 @@ SETTINGS join_use_nulls = 1, output_format_json_quote_64bit_integers = 0
 FORMAT JSONEachRow
 """
 
+# 아직 끝나지 않은 1분봉. 1초마다 읽어도 가볍게, since 뒤의 체결만 읽고 전날 종가는 주지 않는다.
+# 못 받은 체결까지 세려고 거래량은 여기서도 cum_volume의 차이로 구한다.
+FORMING_QUERY = """
+SELECT
+    symbol AS code,
+    formatDateTime(bar_open, '%Y-%m-%dT%H:%i:%S+09:00', 'Asia/Seoul') AS time,
+    formatDateTime(bar_open + INTERVAL 1 MINUTE, '%Y-%m-%dT%H:%i:%S+09:00', 'Asia/Seoul') AS bar_close_time,
+    multiIf(
+        formatDateTime(bar_open, '%H:%i', 'Asia/Seoul') < '09:00', 'pre',
+        formatDateTime(bar_open, '%H:%i', 'Asia/Seoul') < '15:40', 'regular',
+        'after'
+    ) AS session,
+    open, high, low, close, volume,
+    if(received_volume = 0 OR received_volume = volume, toInt64(received_value),
+       toInt64(intDiv(toInt128(received_value) * volume, received_volume))) AS traded_value
+FROM (
+    SELECT
+        symbol,
+        toStartOfInterval(ts, INTERVAL 1 MINUTE, 'Asia/Seoul') AS bar_open,
+        argMin(price, cum_volume) AS open,
+        max(price) AS high,
+        min(price) AS low,
+        argMax(price, cum_volume) AS close,
+        max(cum_volume) - min(cum_volume) + argMin(ticks_trade.volume, cum_volume) AS volume,
+        sum(ticks_trade.volume) AS received_volume,
+        sum(toUInt64(price) * ticks_trade.volume) AS received_value
+    FROM ticks_trade
+    WHERE symbol IN {codes:Array(String)}
+      AND ts >= toDateTime({since:Int64}) AND cum_volume > 0
+    GROUP BY symbol, bar_open
+)
+ORDER BY bar_open, symbol
+SETTINGS output_format_json_quote_64bit_integers = 0
+FORMAT JSONEachRow
+"""
+
 
 def read_candles(day: date, minutes: int, codes: list[str]) -> Iterator[dict]:
     """시간순, 같은 시각이면 종목코드순으로 준다. 거래가 없던 시간은 봉이 없다."""
     if minutes not in ALLOWED_MINUTES:
         raise ValueError(f"minutes: expected one of {ALLOWED_MINUTES} but got {minutes}")
+    return _query(CANDLE_QUERY, codes, param_day=day.isoformat(), param_first_realtime_day=FIRST_REALTIME_DAY,
+                  param_minutes=minutes)
+
+
+def read_forming_candles(since: datetime, codes: list[str]) -> Iterator[dict]:
+    """since부터 지금까지 온 체결로 만든 1분봉. 아직 끝나지 않은 봉도 준다."""
+    return _query(FORMING_QUERY, codes, param_since=int(since.timestamp()))
+
+
+def _query(sql: str, codes: list[str], **parameters: str | int) -> Iterator[dict]:
     for code in codes:
         if not re.fullmatch(r"[0-9A-Z]{6}", code):
             raise ValueError(f"code: expected 6 characters but got {code!r}")
 
-    parameters = urllib.parse.urlencode({
+    query_string = urllib.parse.urlencode({
         "database": "stock",
-        "param_day": day.isoformat(),
-        "param_first_realtime_day": FIRST_REALTIME_DAY,
-        "param_minutes": minutes,
         "param_codes": "[" + ",".join(f"'{code}'" for code in codes) + "]",
         "wait_end_of_query": 1,  # 중간에 실패하면 반쪽 결과 대신 오류를 받는다
-    })
+    } | parameters)
     request = urllib.request.Request(
-        f"{os.environ.get('CLICKHOUSE_URL', 'http://clickhouse:8123')}/?{parameters}",
-        data=CANDLE_QUERY.encode("utf-8"),
+        f"{os.environ.get('CLICKHOUSE_URL', 'http://clickhouse:8123')}/?{query_string}",
+        data=sql.encode("utf-8"),
         headers={
             "X-ClickHouse-User": os.environ["CLICKHOUSE_USER"],
             "X-ClickHouse-Key": os.environ["CLICKHOUSE_PASSWORD"],

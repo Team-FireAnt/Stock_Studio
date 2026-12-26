@@ -12,7 +12,7 @@
 </style>
 
 <h1>재생기 시험 화면</h1>
-<p>재생기가 잘 보내는지 눈으로 보는 화면이다. 서비스 화면이 아니다.</p>
+<p>재생기와 장중 1분봉이 잘 오는지 눈으로 보는 화면이다. 서비스 화면이 아니다.</p>
 
 <div class="row">
   <label>날짜 <input id="day" type="date" value="2026-12-24"></label>
@@ -29,6 +29,7 @@
   <button id="resume">이어서</button>
   <button id="seek">이 시각으로 이동</button>
   <button id="restart">처음부터</button>
+  <button id="live">지금 장 보기</button>
 </div>
 <div class="row"><span id="clock">--:--:--</span><span id="status">아직 틀지 않음</span></div>
 <div id="message"></div>
@@ -41,16 +42,35 @@ let candles = [];
 let state = null;  // 서버가 마지막으로 알려 준 시각, 재생 여부, 배속
 let stateReceivedAt = 0;
 
-const socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/replay`);
-const send = message => {
-  $("message").textContent = "";
-  socket.send(JSON.stringify(message));
-};
+let socket = null;
+let path = null;  // 지금 연결한 곳. /replay는 재생기, /live는 장중 1분봉
 
-socket.onmessage = event => {
-  const message = JSON.parse(event.data);
+function send(newPath, message) {
+  $("message").textContent = "";
+  if (path === newPath && socket.readyState === WebSocket.OPEN) {
+    socket.send(JSON.stringify(message));
+    return;
+  }
+  if (socket) {
+    socket.onmessage = socket.onclose = null;
+    socket.close();
+  }
+  path = newPath;
+  state = null;
+  socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${path}`);
+  socket.onopen = () => socket.send(JSON.stringify(message));
+  socket.onmessage = event => receive(JSON.parse(event.data));
+  socket.onclose = () => { $("message").textContent ||= "연결이 끊겼습니다. 재생기가 켜져 있는지 보고 다시 누르세요."; };
+}
+
+function receive(message) {
   if (message.type === "history") candles = message.candles;
-  if (message.type === "candle") candles.push(message.candle);
+  if (message.type === "candle" || message.type === "forming") {
+    // 장중에는 움직이는 봉과 고쳐진 봉이 같은 시각으로 다시 온다
+    const index = candles.findLastIndex(candle => candle.time === message.candle.time);
+    if (index < 0) candles.push(message.candle);
+    else candles[index] = message.candle;
+  }
   if (message.type === "state") {
     state = message;
     stateReceivedAt = performance.now();
@@ -58,17 +78,17 @@ socket.onmessage = event => {
   if (message.type === "end") state = { ...state, time: candles.at(-1).bar_close_time, playing: false, ended: true };
   if (message.type === "error") $("message").textContent = message.message;
   draw();
-};
-socket.onclose = () => { $("message").textContent = "연결이 끊겼습니다. 재생기를 켜고 새로 고침하세요."; };
+}
 
-$("start").onclick = () => send({
+$("start").onclick = () => send("/replay", {
   type: "start", day: $("day").value, codes: [$("code").value], at: $("at").value, speed: Number($("speed").value),
 });
-$("pause").onclick = () => send({ type: "pause" });
-$("resume").onclick = () => send({ type: "resume" });
-$("seek").onclick = () => send({ type: "seek", at: $("at").value });
-$("restart").onclick = () => send({ type: "seek", at: "08:00" });
-$("speed").onchange = () => { if (state) send({ type: "speed", speed: Number($("speed").value) }); };
+$("pause").onclick = () => send("/replay", { type: "pause" });
+$("resume").onclick = () => send("/replay", { type: "resume" });
+$("seek").onclick = () => send("/replay", { type: "seek", at: $("at").value });
+$("restart").onclick = () => send("/replay", { type: "seek", at: "08:00" });
+$("live").onclick = () => send("/live", { type: "watch", codes: [$("code").value] });
+$("speed").onchange = () => { if (state) send("/replay", { type: "speed", speed: Number($("speed").value) }); };
 
 function drawClock() {
   if (state) {
@@ -77,6 +97,9 @@ function drawClock() {
       .toLocaleTimeString("ko-KR", { hour12: false, timeZone: "Asia/Seoul" });
     const label = state.ended ? "끝남" : state.playing ? "재생 중" : "멈춤";
     $("status").textContent = `${label} · ${state.speed}배속 · 받은 봉 ${candles.length}개`;
+  } else if (path === "/live") {
+    $("clock").textContent = new Date().toLocaleTimeString("ko-KR", { hour12: false, timeZone: "Asia/Seoul" });
+    $("status").textContent = `지금 장 · 받은 봉 ${candles.length}개 · 마지막 봉 ${candles.at(-1)?.time.slice(11, 16) ?? "없음"}`;
   }
   requestAnimationFrame(drawClock);
 }

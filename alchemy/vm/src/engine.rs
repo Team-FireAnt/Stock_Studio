@@ -200,6 +200,20 @@ struct Order {
     shares: i64,
 }
 
+impl Order {
+    fn unfilled(&self, reason: &str) -> String {
+        format!("unfilled\t{}\t{}\t{reason}", side(self.buy), self.shares)
+    }
+}
+
+fn side(buy: bool) -> &'static str {
+    if buy {
+        "buy"
+    } else {
+        "sell"
+    }
+}
+
 #[derive(Default)]
 struct Position {
     shares: i64,
@@ -213,7 +227,7 @@ impl Position {
             return Ok(None);
         };
         let &Number(price) = open else {
-            return Ok(None);
+            return Ok(Some(order.unfilled("no_price")));
         };
         if order.buy && self.shares == 0 {
             self.entry = Some(price);
@@ -454,8 +468,13 @@ impl<'a> Engine<'a> {
             shares.min(self.position.shares)
         };
         self.position.pending = Some(Order { buy, shares });
-        let side = if buy { "buy" } else { "sell" };
-        events.push(format!("intent\t{side}\t{shares}\t{reason}"));
+        events.push(format!("intent\t{}\t{shares}\t{reason}", side(buy)));
+    }
+
+    /// 더 처리할 봉이 없을 때 부른다. 체결할 다음 봉이 없는 주문을 취소하고 이유를 돌려준다.
+    pub fn finish(&mut self) -> Option<String> {
+        let order = self.position.pending.take()?;
+        Some(order.unfilled("end_of_data"))
     }
 }
 

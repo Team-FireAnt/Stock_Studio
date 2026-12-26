@@ -9,6 +9,10 @@ use crate::engine::SCALE;
 use crate::event::Event;
 use crate::module::{Result, Value};
 
+// ---------------------------------------------------------------------------
+// 공개: 다른 모듈이 가져다 쓴다. 모양을 바꾸려면 팀과 먼저 정한다.
+// ---------------------------------------------------------------------------
+
 #[derive(Serialize)]
 pub struct Report {
     ok: bool,
@@ -60,12 +64,19 @@ impl Report {
         let time = format_seoul_time(close_time)?;
         let mut line_index = 0;
         for event in events {
-            if let Event::Plot { .. } = event {
-                self.add_point(line_index, &time, event);
-                line_index += 1;
-                continue;
+            match event {
+                Event::Plot {
+                    name,
+                    value,
+                    color,
+                    panel,
+                } => {
+                    let line = Line::new(name, color, panel);
+                    self.add_point(line_index, line, Point::new(&time, &value));
+                    line_index += 1;
+                }
+                other => self.add_event(&time, other),
             }
-            self.add_event(&time, event);
         }
         Ok(())
     }
@@ -83,28 +94,11 @@ impl Report {
     }
 
     /// 이름이 같은 선이 둘이어도 섞이지 않게 이름 대신 순서로 찾는다.
-    fn add_point(&mut self, line_index: usize, time: &str, event: Event) {
-        let Event::Plot {
-            name,
-            value,
-            color,
-            panel,
-        } = event
-        else {
-            return;
-        };
+    fn add_point(&mut self, line_index: usize, line: Line, point: Point) {
         if line_index == self.lines.len() {
-            self.lines.push(Line {
-                name,
-                color,
-                panel,
-                points: Vec::new(),
-            });
+            self.lines.push(line);
         }
-        self.lines[line_index].points.push(Point {
-            bar_close_time: time.into(),
-            value: read_number(&value),
-        });
+        self.lines[line_index].points.push(point);
     }
 
     fn add_event(&mut self, time: &str, event: Event) {
@@ -159,7 +153,7 @@ impl Report {
                 shares,
                 reason,
             }),
-            // 선은 add_point가 넣는다. 주문은 체결되거나 안 된 결과만 화면에 준다.
+            // 선은 add_bar가 따로 넣는다. 주문은 체결되거나 안 된 결과만 화면에 준다.
             Event::Plot { .. } | Event::Intent { .. } => {}
         }
     }
@@ -171,6 +165,10 @@ impl Default for Report {
     }
 }
 
+// ---------------------------------------------------------------------------
+// 도우미: 이 파일 안에서만 쓴다. pub을 붙이지 않는다.
+// ---------------------------------------------------------------------------
+
 #[derive(Serialize)]
 struct Line {
     name: String,
@@ -179,10 +177,30 @@ struct Line {
     points: Vec<Point>,
 }
 
+impl Line {
+    fn new(name: String, color: String, panel: String) -> Self {
+        Self {
+            name,
+            color,
+            panel,
+            points: Vec::new(),
+        }
+    }
+}
+
 #[derive(Serialize)]
 struct Point {
     bar_close_time: String,
     value: Option<Number>,
+}
+
+impl Point {
+    fn new(bar_close_time: &str, value: &Value) -> Self {
+        Self {
+            bar_close_time: bar_close_time.into(),
+            value: read_number(value),
+        }
+    }
 }
 
 #[derive(Serialize)]

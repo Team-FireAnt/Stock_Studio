@@ -3,6 +3,7 @@ import threading
 from datetime import datetime, timedelta
 
 import pytest
+from fastapi import WebSocketDisconnect
 from fastapi.testclient import TestClient
 
 from live import SEOUL, Live, next_read_time
@@ -260,3 +261,16 @@ def test_socket(market, live):
 def test_samples_have_no_live_candles(market):
     with TestClient(create_app(market.load)).websocket_connect("/live") as socket:
         assert socket.receive_json()["type"] == "error"
+
+
+@pytest.mark.parametrize("path", ["/live", "/replay"])
+def test_only_the_right_key_gets_in(market, live, path):
+    client = TestClient(create_app(market.load, live, key="right"))
+    for wrong in ("", "?key=", "?key=wrong", "?key=틀림"):
+        with client.websocket_connect(path + wrong) as socket:
+            assert socket.receive_json()["type"] == "error"
+            with pytest.raises(WebSocketDisconnect):
+                socket.receive_json()
+    with client.websocket_connect(path + "?key=right") as socket:
+        socket.send_json({"type": "no such command"})
+        assert "열쇠" not in socket.receive_json()["message"]

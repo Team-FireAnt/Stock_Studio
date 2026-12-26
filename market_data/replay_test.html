@@ -57,7 +57,7 @@ function send(newPath, message) {
   }
   path = newPath;
   state = null;
-  socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${path}`);
+  socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${path}${location.search}`);
   socket.onopen = () => socket.send(JSON.stringify(message));
   socket.onmessage = event => receive(JSON.parse(event.data));
   socket.onclose = () => { $("message").textContent ||= "연결이 끊겼습니다. 재생기가 켜져 있는지 보고 다시 누르세요."; };

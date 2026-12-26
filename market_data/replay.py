@@ -3,13 +3,16 @@
 실행: python replay.py                    samples 폴더의 봉으로 튼다
       python replay.py --source server   서버에 쌓인 체결로 봉을 만들어 튼다. 장중 봉(live.py)도 함께 나간다
 시험 화면: http://127.0.0.1:8100
+환경 변수 REPLAY_KEY를 두면 주소 뒤에 ?key=열쇠 를 붙인 연결만 받는다.
 주고받는 말의 모양은 market-data.md의 "재생기"와 "장중 1분봉"에 있다.
 """
 
 import argparse
 import asyncio
+import hmac
 import json
 import logging
+import os
 import time as clock
 from bisect import bisect_right
 from collections.abc import AsyncIterator, Callable
@@ -204,7 +207,17 @@ async def play(socket: WebSocket, load: CandleLoader) -> None:
         incoming.cancel()
 
 
-def create_app(load: CandleLoader, live: Live | None = None) -> FastAPI:
+async def accept(socket: WebSocket, key: str | None) -> bool:
+    """실제 시세를 아무나 보지 못하게, 열쇠가 있으면 맞는 연결만 받는다."""
+    await socket.accept()
+    if key is None or hmac.compare_digest(socket.query_params.get("key", "").encode(), key.encode()):
+        return True
+    await socket.send_json({"type": "error", "message": "열쇠가 없거나 맞지 않습니다. 주소 뒤에 ?key=열쇠 를 붙이세요."})
+    await socket.close(1008)
+    return False
+
+
+def create_app(load: CandleLoader, live: Live | None = None, key: str | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         reading = asyncio.create_task(live.run()) if live else None
@@ -220,12 +233,13 @@ def create_app(load: CandleLoader, live: Live | None = None) -> FastAPI:
 
     @app.websocket("/replay")
     async def replay(socket: WebSocket) -> None:
-        await socket.accept()
-        await play(socket, load)
+        if await accept(socket, key):
+            await play(socket, load)
 
     @app.websocket("/live")
     async def show_live(socket: WebSocket) -> None:
-        await socket.accept()
+        if not await accept(socket, key):
+            return
         if live:
             await show(socket, live)
         else:
@@ -241,11 +255,16 @@ def main() -> None:
     parser.add_argument("--host", default="127.0.0.1", help="다른 컴퓨터에서도 붙게 하려면 0.0.0.0")
     parser.add_argument("--port", type=int, default=8100)
     arguments = parser.parse_args()
+    key = os.environ.get("REPLAY_KEY") or None
+    if arguments.host != "127.0.0.1" and key is None:
+        parser.error("다른 컴퓨터에서 붙게 하려면 환경 변수 REPLAY_KEY에 열쇠를 넣어야 합니다. 실제 시세가 공개될 수 있습니다.")
     if arguments.source == "samples":
-        app = create_app(load_from_samples)
+        app = create_app(load_from_samples, key=key)
     else:
-        app = create_app(load_from_server, Live(load_from_server, load_forming_from_server))
-    uvicorn.run(app, host=arguments.host, port=arguments.port)
+        app = create_app(load_from_server, Live(load_from_server, load_forming_from_server), key)
+    print(f"재생기를 켰습니다: http://127.0.0.1:{arguments.port}", flush=True)
+    # info 기록에는 열쇠가 든 주소가 남으므로 warning부터 남긴다
+    uvicorn.run(app, host=arguments.host, port=arguments.port, log_level="warning")
 
 
 if __name__ == "__main__":

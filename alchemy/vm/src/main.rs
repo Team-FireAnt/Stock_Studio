@@ -1,10 +1,12 @@
 use std::collections::HashSet;
 use std::env;
+use std::fmt::{self, Display, Formatter};
 use std::fs::{self, File};
 use std::io::{BufRead, BufReader};
 use std::path::Path;
+use std::process::ExitCode;
 
-use alchemy_vm::compiler;
+use alchemy_vm::compiler::{self, Diagnostic};
 use alchemy_vm::engine::{Bar, Engine, SCALE};
 use alchemy_vm::event::Event;
 use alchemy_vm::module::{Module, Node, Output, Result, Value};
@@ -100,28 +102,52 @@ fn value(name: &str, input: &str) -> Result<Value> {
     Ok(Value::Number(value))
 }
 
-fn load_strategy(path: &Path) -> Result<Module> {
-    let text = fs::read_to_string(path).map_err(|e| e.to_string())?;
+enum Failure {
+    Compile(Diagnostic),
+    Run(String),
+}
+
+impl Failure {
+    fn into_report(self) -> Report {
+        match self {
+            Failure::Compile(error) => Report::from_compile_error(error),
+            Failure::Run(message) => Report::from_run_error(message),
+        }
+    }
+}
+
+impl Display for Failure {
+    fn fmt(&self, output: &mut Formatter<'_>) -> fmt::Result {
+        match self {
+            Failure::Compile(error) => write!(output, "{error}"),
+            Failure::Run(message) => write!(output, "{message}"),
+        }
+    }
+}
+
+fn load_strategy(path: &Path) -> std::result::Result<Module, Failure> {
+    let text = fs::read_to_string(path).map_err(|e| Failure::Run(e.to_string()))?;
     if path
         .extension()
         .is_some_and(|ext| ext.eq_ignore_ascii_case("alc"))
     {
-        compiler::compile(&text).map_err(|e| e.to_string())
+        compiler::compile(&text).map_err(Failure::Compile)
     } else {
-        Module::load(&text)
+        Module::load(&text).map_err(Failure::Run)
     }
 }
 
-fn run() -> Result<()> {
-    let args = env::args_os().skip(1).collect::<Vec<_>>();
-    let (strategy, input, mut report) = match args.as_slice() {
-        [strategy, input] => (strategy, input, None),
-        [strategy, input, option] if option == "--json" => (strategy, input, Some(Report::new())),
-        _ => {
-            return Err("사용법: alchemy-vm <strategy.alc|module.albc> <bars.tsv> [--json]".into())
-        }
-    };
-    let module = load_strategy(Path::new(strategy))?;
+/// `report`가 있으면 결과를 거기에 모으고, 없으면 탭 출력으로 바로 내보낸다.
+fn run(
+    strategy: &Path,
+    input: &Path,
+    report: Option<&mut Report>,
+) -> std::result::Result<(), Failure> {
+    let module = load_strategy(strategy)?;
+    replay(&module, input, report).map_err(Failure::Run)
+}
+
+fn replay(module: &Module, input: &Path, mut report: Option<&mut Report>) -> Result<()> {
     let reader = BufReader::new(File::open(input).map_err(|e| e.to_string())?);
     let mut lines = reader.lines();
     let header = lines
@@ -136,7 +162,7 @@ fn run() -> Result<()> {
     if unique.len() != columns.len() || unique.contains("") {
         return Err("중복되거나 비어 있는 입력 열 이름이 있습니다.".into());
     }
-    let required = required_fields(&module);
+    let required = required_fields(module);
     let mut missing = required.difference(&unique).copied().collect::<Vec<_>>();
     missing.sort_unstable();
     if !missing.is_empty() {
@@ -144,7 +170,7 @@ fn run() -> Result<()> {
     }
     let mut previous = None;
     let mut stream = None;
-    let mut engine = Engine::new(&module);
+    let mut engine = Engine::new(module);
     let mut bar_count = 0;
     for (index, line) in lines.enumerate() {
         let line = line.map_err(|e| e.to_string())?;
@@ -193,13 +219,10 @@ fn run() -> Result<()> {
         let events = engine
             .step(&bar)
             .map_err(|e| format!("입력 {row}행, 마감 {time}: {e}"))?;
-        write_events(report.as_mut(), bar_count, time, events)?;
+        write_events(report.as_deref_mut(), bar_count, time, events)?;
     }
     if let (Some(time), Some(event)) = (previous, engine.finish()) {
-        write_events(report.as_mut(), bar_count, time, vec![event])?;
-    }
-    if let Some(report) = report {
-        println!("{}", report.to_json()?);
+        write_events(report, bar_count, time, vec![event])?;
     }
     Ok(())
 }
@@ -220,9 +243,37 @@ fn write_events(
     Ok(())
 }
 
-fn main() {
-    if let Err(error) = run() {
+/// JSON은 성공해도 실패해도 표준 출력에 한 줄로 낸다. 화면이 에러도 같은 자리에서 읽게 하기 위해서다.
+fn print_json(strategy: &Path, input: &Path) -> Result<ExitCode> {
+    let mut report = Report::new();
+    let result = run(strategy, input, Some(&mut report));
+    let exit_code = match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(failure) => {
+            report = failure.into_report();
+            ExitCode::FAILURE
+        }
+    };
+    println!("{}", report.to_json()?);
+    Ok(exit_code)
+}
+
+fn print_text(strategy: &Path, input: &Path) -> Result<ExitCode> {
+    run(strategy, input, None).map_err(|failure| failure.to_string())?;
+    Ok(ExitCode::SUCCESS)
+}
+
+fn main() -> ExitCode {
+    let arguments = env::args_os().skip(1).collect::<Vec<_>>();
+    let result = match arguments.as_slice() {
+        [strategy, input] => print_text(Path::new(strategy), Path::new(input)),
+        [strategy, input, option] if option == "--json" => {
+            print_json(Path::new(strategy), Path::new(input))
+        }
+        _ => Err("사용법: alchemy-vm <strategy.alc|module.albc> <bars.tsv> [--json]".into()),
+    };
+    result.unwrap_or_else(|error| {
         eprintln!("{error}");
-        std::process::exit(1);
-    }
+        ExitCode::FAILURE
+    })
 }

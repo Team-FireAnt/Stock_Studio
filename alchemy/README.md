@@ -16,7 +16,7 @@ cargo test --locked --manifest-path vm/Cargo.toml
 
 기본 실행 파일은 `alchemy-vm`이다. `.alc` 소스를 지정하면 Rust 컴파일러가 모듈을 한 번 만들고 VM이 그 모듈로 전체 시세를 재생한다. 중간 파일은 만들지 않는다.
 
-화면에 줄 JSON이 필요하면 끝에 `--json`을 붙인다. 모양은 이슈 #72에 있다. 컴파일 에러는 아직 JSON으로 나오지 않는다.
+화면에 줄 JSON이 필요하면 끝에 `--json`을 붙인다. 모양은 이슈 #72에 있다. 실패하면 `ok`가 `false`이고 `errors`에 이유가 있다. 실행하다가 난 에러는 줄과 칸이 `null`이고 종류가 `E_RUN`이다.
 
 ```powershell
 cargo run --locked --manifest-path vm/Cargo.toml -- examples/stop_loss.alc examples/seven-bars.tsv --json

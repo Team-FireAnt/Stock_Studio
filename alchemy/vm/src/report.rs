@@ -4,6 +4,7 @@ use chrono::{DateTime, FixedOffset, SecondsFormat};
 use serde::Serialize;
 use serde_json::Number;
 
+use crate::compiler::Diagnostic;
 use crate::engine::SCALE;
 use crate::event::Event;
 use crate::module::{Result, Value};
@@ -17,7 +18,7 @@ pub struct Report {
     signals: Vec<Signal>,
     fills: Vec<Fill>,
     unfilled: Vec<Unfilled>,
-    errors: Vec<()>,
+    errors: Vec<ReportError>,
 }
 
 impl Report {
@@ -32,6 +33,26 @@ impl Report {
             unfilled: Vec::new(),
             errors: Vec::new(),
         }
+    }
+
+    /// 코드가 틀려서 실행하지 못한 결과.
+    pub fn from_compile_error(error: Diagnostic) -> Self {
+        Self::from_error(ReportError {
+            line: Some(error.line),
+            column: Some(error.column),
+            code: error.code,
+            message: error.message,
+        })
+    }
+
+    /// 실행하다가 멈춘 결과. 코드의 어느 줄인지 알 수 없어 줄과 칸은 `null`이다.
+    pub fn from_run_error(message: String) -> Self {
+        Self::from_error(ReportError {
+            line: None,
+            column: None,
+            code: "E_RUN",
+            message,
+        })
     }
 
     /// `events`는 한 봉에서 나온 사건 전부여야 한다. 선을 봉 안의 순서로 구분하기 때문이다.
@@ -51,6 +72,14 @@ impl Report {
 
     pub fn to_json(&self) -> Result<String> {
         serde_json::to_string(self).map_err(|error| error.to_string())
+    }
+
+    fn from_error(error: ReportError) -> Self {
+        Self {
+            ok: false,
+            errors: vec![error],
+            ..Self::new()
+        }
     }
 
     /// 이름이 같은 선이 둘이어도 섞이지 않게 이름 대신 순서로 찾는다.
@@ -194,6 +223,15 @@ struct Unfilled {
     side: &'static str,
     shares: i64,
     reason: &'static str,
+}
+
+#[derive(Serialize)]
+struct ReportError {
+    line: Option<usize>,
+    column: Option<usize>,
+    #[serde(rename = "type")]
+    code: &'static str,
+    message: String,
 }
 
 fn format_seoul_time(unix_seconds: i64) -> Result<String> {

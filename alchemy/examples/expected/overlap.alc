@@ -1,0 +1,6 @@
+guard { stop_loss = 3% }
+
+on candle(1m) {
+    if close > 102원 { buy(5주) }
+    if close < 100원 { sell(2주) }
+}

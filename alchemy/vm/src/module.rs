@@ -81,6 +81,15 @@ pub struct Marker {
     pub label: String,
     pub color: String,
     pub shape: String,
+    /// 표식을 그릴 가격. 없으면 화면이 봉 가까이에 자리를 정한다.
+    pub price: Option<usize>,
+}
+
+/// 가로 기준선. 봉마다 바뀌지 않으므로 첫 봉에서 한 번만 내보낸다.
+pub struct Level {
+    pub node: usize,
+    pub color: String,
+    pub panel: String,
 }
 
 pub enum Output {
@@ -88,6 +97,7 @@ pub enum Output {
     Signal(String, usize),
     Plot(Plot),
     Marker(Marker),
+    Level(Level),
     Order(bool, usize, i64),
 }
 
@@ -202,13 +212,27 @@ impl Module {
                         writeln!(text, " {} {}", encode(&plot.color), encode(&plot.panel))
                     }
                 }
-                Output::Marker(marker) => writeln!(
+                Output::Marker(marker) => {
+                    write!(
+                        text,
+                        "MARKER {} {} {} {}",
+                        marker.when,
+                        encode(&marker.label),
+                        encode(&marker.color),
+                        encode(&marker.shape)
+                    )
+                    .expect("writing to a String cannot fail");
+                    match marker.price {
+                        Some(price) => writeln!(text, " {price}"),
+                        None => writeln!(text),
+                    }
+                }
+                Output::Level(level) => writeln!(
                     text,
-                    "MARKER {} {} {} {}",
-                    marker.when,
-                    encode(&marker.label),
-                    encode(&marker.color),
-                    encode(&marker.shape)
+                    "HLINE {} {} {}",
+                    level.node,
+                    encode(&level.color),
+                    encode(&level.panel)
                 ),
                 Output::Order(buy, test, shares) => {
                     let opcode = if *buy { "BUY" } else { "SELL" };
@@ -369,11 +393,22 @@ impl Module {
                 color: decode(color)?,
                 panel: decode(panel)?,
             }),
-            ["MARKER", when, label, color, shape] => Output::Marker(Marker {
-                when: self.reference(when)?,
-                label: decode(label)?,
+            ["MARKER", when, label, color, shape, price @ ..] if price.len() <= 1 => {
+                Output::Marker(Marker {
+                    when: self.reference(when)?,
+                    label: decode(label)?,
+                    color: decode(color)?,
+                    shape: decode(shape)?,
+                    price: price
+                        .first()
+                        .map(|price| self.reference(price))
+                        .transpose()?,
+                })
+            }
+            ["HLINE", node, color, panel] => Output::Level(Level {
+                node: self.reference(node)?,
                 color: decode(color)?,
-                shape: decode(shape)?,
+                panel: decode(panel)?,
             }),
             [op @ ("BUY" | "SELL"), test, shares] => {
                 let shares = parse::<i64>(shares)?;

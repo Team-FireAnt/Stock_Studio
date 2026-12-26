@@ -20,6 +20,9 @@ ALLOWED_MINUTES = (1, 5, 15, 30)
 TSV_COLUMNS = ("bar_open_time", "bar_close_time", "open", "high", "low", "close", "volume",
                "traded_value", "prev_day_close", "stock.ticker")
 
+# 실시간으로 체결을 모으기 시작한 날. 그 전날까지의 체결은 LS에서 나중에 받아 ticks_trade_history에 따로 있다.
+FIRST_REALTIME_DAY = "2026-12-24"
+
 # KRX와 NXT의 체결을 합쳐 봉 하나로 만든다.
 # - 순서는 cum_volume(그날 누적 거래량)으로 정한다. ts는 초까지만 있어 같은 초의 앞뒤를 모른다.
 # - 거래량도 cum_volume의 차이로 구한다. 실시간으로 못 받은 체결까지 들어 있기 때문이다.
@@ -27,10 +30,37 @@ TSV_COLUMNS = ("bar_open_time", "bar_close_time", "open", "high", "low", "close"
 # - prev_close는 그 전에 저장된 마지막 날의 KRX 정규장 종가다.
 #   15:30 종가 거래는 몇 초 늦게 찍힐 수 있어 15:40 전까지 본다.
 #   저장된 날이 없으면 LS가 체결마다 주는 전일 대비(change)로 거꾸로 구한다. 그것도 없으면 null이다.
+# - 과거 체결(ticks_trade_history)에는 누적 거래량이 없어 체결 수량을 차례로 더해서 만든다.
+#   거래소 안의 순서(seq)는 정확하지만, 같은 초에 KRX와 NXT 중 어느 쪽이 먼저인지는 기록이 없다.
+#   그래서 각 거래소의 체결이 그 1초 안에 고르게 퍼져 있다고 보고 섞는다.
+#   시가와 종가만 이 추정의 영향을 받을 수 있고, 고가, 저가, 거래량, 거래대금은 순서와 상관없다.
 # - 끝나지 않은 봉은 뺀다. 체결이 1~2초 늦게 들어오므로 끝나고 5초를 더 기다린다.
 CANDLE_QUERY = """
 WITH
     toDateTime({day:String} || ' 00:00:00', 'Asia/Seoul') AS day_start,
+    toDate({day:String}) < toDate({first_realtime_day:String}) AS is_history,
+    trades AS (
+        SELECT symbol, ts, price, volume, cum_volume
+        FROM ticks_trade
+        WHERE symbol IN {codes:Array(String)}
+          AND ts >= day_start AND ts < day_start + INTERVAL 1 DAY
+          AND cum_volume > 0 AND NOT is_history
+        UNION ALL
+        SELECT
+            symbol, ts, price, volume,
+            sum(volume) OVER (
+                PARTITION BY symbol ORDER BY ts, place_in_second, venue, seq
+                ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+            ) AS cum_volume
+        FROM (
+            SELECT
+                symbol, venue, seq, ts, price, volume,
+                (row_number() OVER (PARTITION BY symbol, venue, ts ORDER BY seq) - 0.5)
+                    / count() OVER (PARTITION BY symbol, venue, ts) AS place_in_second
+            FROM ticks_trade_history
+            WHERE symbol IN {codes:Array(String)} AND day = toDate({day:String}) AND is_history
+        )
+    ),
     bars AS (
         SELECT
             symbol,
@@ -42,10 +72,7 @@ WITH
             sum(volume) AS received_volume,
             sum(toUInt64(price) * volume) AS received_value,
             max(cum_volume) AS bar_cum_volume
-        FROM ticks_trade
-        WHERE symbol IN {codes:Array(String)}
-          AND ts >= day_start AND ts < day_start + INTERVAL 1 DAY
-          AND cum_volume > 0
+        FROM trades
         GROUP BY symbol, bar_open
     ),
     bars_with_volume AS (
@@ -69,7 +96,18 @@ WITH
         FROM ticks_trade
         WHERE symbol IN {codes:Array(String)}
           AND ts >= day_start - INTERVAL 14 DAY AND ts < day_start
+          AND toDate(ts, 'Asia/Seoul') >= toDate({first_realtime_day:String})
           AND venue = 'KRX' AND cum_volume > 0
+          AND formatDateTime(ts, '%H:%i', 'Asia/Seoul') >= '09:00'
+          AND formatDateTime(ts, '%H:%i', 'Asia/Seoul') < '15:40'
+        GROUP BY symbol, trade_day
+        UNION ALL
+        SELECT symbol, day AS trade_day, argMax(price, seq) AS regular_close
+        FROM ticks_trade_history
+        WHERE symbol IN {codes:Array(String)}
+          AND day >= toDate({day:String}) - 14 AND day < toDate({day:String})
+          AND day < toDate({first_realtime_day:String})
+          AND venue = 'KRX'
           AND formatDateTime(ts, '%H:%i', 'Asia/Seoul') >= '09:00'
           AND formatDateTime(ts, '%H:%i', 'Asia/Seoul') < '15:40'
         GROUP BY symbol, trade_day
@@ -133,6 +171,7 @@ def read_candles(day: date, minutes: int, codes: list[str]) -> Iterator[dict]:
     parameters = urllib.parse.urlencode({
         "database": "stock",
         "param_day": day.isoformat(),
+        "param_first_realtime_day": FIRST_REALTIME_DAY,
         "param_minutes": minutes,
         "param_codes": "[" + ",".join(f"'{code}'" for code in codes) + "]",
         "wait_end_of_query": 1,  # 중간에 실패하면 반쪽 결과 대신 오류를 받는다

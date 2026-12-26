@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<title>재생기 시험 화면</title>
+<style>
+  body { font: 15px sans-serif; margin: 24px; color: #222; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  button, input, select { font: inherit; padding: 4px 10px; }
+  #clock { font-size: 28px; font-variant-numeric: tabular-nums; }
+  canvas { width: 100%; height: 420px; border: 1px solid #ccc; }
+  #message { color: #c62828; min-height: 1.4em; }
+</style>
+
+<h1>재생기 시험 화면</h1>
+<p>재생기가 잘 보내는지 눈으로 보는 화면이다. 서비스 화면이 아니다.</p>
+
+<div class="row">
+  <label>날짜 <input id="day" type="date" value="2026-12-24"></label>
+  <label>종목 <select id="code">
+    <option value="000660">SK하이닉스</option>
+    <option value="042700">한미반도체</option>
+  </select></label>
+  <label>시각 <input id="at" type="time" value="09:30"></label>
+  <label>배속 <select id="speed"><option>1</option><option>10</option><option selected>60</option></select></label>
+</div>
+<div class="row">
+  <button id="start">이 날짜 틀기</button>
+  <button id="pause">멈춤</button>
+  <button id="resume">이어서</button>
+  <button id="seek">이 시각으로 이동</button>
+  <button id="restart">처음부터</button>
+</div>
+<div class="row"><span id="clock">--:--:--</span><span id="status">아직 틀지 않음</span></div>
+<div id="message"></div>
+<canvas id="chart"></canvas>
+
+<script>
+const $ = id => document.getElementById(id);
+const VISIBLE = 120;  // 화면에 보이는 봉 수
+let candles = [];
+let state = null;  // 서버가 마지막으로 알려 준 시각, 재생 여부, 배속
+let stateReceivedAt = 0;
+
+const socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/replay`);
+const send = message => {
+  $("message").textContent = "";
+  socket.send(JSON.stringify(message));
+};
+
+socket.onmessage = event => {
+  const message = JSON.parse(event.data);
+  if (message.type === "history") candles = message.candles;
+  if (message.type === "candle") candles.push(message.candle);
+  if (message.type === "state") {
+    state = message;
+    stateReceivedAt = performance.now();
+  }
+  if (message.type === "end") state = { ...state, time: candles.at(-1).bar_close_time, playing: false, ended: true };
+  if (message.type === "error") $("message").textContent = message.message;
+  draw();
+};
+socket.onclose = () => { $("message").textContent = "연결이 끊겼습니다. 재생기를 켜고 새로 고침하세요."; };
+
+$("start").onclick = () => send({
+  type: "start", day: $("day").value, codes: [$("code").value], at: $("at").value, speed: Number($("speed").value),
+});
+$("pause").onclick = () => send({ type: "pause" });
+$("resume").onclick = () => send({ type: "resume" });
+$("seek").onclick = () => send({ type: "seek", at: $("at").value });
+$("restart").onclick = () => send({ type: "seek", at: "08:00" });
+$("speed").onchange = () => { if (state) send({ type: "speed", speed: Number($("speed").value) }); };
+
+function drawClock() {
+  if (state) {
+    const passed = state.playing ? (performance.now() - stateReceivedAt) * state.speed : 0;
+    $("clock").textContent = new Date(Date.parse(state.time) + passed)
+      .toLocaleTimeString("ko-KR", { hour12: false, timeZone: "Asia/Seoul" });
+    const label = state.ended ? "끝남" : state.playing ? "재생 중" : "멈춤";
+    $("status").textContent = `${label} · ${state.speed}배속 · 받은 봉 ${candles.length}개`;
+  }
+  requestAnimationFrame(drawClock);
+}
+
+function draw() {
+  const canvas = $("chart");
+  const ratio = devicePixelRatio || 1;
+  const width = canvas.clientWidth, height = canvas.clientHeight;
+  canvas.width = width * ratio;
+  canvas.height = height * ratio;
+  const context = canvas.getContext("2d");
+  context.scale(ratio, ratio);
+  const shown = candles.slice(-VISIBLE);
+  if (!shown.length) return;
+
+  const right = 80, top = 16, bottom = 28;
+  const high = Math.max(...shown.map(candle => candle.high));
+  const low = Math.min(...shown.map(candle => candle.low));
+  const y = price => top + (high - price) / (high - low || 1) * (height - top - bottom);
+  const step = (width - right) / VISIBLE;
+
+  context.font = "12px sans-serif";
+  context.fillStyle = "#555";
+  for (const price of [high, low]) context.fillText(price.toLocaleString(), width - right + 8, y(price) + 4);
+
+  shown.forEach((candle, index) => {
+    const x = (index + 0.5) * step;
+    context.strokeStyle = context.fillStyle = candle.close >= candle.open ? "#d32f2f" : "#1565c0";
+    context.beginPath();
+    context.moveTo(x, y(candle.high));
+    context.lineTo(x, y(candle.low));
+    context.stroke();
+    const bodyTop = y(Math.max(candle.open, candle.close));
+    context.fillRect(x - step * 0.35, bodyTop, step * 0.7, Math.max(1, y(Math.min(candle.open, candle.close)) - bodyTop));
+    if (index % 20 === 0) {
+      context.fillStyle = "#555";
+      context.fillText(candle.time.slice(11, 16), Math.max(0, x - 14), height - 8);
+    }
+  });
+}
+
+addEventListener("resize", draw);
+drawClock();
+</script>
+</html>

@@ -1,7 +1,8 @@
 use std::collections::{HashMap, VecDeque};
 
+use crate::event::{Event, Side};
 use crate::module::{Binary, Module, Node, Output, Result, Unary, Value, Window};
-use Value::{Bool, Missing, Number, Text};
+use Value::{Bool, Missing, Number};
 
 pub const SCALE: i128 = 1_000_000;
 pub type Bar = HashMap<String, Value>;
@@ -196,21 +197,17 @@ impl Occurrence {
 
 #[derive(Clone, Copy)]
 struct Order {
-    buy: bool,
+    side: Side,
     shares: i64,
 }
 
 impl Order {
-    fn unfilled(&self, reason: &str) -> String {
-        format!("unfilled\t{}\t{}\t{reason}", side(self.buy), self.shares)
-    }
-}
-
-fn side(buy: bool) -> &'static str {
-    if buy {
-        "buy"
-    } else {
-        "sell"
+    fn unfilled(self, reason: &'static str) -> Event {
+        Event::Unfilled {
+            side: self.side,
+            shares: self.shares,
+            reason,
+        }
     }
 }
 
@@ -222,40 +219,48 @@ struct Position {
 }
 
 impl Position {
-    fn fill(&mut self, open: &Value) -> Result<Option<String>> {
+    fn fill(&mut self, open: &Value) -> Result<Option<Event>> {
         let Some(order) = self.pending.take() else {
             return Ok(None);
         };
         let &Number(price) = open else {
             return Ok(Some(order.unfilled("no_price")));
         };
-        if order.buy && self.shares == 0 {
-            self.entry = Some(price);
-            self.shares = order.shares;
-            return Ok(Some(format!(
-                "fill\tbuy\t{}\t{}",
-                order.shares,
-                display(&Number(price))
-            )));
+        match order.side {
+            Side::Buy if self.shares == 0 => Ok(Some(self.buy(order.shares, price))),
+            Side::Sell if self.shares > 0 => self.sell(order.shares, price).map(Some),
+            _ => Ok(None),
         }
-        if !order.buy && self.shares > 0 {
-            let shares = self.shares.min(order.shares);
-            let entry = self.entry.ok_or("보유분 매입가가 없습니다.")?;
-            let pnl = rounded(
-                (i128::from(price) - i128::from(entry)) * i128::from(shares),
-                1,
-            )?;
-            self.shares -= shares;
-            if self.shares == 0 {
-                self.entry = None;
-            }
-            return Ok(Some(format!(
-                "fill\tsell\t{shares}\t{}\t{}",
-                display(&Number(price)),
-                display(&Number(pnl))
-            )));
+    }
+
+    fn buy(&mut self, shares: i64, price: i64) -> Event {
+        self.entry = Some(price);
+        self.shares = shares;
+        Event::Fill {
+            side: Side::Buy,
+            shares,
+            price,
+            profit: None,
         }
-        Ok(None)
+    }
+
+    fn sell(&mut self, ordered_shares: i64, price: i64) -> Result<Event> {
+        let shares = self.shares.min(ordered_shares);
+        let entry = self.entry.ok_or("보유분 매입가가 없습니다.")?;
+        let profit = rounded(
+            (i128::from(price) - i128::from(entry)) * i128::from(shares),
+            1,
+        )?;
+        self.shares -= shares;
+        if self.shares == 0 {
+            self.entry = None;
+        }
+        Ok(Event::Fill {
+            side: Side::Sell,
+            shares,
+            price,
+            profit: Some(profit),
+        })
     }
 
     fn return_pct(&self, close: &Value) -> Result<Value> {
@@ -396,7 +401,7 @@ impl<'a> Engine<'a> {
         })
     }
 
-    pub fn step(&mut self, bar: &Bar) -> Result<Vec<String>> {
+    pub fn step(&mut self, bar: &Bar) -> Result<Vec<Event>> {
         self.cache.fill(None);
         let mut events = Vec::new();
         if let Some(fill) = self.position.fill(bar.get("open").unwrap_or(&Missing))? {
@@ -414,7 +419,7 @@ impl<'a> Engine<'a> {
             _ => false,
         };
         if stop {
-            self.queue(false, self.position.shares, "stop_loss", &mut events);
+            self.queue(Side::Sell, self.position.shares, "stop_loss", &mut events);
         }
         for output in &self.module.outputs {
             match output {
@@ -422,40 +427,42 @@ impl<'a> Engine<'a> {
                     self.eval(*index, bar, 0)?;
                 }
                 Output::Signal(name, index) if self.eval(*index, bar, 0)? == Bool(true) => {
-                    events.push(format!("signal\t{name}"));
+                    events.push(Event::Signal { name: name.clone() });
                 }
                 Output::Plot(plot) => {
                     let value = self.eval(plot.node, bar, 0)?;
-                    let mut event = format!("plot\t{}\t{}", plot.name, display(&value));
-                    if !plot.color.is_empty() || !plot.panel.is_empty() {
-                        event.push_str(&format!("\t{}\t{}", plot.color, plot.panel));
-                    }
-                    events.push(event);
+                    events.push(Event::Plot {
+                        name: plot.name.clone(),
+                        value,
+                        color: plot.color.clone(),
+                        panel: plot.panel.clone(),
+                    });
                 }
                 Output::Marker(marker) if self.eval(marker.when, bar, 0)? == Bool(true) => {
-                    let mut event = format!(
-                        "marker\t{}\t{}\t{}",
-                        marker.label, marker.color, marker.shape
-                    );
-                    if let Some(price) = marker.price {
-                        let price = self.eval(price, bar, 0)?;
-                        event.push_str(&format!("\t{}", display(&price)));
-                    }
-                    events.push(event);
+                    let price = marker
+                        .price
+                        .map(|price| self.eval(price, bar, 0))
+                        .transpose()?;
+                    events.push(Event::Marker {
+                        label: marker.label.clone(),
+                        color: marker.color.clone(),
+                        shape: marker.shape.clone(),
+                        price,
+                    });
                 }
                 Output::Level(level) if self.is_first_bar => {
                     let value = self.eval(level.node, bar, 0)?;
-                    events.push(format!(
-                        "hline\t{}\t{}\t{}",
-                        display(&value),
-                        level.color,
-                        level.panel
-                    ));
+                    events.push(Event::Hline {
+                        value,
+                        color: level.color.clone(),
+                        panel: level.panel.clone(),
+                    });
                 }
                 Output::Order(buy, test, shares)
                     if !stop && self.eval(*test, bar, 0)? == Bool(true) =>
                 {
-                    self.queue(*buy, *shares, "strategy", &mut events);
+                    let side = if *buy { Side::Buy } else { Side::Sell };
+                    self.queue(side, *shares, "strategy", &mut events);
                 }
                 _ => {}
             }
@@ -475,44 +482,33 @@ impl<'a> Engine<'a> {
         Ok(events)
     }
 
-    fn queue(&mut self, buy: bool, shares: i64, reason: &str, events: &mut Vec<String>) {
-        if self.position.pending.is_some() || buy == (self.position.shares > 0) {
+    fn queue(
+        &mut self,
+        side: Side,
+        ordered_shares: i64,
+        reason: &'static str,
+        events: &mut Vec<Event>,
+    ) {
+        let held_shares = self.position.shares;
+        let shares = match side {
+            Side::Buy if held_shares == 0 => ordered_shares,
+            Side::Sell if held_shares > 0 => ordered_shares.min(held_shares),
+            _ => return,
+        };
+        if self.position.pending.is_some() {
             return;
         }
-        let shares = if buy {
-            shares
-        } else {
-            shares.min(self.position.shares)
-        };
-        self.position.pending = Some(Order { buy, shares });
-        events.push(format!("intent\t{}\t{shares}\t{reason}", side(buy)));
+        self.position.pending = Some(Order { side, shares });
+        events.push(Event::Intent {
+            side,
+            shares,
+            reason,
+        });
     }
 
     /// 더 처리할 봉이 없을 때 부른다. 체결할 다음 봉이 없는 주문을 취소하고 이유를 돌려준다.
-    pub fn finish(&mut self) -> Option<String> {
+    pub fn finish(&mut self) -> Option<Event> {
         let order = self.position.pending.take()?;
         Some(order.unfilled("end_of_data"))
-    }
-}
-
-fn display(value: &Value) -> String {
-    match value {
-        Missing => "null".into(),
-        Bool(value) => value.to_string(),
-        Text(value) => value.clone(),
-        Number(value) => {
-            let magnitude = i128::from(*value).abs();
-            let prefix = if *value < 0 { "-" } else { "" };
-            let fraction = format!("{:06}", magnitude % SCALE);
-            if magnitude % SCALE == 0 {
-                format!("{prefix}{}", magnitude / SCALE)
-            } else {
-                format!(
-                    "{prefix}{}.{}",
-                    magnitude / SCALE,
-                    fraction.trim_end_matches('0')
-                )
-            }
-        }
     }
 }

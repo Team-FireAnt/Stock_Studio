@@ -6,7 +6,9 @@ use std::path::Path;
 
 use alchemy_vm::compiler;
 use alchemy_vm::engine::{Bar, Engine, SCALE};
+use alchemy_vm::event::Event;
 use alchemy_vm::module::{Module, Node, Output, Result, Value};
+use alchemy_vm::report::Report;
 
 fn fixed(text: &str) -> Result<i64> {
     let unsigned = text.strip_prefix('-').unwrap_or(text);
@@ -112,8 +114,12 @@ fn load_strategy(path: &Path) -> Result<Module> {
 
 fn run() -> Result<()> {
     let args = env::args_os().skip(1).collect::<Vec<_>>();
-    let [strategy, input] = args.as_slice() else {
-        return Err("사용법: alchemy-vm <strategy.alc|module.albc> <bars.tsv>".into());
+    let (strategy, input, mut report) = match args.as_slice() {
+        [strategy, input] => (strategy, input, None),
+        [strategy, input, option] if option == "--json" => (strategy, input, Some(Report::new())),
+        _ => {
+            return Err("사용법: alchemy-vm <strategy.alc|module.albc> <bars.tsv> [--json]".into())
+        }
     };
     let module = load_strategy(Path::new(strategy))?;
     let reader = BufReader::new(File::open(input).map_err(|e| e.to_string())?);
@@ -183,16 +189,33 @@ fn run() -> Result<()> {
             }
         }
         previous = Some(time);
-        for event in engine
-            .step(&bar)
-            .map_err(|e| format!("입력 {row}행, 마감 {time}: {e}"))?
-        {
-            println!("{}\t{time}\t{event}", index + 1);
-        }
         bar_count = index + 1;
+        let events = engine
+            .step(&bar)
+            .map_err(|e| format!("입력 {row}행, 마감 {time}: {e}"))?;
+        write_events(report.as_mut(), bar_count, time, events)?;
     }
     if let (Some(time), Some(event)) = (previous, engine.finish()) {
-        println!("{bar_count}\t{time}\t{event}");
+        write_events(report.as_mut(), bar_count, time, vec![event])?;
+    }
+    if let Some(report) = report {
+        println!("{}", report.to_json()?);
+    }
+    Ok(())
+}
+
+/// JSON은 끝까지 모아 한 번에 내보내고, 탭 출력은 봉마다 바로 내보낸다.
+fn write_events(
+    report: Option<&mut Report>,
+    bar_number: usize,
+    close_time: i64,
+    events: Vec<Event>,
+) -> Result<()> {
+    if let Some(report) = report {
+        return report.add_bar(close_time, events);
+    }
+    for event in events {
+        println!("{bar_number}\t{close_time}\t{event}");
     }
     Ok(())
 }

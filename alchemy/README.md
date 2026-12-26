@@ -16,6 +16,12 @@ cargo test --locked --manifest-path vm/Cargo.toml
 
 기본 실행 파일은 `alchemy-vm`이다. `.alc` 소스를 지정하면 Rust 컴파일러가 모듈을 한 번 만들고 VM이 그 모듈로 전체 시세를 재생한다. 중간 파일은 만들지 않는다.
 
+화면에 줄 JSON이 필요하면 끝에 `--json`을 붙인다. 모양은 이슈 #72에 있다. 컴파일 에러는 아직 JSON으로 나오지 않는다.
+
+```powershell
+cargo run --locked --manifest-path vm/Cargo.toml -- examples/stop_loss.alc examples/seven-bars.tsv --json
+```
+
 ## 명령을 확인하거나 모듈을 저장하기
 
 한 전략을 여러 시세 파일로 반복 검증할 때는 `compile`로 한 번 저장해 두고 `.albc`를 재사용할 수 있다.

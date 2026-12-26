@@ -55,13 +55,21 @@ fn run_together(sources: &[&str], bars: &[Bar]) -> Vec<Vec<String>> {
     for (index, bar) in bars.iter().enumerate() {
         for (engine, events) in engines.iter_mut().zip(&mut events) {
             for event in engine.step(bar).unwrap() {
-                events.push(format!("{} {}", index + 1, event.replace('\t', " ")));
+                events.push(format!(
+                    "{} {}",
+                    index + 1,
+                    event.to_string().replace('\t', " ")
+                ));
             }
         }
     }
     for (engine, events) in engines.iter_mut().zip(&mut events) {
         if let Some(event) = engine.finish() {
-            events.push(format!("{} {}", bars.len(), event.replace('\t', " ")));
+            events.push(format!(
+                "{} {}",
+                bars.len(),
+                event.to_string().replace('\t', " ")
+            ));
         }
     }
     events

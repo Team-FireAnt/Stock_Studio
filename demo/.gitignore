@@ -1,0 +1,9 @@
+# 데모 폴더 안에서 생기는 것만 적는다
+.env
+.venv/
+node_modules/
+dist/
+__pycache__/
+.pytest_cache/
+*.tsbuildinfo
+/data/

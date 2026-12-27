@@ -1,0 +1,14 @@
+// 알림
+// 짧은 이동평균이 긴 이동평균을 넘어서는 순간을 알려 준다
+strategy "골든크로스 알림"
+
+on bar_close(5m) {
+    fast = sma(close, 5)
+    slow = sma(close, 20)
+
+    signal 골든크로스 = crosses_above(fast, slow)
+
+    plot(fast, name="짧은 평균", color=orange)
+    plot(slow, name="긴 평균", color=teal)
+    alert(골든크로스, "짧은 평균이 긴 평균을 넘어섰어요")
+}

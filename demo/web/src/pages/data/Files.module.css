@@ -1,0 +1,38 @@
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+.bars :is(th, td) {
+  white-space: nowrap;
+}
+.note {
+  padding: 10px 20px 16px;
+  color: var(--text-3);
+  font-size: 13px;
+}
+.name {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.so {
+  padding-block: 7px;
+  color: var(--text-2);
+  line-height: 1.45;
+}
+.file {
+  font: 450 13px / 1.4 var(--mono);
+  word-break: break-all;
+}
+@container page (max-width: 899px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* 휴대전화: 종목마다 세 시간대의 봉 수와 거래대금만 남긴다 */
+@container page (max-width: 699px) {
+  .bars tr > :is(:nth-child(5), :nth-child(6), :nth-child(7)) {
+    display: none;
+  }
+}

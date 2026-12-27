@@ -1,0 +1,138 @@
+.chart {
+  position: relative;
+  border-radius: var(--r-s);
+}
+.chart > svg {
+  display: block;
+  touch-action: pan-y;
+}
+.chart > svg[data-near] {
+  cursor: pointer;
+}
+.chart text {
+  fill: var(--text-3);
+  font-size: 12px;
+}
+
+.grid {
+  stroke: var(--chart-grid);
+}
+.zero {
+  stroke: var(--line-strong);
+}
+.cross {
+  stroke: var(--chart-cross);
+}
+
+/* 지금 보는 결과는 먹색 굵은 선, 견준 백테스트는 주황, 배경이 되는 코스피는 회색 점선이다. 색을 못 알아봐도 굵기와 점선으로 갈린다 */
+.mine {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.other {
+  fill: none;
+  stroke: var(--c-orange);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.market {
+  fill: none;
+  stroke: var(--c-gray);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+.end {
+  fill: var(--surface);
+  stroke-dasharray: none;
+}
+.chart .name {
+  fill: var(--text-2);
+}
+.chart .nameMine {
+  fill: var(--text);
+  font-weight: 700;
+}
+
+.fallArea {
+  fill: var(--down-soft);
+}
+.fallLine {
+  fill: none;
+  stroke: var(--down);
+}
+.chart .worst {
+  fill: var(--text-2);
+  font-weight: 600;
+}
+
+.buy {
+  fill: var(--ink);
+  stroke: var(--surface);
+  stroke-width: 1.5;
+}
+.sell {
+  fill: var(--surface);
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+.buy.on {
+  stroke: var(--ink);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.swatch {
+  flex: none;
+}
+
+.tip {
+  position: absolute;
+  top: 8px;
+  z-index: 1;
+  display: grid;
+  gap: 2px;
+  max-width: 260px;
+  padding: 10px 12px;
+  border-radius: var(--r-m);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  font-size: 13px;
+  pointer-events: none;
+}
+.when {
+  color: var(--text-3);
+  font-size: 12px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.row > b {
+  min-width: 56px;
+}
+.sub {
+  margin-left: auto;
+  padding-left: 8px;
+  color: var(--text-3);
+}
+.deals {
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+  color: var(--text-2);
+}

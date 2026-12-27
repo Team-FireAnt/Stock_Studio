@@ -1,0 +1,37 @@
+.range {
+  display: grid;
+  grid-template-columns: 56px minmax(44px, auto) var(--track, 88px) minmax(44px, auto);
+  align-items: center;
+  gap: 8px;
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 18px;
+}
+.label {
+  color: var(--text-3);
+}
+.low {
+  text-align: right;
+}
+.track {
+  forced-color-adjust: none;
+  position: relative;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--surface-3);
+}
+/* 양끝에 닿아도 점이 막대 밖으로 나가지 않게 한다 */
+.track {
+  margin: 0 4px;
+}
+.track > i {
+  position: absolute;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 0 0 2px var(--surface);
+  translate: -50% -50%;
+  transition: left 180ms;
+}

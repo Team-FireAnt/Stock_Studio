@@ -1,0 +1,28 @@
+.waiting {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 8px;
+  min-height: 100dvh;
+  padding: 24px;
+  text-align: center;
+  text-wrap: balance;
+  /* 연결이 늦을 뿐일 때 이 화면이 번쩍이지 않게 한다 */
+  animation: appear 180ms 600ms backwards;
+}
+.waiting > h1 {
+  margin-top: 12px;
+  font-size: 20px;
+}
+.waiting > p {
+  max-width: 30em;
+  color: var(--text-2);
+}
+.waiting code {
+  font-family: var(--mono);
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}

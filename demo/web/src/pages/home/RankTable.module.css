@@ -1,0 +1,46 @@
+/* 열의 폭을 정해 두면 가격이 바뀔 때마다 표 전체의 폭을 다시 재지 않고, 숫자의 자리도 흔들리지 않는다 */
+.table {
+  table-layout: fixed;
+}
+/* 순서가 바뀔 때 브라우저가 옮겨 간 줄을 따라 화면을 스크롤하지 않게 한다 */
+.table > tbody {
+  overflow-anchor: none;
+}
+
+.term {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* 창을 반쯤 줄였을 때는 열의 폭을 줄마다 맞춘다(StockRow). 그래도 머리는 화면에 붙어 있다 */
+@container page (min-width: 760px) and (max-width: 939px) {
+  .table,
+  .table > :is(thead, tbody) {
+    display: block;
+  }
+  .table > thead {
+    position: sticky;
+    top: var(--top-h);
+    z-index: 2;
+  }
+}
+
+/* 좁으면 줄 하나가 두세 줄짜리 묶음이 되므로 머리는 화면 낭독기에만 남긴다. 줄의 모양은 StockRow 가 정한다.
+   펼친 줄에 든 호가 표는 그대로 표여야 하므로 바로 아래 것만 고른다 */
+@container page (max-width: 759px) {
+  .table,
+  .table > tbody {
+    display: block;
+  }
+  .table > thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .term > button {
+    display: none;
+  }
+}

@@ -1,0 +1,45 @@
+/* 글자 크기만 한 버튼이지만 누르는 자리는 위아래로 넓힌다 */
+.open {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-3);
+}
+.open::after {
+  position: absolute;
+  inset: -6px;
+  content: '';
+}
+@media (pointer: coarse) {
+  .open::after {
+    inset: -10px -6px;
+  }
+}
+.open:hover {
+  color: var(--text);
+}
+
+.panel {
+  width: 300px;
+}
+.title {
+  font-size: 15px;
+}
+.note {
+  margin: 2px 0 14px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.rooms {
+  display: grid;
+  gap: 14px;
+}
+.each {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+}
+.each > span {
+  color: var(--text-2);
+}

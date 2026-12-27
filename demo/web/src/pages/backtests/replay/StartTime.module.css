@@ -1,0 +1,58 @@
+.head {
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+.head b {
+  margin-left: 6px;
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+/* 양끝을 손잡이 반지름만큼 들여서 선의 시각과 손잡이의 자리가 맞는다 */
+.plot {
+  position: relative;
+  height: 96px;
+  margin: 8px 9px 0;
+}
+.plot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.plot path {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+.line {
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.zero {
+  stroke: var(--line-strong);
+  stroke-dasharray: 3 3;
+}
+.skipped {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-right: 1.5px solid var(--ink);
+  background: color-mix(in srgb, var(--surface) 62%, transparent);
+  pointer-events: none;
+}
+
+.hours {
+  position: relative;
+  height: 16px;
+  margin: -4px 9px 0;
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 16px;
+  pointer-events: none; /* 겹친 4px 도 막대를 누른 것이 되게 한다 */
+}
+.hours span {
+  position: absolute;
+  translate: -50%;
+  white-space: nowrap;
+}

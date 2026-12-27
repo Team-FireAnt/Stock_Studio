@@ -1,0 +1,18 @@
+// 한 종목
+// 최근 최고가를 넘어서면 사고, 정한 시간이 지나면 판다
+strategy "최고가를 넘으면 사기"
+
+target = stock("한미반도체")
+
+on bar_close(1m) {
+    peak = highest(target.high[1], 20)
+
+    if crosses_above(target.close, peak) and between_time("09:10", "14:30") and not holding(target) {
+        buy(target, 5shares)
+    }
+    take_profit(target, 2%)
+    stop_loss(target, 1%)
+    max_hold(target, 30m)
+
+    plot(peak, name="최근 최고가", color=purple)
+}

@@ -1,0 +1,49 @@
+.bar {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 200px;
+  color: var(--text-3);
+  font-size: 12px;
+}
+.track {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+/* 차트처럼 매수는 채우고 매도는 비운다 */
+.mark {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  width: 10px;
+  height: 10px;
+  translate: -50%;
+  fill: var(--ink);
+  stroke: var(--ink);
+  stroke-width: 1.25;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.mark[data-side='sell'] {
+  fill: var(--surface);
+}
+.later {
+  opacity: 0.4;
+}
+
+.bubble {
+  position: absolute;
+  bottom: 100%;
+  z-index: 2;
+  padding: 2px 7px;
+  border-radius: var(--r-s);
+  background: var(--ink);
+  color: var(--on-ink);
+  font-size: 13px;
+  font-weight: 600;
+  translate: -50%;
+  pointer-events: none;
+}

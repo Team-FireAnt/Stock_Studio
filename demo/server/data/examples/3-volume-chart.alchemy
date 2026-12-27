@@ -1,0 +1,12 @@
+// 차트만
+// 종목을 정하지 않아서, 차트에 띄운 종목에 그대로 적용된다
+strategy "거래량 급증 구간 표시"
+
+on bar_close(1m) {
+    average = sma(volume[1], 20)
+    surge   = volume > average * 3
+
+    highlight(surge, color=yellow, name="거래량 급증")
+    mark(crosses_above(close, vwap), text="평균 가격 위로", color=red)
+    plot(vwap, name="오늘 평균 가격", color=orange)
+}

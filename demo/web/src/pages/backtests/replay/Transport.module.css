@@ -1,0 +1,20 @@
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 4px 16px 10px;
+}
+.play {
+  flex: none;
+  min-width: 92px;
+}
+
+@container page (max-width: 899px) {
+  .row {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .row > :nth-child(2) {
+    flex-basis: 60%;
+  }
+}

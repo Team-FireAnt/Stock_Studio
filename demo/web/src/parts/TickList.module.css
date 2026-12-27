@@ -1,0 +1,79 @@
+.scroll {
+  height: 100%;
+  overflow: auto;
+  container-type: inline-size;
+  scrollbar-width: thin;
+}
+.scroll:focus-visible {
+  outline-offset: -2px;
+}
+
+.list {
+  width: 100%;
+  font-size: 13px;
+}
+.list :is(th, td) {
+  height: 26px;
+  padding: 0 4px;
+  text-align: right;
+  white-space: nowrap;
+}
+.list :is(th, td):first-child {
+  padding-left: 16px;
+  text-align: left;
+}
+.list :is(th, td):last-child {
+  padding-right: 16px;
+}
+.list th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 500;
+}
+.list td:first-child {
+  color: var(--text-2);
+  font-size: 12px;
+}
+.list small {
+  font-size: 11px;
+}
+.quantity {
+  font-weight: 600;
+}
+.quantity > small {
+  margin-right: 6px;
+  font-weight: 500;
+}
+
+/* 가격이 백만 원을 넘는 종목도 좁은 패널에 네 열이 다 들어가게 한다 */
+@container (max-width: 319px) {
+  .list :is(th, td):first-child {
+    padding-left: 14px;
+  }
+  .list :is(th, td):last-child {
+    padding-right: 14px;
+  }
+  .quantity > small {
+    margin-right: 4px;
+  }
+}
+/* 더 좁히면 등락률을 뺀다. 가격의 색이 전일보다 올랐는지 내렸는지는 알려 준다 */
+@container (max-width: 274px) {
+  .list :is(th, td):nth-child(3) {
+    display: none;
+  }
+}
+
+/* 새로 들어온 줄 */
+.list tbody tr {
+  animation: arrive 180ms ease-out;
+}
+@keyframes arrive {
+  from {
+    background: var(--surface-3);
+  }
+}

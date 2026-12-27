@@ -1,0 +1,25 @@
+// 두 종목
+// 앞선 종목이 오르면서 거래량도 늘어난 뒤, 사고팔 종목이 최근 고점을 넘으면 따라 산다
+strategy "하이닉스 따라 사기"
+
+leader = stock("SK하이닉스")      // 조건을 보는 종목
+target = stock("한미반도체")      // 사고파는 종목
+
+on bar_close(1m) {
+    // 앞선 종목이 전날보다 올라 있고, 거래량도 평소의 두 배가 넘음
+    trigger = leader.change_from_prev_close_pct >= 1%
+              and leader.volume > sma(leader.volume[1], 20) * 2
+
+    // 그 뒤 정한 시간 안에 사고팔 종목이 최근 최고가를 넘어섬
+    entry = within(trigger, 10m)
+            and crosses_above(target.close, highest(target.high[1], 20))
+
+    if entry and not holding(target) {
+        buy(target, 10shares, max_slip=0.5%)
+    }
+    take_profit(target, 3%)
+    stop_loss(target, 1.5%)
+
+    highlight(trigger, color=yellow, name="SK하이닉스 상승")
+    plot(highest(target.high[1], 20), name="최근 최고가", color=purple)
+}

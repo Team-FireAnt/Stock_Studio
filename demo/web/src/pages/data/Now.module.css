@@ -1,0 +1,45 @@
+.now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px 40px;
+}
+.state {
+  display: flex;
+  gap: 12px;
+  width: 322px;
+  max-width: 100%;
+}
+.state > i {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-top: 9px;
+  border-radius: 50%;
+  background: var(--c-gray);
+}
+.state[data-link='live'] > i {
+  background: var(--on);
+}
+.state:is([data-link='stale'], [data-link='lost']) > i {
+  background: var(--bad);
+}
+.state strong {
+  font-size: 18px;
+  letter-spacing: -0.02em;
+}
+.state p {
+  color: var(--text-3);
+  font-size: 13px;
+}
+.stats {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 16px 20px;
+}
+@container page (max-width: 999px) {
+  .state {
+    width: 100%;
+  }
+}

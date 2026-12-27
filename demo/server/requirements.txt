@@ -1,0 +1,15 @@
+# 서버. 시험한 버전에 맞췄다. 맨 앞 숫자가 바뀐 버전은 쓰던 방법이 달라질 수 있어서 받지 않는다.
+fastapi~=0.168
+uvicorn~=0.58
+websockets~=17.4
+clickhouse-connect~=1.14
+numpy~=2.5
+httpx~=0.29
+python-dotenv~=1.2
+tzdata
+
+# 전략 화면의 AI 대화와 종목 화면의 "물어보기"가 Claude 에 물을 때만 쓴다. 키가 없으면 정해 둔 규칙으로 답한다.
+anthropic~=2.25
+
+# 테스트
+pytest~=9.2

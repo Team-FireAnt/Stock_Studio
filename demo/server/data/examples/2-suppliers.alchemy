@@ -1,0 +1,23 @@
+// 관계로 찾은 종목들
+// 지식 그래프에서 공급사를 찾아, 그 가운데 거래량이 는 종목만 산다
+strategy "하이닉스 공급사 따라 사기"
+
+leader  = stock("SK하이닉스")
+targets = leader.suppliers        // 납품하는 회사들. 지식 그래프에서 가져온다
+
+guard daily_loss_limit = 50000KRW // 하루에 이만큼 잃으면 더 사지 않는다
+
+on bar_close(1m) {
+    trigger = leader.change_from_prev_close_pct >= 1%
+    picks   = targets where volume > sma(volume[1], 20)
+                        and crosses_above(close, highest(high[1], 20))
+
+    if within(trigger, 10m) and between_time("09:05", "14:50") {
+        buy(top(picks, 2, by=volume), 500000KRW, max_slip=0.5%)
+    }
+    take_profit(targets, 3%)
+    stop_loss(targets, 1.5%, if_unfilled=reprice)
+    max_hold(targets, 30m)
+
+    highlight(trigger, color=yellow, name="SK하이닉스 상승")
+}

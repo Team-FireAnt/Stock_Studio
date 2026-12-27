@@ -1,0 +1,41 @@
+.board {
+  display: grid;
+  flex: 1;
+  grid-template: repeat(var(--rows), minmax(190px, 1fr)) / repeat(var(--cols), minmax(0, 1fr));
+  gap: 6px;
+  min-height: 0;
+  overflow: hidden auto;
+  border-radius: var(--r-m);
+  scrollbar-width: none;
+}
+.tall {
+  grid-row: 1 / -1;
+}
+.failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: var(--r-m);
+  background: var(--bad-soft);
+  color: var(--bad);
+  font-size: 13px;
+}
+
+/* 화면 전체가 스크롤되는 폭. 칸은 300px 보다 낮아지지 않고, 몇 칸뿐이면 화면을 나누어 채운다 */
+@container page (max-width: 899px) {
+  .board {
+    grid-template: none / repeat(min(var(--cols), 2), minmax(0, 1fr));
+    grid-auto-rows: minmax(300px, 1fr);
+    overflow: visible;
+  }
+}
+@container page (max-width: 639px) {
+  .board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tall {
+    grid-row: auto;
+  }
+}

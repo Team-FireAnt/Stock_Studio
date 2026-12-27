@@ -1,0 +1,87 @@
+.panel {
+  height: 100%;
+}
+.panel > div {
+  overflow: hidden auto;
+  border-radius: inherit;
+  scrollbar-width: thin;
+}
+.panel small {
+  color: var(--text-3);
+  font-size: 12px;
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px 10px;
+  font-weight: 600;
+}
+.head > h2 {
+  font-size: 16px;
+}
+.head > :last-child:not(:first-child) {
+  flex: none;
+  font-size: 15px;
+}
+
+.ties {
+  display: grid;
+  gap: 12px;
+  padding: 0 20px 16px;
+}
+.arrow {
+  display: inline-block;
+  margin: 0 5px;
+  color: var(--text-3);
+  vertical-align: -2px;
+}
+.proof {
+  margin-top: 2px;
+  color: var(--text-3);
+  font-size: 12px;
+}
+.proof a {
+  color: var(--text-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.proof svg {
+  display: inline-block;
+  margin-left: 2px;
+  vertical-align: -2px;
+}
+.open {
+  color: var(--warn);
+}
+.about {
+  padding: 0 20px 12px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.facts {
+  padding: 0 20px 16px;
+}
+.facts > div {
+  display: flex;
+  justify-content: space-between;
+  padding: 7px 0;
+}
+.facts dt {
+  color: var(--text-3);
+}
+.facts dd {
+  font-weight: 600;
+}
+.bones {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+}
+
+@container page (max-width: 899px) {
+  .panel {
+    height: auto;
+  }
+}

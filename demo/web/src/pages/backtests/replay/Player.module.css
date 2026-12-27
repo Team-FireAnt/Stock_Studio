@@ -1,0 +1,55 @@
+.lead {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: -8px;
+}
+.back {
+  flex: none;
+}
+.name {
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.small {
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 450;
+}
+/* 화살표만 남긴다. 글자는 화면 낭독기가 읽는다 */
+@container page (max-width: 1160px) {
+  .back {
+    gap: 0;
+    width: 32px;
+    padding: 0;
+    font-size: 0;
+  }
+}
+
+.moment {
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  animation: arrive 180ms ease-out;
+}
+/* 막혔거나 멈춘 일 */
+.moment:is([data-kind='reject'], [data-kind='halt']) {
+  color: var(--bad);
+}
+.moment small {
+  color: var(--text-3);
+  font-weight: 450;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+@container page (min-width: 900px) and (max-width: 1160px) {
+  .moment {
+    font-size: 14px;
+  }
+}

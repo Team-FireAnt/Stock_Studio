@@ -1,0 +1,19 @@
+<!-- 테스트만 쓰는 DB 다. 서버 기록을 남기지 않고 캐시를 줄여 디스크와 메모리를 아낀다. -->
+<clickhouse>
+    <logger><level>warning</level></logger>
+    <text_log remove="1"/>
+    <query_log remove="1"/>
+    <query_thread_log remove="1"/>
+    <query_views_log remove="1"/>
+    <query_metric_log remove="1"/>
+    <processors_profile_log remove="1"/>
+    <trace_log remove="1"/>
+    <part_log remove="1"/>
+    <metric_log remove="1"/>
+    <asynchronous_metric_log remove="1"/>
+    <error_log remove="1"/>
+    <opentelemetry_span_log remove="1"/>
+    <!-- 이 DB 에 들어온 사람이 url() 이나 remote() 로 이 컴퓨터의 다른 서비스를 읽거나 자료를 밖으로 보내지 못하게, 갈 수 있는 곳을 비워 둔다. -->
+    <remote_url_allow_hosts/>
+    <mark_cache_size>268435456</mark_cache_size>
+</clickhouse>

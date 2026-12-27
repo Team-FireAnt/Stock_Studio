@@ -1,0 +1,42 @@
+@layer ui {
+  /* 글자 크기만 한 표시지만 누르는 자리는 위아래로 넓힌다. 옆의 글이 밀리지 않게 자리는 차지하지 않는다 */
+  .help {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    border-radius: var(--r-s);
+    text-align: inherit;
+    white-space: inherit;
+  }
+  .help > svg {
+    flex: none;
+  }
+  .help::after {
+    position: absolute;
+    inset: -6px -2px;
+    content: '';
+  }
+  .help:hover {
+    color: var(--text);
+  }
+  .alone {
+    border-radius: 50%;
+  }
+  .alone::after {
+    inset: -9px;
+  }
+  .plain {
+    text-decoration: underline dotted;
+    text-decoration-color: var(--text-3);
+    text-underline-offset: 3px;
+  }
+  @media (pointer: coarse) {
+    .help::after {
+      inset: -11px -4px;
+    }
+    .alone::after {
+      inset: -13px;
+    }
+  }
+}

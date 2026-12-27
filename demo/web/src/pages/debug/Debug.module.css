@@ -1,0 +1,8 @@
+/* 화면을 채우되, 구역들이 다 들어가지 않으면 찌그러뜨리지 않고 화면을 내려 본다 */
+.page {
+  height: auto;
+  min-height: var(--page-h);
+}
+.middle {
+  text-align: center;
+}

@@ -1,0 +1,29 @@
+/* 그래프와 표, 도는 동안의 빈자리가 같은 높이를 쓴다. 범례 한 줄과 그래프가 들어가는 높이다 */
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 364px;
+}
+.table {
+  flex: 1;
+  min-height: 0;
+  margin: 0 -20px;
+  overflow: auto;
+}
+.table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+.table > div {
+  overflow: visible;
+}
+
+/* 좁으면 범례가 두 줄이 된다 */
+@container result (max-width: 640px) {
+  .body {
+    height: 384px;
+  }
+}

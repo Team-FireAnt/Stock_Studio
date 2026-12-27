@@ -1,0 +1,40 @@
+.panel {
+  overflow: hidden;
+}
+.panel > div {
+  display: flex;
+  flex-direction: column;
+}
+.head {
+  flex: none;
+  padding: 10px 12px 6px;
+}
+.body {
+  flex: 1;
+  min-height: 0;
+}
+
+.scroll {
+  height: 100%;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.scroll:focus-visible {
+  outline-offset: -2px;
+}
+.daily :is(th, td) {
+  height: 26px;
+  padding: 0 4px;
+}
+.daily :is(th, td):first-child {
+  padding-left: 16px;
+}
+.daily :is(th, td):last-child {
+  padding-right: 16px;
+}
+.daily th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+}

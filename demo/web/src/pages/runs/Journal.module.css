@@ -1,0 +1,74 @@
+.panel > div {
+  display: flex;
+  flex-direction: column;
+}
+.list {
+  flex: 1;
+  min-height: 0;
+  padding: 0 8px 8px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.list:focus-visible {
+  outline-offset: -2px;
+}
+.list > li {
+  display: flex;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: var(--r-s);
+  color: var(--text-2);
+  line-height: 1.45;
+  animation: arrive 180ms ease-out;
+}
+@keyframes arrive {
+  from {
+    background: var(--surface-3);
+  }
+}
+.list time {
+  flex: none;
+  width: 58px;
+  color: var(--text-3);
+  font-size: 13px;
+  line-height: 20px;
+}
+.list button {
+  position: relative;
+  border-radius: var(--r-s);
+  text-align: left;
+}
+.list button:hover {
+  text-decoration: underline 1px;
+  text-underline-offset: 3px;
+}
+/* 글자는 한 줄이어도 누르는 자리는 32px, 손가락으로 누르는 화면에서는 40px 이다. 줄도 같이 벌려 위아래와 겹치지 않는다 */
+.list button::after {
+  position: absolute;
+  inset: -6px 0;
+  content: '';
+}
+@media (pointer: coarse) {
+  .list > li {
+    padding-block: 10px;
+  }
+  .list button::after {
+    inset: -10px 0;
+  }
+}
+.list svg {
+  flex: none;
+  margin-top: 2px;
+}
+.list > li[data-level='warn'] svg {
+  color: var(--warn);
+}
+.list > li[data-level='bad'] {
+  color: var(--bad);
+}
+
+/* 사고판 일이 가장 중요하다 */
+.list > .fill {
+  color: var(--text);
+  font-weight: 650;
+}

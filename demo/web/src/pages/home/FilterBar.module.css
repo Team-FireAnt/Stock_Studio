@@ -1,0 +1,19 @@
+/* 걸린 조건만 눈에 띄고, 아직 고르지 않은 조건은 글자로만 있다 */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.bar > .icon {
+  flex: none;
+  margin: 0 2px 0 -2px; /* 아이콘 그림 둘레의 빈자리만큼 당겨 위의 단추와 줄을 맞춘다 */
+  color: var(--text-3);
+}
+.idle:not(:hover, :has([aria-expanded='true'])) {
+  background: none;
+}
+.idle > button {
+  padding: 0 10px;
+}

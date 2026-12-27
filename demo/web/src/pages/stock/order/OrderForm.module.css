@@ -1,0 +1,32 @@
+.form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.fields {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: 12px;
+  min-height: 0;
+  padding: 12px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+/* 칸이 스크롤되는 동안에도 까닭과 버튼은 늘 보인다 */
+.foot {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--line);
+}
+
+.facts {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.facts dd[data-over] {
+  color: var(--bad);
+  font-weight: 700;
+}

@@ -271,7 +271,7 @@ fn find_required_fields(module: &Module) -> HashSet<&str> {
     let has_order = module
         .outputs
         .iter()
-        .any(|output| matches!(output, Output::Order(..)));
+        .any(|output| matches!(output, Output::Order(..) | Output::SellExpr { .. }));
     if has_order {
         names.extend(["open", "close"]);
     }

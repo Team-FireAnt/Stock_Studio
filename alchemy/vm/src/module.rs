@@ -151,6 +151,11 @@ pub enum Output {
     Marker(Marker),
     Level(Level),
     Order(bool, usize, i64),
+    /// 두 값 모두 노드 번호다. SELL의 마지막 인자는 고정 주 수다.
+    SellExpr {
+        test: usize,
+        quantity: usize,
+    },
 }
 
 pub struct Module {
@@ -290,6 +295,9 @@ impl Module {
                 Output::Order(buy, test, shares) => {
                     let opcode = if *buy { "BUY" } else { "SELL" };
                     writeln!(text, "{opcode} {test} {shares}")
+                }
+                Output::SellExpr { test, quantity } => {
+                    writeln!(text, "SELL_EXPR {test} {quantity}")
                 }
             }
             .expect("writing to a String cannot fail");
@@ -503,6 +511,10 @@ impl Module {
                 color: decode(color)?,
                 panel: decode(panel)?,
             }),
+            ["SELL_EXPR", test, quantity] => Output::SellExpr {
+                test: self.reference(test)?,
+                quantity: self.reference(quantity)?,
+            },
             [op @ ("BUY" | "SELL"), test, shares] => {
                 let shares = parse::<i64>(shares)?;
                 if shares <= 0

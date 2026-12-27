@@ -414,6 +414,16 @@ impl<'a> Engine<'a> {
     }
 
     pub fn step(&mut self, bar: &Bar) -> Result<Vec<Event>> {
+        // #40에서 수량식 실행을 연결하기 전까지 매수만 실행되는 것을 막는다.
+        if self.is_first_bar
+            && self
+                .module
+                .outputs
+                .iter()
+                .any(|output| matches!(output, Output::SellExpr { .. }))
+        {
+            return Err("이 VM은 매도 수량식(SELL_EXPR) 실행을 아직 지원하지 않습니다.".into());
+        }
         self.cache.fill(None);
         let mut events = Vec::new();
         if let Some(fill) = self.position.fill(bar.get("open").unwrap_or(&Missing))? {

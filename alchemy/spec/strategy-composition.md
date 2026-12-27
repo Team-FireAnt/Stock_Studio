@@ -111,17 +111,19 @@ on candle(1m) {
 
 - 일반 수식과 차트는 소수 부분을 유지한다. 양의 수량을 **주문으로 바꿀 때만** 소수점 아래를 버린다. 0주가 되면 주문을 만들지 않는다.
 - 손절이 발생하면 판단 시 보유량 전부를 매도한다. 5주 중 2주를 이미 체결했다면 남은 3주가 대상이다.
-- 위 매매 예제의 `sell(2주)`는 고정 주문이다. 5주의 절반과 결과가 같아도 다른 보유량에 맞춰 바뀌지 않는다. 현재 `plot(position.shares / 2)`는 실행 가능하며 `sell(position.shares / 2)`는 아직 `E_UNIT`이다.
+- 위 매매 예제의 `sell(2주)`는 고정 주문이다. 5주의 절반과 결과가 같아도 다른 보유량에 맞춰 바뀌지 않는다. `plot(position.shares / 2)`는 소수 부분까지 표시한다.
+
+[절반 매도 예제](../examples/composition/half_sell.alc)는 직전 이동평균을 밑돌면 같은 조건으로 알림과 매도 주문을 낸다. #39에서는 전량·절반 매도를 컴파일하고 저장할 수 있다. #40이 연결되기 전에는 수량식이 있는 전략을 첫 봉에서 중단한다. 매수만 처리한 결과가 정상으로 보이는 것을 막기 위해서다.
 
 ## 컴파일러가 VM에 넘기는 수량
 
-기존 `.albc`의 `BUY`와 `SELL`은 유지한다. 수량식은 별도 명령 `SELL_EXPR`로 구분하도록 설계한다. 식의 값과 노드 번호가 모두 정수일 수 있어 서로 다른 명령 이름이 필요하다.
+기존 `.albc`의 `BUY`와 `SELL`은 유지한다. 수량식은 별도 명령 `SELL_EXPR`로 구분한다. 식의 값과 노드 번호가 모두 정수일 수 있어 서로 다른 명령 이름이 필요하다.
 
 | 단계 | 명령 | 마지막 피연산자 |
 | --- | --- | --- |
 | 현재 | `BUY 7 5` | 조건 노드 7이 참이면 5주 매수 |
 | 현재 | `SELL 9 2` | 조건 노드 9가 참이면 2주 매도 |
-| 다음 구현 | `SELL_EXPR 5 2` | 조건 노드 5가 참이면 수량 노드 2를 평가해 매도 |
+| 컴파일·저장 지원 | `SELL_EXPR 5 2` | 조건 노드 5가 참이면 수량 노드 2를 평가해 매도 |
 
 다음은 `half = position.shares / 2`와 `if close < open { sell(half) }`의 **설계 예시**다. 노드는 헤더 다음부터 0으로 센다.
 
@@ -150,6 +152,8 @@ SELL_EXPR 5 2
 cargo test --locked --manifest-path vm/Cargo.toml --test composition
 cargo run --locked --manifest-path vm/Cargo.toml -- examples/composition/trade.alc examples/expected/bars.tsv
 cargo run --locked --manifest-path vm/Cargo.toml --bin alchemy-compiler -- disasm examples/composition/trade.alc
+cargo run --locked --manifest-path vm/Cargo.toml --bin alchemy-compiler -- disasm examples/composition/half_sell.alc
+cargo test --locked --manifest-path vm/Cargo.toml --test sell_expr --test regression
 ```
 
-[통합 테스트](../vm/tests/composition.rs)는 기준 전략과 조합한 전략을 같은 시세에 실행해 알림 3행, 차트 9행, 매매 15행을 각각 대조한다. 저장 후 다시 읽었을 때 논리 조건 재사용, 수량식의 소수 보존, 고정 주문의 정수 인자도 검사한다. `SELL_EXPR`의 실제 체결 테스트는 #39와 #40에서 추가한다.
+[통합 테스트](../vm/tests/composition.rs)는 기준 전략과 조합한 전략을 같은 시세에 실행해 알림 3행, 차트 9행, 매매 15행을 각각 대조한다. [수량식 테스트](../vm/tests/sell_expr.rs)는 저장 전후의 조건·수량 노드와 단위를 확인한다. 오류 09번의 전량 매도는 정상 사례로 옮겼고, 그 자리에는 가격을 수량으로 쓰는 오류를 넣었다(#79). 실제 수량 확정과 체결은 #40에서 검증한다(#80).

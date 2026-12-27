@@ -777,6 +777,36 @@ impl<'p, 'a> Compiler<'p, 'a> {
         })
     }
 
+    fn order(&self, token: &Token<'_>, test: usize, value: Typed) -> Result<Output> {
+        let buy = token.text == "buy";
+        // 상수 나눗셈도 fixed가 없을 수 있다. 실행 시점에 값이 정해지는 식만 구분한다.
+        if !buy && value.series {
+            if value.kind != Quantity {
+                return Err(token.error("E_UNIT", "매도 수량식은 주 단위여야 합니다."));
+            }
+            return Ok(Output::SellExpr {
+                test,
+                quantity: value.node,
+            });
+        }
+
+        let quantity = value
+            .fixed
+            .filter(|v| value.kind == Quantity && *v >= SCALE && *v % SCALE == 0)
+            .ok_or_else(|| token.error("E_UNIT", "주문 수량은 1주 이상의 정수 상수여야 합니다."))?;
+        if buy && self.module.stop_loss.is_none() {
+            return Err(token.error("E_GUARD", "매수에는 guard { stop_loss = 3% }가 필요합니다."));
+        }
+        let shares = quantity / SCALE;
+        if shares > i128::from(MAX_ORDER_SHARES) {
+            return Err(token.error(
+                "E_LIMIT",
+                format!("한 번에 {MAX_ORDER_SHARES}주까지 주문할 수 있습니다."),
+            ));
+        }
+        Ok(Output::Order(buy, test, shares as i64))
+    }
+
     fn action(&mut self, id: ExprId, condition: Option<usize>) -> Result<()> {
         let expr = &self.expressions[id];
         let token = &expr.token;
@@ -790,26 +820,9 @@ impl<'p, 'a> Compiler<'p, 'a> {
             ("hline", None, args) => self.hline(token, args, "")?,
             ("buy" | "sell", Some(test), [arg]) => {
                 let value = self.expression(*arg, 0)?;
-                let quantity = value
-                    .fixed
-                    .filter(|v| value.kind == Quantity && *v >= SCALE && *v % SCALE == 0)
-                    .ok_or_else(|| {
-                        token.error("E_UNIT", "주문 수량은 1주 이상의 정수 상수여야 합니다.")
-                    })?;
-                if name == "buy" && self.module.stop_loss.is_none() {
-                    return Err(
-                        token.error("E_GUARD", "매수에는 guard { stop_loss = 3% }가 필요합니다.")
-                    );
-                }
-                let shares = quantity / SCALE;
-                if shares > i128::from(MAX_ORDER_SHARES) {
-                    return Err(token.error(
-                        "E_LIMIT",
-                        format!("한 번에 {MAX_ORDER_SHARES}주까지 주문할 수 있습니다."),
-                    ));
-                }
+                let order = self.order(token, test, value)?;
                 self.label_conditions(test);
-                Output::Order(name == "buy", test, shares as i64)
+                order
             }
             _ => {
                 return Err(token.error(

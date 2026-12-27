@@ -1,5 +1,6 @@
-use alchemy_vm::engine::{Bar, Engine};
-use alchemy_vm::module::{Module, Output};
+use alchemy_vm::compiler::compile;
+use alchemy_vm::engine::{Bar, Engine, SCALE};
+use alchemy_vm::module::{Binary, Module, Node, Output, Unit, Value};
 
 const HEADER: &str = "ALCHEMY 1 1 30000
 FIELD position.shares
@@ -57,4 +58,60 @@ fn unsupported_vm_rejects_the_strategy_before_any_order() {
     let error = engine.step(&Bar::new()).err().expect("expected a VM error");
     assert!(error.contains("SELL_EXPR"));
     assert!(engine.finish().is_none());
+}
+
+#[test]
+fn full_position_sell_is_a_valid_quantity_node() {
+    // 기존 오류 09번. 주 단위인 보유량을 직접 쓸 수 있다.
+    let module = compile("on candle(1m) { if close > open { sell(position.shares) } }").unwrap();
+    let [Output::SellExpr { quantity, .. }] = module.outputs.as_slice() else {
+        panic!("expected SELL_EXPR");
+    };
+    assert!(matches!(&module.nodes[*quantity], Node::Field(name) if name == "position.shares"));
+}
+
+#[test]
+fn dynamic_sell_keeps_fixed_order_and_unit_checks() {
+    for (action, code) in [
+        ("buy(position.shares / 2)", "E_UNIT"),
+        ("sell(close / 2)", "E_UNIT"),
+        ("sell(position.return_pct)", "E_UNIT"),
+        ("sell(position.shares / 0)", "E_ZERO"),
+        ("sell(1주 / 2)", "E_UNIT"),
+        ("sell(10001주)", "E_LIMIT"),
+    ] {
+        let source =
+            format!("guard {{ stop_loss = 3% }}\non candle(1m) {{ if true {{ {action} }} }}");
+        assert_eq!(compile(&source).err().expect(action).code, code, "{action}");
+    }
+}
+
+#[test]
+fn previous_average_drives_signal_and_half_sell_before_and_after_reload() {
+    let original = compile(include_str!("../../examples/composition/half_sell.alc")).unwrap();
+    let text = original.to_text().unwrap();
+    let loaded = Module::load(&text).unwrap();
+    assert_eq!(loaded.to_text().unwrap(), text);
+    for module in [&original, &loaded] {
+        let [.., Output::Signal(name, signal), Output::Order(true, _, 5), Output::SellExpr { test, quantity }] =
+            module.outputs.as_slice()
+        else {
+            panic!("unexpected orders: {text}");
+        };
+        assert_eq!(name, "falling");
+        assert_eq!(test, signal);
+        assert_eq!(module.labels[test].text, "close < moving[1]");
+        assert!(module.unit(*test) == Unit::Won);
+        let Node::Binary(Binary::Lt, _, previous) = module.nodes[*test] else {
+            panic!("expected close below previous average");
+        };
+        assert!(matches!(module.nodes[previous], Node::Lag(_, 1)));
+        let Node::Binary(Binary::Div, held, divisor) = module.nodes[*quantity] else {
+            panic!("expected a division");
+        };
+        assert!(matches!(&module.nodes[held], Node::Field(name) if name == "position.shares"));
+        assert!(
+            matches!(module.nodes[divisor], Node::Const(Value::Number(n)) if n == 2 * SCALE as i64)
+        );
+    }
 }

@@ -152,7 +152,10 @@ pub enum Output {
     Level(Level),
     Order(bool, usize, i64),
     /// 두 값 모두 노드 번호다. SELL의 마지막 인자는 고정 주 수다.
-    SellExpr { test: usize, quantity: usize },
+    SellExpr {
+        test: usize,
+        quantity: usize,
+    },
 }
 
 pub struct Module {

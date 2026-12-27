@@ -52,9 +52,9 @@ on candle(1m) {
 }
 
 === 09
-2:23 E_UNIT 주문 수량은 1주 이상의 정수 상수여야 합니다.
+2:23 E_UNIT 매도 수량식은 주 단위여야 합니다.
 on candle(1m) {
-    if close > open { sell(position.shares) }
+    if close > open { sell(close / 2) }
 }
 
 === 10

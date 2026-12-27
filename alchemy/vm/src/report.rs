@@ -2,12 +2,12 @@
 
 use chrono::{DateTime, FixedOffset, SecondsFormat};
 use serde::Serialize;
-use serde_json::Number;
+use serde_json::{Number, Value as JsonValue};
 
 use crate::compiler::Diagnostic;
-use crate::engine::SCALE;
-use crate::event::Event;
-use crate::module::{Result, Value};
+use crate::engine::{rounded, SCALE};
+use crate::event::{Condition, Event};
+use crate::module::{Result, Unit, Value};
 
 // ---------------------------------------------------------------------------
 // 공개: 다른 모듈이 가져다 쓴다. 모양을 바꾸려면 팀과 먼저 정한다.
@@ -16,27 +16,48 @@ use crate::module::{Result, Value};
 #[derive(Serialize)]
 pub struct Report {
     ok: bool,
-    lines: Vec<Line>,
+    code: Option<String>,
+    interval: Option<String>,
+    return_pct: Option<Number>,
+    trade_count: Option<u64>,
+    plots: Vec<Plot>,
     markers: Vec<Marker>,
     hlines: Vec<Hline>,
     signals: Vec<Signal>,
     fills: Vec<Fill>,
     unfilled: Vec<Unfilled>,
     errors: Vec<ReportError>,
+    #[serde(skip)]
+    sales: Sales,
+    /// 체결을 기다리는 주문의 근거. VM은 주문을 한 번에 하나만 낸다.
+    #[serde(skip)]
+    pending: Option<Decision>,
 }
 
 impl Report {
     pub fn new() -> Self {
         Self {
             ok: true,
-            lines: Vec::new(),
+            code: None,
+            interval: None,
+            return_pct: None,
+            trade_count: Some(0),
+            plots: Vec::new(),
             markers: Vec::new(),
             hlines: Vec::new(),
             signals: Vec::new(),
             fills: Vec::new(),
             unfilled: Vec::new(),
             errors: Vec::new(),
+            sales: Sales::default(),
+            pending: None,
         }
+    }
+
+    /// 시세 파일에 종목 코드가 없으면 `code`는 `None`이다.
+    pub fn set_market(&mut self, code: Option<String>, minutes: u16) {
+        self.code = code;
+        self.interval = Some(format!("{minutes}m"));
     }
 
     /// 코드가 틀려서 실행하지 못한 결과.
@@ -62,7 +83,7 @@ impl Report {
     /// `events`는 한 봉에서 나온 사건 전부여야 한다. 선을 봉 안의 순서로 구분하기 때문이다.
     pub fn add_bar(&mut self, close_time: i64, events: Vec<Event>) -> Result<()> {
         let time = format_seoul_time(close_time)?;
-        let mut line_index = 0;
+        let mut plot_index = 0;
         for event in events {
             match event {
                 Event::Plot {
@@ -70,12 +91,14 @@ impl Report {
                     value,
                     color,
                     panel,
+                    unit,
                 } => {
-                    let line = Line::new(name, color, panel);
-                    self.add_point(line_index, line, Point::new(&time, &value));
-                    line_index += 1;
+                    let plot = Plot::new(name, color, panel, unit);
+                    let point = Point::new(&time, &value, unit);
+                    self.add_point(plot_index, plot, point);
+                    plot_index += 1;
                 }
-                other => self.add_event(&time, other),
+                other => self.add_event(&time, other)?,
             }
         }
         Ok(())
@@ -88,20 +111,21 @@ impl Report {
     fn from_error(error: ReportError) -> Self {
         Self {
             ok: false,
+            trade_count: None,
             errors: vec![error],
             ..Self::new()
         }
     }
 
     /// 이름이 같은 선이 둘이어도 섞이지 않게 이름 대신 순서로 찾는다.
-    fn add_point(&mut self, line_index: usize, line: Line, point: Point) {
-        if line_index == self.lines.len() {
-            self.lines.push(line);
+    fn add_point(&mut self, plot_index: usize, plot: Plot, point: Point) {
+        if plot_index == self.plots.len() {
+            self.plots.push(plot);
         }
-        self.lines[line_index].points.push(point);
+        self.plots[plot_index].points.push(point);
     }
 
-    fn add_event(&mut self, time: &str, event: Event) {
+    fn add_event(&mut self, time: &str, event: Event) -> Result<()> {
         let bar_close_time = time.to_string();
         match event {
             Event::Signal { name } => self.signals.push(Signal {
@@ -124,25 +148,36 @@ impl Report {
                 value,
                 color,
                 panel,
+                unit,
             } => self.hlines.push(Hline {
-                value: read_number(&value),
+                value: read_number_in(&value, unit),
                 color,
                 panel,
+                unit: name_unit(unit),
             }),
+            Event::Intent { conditions, .. } => {
+                self.pending = Some(Decision::new(bar_close_time, conditions)?);
+            }
             Event::Fill {
                 side,
                 shares,
                 price,
                 profit,
                 reason,
-            } => self.fills.push(Fill {
-                bar_close_time,
-                side: side.name(),
-                shares,
-                price: to_json_number(price),
-                reason,
-                profit: profit.and_then(to_json_number),
-            }),
+            } => {
+                self.sales.add_fill(shares, price, profit);
+                self.return_pct = self.sales.calculate_return_pct()?;
+                self.trade_count = Some(self.sales.completed_trades);
+                self.fills.push(Fill {
+                    bar_close_time,
+                    side: side.name(),
+                    shares,
+                    price: to_json_number(price),
+                    reason,
+                    profit: profit.and_then(to_json_number),
+                    decision: self.pending.take(),
+                });
+            }
             Event::Unfilled {
                 side,
                 shares,
@@ -152,10 +187,12 @@ impl Report {
                 side: side.name(),
                 shares,
                 reason,
+                decision: self.pending.take(),
             }),
-            // 선은 add_bar가 따로 넣는다. 주문은 체결되거나 안 된 결과만 화면에 준다.
-            Event::Plot { .. } | Event::Intent { .. } => {}
+            // 선은 add_bar가 따로 넣는다.
+            Event::Plot { .. } => {}
         }
+        Ok(())
     }
 }
 
@@ -169,20 +206,24 @@ impl Default for Report {
 // 도우미: 이 파일 안에서만 쓴다. pub을 붙이지 않는다.
 // ---------------------------------------------------------------------------
 
+const PERCENT: i128 = 100;
+
 #[derive(Serialize)]
-struct Line {
+struct Plot {
     name: String,
     color: String,
     panel: String,
+    unit: &'static str,
     points: Vec<Point>,
 }
 
-impl Line {
-    fn new(name: String, color: String, panel: String) -> Self {
+impl Plot {
+    fn new(name: String, color: String, panel: String, unit: Unit) -> Self {
         Self {
             name,
             color,
             panel,
+            unit: name_unit(unit),
             points: Vec::new(),
         }
     }
@@ -195,10 +236,10 @@ struct Point {
 }
 
 impl Point {
-    fn new(bar_close_time: &str, value: &Value) -> Self {
+    fn new(bar_close_time: &str, value: &Value, unit: Unit) -> Self {
         Self {
             bar_close_time: bar_close_time.into(),
-            value: read_number(value),
+            value: read_number_in(value, unit),
         }
     }
 }
@@ -217,6 +258,7 @@ struct Hline {
     value: Option<Number>,
     color: String,
     panel: String,
+    unit: &'static str,
 }
 
 #[derive(Serialize)]
@@ -233,6 +275,8 @@ struct Fill {
     price: Option<Number>,
     reason: &'static str,
     profit: Option<Number>,
+    #[serde(flatten)]
+    decision: Option<Decision>,
 }
 
 #[derive(Serialize)]
@@ -241,6 +285,87 @@ struct Unfilled {
     side: &'static str,
     shares: i64,
     reason: &'static str,
+    #[serde(flatten)]
+    decision: Option<Decision>,
+}
+
+/// 주문을 낸 시각과 그때의 조건. 체결은 다음 봉에서 되므로 체결 시각과 다르다.
+#[derive(Serialize)]
+struct Decision {
+    ordered_at: String,
+    conditions: Vec<ReportCondition>,
+}
+
+impl Decision {
+    fn new(ordered_at: String, conditions: Vec<Condition>) -> Result<Self> {
+        let conditions = conditions
+            .into_iter()
+            .map(ReportCondition::new)
+            .collect::<Result<_>>()?;
+        Ok(Self {
+            ordered_at,
+            conditions,
+        })
+    }
+}
+
+#[derive(Serialize)]
+struct ReportCondition {
+    text: String,
+    left: JsonValue,
+    right: JsonValue,
+    unit: &'static str,
+    passed: JsonValue,
+}
+
+impl ReportCondition {
+    fn new(condition: Condition) -> Result<Self> {
+        let unit = condition.unit;
+        let (left, right) = condition
+            .compared
+            .unwrap_or((Value::Missing, Value::Missing));
+        Ok(Self {
+            text: condition.text,
+            left: to_json_value(left, unit)?,
+            right: to_json_value(right, unit)?,
+            unit: name_unit(unit),
+            passed: to_json_value(condition.passed, unit)?,
+        })
+    }
+}
+
+/// 전체 수익률과 거래 횟수를 내려고 체결을 모은다. 금액은 VM처럼 백만 배 한 정수다.
+#[derive(Default)]
+struct Sales {
+    held_shares: i64,
+    sold_cost: i128,
+    profit: i128,
+    completed_trades: u64,
+}
+
+impl Sales {
+    /// `profit`은 매도에만 있다.
+    fn add_fill(&mut self, shares: i64, price: i64, profit: Option<i64>) {
+        let Some(profit) = profit.map(i128::from) else {
+            self.held_shares += shares;
+            return;
+        };
+        self.held_shares -= shares;
+        self.sold_cost += i128::from(price) * i128::from(shares) - profit;
+        self.profit += profit;
+        if self.held_shares == 0 {
+            self.completed_trades += 1;
+        }
+    }
+
+    /// 판 주식의 손익 합계를 그 주식을 산 금액으로 나눈다. 한 번도 안 팔았으면 `None`이다.
+    fn calculate_return_pct(&self) -> Result<Option<Number>> {
+        if self.sold_cost == 0 {
+            return Ok(None);
+        }
+        let return_pct = rounded(self.profit * PERCENT * SCALE, self.sold_cost)?;
+        Ok(to_json_number(return_pct))
+    }
 }
 
 #[derive(Serialize)]
@@ -260,6 +385,36 @@ fn format_seoul_time(unix_seconds: i64) -> Result<String> {
     Ok(time
         .with_timezone(&seoul)
         .to_rfc3339_opts(SecondsFormat::Secs, false))
+}
+
+fn name_unit(unit: Unit) -> &'static str {
+    match unit {
+        Unit::Won => "원",
+        Unit::Percent => "%",
+        Unit::Shares => "주",
+        Unit::Plain | Unit::Time => "",
+    }
+}
+
+fn to_json_value(value: Value, unit: Unit) -> Result<JsonValue> {
+    Ok(match value {
+        // 시각은 백만 배 하지 않은 Unix 초다.
+        Value::Number(seconds) if unit == Unit::Time => format_seoul_time(seconds)?.into(),
+        Value::Bool(flag) => flag.into(),
+        Value::Text(text) => text.into(),
+        number => read_number_in(&number, unit).map_or(JsonValue::Null, JsonValue::Number),
+    })
+}
+
+/// VM은 3%를 0.03으로 계산한다. 단위를 `%`로 주므로 값도 3으로 바꾼다.
+fn read_number_in(value: &Value, unit: Unit) -> Option<Number> {
+    match value {
+        Value::Number(ratio) if unit == Unit::Percent => {
+            let percent = i128::from(*ratio) * PERCENT;
+            to_json_number(i64::try_from(percent).ok()?)
+        }
+        _ => read_number(value),
+    }
 }
 
 fn read_number(value: &Value) -> Option<Number> {

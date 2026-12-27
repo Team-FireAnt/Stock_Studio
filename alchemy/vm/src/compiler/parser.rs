@@ -45,7 +45,7 @@ struct Parser<'a> {
 
 const DEPTH_LIMIT: usize = 256;
 
-fn operator(kind: &str) -> Option<(u8, Binary)> {
+pub(super) fn operator(kind: &str) -> Option<(u8, Binary)> {
     use Binary::*;
     Some(match kind {
         "or" => (1, Or),

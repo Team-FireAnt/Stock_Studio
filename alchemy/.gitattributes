@@ -1,0 +1,2 @@
+# 테스트가 글자 그대로 비교하므로 Windows에서도 LF로 받는다.
+*.expected.json text eol=lf

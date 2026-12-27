@@ -2,19 +2,21 @@
 
 mod lexer;
 mod parser;
+mod source_text;
 
 use std::borrow::Cow;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
 
 use crate::engine::{rounded, SCALE};
 use crate::module::{
-    Binary, Level, Marker, Module, Node, Output, Plot, Unary, Value, Window, MAX_INDICATORS,
-    MAX_ORDER_SHARES, MAX_STOP_LOSS,
+    Binary, Label, Level, Marker, Module, Node, Output, Plot, Unary, Unit, Value, Window,
+    MAX_INDICATORS, MAX_ORDER_SHARES, MAX_STOP_LOSS,
 };
 
 use lexer::{is_keyword, korean_unit, Token};
 use parser::{Expr, ExprId, ExprKind, Statement};
+use source_text::format_expression;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Diagnostic {
@@ -83,6 +85,16 @@ impl Kind {
             Text => "string",
             Timestamp => "timestamp",
             Event => "event",
+        }
+    }
+
+    fn unit(self) -> Unit {
+        match self {
+            Price | Money | Krw => Unit::Won,
+            Ratio => Unit::Percent,
+            Quantity => Unit::Shares,
+            Timestamp => Unit::Time,
+            Number | Duration | Bool | Text | Event => Unit::Plain,
         }
     }
 }
@@ -333,6 +345,10 @@ struct Compiler<'p, 'a> {
     module: Module,
     locals: HashMap<&'p str, Typed>,
     names: HashSet<&'p str>,
+    /// 노드마다의 종류. `module.nodes`와 순서가 같다.
+    kinds: Vec<Kind>,
+    /// 노드를 처음 만든 수식. 변수로 쓴 조건도 원래 수식으로 보여 주려고 둔다.
+    sources: HashMap<usize, ExprId>,
 }
 
 impl<'p, 'a> Compiler<'p, 'a> {
@@ -344,10 +360,17 @@ impl<'p, 'a> Compiler<'p, 'a> {
             fixed,
         };
         self.module.nodes.push(node);
+        self.kinds.push(kind);
         result
     }
 
     fn expression(&mut self, id: ExprId, depth: usize) -> Result<Typed> {
+        let value = self.build_nodes(id, depth)?;
+        self.sources.entry(value.node).or_insert(id);
+        Ok(value)
+    }
+
+    fn build_nodes(&mut self, id: ExprId, depth: usize) -> Result<Typed> {
         let expr = &self.expressions[id];
         let token = &expr.token;
         if depth > 256 {
@@ -596,6 +619,7 @@ impl<'p, 'a> Compiler<'p, 'a> {
             ExprKind::Name(name) => name.to_string(),
             _ => format!("plot_{}_{}", token.location.line, token.location.column),
         };
+        self.label_unit(value);
         Ok(Output::Plot(Plot {
             name,
             node: value.node,
@@ -672,11 +696,42 @@ impl<'p, 'a> Compiler<'p, 'a> {
                 "가격 칸의 hline에는 80000원처럼 원 단위가 필요합니다.",
             ));
         }
+        self.label_unit(level);
         Ok(Output::Level(Level {
             node: level.node,
             color,
             panel: panel.into(),
         }))
+    }
+
+    fn label_unit(&mut self, value: Typed) {
+        let label = Label {
+            unit: value.kind.unit(),
+            text: String::new(),
+        };
+        self.module.labels.insert(value.node, label);
+    }
+
+    fn label_conditions(&mut self, test: usize) {
+        for node in self.module.split_conditions(test) {
+            let label = Label {
+                unit: self.compared_unit(node),
+                text: format_expression(self.expressions, self.sources[&node]),
+            };
+            self.module.labels.insert(node, label);
+        }
+    }
+
+    /// 비율은 `0.03`처럼 단위 없는 수와도 견줄 수 있어 한쪽만 비율이어도 %로 본다.
+    fn compared_unit(&self, node: usize) -> Unit {
+        let Some((left, right)) = self.module.nodes[node].compared() else {
+            return Unit::Plain;
+        };
+        let kinds = [self.kinds[left], self.kinds[right]];
+        if kinds.contains(&Ratio) {
+            return Unit::Percent;
+        }
+        kinds[0].unit()
     }
 
     fn is_text(&self, id: ExprId) -> bool {
@@ -753,6 +808,7 @@ impl<'p, 'a> Compiler<'p, 'a> {
                         format!("한 번에 {MAX_ORDER_SHARES}주까지 주문할 수 있습니다."),
                     ));
                 }
+                self.label_conditions(test);
                 Output::Order(name == "buy", test, shares as i64)
             }
             _ => {
@@ -791,12 +847,15 @@ pub fn compile(source: &str) -> Result<Module> {
         expressions: &program.expressions,
         locals: HashMap::new(),
         names: HashSet::new(),
+        kinds: Vec::new(),
+        sources: HashMap::new(),
         module: Module {
             minutes,
             stop_loss: None,
             nodes: Vec::new(),
             outputs: Vec::new(),
             history: HashMap::new(),
+            labels: BTreeMap::new(),
         },
     };
     if let Some(guard) = program.guard {

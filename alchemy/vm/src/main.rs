@@ -110,6 +110,9 @@ fn replay(module: &Module, input: &Path, mut report: Option<&mut Report>) -> Res
         write_events(report.as_deref_mut(), bar_number, time, events)?;
         last_bar = Some((bar_number, time));
     }
+    if let Some(report) = report.as_deref_mut() {
+        report.set_market(bars.stock_code(), module.minutes);
+    }
     if let (Some((bar_number, time)), Some(event)) = (last_bar, engine.finish()) {
         write_events(report, bar_number, time, vec![event])?;
     }
@@ -170,6 +173,14 @@ impl<'a> BarReader<'a> {
             identity: None,
             previous_time: None,
         })
+    }
+
+    fn stock_code(&self) -> Option<String> {
+        let [_, ticker, _] = self.identity.as_ref()?;
+        match ticker {
+            Some(Value::Text(code)) => Some(code.clone()),
+            _ => None,
+        }
     }
 
     fn read_next(&mut self) -> Result<Option<InputBar>> {

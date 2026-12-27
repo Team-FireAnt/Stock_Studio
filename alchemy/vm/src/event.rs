@@ -3,7 +3,7 @@
 use std::fmt::{Display, Formatter, Result};
 
 use crate::engine::SCALE;
-use crate::module::Value;
+use crate::module::{Unit, Value};
 
 // ---------------------------------------------------------------------------
 // 공개: 다른 모듈이 가져다 쓴다. 모양을 바꾸려면 팀과 먼저 정한다.
@@ -33,6 +33,7 @@ pub enum Event {
         value: Value,
         color: String,
         panel: String,
+        unit: Unit,
     },
     Marker {
         label: String,
@@ -45,11 +46,14 @@ pub enum Event {
         value: Value,
         color: String,
         panel: String,
+        unit: Unit,
     },
     Intent {
         side: Side,
         shares: i64,
         reason: &'static str,
+        /// 탭 출력에는 나오지 않는다.
+        conditions: Vec<Condition>,
     },
     Fill {
         side: Side,
@@ -67,6 +71,15 @@ pub enum Event {
     },
 }
 
+/// 주문을 낸 봉에서 조건 하나가 가졌던 값.
+pub struct Condition {
+    pub text: String,
+    pub unit: Unit,
+    /// 왼쪽과 오른쪽 값. 두 값을 견주는 조건이 아니면 없다.
+    pub compared: Option<(Value, Value)>,
+    pub passed: Value,
+}
+
 impl Display for Event {
     fn fmt(&self, output: &mut Formatter<'_>) -> Result {
         match self {
@@ -76,6 +89,7 @@ impl Display for Event {
                 value,
                 color,
                 panel,
+                ..
             } => {
                 write!(output, "plot\t{name}\t{}", format_value(value))?;
                 if color.is_empty() && panel.is_empty() {
@@ -96,11 +110,13 @@ impl Display for Event {
                 value,
                 color,
                 panel,
+                ..
             } => write!(output, "hline\t{}\t{color}\t{panel}", format_value(value)),
             Event::Intent {
                 side,
                 shares,
                 reason,
+                ..
             } => write!(output, "intent\t{}\t{shares}\t{reason}", side.name()),
             Event::Fill {
                 side,
@@ -122,18 +138,7 @@ impl Display for Event {
     }
 }
 
-// ---------------------------------------------------------------------------
-// 도우미: 이 파일 안에서만 쓴다. pub을 붙이지 않는다.
-// ---------------------------------------------------------------------------
-
-fn write_optional(output: &mut Formatter<'_>, value: Option<&Value>) -> Result {
-    match value {
-        Some(value) => write!(output, "\t{}", format_value(value)),
-        None => Ok(()),
-    }
-}
-
-fn format_value(value: &Value) -> String {
+pub(crate) fn format_value(value: &Value) -> String {
     let number = match value {
         Value::Missing => return "null".into(),
         Value::Bool(value) => return value.to_string(),
@@ -148,4 +153,15 @@ fn format_value(value: &Value) -> String {
     }
     let fraction = format!("{:06}", magnitude % SCALE);
     format!("{sign}{whole}.{}", fraction.trim_end_matches('0'))
+}
+
+// ---------------------------------------------------------------------------
+// 도우미: 이 파일 안에서만 쓴다. pub을 붙이지 않는다.
+// ---------------------------------------------------------------------------
+
+fn write_optional(output: &mut Formatter<'_>, value: Option<&Value>) -> Result {
+    match value {
+        Some(value) => write!(output, "\t{}", format_value(value)),
+        None => Ok(()),
+    }
 }

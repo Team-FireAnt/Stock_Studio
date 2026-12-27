@@ -2,46 +2,81 @@
 
 use std::collections::HashSet;
 use std::env;
+use std::ffi::OsString;
 use std::fmt::{self, Display, Formatter};
 use std::fs::{self, File};
 use std::io::{BufRead, BufReader, Lines};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use alchemy_vm::compiler::{self, Diagnostic};
 use alchemy_vm::engine::{Bar, Engine, SCALE};
 use alchemy_vm::event::Event;
+use alchemy_vm::halts::Halts;
 use alchemy_vm::module::{Module, Node, Output, Result, Value};
 use alchemy_vm::report::Report;
 
-const USAGE: &str = "사용법: alchemy-vm <strategy.alc|module.albc> <bars.tsv> [--json]";
+const USAGE: &str =
+    "사용법: alchemy-vm <strategy.alc|module.albc> <bars.tsv> [--halts <halts.tsv>] [--json]";
+/// 거래가 정지돼 체결되지 않은 주문의 이유.
+const HALTED: &str = "halted";
 const FRACTION_DIGITS: usize = 6;
 const IDENTITY_FIELDS: [&str; 3] = ["stock.exchange", "stock.ticker", "market.name"];
 
 fn main() -> ExitCode {
-    let arguments = env::args_os().skip(1).collect::<Vec<_>>();
-    let result = match arguments.as_slice() {
-        [strategy, input] => print_text(Path::new(strategy), Path::new(input)),
-        [strategy, input, option] if option == "--json" => {
-            print_json(Path::new(strategy), Path::new(input))
+    let result = Arguments::parse(env::args_os().skip(1)).and_then(|arguments| {
+        if arguments.is_json {
+            print_json(&arguments)
+        } else {
+            print_text(&arguments)
         }
-        _ => Err(USAGE.into()),
-    };
+    });
     result.unwrap_or_else(|error| {
         eprintln!("{error}");
         ExitCode::FAILURE
     })
 }
 
-fn print_text(strategy: &Path, input: &Path) -> Result<ExitCode> {
-    run(strategy, input, None).map_err(|failure| failure.to_string())?;
+struct Arguments {
+    strategy: PathBuf,
+    bars: PathBuf,
+    halts: Option<PathBuf>,
+    is_json: bool,
+}
+
+impl Arguments {
+    fn parse(mut inputs: impl Iterator<Item = OsString>) -> Result<Self> {
+        let (Some(strategy), Some(bars)) = (inputs.next(), inputs.next()) else {
+            return Err(USAGE.into());
+        };
+        let mut arguments = Self {
+            strategy: strategy.into(),
+            bars: bars.into(),
+            halts: None,
+            is_json: false,
+        };
+        while let Some(option) = inputs.next() {
+            match option.to_str() {
+                Some("--json") => arguments.is_json = true,
+                Some("--halts") => {
+                    arguments.halts = Some(inputs.next().ok_or(USAGE)?.into());
+                }
+                _ => return Err(USAGE.into()),
+            }
+        }
+        Ok(arguments)
+    }
+}
+
+fn print_text(arguments: &Arguments) -> Result<ExitCode> {
+    run(arguments, None).map_err(|failure| failure.to_string())?;
     Ok(ExitCode::SUCCESS)
 }
 
 /// JSON은 성공해도 실패해도 표준 출력에 한 줄로 낸다. 화면이 에러도 같은 자리에서 읽게 하기 위해서다.
-fn print_json(strategy: &Path, input: &Path) -> Result<ExitCode> {
+fn print_json(arguments: &Arguments) -> Result<ExitCode> {
     let mut report = Report::new();
-    let result = run(strategy, input, Some(&mut report));
+    let result = run(arguments, Some(&mut report));
     let exit_code = match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(failure) => {
@@ -77,13 +112,9 @@ impl Display for Failure {
 }
 
 /// `report`가 있으면 결과를 거기에 모으고, 없으면 탭 출력으로 바로 내보낸다.
-fn run(
-    strategy: &Path,
-    input: &Path,
-    report: Option<&mut Report>,
-) -> std::result::Result<(), Failure> {
-    let module = load_strategy(strategy)?;
-    replay(&module, input, report).map_err(Failure::Run)
+fn run(arguments: &Arguments, report: Option<&mut Report>) -> std::result::Result<(), Failure> {
+    let module = load_strategy(&arguments.strategy)?;
+    replay(&module, arguments, report).map_err(Failure::Run)
 }
 
 fn load_strategy(path: &Path) -> std::result::Result<Module, Failure> {
@@ -98,25 +129,58 @@ fn load_strategy(path: &Path) -> std::result::Result<Module, Failure> {
     }
 }
 
-fn replay(module: &Module, input: &Path, mut report: Option<&mut Report>) -> Result<()> {
-    let mut bars = BarReader::open(input, module)?;
+fn replay(module: &Module, arguments: &Arguments, mut report: Option<&mut Report>) -> Result<()> {
+    let mut bars = BarReader::open(&arguments.bars, module)?;
+    let halts = load_halts(arguments.halts.as_deref(), &bars)?;
     let mut engine = Engine::new(module);
     let mut last_bar = None;
     while let Some(InputBar { row, time, bar }) = bars.read_next()? {
         let bar_number = row - 1;
-        let events = engine
+        let mut events = Vec::new();
+        if let Some((_, ordered_at)) = last_bar {
+            let next_open = Some(time - bars.bar_seconds);
+            if is_halted(&halts, &bars, ordered_at, next_open) {
+                events.extend(engine.cancel_order(HALTED));
+            }
+        }
+        let bar_events = engine
             .step(&bar)
             .map_err(|error| format!("입력 {row}행, 마감 {time}: {error}"))?;
+        events.extend(bar_events);
         write_events(report.as_deref_mut(), bar_number, time, events)?;
         last_bar = Some((bar_number, time));
     }
     if let Some(report) = report.as_deref_mut() {
         report.set_market(bars.stock_code(), module.minutes);
     }
-    if let (Some((bar_number, time)), Some(event)) = (last_bar, engine.finish()) {
-        write_events(report, bar_number, time, vec![event])?;
+    let Some((bar_number, time)) = last_bar else {
+        return Ok(());
+    };
+    let unfilled = if is_halted(&halts, &bars, time, None) {
+        engine.cancel_order(HALTED)
+    } else {
+        engine.finish()
+    };
+    match unfilled {
+        Some(event) => write_events(report, bar_number, time, vec![event]),
+        None => Ok(()),
     }
-    Ok(())
+}
+
+fn load_halts(path: Option<&Path>, bars: &BarReader) -> Result<Halts> {
+    let Some(path) = path else {
+        return Ok(Halts::default());
+    };
+    if !bars.columns.iter().any(|column| column == "stock.ticker") {
+        return Err("거래정지를 확인하려면 시세 파일에 stock.ticker 열이 필요합니다.".into());
+    }
+    Halts::parse(&fs::read_to_string(path).map_err(|error| error.to_string())?)
+}
+
+fn is_halted(halts: &Halts, bars: &BarReader, ordered_at: i64, next_open: Option<i64>) -> bool {
+    bars.stock_code().is_some_and(|stock_code| {
+        halts.has_blocked_order(&stock_code, ordered_at, bars.bar_seconds, next_open)
+    })
 }
 
 /// JSON은 끝까지 모아 한 번에 내보내고, 탭 출력은 봉마다 바로 내보낸다.

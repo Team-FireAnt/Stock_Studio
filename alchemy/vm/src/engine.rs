@@ -614,7 +614,12 @@ impl<'a> Engine<'a> {
 
     /// 더 처리할 봉이 없을 때 부른다. 체결할 다음 봉이 없는 주문을 취소하고 이유를 돌려준다.
     pub fn finish(&mut self) -> Option<Event> {
+        self.cancel_order("end_of_data")
+    }
+
+    /// 체결을 기다리는 주문이 있으면 취소하고 이유를 돌려준다.
+    pub fn cancel_order(&mut self, reason: &'static str) -> Option<Event> {
         let order = self.position.pending.take()?;
-        Some(order.unfilled("end_of_data"))
+        Some(order.unfilled(reason))
     }
 }

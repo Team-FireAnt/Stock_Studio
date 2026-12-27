@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write as _;
 
 pub type Result<T> = std::result::Result<T, String>;
@@ -14,6 +14,48 @@ pub enum Value {
     Bool(bool),
     Text(String),
     Missing,
+}
+
+/// 화면에 보여 줄 값의 단위. 계산에는 쓰지 않는다.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub enum Unit {
+    #[default]
+    Plain,
+    Won,
+    Percent,
+    Shares,
+    Time,
+}
+
+impl Unit {
+    fn opcode(self) -> &'static str {
+        match self {
+            Unit::Plain => "PLAIN",
+            Unit::Won => "WON",
+            Unit::Percent => "PERCENT",
+            Unit::Shares => "SHARES",
+            Unit::Time => "TIME",
+        }
+    }
+
+    fn from_opcode(opcode: &str) -> Result<Self> {
+        Ok(match opcode {
+            "PLAIN" => Unit::Plain,
+            "WON" => Unit::Won,
+            "PERCENT" => Unit::Percent,
+            "SHARES" => Unit::Shares,
+            "TIME" => Unit::Time,
+            _ => return Err(format!("지원하지 않는 단위: {opcode}")),
+        })
+    }
+}
+
+/// 노드를 화면에 설명할 때만 쓰는 정보. 없어도 전략은 똑같이 실행된다.
+#[derive(Clone, Default)]
+pub struct Label {
+    pub unit: Unit,
+    /// 조건을 적은 코드. 선과 기준선은 비어 있다.
+    pub text: String,
 }
 
 #[derive(Clone, Copy)]
@@ -65,6 +107,16 @@ impl Node {
     pub fn is_indicator(&self) -> bool {
         matches!(self, Node::Window(..) | Node::Cross(..) | Node::Within(..))
     }
+
+    /// 두 값을 견주는 노드면 왼쪽과 오른쪽 노드를 준다.
+    pub fn compared(&self) -> Option<(usize, usize)> {
+        use Binary::{Eq, Ge, Gt, Le, Lt, Ne};
+        match self {
+            Node::Binary(Eq | Ne | Lt | Le | Gt | Ge, left, right)
+            | Node::Cross(_, left, right) => Some((*left, *right)),
+            _ => None,
+        }
+    }
 }
 
 pub struct Plot {
@@ -107,6 +159,7 @@ pub struct Module {
     pub nodes: Vec<Node>,
     pub outputs: Vec<Output>,
     pub history: HashMap<usize, usize>,
+    pub labels: BTreeMap<usize, Label>,
 }
 
 fn parse<T: std::str::FromStr>(text: &str) -> Result<T> {
@@ -241,7 +294,38 @@ impl Module {
             }
             .expect("writing to a String cannot fail");
         }
+        for (node, label) in &self.labels {
+            let unit = label.unit.opcode();
+            writeln!(text, "LABEL {node} {unit} {}", encode(&label.text))
+                .expect("writing to a String cannot fail");
+        }
         Ok(text)
+    }
+
+    pub fn unit(&self, node: usize) -> Unit {
+        self.labels
+            .get(&node)
+            .map_or(Unit::Plain, |label| label.unit)
+    }
+
+    /// `and`와 `or`로 묶인 조건을 코드에 적힌 순서대로 하나씩 나눈다.
+    pub fn split_conditions(&self, test: usize) -> Vec<usize> {
+        let mut conditions = Vec::new();
+        let mut visited = HashSet::new();
+        let mut remaining = vec![test];
+        while let Some(index) = remaining.pop() {
+            // 저장된 모듈은 같은 노드를 여러 번 가리킬 수 있어 한 번만 따라간다.
+            if !visited.insert(index) {
+                continue;
+            }
+            match self.nodes[index] {
+                Node::Binary(Binary::And | Binary::Or, left, right) => {
+                    remaining.extend([right, left]);
+                }
+                _ => conditions.push(index),
+            }
+        }
+        conditions
     }
 
     pub fn load(text: &str) -> Result<Self> {
@@ -265,6 +349,7 @@ impl Module {
             nodes: Vec::new(),
             outputs: Vec::new(),
             history: HashMap::new(),
+            labels: BTreeMap::new(),
         };
         let mut reached_outputs = false;
         for (i, line) in lines.enumerate() {
@@ -379,6 +464,14 @@ impl Module {
 
     fn read_output(&mut self, fields: &[&str]) -> Result<()> {
         let output = match fields {
+            ["LABEL", node, unit, text] => {
+                let label = Label {
+                    unit: Unit::from_opcode(unit)?,
+                    text: decode(text)?,
+                };
+                self.labels.insert(self.reference(node)?, label);
+                return Ok(());
+            }
             ["EVAL", node] => Output::Eval(self.reference(node)?),
             ["SIGNAL", name, node] => Output::Signal(decode(name)?, self.reference(node)?),
             ["PLOT", name, node] => Output::Plot(Plot {

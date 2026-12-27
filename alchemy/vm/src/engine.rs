@@ -1,7 +1,7 @@
 use std::collections::{HashMap, VecDeque};
 
-use crate::event::{Event, Side};
-use crate::module::{Binary, Module, Node, Output, Result, Unary, Value, Window};
+use crate::event::{format_value, Condition, Event, Side};
+use crate::module::{Binary, Module, Node, Output, Result, Unary, Unit, Value, Window};
 use Value::{Bool, Missing, Number};
 
 pub const SCALE: i128 = 1_000_000;
@@ -203,6 +203,15 @@ struct Order {
 }
 
 impl Order {
+    fn intent(self, conditions: Vec<Condition>) -> Event {
+        Event::Intent {
+            side: self.side,
+            shares: self.shares,
+            reason: self.reason,
+            conditions,
+        }
+    }
+
     fn unfilled(self, reason: &'static str) -> Event {
         Event::Unfilled {
             side: self.side,
@@ -413,16 +422,12 @@ impl<'a> Engine<'a> {
         for i in 0..self.state_nodes.len() {
             self.eval(self.state_nodes[i], bar, 0)?;
         }
-        let stop = match (
-            self.module.stop_loss,
-            self.position
-                .return_pct(bar.get("close").unwrap_or(&Missing))?,
-        ) {
-            (Some(limit), Number(pct)) => pct <= -limit,
-            _ => false,
-        };
-        if stop {
-            self.queue(Side::Sell, self.position.shares, "stop_loss", &mut events);
+        let stop = self.check_stop_loss(bar)?;
+        let is_stopped = stop.is_some();
+        if let Some(condition) = stop {
+            if let Some(order) = self.queue(Side::Sell, self.position.shares, "stop_loss") {
+                events.push(order.intent(vec![condition]));
+            }
         }
         for output in &self.module.outputs {
             match output {
@@ -439,6 +444,7 @@ impl<'a> Engine<'a> {
                         value,
                         color: plot.color.clone(),
                         panel: plot.panel.clone(),
+                        unit: self.module.unit(plot.node),
                     });
                 }
                 Output::Marker(marker) if self.eval(marker.when, bar, 0)? == Bool(true) => {
@@ -459,13 +465,16 @@ impl<'a> Engine<'a> {
                         value,
                         color: level.color.clone(),
                         panel: level.panel.clone(),
+                        unit: self.module.unit(level.node),
                     });
                 }
                 Output::Order(buy, test, shares)
-                    if !stop && self.eval(*test, bar, 0)? == Bool(true) =>
+                    if !is_stopped && self.eval(*test, bar, 0)? == Bool(true) =>
                 {
                     let side = if *buy { Side::Buy } else { Side::Sell };
-                    self.queue(side, *shares, "strategy", &mut events);
+                    if let Some(order) = self.queue(side, *shares, "strategy") {
+                        events.push(order.intent(self.read_conditions(*test, bar)));
+                    }
                 }
                 _ => {}
             }
@@ -485,32 +494,69 @@ impl<'a> Engine<'a> {
         Ok(events)
     }
 
-    fn queue(
-        &mut self,
-        side: Side,
-        ordered_shares: i64,
-        reason: &'static str,
-        events: &mut Vec<Event>,
-    ) {
+    /// 손절해야 하면 그 근거를 돌려준다.
+    fn check_stop_loss(&self, bar: &Bar) -> Result<Option<Condition>> {
+        let Some(limit) = self.module.stop_loss else {
+            return Ok(None);
+        };
+        let close = bar.get("close").unwrap_or(&Missing);
+        let return_pct = self.position.return_pct(close)?;
+        if !matches!(return_pct, Number(value) if value <= -limit) {
+            return Ok(None);
+        }
+        let limit_pct = format_value(&Number(-limit * 100));
+        Ok(Some(Condition {
+            text: format!("position.return_pct <= {limit_pct}%"),
+            unit: Unit::Percent,
+            compared: Some((return_pct, Number(-limit))),
+            passed: Bool(true),
+        }))
+    }
+
+    fn read_conditions(&mut self, test: usize, bar: &Bar) -> Vec<Condition> {
+        let nodes = self.module.split_conditions(test);
+        nodes
+            .into_iter()
+            .map(|node| self.read_condition(node, bar))
+            .collect()
+    }
+
+    fn read_condition(&mut self, node: usize, bar: &Bar) -> Condition {
+        let label = self.module.labels.get(&node).cloned().unwrap_or_default();
+        let compared = self.module.nodes[node].compared();
+        Condition {
+            text: label.text,
+            unit: label.unit,
+            compared: compared
+                .map(|(left, right)| (self.explain(left, bar), self.explain(right, bar))),
+            passed: self.explain(node, bar),
+        }
+    }
+
+    /// 앞 조건에서 이미 결정돼 계산하지 않은 값도 읽는다. 설명 때문에 실행이 멈추면 안 되므로
+    /// 0으로 나누는 것처럼 계산할 수 없는 값은 모르는 값으로 둔다.
+    fn explain(&mut self, node: usize, bar: &Bar) -> Value {
+        self.eval(node, bar, 0).unwrap_or(Missing)
+    }
+
+    /// 주문을 낼 수 있으면 다음 봉에 체결하도록 예약한다.
+    fn queue(&mut self, side: Side, ordered_shares: i64, reason: &'static str) -> Option<Order> {
         let held_shares = self.position.shares;
         let shares = match side {
             Side::Buy if held_shares == 0 => ordered_shares,
             Side::Sell if held_shares > 0 => ordered_shares.min(held_shares),
-            _ => return,
+            _ => return None,
         };
         if self.position.pending.is_some() {
-            return;
+            return None;
         }
-        self.position.pending = Some(Order {
+        let order = Order {
             side,
             shares,
             reason,
-        });
-        events.push(Event::Intent {
-            side,
-            shares,
-            reason,
-        });
+        };
+        self.position.pending = Some(order);
+        Some(order)
     }
 
     /// 더 처리할 봉이 없을 때 부른다. 체결할 다음 봉이 없는 주문을 취소하고 이유를 돌려준다.

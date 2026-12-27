@@ -34,6 +34,8 @@ cargo run --locked --manifest-path vm/Cargo.toml --bin alchemy-compiler -- compi
 cargo run --locked --manifest-path vm/Cargo.toml --bin alchemy-vm -- examples/first_signal.albc examples/five-bars.tsv
 ```
 
+`LABEL` 줄이 없는 예전 `.albc`도 똑같이 사고팔지만, `--json`에 단위와 조건 글자가 비어 있고 3%가 `0.03`으로 나온다. 화면에 보여 주려면 원본 `.alc`를 다시 컴파일한다.
+
 네 번째 봉에서만 `above_avg_close` 신호가 나온다. 출력 열은 봉 번호, 마감 Unix 초, 출력 종류, 이름 또는 주문 방향, 그리고 해당 출력의 값이다. 첫 세 봉의 이동평균은 `null`이다.
 
 ```powershell

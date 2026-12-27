@@ -154,6 +154,8 @@ fn condition_text_keeps_the_order_of_calculation() {
         "-(close - open) <= 0원",
         "not (close > 200원 or open > 200원)",
         "(close - open)[0] == 0원",
+        "(close >= open) == true",
+        "true == (close >= open)",
     ];
     for case in cases {
         assert_eq!(
@@ -161,4 +163,30 @@ fn condition_text_keeps_the_order_of_calculation() {
             [case]
         );
     }
+}
+
+#[test]
+fn module_without_labels_still_trades_but_cannot_explain() {
+    let source = "guard { stop_loss = 3% }
+        on candle(1m) {
+            plot(change_from_prev_close_pct)
+            if change_from_prev_close_pct >= 3% { buy(1주) }
+        }";
+    let text = compile(source).unwrap().to_text().unwrap();
+    let unlabeled = text
+        .lines()
+        .filter(|line| !line.starts_with("LABEL "))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let prices = [(100, 103, 100), (105, 105, 100)];
+    let current = replay(&Module::load(&text).unwrap(), &prices);
+    let old = replay(&Module::load(&unlabeled).unwrap(), &prices);
+
+    assert_eq!(old["fills"][0]["price"], current["fills"][0]["price"]);
+    assert_eq!(old["fills"][0]["shares"], current["fills"][0]["shares"]);
+    assert_eq!(old["plots"][0]["unit"], "");
+    assert_eq!(old["plots"][0]["points"][0]["value"], json!(0.03));
+    assert_eq!(old["fills"][0]["conditions"][0]["text"], "");
+    assert_eq!(current["plots"][0]["unit"], "%");
+    assert_eq!(current["plots"][0]["points"][0]["value"], json!(3));
 }

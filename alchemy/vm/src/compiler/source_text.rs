@@ -33,7 +33,13 @@ pub(super) fn format_expression(expressions: &[Expr<'_>], id: ExprId) -> String 
             format!("not {}", format_operand(expressions, *input, priority))
         }
         ExprKind::Binary(_, left, right) => {
-            let left = format_operand(expressions, *left, priority);
+            // `(a > b) == true`에서 괄호를 빼면 비교를 잇달아 쓴 것이 되어 문법에 어긋난다.
+            let left_minimum = if priority == COMPARE_PRIORITY {
+                priority + 1
+            } else {
+                priority
+            };
+            let left = format_operand(expressions, *left, left_minimum);
             let right = format_operand(expressions, *right, priority + 1);
             format!("{left} {token} {right}")
         }
@@ -45,6 +51,7 @@ pub(super) fn format_expression(expressions: &[Expr<'_>], id: ExprId) -> String 
 // ---------------------------------------------------------------------------
 
 const NOT_PRIORITY: u8 = 3;
+const COMPARE_PRIORITY: u8 = 4;
 const NEGATE_PRIORITY: u8 = 7;
 const HIGHEST_PRIORITY: u8 = 8;
 

@@ -1,0 +1,1 @@
+{"ok":false,"lines":[],"markers":[],"hlines":[],"signals":[],"fills":[],"unfilled":[],"errors":[{"line":2,"column":23,"type":"E_GUARD","message":"매수에는 guard { stop_loss = 3% }가 필요합니다."}]}

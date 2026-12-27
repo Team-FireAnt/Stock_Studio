@@ -1,0 +1,3 @@
+on candle(1m) {
+    if close > open { buy(10주) }
+}

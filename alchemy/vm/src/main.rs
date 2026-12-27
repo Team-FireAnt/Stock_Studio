@@ -1,79 +1,300 @@
+//! 전략 하나를 시세 파일로 끝까지 실행하고 결과를 탭 출력이나 JSON으로 낸다.
+
 use std::collections::HashSet;
 use std::env;
+use std::fmt::{self, Display, Formatter};
 use std::fs::{self, File};
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Lines};
 use std::path::Path;
+use std::process::ExitCode;
 
-use alchemy_vm::compiler;
+use alchemy_vm::compiler::{self, Diagnostic};
 use alchemy_vm::engine::{Bar, Engine, SCALE};
+use alchemy_vm::event::Event;
 use alchemy_vm::module::{Module, Node, Output, Result, Value};
+use alchemy_vm::report::Report;
 
-fn fixed(text: &str) -> Result<i64> {
-    let unsigned = text.strip_prefix('-').unwrap_or(text);
-    let (whole, fraction) = unsigned.split_once('.').unwrap_or((unsigned, ""));
-    let parse_error = || format!("올바르지 않은 수치: {text}");
-    if whole.is_empty()
-        || fraction.len() > 6
-        || !whole
-            .bytes()
-            .chain(fraction.bytes())
-            .all(|b| b.is_ascii_digit())
-        || (unsigned.ends_with('.'))
-    {
-        return Err(parse_error());
-    }
-    let whole: i64 = whole.parse().map_err(|_| parse_error())?;
-    let fraction_value = if fraction.is_empty() {
-        0
-    } else {
-        fraction.parse::<i128>().map_err(|_| parse_error())?
-            * 10_i128.pow(6 - fraction.len() as u32)
+const USAGE: &str = "사용법: alchemy-vm <strategy.alc|module.albc> <bars.tsv> [--json]";
+const FRACTION_DIGITS: usize = 6;
+const IDENTITY_FIELDS: [&str; 3] = ["stock.exchange", "stock.ticker", "market.name"];
+
+fn main() -> ExitCode {
+    let arguments = env::args_os().skip(1).collect::<Vec<_>>();
+    let result = match arguments.as_slice() {
+        [strategy, input] => print_text(Path::new(strategy), Path::new(input)),
+        [strategy, input, option] if option == "--json" => {
+            print_json(Path::new(strategy), Path::new(input))
+        }
+        _ => Err(USAGE.into()),
     };
-    let magnitude = i128::from(whole) * SCALE + fraction_value;
-    i64::try_from(if text.starts_with('-') {
-        -magnitude
-    } else {
-        magnitude
+    result.unwrap_or_else(|error| {
+        eprintln!("{error}");
+        ExitCode::FAILURE
     })
-    .map_err(|_| parse_error())
 }
 
-fn required_fields(module: &Module) -> HashSet<&str> {
+fn print_text(strategy: &Path, input: &Path) -> Result<ExitCode> {
+    run(strategy, input, None).map_err(|failure| failure.to_string())?;
+    Ok(ExitCode::SUCCESS)
+}
+
+/// JSON은 성공해도 실패해도 표준 출력에 한 줄로 낸다. 화면이 에러도 같은 자리에서 읽게 하기 위해서다.
+fn print_json(strategy: &Path, input: &Path) -> Result<ExitCode> {
+    let mut report = Report::new();
+    let result = run(strategy, input, Some(&mut report));
+    let exit_code = match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(failure) => {
+            report = failure.into_report();
+            ExitCode::FAILURE
+        }
+    };
+    println!("{}", report.to_json()?);
+    Ok(exit_code)
+}
+
+enum Failure {
+    Compile(Diagnostic),
+    Run(String),
+}
+
+impl Failure {
+    fn into_report(self) -> Report {
+        match self {
+            Failure::Compile(error) => Report::from_compile_error(error),
+            Failure::Run(message) => Report::from_run_error(message),
+        }
+    }
+}
+
+impl Display for Failure {
+    fn fmt(&self, output: &mut Formatter<'_>) -> fmt::Result {
+        match self {
+            Failure::Compile(error) => write!(output, "{error}"),
+            Failure::Run(message) => write!(output, "{message}"),
+        }
+    }
+}
+
+/// `report`가 있으면 결과를 거기에 모으고, 없으면 탭 출력으로 바로 내보낸다.
+fn run(
+    strategy: &Path,
+    input: &Path,
+    report: Option<&mut Report>,
+) -> std::result::Result<(), Failure> {
+    let module = load_strategy(strategy)?;
+    replay(&module, input, report).map_err(Failure::Run)
+}
+
+fn load_strategy(path: &Path) -> std::result::Result<Module, Failure> {
+    let text = fs::read_to_string(path).map_err(|error| Failure::Run(error.to_string()))?;
+    if path
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("alc"))
+    {
+        compiler::compile(&text).map_err(Failure::Compile)
+    } else {
+        Module::load(&text).map_err(Failure::Run)
+    }
+}
+
+fn replay(module: &Module, input: &Path, mut report: Option<&mut Report>) -> Result<()> {
+    let mut bars = BarReader::open(input, module)?;
+    let mut engine = Engine::new(module);
+    let mut last_bar = None;
+    while let Some(InputBar { row, time, bar }) = bars.read_next()? {
+        let bar_number = row - 1;
+        let events = engine
+            .step(&bar)
+            .map_err(|error| format!("입력 {row}행, 마감 {time}: {error}"))?;
+        write_events(report.as_deref_mut(), bar_number, time, events)?;
+        last_bar = Some((bar_number, time));
+    }
+    if let (Some((bar_number, time)), Some(event)) = (last_bar, engine.finish()) {
+        write_events(report, bar_number, time, vec![event])?;
+    }
+    Ok(())
+}
+
+/// JSON은 끝까지 모아 한 번에 내보내고, 탭 출력은 봉마다 바로 내보낸다.
+fn write_events(
+    report: Option<&mut Report>,
+    bar_number: usize,
+    close_time: i64,
+    events: Vec<Event>,
+) -> Result<()> {
+    if let Some(report) = report {
+        return report.add_bar(close_time, events);
+    }
+    for event in events {
+        println!("{bar_number}\t{close_time}\t{event}");
+    }
+    Ok(())
+}
+
+struct InputBar {
+    /// 시세 파일의 줄 번호. 첫 줄은 열 이름이라 첫 봉이 2다.
+    row: usize,
+    time: i64,
+    bar: Bar,
+}
+
+/// 시세 파일을 한 봉씩 읽으면서 순서와 종목이 맞는지 확인한다.
+struct BarReader<'a> {
+    lines: Lines<BufReader<File>>,
+    columns: Vec<String>,
+    required: HashSet<&'a str>,
+    bar_seconds: i64,
+    row: usize,
+    identity: Option<[Option<Value>; 3]>,
+    previous_time: Option<i64>,
+}
+
+impl<'a> BarReader<'a> {
+    fn open(path: &Path, module: &'a Module) -> Result<Self> {
+        let file = File::open(path).map_err(|error| error.to_string())?;
+        let mut lines = BufReader::new(file).lines();
+        let header = lines
+            .next()
+            .ok_or("입력 헤더가 없습니다.")?
+            .map_err(|error| error.to_string())?;
+        let columns = parse_columns(&header)?;
+        let required = find_required_fields(module);
+        check_required_columns(&columns, &required)?;
+        Ok(Self {
+            lines,
+            columns,
+            required,
+            bar_seconds: i64::from(module.minutes) * 60,
+            row: 1,
+            identity: None,
+            previous_time: None,
+        })
+    }
+
+    fn read_next(&mut self) -> Result<Option<InputBar>> {
+        let Some(line) = self.lines.next() else {
+            return Ok(None);
+        };
+        self.row += 1;
+        let row = self.row;
+        let bar = self.parse_bar(&line.map_err(|error| error.to_string())?)?;
+        self.check_identity(&bar)?;
+        let time = self.check_time(&bar)?;
+        Ok(Some(InputBar { row, time, bar }))
+    }
+
+    fn parse_bar(&self, line: &str) -> Result<Bar> {
+        let row = self.row;
+        let cells = line.split('\t').collect::<Vec<_>>();
+        if cells.len() != self.columns.len() {
+            return Err(format!("입력 {row}행의 열 개수가 다릅니다."));
+        }
+        let mut bar = Bar::new();
+        for (name, cell) in self.columns.iter().zip(cells) {
+            if self.is_used(name) {
+                let value =
+                    parse_value(name, cell).map_err(|error| format!("입력 {row}행: {error}"))?;
+                bar.insert(name.clone(), value);
+            }
+        }
+        Ok(bar)
+    }
+
+    /// 전략이 쓰지 않아도 봉을 확인하는 데 필요한 열은 읽는다.
+    fn is_used(&self, name: &str) -> bool {
+        self.required.contains(name) || name == "bar_open_time" || IDENTITY_FIELDS.contains(&name)
+    }
+
+    fn check_identity(&mut self, bar: &Bar) -> Result<()> {
+        let identity = IDENTITY_FIELDS.map(|name| bar.get(name).cloned());
+        if *self.identity.get_or_insert_with(|| identity.clone()) != identity {
+            return Err(format!(
+                "입력 {}행: 한 파일에는 같은 종목·시장의 봉을 사용하세요.",
+                self.row
+            ));
+        }
+        Ok(())
+    }
+
+    fn check_time(&mut self, bar: &Bar) -> Result<i64> {
+        let row = self.row;
+        let Some(&Value::Number(time)) = bar.get("bar_close_time") else {
+            return Err(format!("입력 {row}행: 마감 시각이 필요합니다."));
+        };
+        if self.previous_time.is_some_and(|previous| time <= previous) {
+            return Err(format!(
+                "입력 {row}행: 마감 시각은 중복 없이 증가해야 합니다."
+            ));
+        }
+        if let Some(&Value::Number(open_time)) = bar.get("bar_open_time") {
+            if time.checked_sub(open_time) != Some(self.bar_seconds) {
+                return Err(format!("입력 {row}행: 봉 길이가 전략 주기와 다릅니다."));
+            }
+        }
+        self.previous_time = Some(time);
+        Ok(time)
+    }
+}
+
+fn parse_columns(header: &str) -> Result<Vec<String>> {
+    let columns = header
+        .trim_start_matches('\u{feff}')
+        .split('\t')
+        .map(String::from)
+        .collect::<Vec<_>>();
+    let unique = columns.iter().collect::<HashSet<_>>();
+    if unique.len() != columns.len() || columns.iter().any(String::is_empty) {
+        return Err("중복되거나 비어 있는 입력 열 이름이 있습니다.".into());
+    }
+    Ok(columns)
+}
+
+fn find_required_fields(module: &Module) -> HashSet<&str> {
     let mut names = HashSet::from(["bar_close_time"]);
     for node in &module.nodes {
         if let Node::Field(name) = node {
-            match name.as_str() {
-                "position.shares" | "position.avg_entry_price" => {}
-                "position.return_pct" => {
-                    names.insert("close");
-                }
-                "change_from_prev_close_pct" => {
-                    names.extend(["close", "prev_day_close"]);
-                }
-                _ => {
-                    names.insert(name);
-                }
-            }
+            names.extend(find_source_columns(name));
         }
     }
-    if module
+    let has_order = module
         .outputs
         .iter()
-        .any(|output| matches!(output, Output::Order(..)))
-    {
+        .any(|output| matches!(output, Output::Order(..)));
+    if has_order {
         names.extend(["open", "close"]);
     }
     names
 }
 
-fn value(name: &str, input: &str) -> Result<Value> {
+/// 전략이 쓰는 이름을 계산하는 데 필요한 시세 열. 보유 정보는 VM이 알고 있어 열이 없다.
+fn find_source_columns(name: &str) -> Vec<&str> {
+    match name {
+        "position.shares" | "position.avg_entry_price" => vec![],
+        "position.return_pct" => vec!["close"],
+        "change_from_prev_close_pct" => vec!["close", "prev_day_close"],
+        _ => vec![name],
+    }
+}
+
+fn check_required_columns(columns: &[String], required: &HashSet<&str>) -> Result<()> {
+    let mut missing = required
+        .iter()
+        .copied()
+        .filter(|name| !columns.iter().any(|column| column == name))
+        .collect::<Vec<_>>();
+    if missing.is_empty() {
+        return Ok(());
+    }
+    missing.sort_unstable();
+    Err(format!("필요한 입력 열: {}", missing.join(", ")))
+}
+
+fn parse_value(name: &str, input: &str) -> Result<Value> {
     if input.is_empty() {
         return Ok(Value::Missing);
     }
-    if matches!(
-        name,
-        "stock.ticker" | "stock.exchange" | "market.name" | "market.sidecar.direction"
-    ) {
+    if IDENTITY_FIELDS.contains(&name) || name == "market.sidecar.direction" {
         return Ok(Value::Text(input.into()));
     }
     if name.starts_with("stock.vi.") || name.starts_with("market.sidecar.") {
@@ -88,118 +309,47 @@ fn value(name: &str, input: &str) -> Result<Value> {
             .map(Value::Number)
             .map_err(|_| format!("잘못된 Unix 초: {input}"));
     }
-    let value = fixed(input)?;
-    if value < 0 || (matches!(name, "volume" | "day_volume") && i128::from(value) % SCALE != 0) {
+    parse_market_number(name, input).map(Value::Number)
+}
+
+fn parse_market_number(name: &str, input: &str) -> Result<i64> {
+    let number = parse_scaled(input)?;
+    let is_count = matches!(name, "volume" | "day_volume");
+    let has_fraction = i128::from(number) % SCALE != 0;
+    if number < 0 || (is_count && has_fraction) {
         return Err(format!("{name}에 유효하지 않은 입력: {input}"));
     }
-    if matches!(name, "open" | "close" | "high" | "low") && value == 0 {
+    if matches!(name, "open" | "close" | "high" | "low") && number == 0 {
         return Err(format!("{name}에는 양의 가격이 필요합니다."));
     }
-    Ok(Value::Number(value))
+    Ok(number)
 }
 
-fn load_strategy(path: &Path) -> Result<Module> {
-    let text = fs::read_to_string(path).map_err(|e| e.to_string())?;
-    if path
-        .extension()
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("alc"))
+/// 소수를 VM이 쓰는 백만 배 정수로 바꾼다. 부동소수점을 거치면 값이 달라질 수 있다.
+fn parse_scaled(text: &str) -> Result<i64> {
+    let create_error = || format!("올바르지 않은 수치: {text}");
+    let unsigned = text.strip_prefix('-').unwrap_or(text);
+    let (whole, fraction) = unsigned.split_once('.').unwrap_or((unsigned, ""));
+    let has_only_digits = whole
+        .bytes()
+        .chain(fraction.bytes())
+        .all(|byte| byte.is_ascii_digit());
+    if whole.is_empty()
+        || fraction.len() > FRACTION_DIGITS
+        || unsigned.ends_with('.')
+        || !has_only_digits
     {
-        compiler::compile(&text).map_err(|e| e.to_string())
+        return Err(create_error());
+    }
+    let whole = whole.parse::<i64>().map_err(|_| create_error())?;
+    let fraction = format!("{fraction:0<FRACTION_DIGITS$}")
+        .parse::<i128>()
+        .map_err(|_| create_error())?;
+    let magnitude = i128::from(whole) * SCALE + fraction;
+    let signed = if text.starts_with('-') {
+        -magnitude
     } else {
-        Module::load(&text)
-    }
-}
-
-fn run() -> Result<()> {
-    let args = env::args_os().skip(1).collect::<Vec<_>>();
-    let [strategy, input] = args.as_slice() else {
-        return Err("사용법: alchemy-vm <strategy.alc|module.albc> <bars.tsv>".into());
+        magnitude
     };
-    let module = load_strategy(Path::new(strategy))?;
-    let reader = BufReader::new(File::open(input).map_err(|e| e.to_string())?);
-    let mut lines = reader.lines();
-    let header = lines
-        .next()
-        .ok_or("입력 헤더가 없습니다.")?
-        .map_err(|e| e.to_string())?;
-    let columns = header
-        .trim_start_matches('\u{feff}')
-        .split('\t')
-        .collect::<Vec<_>>();
-    let unique = columns.iter().copied().collect::<HashSet<_>>();
-    if unique.len() != columns.len() || unique.contains("") {
-        return Err("중복되거나 비어 있는 입력 열 이름이 있습니다.".into());
-    }
-    let required = required_fields(&module);
-    let mut missing = required.difference(&unique).copied().collect::<Vec<_>>();
-    missing.sort_unstable();
-    if !missing.is_empty() {
-        return Err(format!("필요한 입력 열: {}", missing.join(", ")));
-    }
-    let mut previous = None;
-    let mut stream = None;
-    let mut engine = Engine::new(&module);
-    let mut bar_count = 0;
-    for (index, line) in lines.enumerate() {
-        let line = line.map_err(|e| e.to_string())?;
-        let cells = line.split('\t').collect::<Vec<_>>();
-        let row = index + 2;
-        if cells.len() != columns.len() {
-            return Err(format!("입력 {row}행의 열 개수가 다릅니다."));
-        }
-        let mut bar = Bar::new();
-        for (&name, cell) in columns.iter().zip(cells) {
-            if required.contains(name)
-                || matches!(
-                    name,
-                    "bar_open_time" | "stock.ticker" | "stock.exchange" | "market.name"
-                )
-            {
-                bar.insert(
-                    name.into(),
-                    value(name, cell).map_err(|e| format!("입력 {row}행: {e}"))?,
-                );
-            }
-        }
-        let identity =
-            ["stock.exchange", "stock.ticker", "market.name"].map(|name| bar.get(name).cloned());
-        if stream.as_ref().is_some_and(|first| first != &identity) {
-            return Err(format!(
-                "입력 {row}행: 한 파일에는 같은 종목·시장의 봉을 사용하세요."
-            ));
-        }
-        stream.get_or_insert(identity);
-        let Some(&Value::Number(time)) = bar.get("bar_close_time") else {
-            return Err(format!("입력 {row}행: 마감 시각이 필요합니다."));
-        };
-        if previous.is_some_and(|last| time <= last) {
-            return Err(format!(
-                "입력 {row}행: 마감 시각은 중복 없이 증가해야 합니다."
-            ));
-        }
-        if let Some(&Value::Number(start)) = bar.get("bar_open_time") {
-            if time.checked_sub(start) != Some(i64::from(module.minutes) * 60) {
-                return Err(format!("입력 {row}행: 봉 길이가 전략 주기와 다릅니다."));
-            }
-        }
-        previous = Some(time);
-        for event in engine
-            .step(&bar)
-            .map_err(|e| format!("입력 {row}행, 마감 {time}: {e}"))?
-        {
-            println!("{}\t{time}\t{event}", index + 1);
-        }
-        bar_count = index + 1;
-    }
-    if let (Some(time), Some(event)) = (previous, engine.finish()) {
-        println!("{bar_count}\t{time}\t{event}");
-    }
-    Ok(())
-}
-
-fn main() {
-    if let Err(error) = run() {
-        eprintln!("{error}");
-        std::process::exit(1);
-    }
+    i64::try_from(signed).map_err(|_| create_error())
 }

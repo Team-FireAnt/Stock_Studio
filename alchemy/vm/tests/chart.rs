@@ -25,7 +25,11 @@ fn replay(module: &Module) -> Vec<String> {
     let mut events = Vec::new();
     for (index, bar) in bars().iter().enumerate() {
         for event in engine.step(bar).unwrap() {
-            events.push(format!("{} {}", index + 1, event.replace('\t', "|")));
+            events.push(format!(
+                "{} {}",
+                index + 1,
+                event.to_string().replace('\t', "|")
+            ));
         }
     }
     events

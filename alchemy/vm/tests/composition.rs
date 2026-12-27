@@ -64,6 +64,11 @@ fn bar(open: i64, close: i64) -> Bar {
     ])
 }
 
+fn step_text(vm: &mut Engine, bar: &Bar) -> Vec<String> {
+    let events = vm.step(bar).unwrap();
+    events.iter().map(ToString::to_string).collect()
+}
+
 #[test]
 fn one_condition_drives_a_signal_and_an_order_after_reload() {
     let module = saved_module(
@@ -75,12 +80,12 @@ fn one_condition_drives_a_signal_and_an_order_after_reload() {
          }",
     );
     let mut vm = Engine::new(&module);
-    assert!(vm.step(&bar(100, 100)).unwrap().is_empty());
+    assert!(step_text(&mut vm, &bar(100, 100)).is_empty());
     assert_eq!(
-        vm.step(&bar(100, 101)).unwrap(),
+        step_text(&mut vm, &bar(100, 101)),
         ["signal\trising", "intent\tbuy\t1\tstrategy"]
     );
-    assert_eq!(vm.step(&bar(102, 101)).unwrap(), ["fill\tbuy\t1\t102"]);
+    assert_eq!(step_text(&mut vm, &bar(102, 101)), ["fill\tbuy\t1\t102"]);
 }
 
 #[test]
@@ -97,14 +102,14 @@ fn half_of_position_keeps_fractional_shares_in_expressions() {
         ));
         let mut vm = Engine::new(&module);
         assert_eq!(
-            vm.step(&bar(100, 101)).unwrap(),
+            step_text(&mut vm, &bar(100, 101)),
             [
                 "plot\thalf\t0".to_owned(),
                 format!("intent\tbuy\t{shares}\tstrategy")
             ]
         );
         assert_eq!(
-            vm.step(&bar(102, 102)).unwrap(),
+            step_text(&mut vm, &bar(102, 102)),
             [
                 format!("fill\tbuy\t{shares}\t102"),
                 format!("plot\thalf\t{half}")

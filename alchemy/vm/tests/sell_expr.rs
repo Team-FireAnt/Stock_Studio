@@ -52,12 +52,18 @@ fn loader_checks_both_references_and_rejects_invalid_order_forms() {
 }
 
 #[test]
-fn unsupported_vm_rejects_the_strategy_before_any_order() {
-    let module = Module::load(&format!("{HEADER}BUY 5 5\nSELL_EXPR 5 2\n")).unwrap();
-    let mut engine = Engine::new(&module);
-    let error = engine.step(&Bar::new()).err().expect("expected a VM error");
-    assert!(error.contains("SELL_EXPR"));
-    assert!(engine.finish().is_none());
+fn quantity_that_is_not_a_number_stops_the_run() {
+    // 컴파일러는 막지만 손으로 고친 모듈에서는 논리값 노드를 가리킬 수 있다.
+    let module = Module::load(&format!("{HEADER}SELL_EXPR 5 5\n")).unwrap();
+    let bar = Bar::from([
+        ("open".into(), Value::Number(2 * SCALE as i64)),
+        ("close".into(), Value::Number(SCALE as i64)),
+    ]);
+    let error = Engine::new(&module)
+        .step(&bar)
+        .err()
+        .expect("expected a VM error");
+    assert!(error.contains("매도 수량식"));
 }
 
 #[test]

@@ -1,6 +1,6 @@
 # Alchemy에서 조건을 조합하고 주문 수량을 정하는 규칙
 
-[컴파일러 작업 #33](https://github.com/Team-FireAnt/Stock_Studio/issues/33)과 [VM 작업 #38](https://github.com/Team-FireAnt/Stock_Studio/issues/38)의 공통 기준이다. 실행 기준은 `Alchemy`의 `4034310`이다. 아래 세 프로그램은 이 버전에서 그대로 실행된다. 절반 매도를 **주문으로 전달하는 기능**은 [컴파일러 #39](https://github.com/Team-FireAnt/Stock_Studio/issues/39)와 [VM #40](https://github.com/Team-FireAnt/Stock_Studio/issues/40)에서 구현할 규칙이다.
+[컴파일러 작업 #33](https://github.com/Team-FireAnt/Stock_Studio/issues/33)과 [VM 작업 #38](https://github.com/Team-FireAnt/Stock_Studio/issues/38)의 공통 기준이다. 실행 기준은 `Alchemy`의 `4034310`이다. 아래 세 프로그램은 이 버전에서 그대로 실행된다. 절반 매도를 **주문으로 전달하는 기능**은 [컴파일러 #39](https://github.com/Team-FireAnt/Stock_Studio/issues/39)와 [VM #40](https://github.com/Team-FireAnt/Stock_Studio/issues/40)에서 구현했다.
 
 ## 같은 시세로 세 전략 비교하기
 
@@ -113,7 +113,7 @@ on candle(1m) {
 - 손절이 발생하면 판단 시 보유량 전부를 매도한다. 5주 중 2주를 이미 체결했다면 남은 3주가 대상이다.
 - 위 매매 예제의 `sell(2주)`는 고정 주문이다. 5주의 절반과 결과가 같아도 다른 보유량에 맞춰 바뀌지 않는다. `plot(position.shares / 2)`는 소수 부분까지 표시한다.
 
-[절반 매도 예제](../examples/composition/half_sell.alc)는 직전 이동평균을 밑돌면 같은 조건으로 알림과 매도 주문을 낸다. #39에서는 전량·절반 매도를 컴파일하고 저장할 수 있다. #40이 연결되기 전에는 수량식이 있는 전략을 첫 봉에서 중단한다. 매수만 처리한 결과가 정상으로 보이는 것을 막기 위해서다.
+[절반 매도 예제](../examples/composition/half_sell.alc)는 직전 이동평균을 밑돌면 같은 조건으로 알림과 매도 주문을 낸다. 5주를 사면 2주를 팔고, 손절에 걸리면 남은 3주를 모두 판다.
 
 ## 컴파일러가 VM에 넘기는 수량
 
@@ -123,9 +123,9 @@ on candle(1m) {
 | --- | --- | --- |
 | 현재 | `BUY 7 5` | 조건 노드 7이 참이면 5주 매수 |
 | 현재 | `SELL 9 2` | 조건 노드 9가 참이면 2주 매도 |
-| 컴파일·저장 지원 | `SELL_EXPR 5 2` | 조건 노드 5가 참이면 수량 노드 2를 평가해 매도 |
+| 현재 | `SELL_EXPR 5 2` | 조건 노드 5가 참이면 수량 노드 2를 평가해 매도 |
 
-다음은 `half = position.shares / 2`와 `if close < open { sell(half) }`의 **설계 예시**다. 노드는 헤더 다음부터 0으로 센다.
+다음은 `half = position.shares / 2`와 `if close < open { sell(half) }`를 컴파일한 예시다. 노드는 헤더 다음부터 0으로 센다.
 
 ```text
 ALCHEMY 1 1 0
@@ -165,7 +165,7 @@ cargo test --locked --manifest-path vm/Cargo.toml --test composition
 cargo run --locked --manifest-path vm/Cargo.toml -- examples/composition/trade.alc examples/expected/bars.tsv
 cargo run --locked --manifest-path vm/Cargo.toml --bin alchemy-compiler -- disasm examples/composition/trade.alc
 cargo run --locked --manifest-path vm/Cargo.toml --bin alchemy-compiler -- disasm examples/composition/half_sell.alc
-cargo test --locked --manifest-path vm/Cargo.toml --test sell_expr --test regression
+cargo test --locked --manifest-path vm/Cargo.toml --test sell_expr --test orders --test regression
 ```
 
-[통합 테스트](../vm/tests/composition.rs)는 기준 전략과 조합한 전략을 같은 시세에 실행해 알림 3행, 차트 9행, 매매 15행을 각각 대조한다. [수량식 테스트](../vm/tests/sell_expr.rs)는 저장 전후의 조건·수량 노드와 단위를 확인한다. 오류 09번의 전량 매도는 정상 사례로 옮겼고, 그 자리에는 가격을 수량으로 쓰는 오류를 넣었다(#79). 실제 수량 확정과 체결은 #40에서 검증한다(#80).
+[통합 테스트](../vm/tests/composition.rs)는 기준 전략과 조합한 전략을 같은 시세에 실행해 알림 3행, 차트 9행, 매매 15행을 각각 대조한다. [수량식 테스트](../vm/tests/sell_expr.rs)는 저장 전후의 조건·수량 노드와 단위를 확인한다. 오류 09번의 전량 매도는 정상 사례로 옮겼고, 그 자리에는 가격을 수량으로 쓰는 오류를 넣었다(#79). [주문 테스트](../vm/tests/orders.rs)는 0주·1주·5주의 절반 매도, 보유량 초과, 손절과 겹칠 때의 실제 체결을 확인한다.

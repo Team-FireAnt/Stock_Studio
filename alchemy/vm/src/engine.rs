@@ -416,16 +416,6 @@ impl<'a> Engine<'a> {
     }
 
     pub fn step(&mut self, bar: &Bar) -> Result<Vec<Event>> {
-        // #40에서 수량식 실행을 연결하기 전까지 매수만 실행되는 것을 막는다.
-        if self.is_first_bar
-            && self
-                .module
-                .outputs
-                .iter()
-                .any(|output| matches!(output, Output::SellExpr { .. }))
-        {
-            return Err("이 VM은 매도 수량식(SELL_EXPR) 실행을 아직 지원하지 않습니다.".into());
-        }
         self.cache.fill(None);
         let mut events = Vec::new();
         if let Some(fill) = self.position.fill(bar.get("open").unwrap_or(&Missing))? {
@@ -478,10 +468,12 @@ impl<'a> Engine<'a> {
             Output::Order(..) | Output::SellExpr { .. } if is_stopped => Ok(None),
             Output::Order(buy, test, shares) => {
                 let side = if *buy { Side::Buy } else { Side::Sell };
-                self.order_if(*test, side, *shares, bar)
+                if !self.is_true(*test, bar)? {
+                    return Ok(None);
+                }
+                Ok(self.order(*test, side, *shares, bar))
             }
-            // 첫 봉에서 이미 멈췄으므로 여기까지 오지 않는다.
-            Output::SellExpr { .. } => Ok(None),
+            Output::SellExpr { test, quantity } => self.sell_quantity(*test, *quantity, bar),
         }
     }
 
@@ -517,20 +509,26 @@ impl<'a> Engine<'a> {
         }))
     }
 
-    fn order_if(
-        &mut self,
-        test: usize,
-        side: Side,
-        shares: i64,
-        bar: &Bar,
-    ) -> Result<Option<Event>> {
+    /// 수량은 주문을 판단한 봉의 보유량으로 정한다. 다음 봉에서 다시 계산하지 않는다.
+    fn sell_quantity(&mut self, test: usize, quantity: usize, bar: &Bar) -> Result<Option<Event>> {
         if !self.is_true(test, bar)? {
             return Ok(None);
         }
-        let Some(order) = self.queue(side, shares, "strategy") else {
-            return Ok(None);
+        let shares = match self.eval(quantity, bar, 0)? {
+            Number(value) => value / SCALE as i64,
+            Missing => return Ok(None),
+            _ => return Err("매도 수량식의 값은 수치여야 합니다.".into()),
         };
-        Ok(Some(order.intent(self.read_conditions(test, bar))))
+        // 1주가 안 되면 주문하지 않는다.
+        if shares < 1 {
+            return Ok(None);
+        }
+        Ok(self.order(test, Side::Sell, shares, bar))
+    }
+
+    fn order(&mut self, test: usize, side: Side, shares: i64, bar: &Bar) -> Option<Event> {
+        let order = self.queue(side, shares, "strategy")?;
+        Some(order.intent(self.read_conditions(test, bar)))
     }
 
     fn save_history(&mut self, bar: &Bar) -> Result<()> {

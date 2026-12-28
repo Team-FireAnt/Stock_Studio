@@ -21,6 +21,12 @@ def clean_name(name: str) -> str:
     return "".join(_convert_letter(letter) for letter in text)
 
 
+def split_bracketed_name(name: str) -> tuple[str, str] | None:
+    """이름 끝에 괄호가 있으면 (괄호 앞, 괄호 안)으로 나눈다."""
+    match = _BRACKETED_NAME.fullmatch(_unify_characters(name).strip())
+    return None if match is None else (match[1], match[2])
+
+
 def has_company_word(name: str) -> bool:
     """(주), 유한회사, Co., Ltd.처럼 회사라는 표시가 있는지 본다."""
     text = _unify_characters(name)
@@ -44,6 +50,7 @@ _ENGLISH_COMPANY_WORD = re.compile(
 _OTHER_COMPANY_WORD = re.compile(
     r"유한회사|\(\s*유\s*\)|\b(?:LLC|GMBH|PLC|PTE)\b"
 )
+_BRACKETED_NAME = re.compile(r"(.*[^\s(])\s*\(([^()]+)\)")
 
 _LETTER_NAMES = {
     "A": "에이", "B": "비", "C": "씨", "D": "디", "E": "이",

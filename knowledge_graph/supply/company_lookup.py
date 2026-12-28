@@ -5,7 +5,10 @@ from dataclasses import dataclass
 from enum import Enum
 
 from knowledge_graph.supply.errors import SupplyError
-from knowledge_graph.supply.name_cleaning import clean_name
+from knowledge_graph.supply.name_cleaning import (
+    clean_name,
+    split_bracketed_name,
+)
 
 # ---------------------------------------------------------------------------
 # 공개: 다른 모듈이 가져다 쓴다. 모양을 바꾸려면 팀과 먼저 정한다.
@@ -50,12 +53,10 @@ def create_company_index(
 
 def find_company(index: CompanyIndex, name: str) -> Company | UnmatchedReason:
     """상장사 하나로 정해지면 그 회사, 아니면 못 찾은 이유를 돌려준다."""
-    cleaned = clean_name(name)
-    if not cleaned:
-        return UnmatchedReason.UNDISCLOSED
-    if cleaned in index.companies_by_alias:
-        return index.companies_by_alias[cleaned]
-    return _choose_company(index.companies_by_name.get(cleaned, ()))
+    found = _find_whole_name(index, name)
+    if found is not UnmatchedReason.UNKNOWN:
+        return found
+    return _find_bracketed_name(index, name)
 
 
 # ---------------------------------------------------------------------------
@@ -99,6 +100,17 @@ def _resolve_aliases(
     return resolved
 
 
+def _find_whole_name(
+    index: CompanyIndex, name: str
+) -> Company | UnmatchedReason:
+    cleaned = clean_name(name)
+    if not cleaned:
+        return UnmatchedReason.UNDISCLOSED
+    if cleaned in index.companies_by_alias:
+        return index.companies_by_alias[cleaned]
+    return _choose_company(index.companies_by_name.get(cleaned, ()))
+
+
 def _choose_company(
     candidates: tuple[Company, ...],
 ) -> Company | UnmatchedReason:
@@ -110,3 +122,14 @@ def _choose_company(
     if len(candidates) > 1:
         return UnmatchedReason.AMBIGUOUS
     return candidates[0]
+
+
+def _find_bracketed_name(
+    index: CompanyIndex, name: str
+) -> Company | UnmatchedReason:
+    # "SK하이닉스(SK hynix Inc.)"는 잇고 "삼성전자(Vietnam)"은 잇지 않는다.
+    names = split_bracketed_name(name)
+    if names is None:
+        return UnmatchedReason.UNKNOWN
+    outside, inside = (_find_whole_name(index, part) for part in names)
+    return outside if outside == inside else UnmatchedReason.UNKNOWN

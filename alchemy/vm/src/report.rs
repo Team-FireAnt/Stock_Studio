@@ -7,7 +7,7 @@ use serde_json::{Number, Value as JsonValue};
 use crate::compiler::Diagnostic;
 use crate::engine::{rounded, SCALE};
 use crate::event::{Condition, Event};
-use crate::module::{Period, Result, Unit, Value};
+use crate::module::{Result, Unit, Value};
 
 // ---------------------------------------------------------------------------
 // 공개: 다른 모듈이 가져다 쓴다. 모양을 바꾸려면 팀과 먼저 정한다.
@@ -55,9 +55,9 @@ impl Report {
     }
 
     /// 시세 파일에 종목 코드가 없으면 `code`는 `None`이다.
-    pub fn set_market(&mut self, code: Option<String>, period: Period) {
+    pub fn set_market(&mut self, code: Option<String>, minutes: u16) {
         self.code = code;
-        self.interval = Some(period.to_string());
+        self.interval = Some(format!("{minutes}m"));
     }
 
     /// 코드가 틀려서 실행하지 못한 결과.

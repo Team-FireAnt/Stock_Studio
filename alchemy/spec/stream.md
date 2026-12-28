@@ -8,6 +8,26 @@ alchemy-vm 전략.alc --stream
 
 파이썬 예시는 [run_strategy.py](../examples/stream/run_strategy.py)에 있다. 먼저 `cargo build --release --locked --manifest-path vm/Cargo.toml`로 VM을 만든다.
 
+## 시세 서버 도커에 VM 넣기
+
+시세 서버 이미지 안에 VM 실행 파일을 함께 넣는다. 서버가 VM을 따로 켜므로, VM이 꺼져도 시세 서버는 멈추지 않는다.
+
+1. 서버에서 이 저장소의 `Alchemy` 브랜치를 받고, 저장소 맨 위 폴더에서 VM 이미지를 만든다. Rust를 설치할 필요는 없다.
+
+   ```text
+   docker build -t alchemy-vm alchemy/vm
+   ```
+
+2. 시세 서버의 `Dockerfile`에서 `USER nobody` 앞에 한 줄을 넣는다.
+
+   ```dockerfile
+   COPY --from=alchemy-vm /alchemy-vm /usr/local/bin/
+   ```
+
+3. 시세 서버를 다시 빌드한다. 이제 서버 코드에서 `alchemy-vm 전략.alc --stream`을 바로 켤 수 있다. 파이썬 예시를 가져다 쓸 때는 `VM_PATH`를 `"alchemy-vm"`으로 바꾼다.
+
+VM 코드가 바뀌면 `Alchemy`를 다시 받고 1번과 3번을 다시 한다.
+
 ## 주고받는 순서
 
 | 서버가 넣는 것 | VM이 내는 것 |

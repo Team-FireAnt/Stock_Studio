@@ -86,7 +86,7 @@ def test_daily_candles_continue_with_our_own_until_yesterday():
 
 @pytest.fixture
 def client():
-    live = Live(lambda *_: [], lambda *_: [], lambda *_: [])
+    live = Live(*[lambda *_: []] * 4)
     return TestClient(create_app(lambda *_: [], live, key="right"))
 
 

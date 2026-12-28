@@ -1,6 +1,7 @@
 """장이 열려 있는 동안 1분봉을 화면에 보낸다.
 
-끝난 봉(candle): 1분이 끝날 때마다 서버에 쌓인 체결로 오늘의 봉을 다시 만들고, 지난번과 달라진 봉만 보낸다.
+끝난 봉(candle): 1분이 끝나면 2초를 기다렸다가 그 1분의 체결만 읽어 바로 보낸다.
+몇 초 뒤에는 서버에 쌓인 체결로 오늘의 봉을 모두 다시 만들고, 이미 보낸 것과 달라진 봉만 보낸다.
 그래서 체결이 늦게 오거나 나중에 채워지면 고쳐진 봉도 저절로 나간다.
 움직이는 봉(forming): 아직 끝나지 않은 봉이다. 이번 1분의 체결만 읽어 1초마다 보내고, 가장 최근 호가(book)를 함께 싣는다.
 빠르게 보여 주려는 값이라 조금 틀릴 수 있고, 끝난 봉이 오면 그것으로 바뀐다.
@@ -24,7 +25,9 @@ from orderbook import Orderbooks
 logger = logging.getLogger("uvicorn.error")
 
 SEOUL = timezone(timedelta(hours=9))
-# candles.py가 봉이 끝나고 5초 뒤부터 봉을 준다. 딱 5초에 읽으면 한 번 놓칠 수 있어 조금 더 기다린다.
+# 체결은 대부분 1초 안에 와서 1초마다 저장된다. 12월 28일 체결 1,198만 건에서 2초 뒤에 읽으면 빠지는 것이 없었다.
+QUICK_READ_DELAY = timedelta(seconds=2)
+# 오늘의 봉을 모두 다시 읽는 때. candles.py가 봉이 끝나고 5초 뒤부터 봉을 준다. 딱 5초에 읽으면 한 번 놓칠 수 있어 조금 더 기다린다.
 READ_DELAY = timedelta(seconds=5.5)
 FORMING_INTERVAL = 1.0  # 초
 READ_FAILED = {"type": "error", "message": "시세를 읽지 못했습니다. 서버 로그를 보세요."}
@@ -35,8 +38,8 @@ class Watch(BaseModel):
     codes: Codes
 
 
-def next_read_time(now: datetime) -> datetime:
-    this_minute = now.replace(second=0, microsecond=0) + READ_DELAY
+def next_read_time(now: datetime, delay: timedelta) -> datetime:
+    this_minute = now.replace(second=0, microsecond=0) + delay
     return this_minute if this_minute > now else this_minute + timedelta(minutes=1)
 
 
@@ -44,10 +47,12 @@ class Live:
     """오늘의 봉을 기억해 두고, 보는 사람마다 있는 우편함(Queue)에 새 봉과 고쳐진 봉을 넣는다."""
 
     def __init__(self, load: Callable[[date, list[str]], list[dict]],
+                 load_finished: Callable[[datetime, list[str]], list[dict]],
                  load_forming: Callable[[datetime, list[str]], list[dict]],
                  load_orderbooks: Callable[[datetime, list[str]], list[dict]],
                  now: Callable[[], datetime] = lambda: datetime.now(SEOUL)):
         self.load = load
+        self.load_finished = load_finished
         self.load_forming = load_forming
         self.orderbooks = Orderbooks(load_orderbooks, now)
         self.now = now
@@ -75,6 +80,23 @@ class Live:
     async def update(self) -> None:
         async with self.lock:
             await self._update()
+
+    async def update_just_finished(self) -> None:
+        """막 끝난 1분의 봉만 읽어 먼저 보낸다. 몇 초 걸리는 다른 읽기를 lock으로 기다리지 않는다.
+
+        오늘 봉이 하나도 없던 종목은 전날 종가를 아직 몰라서, 모두 다시 읽을 때 보낸다.
+        """
+        opened = self.now().replace(second=0, microsecond=0) - timedelta(minutes=1)
+        watched = set().union(*self.viewers.values())
+        codes = sorted(code for code in watched if self.candles.get(code))
+        if not codes or self.day != opened.date():
+            return
+        for candle in await asyncio.to_thread(self.load_finished, opened, codes):
+            finished = self.candles.get(candle["code"])
+            if finished and candle["time"] not in finished:  # 읽는 동안 모두 다시 읽은 값이 왔으면 그것이 더 정확하다
+                candle["prev_close"] = next(iter(finished.values()))["prev_close"]
+                finished[candle["time"]] = candle
+                self._send({"type": "candle", "candle": candle})
 
     async def update_forming(self) -> None:
         """움직이는 봉과 호가를 읽어 보낸다. 끝난 봉을 읽는 몇 초 동안에도 멈추지 않도록 lock을 기다리지 않는다."""
@@ -118,7 +140,19 @@ class Live:
         self._send({"type": "forming", "candle": candle, "book": self.orderbooks.books.get(candle["code"])})
 
     async def run(self) -> None:
-        await asyncio.gather(self._run_finished(), self._run_forming())
+        await asyncio.gather(self._run_just_finished(), self._run_finished(), self._run_forming())
+
+    async def _run_just_finished(self) -> None:
+        while True:
+            await self._sleep_until_next(QUICK_READ_DELAY)
+            try:
+                await self.update_just_finished()
+            except Exception as error:  # 몇 초 뒤에 모두 다시 읽을 때 나가므로 화면에는 알리지 않는다
+                logger.warning("막 끝난 봉을 먼저 보내지 못했습니다: %s", error)
+
+    async def _sleep_until_next(self, delay: timedelta) -> None:
+        now = self.now()
+        await asyncio.sleep((next_read_time(now, delay) - now).total_seconds())
 
     async def _run_forming(self) -> None:
         took = 0.0
@@ -133,8 +167,7 @@ class Live:
 
     async def _run_finished(self) -> None:
         while True:
-            now = self.now()
-            await asyncio.sleep((next_read_time(now) - now).total_seconds())
+            await self._sleep_until_next(READ_DELAY)
             try:
                 await self.update()
             except Exception:  # 한 번 실패해도 멈추지 않는다. 다음 1분에 다시 읽으면 놓친 봉까지 나간다

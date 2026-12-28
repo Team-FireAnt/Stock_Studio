@@ -1,11 +1,12 @@
 """정정이나 해지가 어느 계약 것인지 찾는다. 짐작하지 않는다. (검증 7, 9)"""
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from datetime import date
 
 from knowledge_graph.supply.contract_comparison import (
     MatchFailure,
     choose_contract,
+    find_closest_contract,
     find_contract_ids,
     find_latest_entries,
     is_same_buyer,
@@ -42,21 +43,21 @@ def find_corrected_contract(
 ) -> str | MatchFailure:
     """entries는 같은 회사의 공시다. 고치는 공시의 계약 번호를 돌려준다.
 
+    적힌 날짜가 틀릴 수 있어서, 후보가 하나여도 같은 계약인지 확인한다.
     고치는 공시가 data_start보다 앞이라 우리에게 없으면 이 정정 공시가
     그 계약의 첫 공시가 된다.
     """
-    if disclosure.corrected_on is None:
+    if not disclosure.pointed_days:
         return MatchFailure.NO_DATE
     entries = list(entries)
-    same_day = [
-        entry for entry in entries
-        if entry.disclosure.disclosed_on == disclosure.corrected_on
-    ]
-    if same_day:
-        return narrow_to_one(
-            same_day, disclosure, buyer_key, _CORRECTION_CHECKS
-        )
-    if disclosure.corrected_on >= data_start:
+    found = find_closest_contract(
+        _select_contracts(entries, disclosure.pointed_days),
+        disclosure, buyer_key,
+    )
+    if found is not MatchFailure.NO_CONTRACT:
+        return found
+    corrected_on = disclosure.corrected_on
+    if corrected_on is None or corrected_on >= data_start:
         return MatchFailure.NO_CONTRACT
     return _find_old_contract(entries, disclosure, buyer_key)
 
@@ -73,15 +74,9 @@ def find_cancelled_contract(
     """
     if not disclosure.related_on:
         return MatchFailure.NO_RELATED_DAY
-    entries = list(entries)
-    related_ids = find_contract_ids(
-        entry for entry in entries
-        if entry.disclosure.disclosed_on in disclosure.related_on
+    related = find_latest_entries(
+        _select_contracts(list(entries), disclosure.related_on)
     )
-    related = [
-        entry for entry in find_latest_entries(entries)
-        if entry.contract_id in related_ids
-    ]
     if not related:
         return MatchFailure.NO_DISCLOSURE
     same_buyer = [
@@ -99,9 +94,18 @@ def find_cancelled_contract(
 # 도우미: 이 파일 안에서만 쓴다. 이름 앞에 _를 붙인다.
 # ---------------------------------------------------------------------------
 
-# 종료일은 정정으로 자주 바뀐다. 계약한 날은 해지 공시에 적히지 않는다.
-_CORRECTION_CHECKS = (is_same_buyer, is_same_signed_day, is_same_content)
+# 계약한 날은 해지 공시에 적히지 않는다.
 _CANCELLATION_CHECKS = (is_same_end, is_same_content)
+
+
+def _select_contracts(
+    entries: list[ContractEntry], days: Collection[date]
+) -> list[ContractEntry]:
+    """그 날짜들에 공시한 계약의 공시를 모두 고른다. 다른 날 것도 낀다."""
+    contract_ids = find_contract_ids(
+        entry for entry in entries if entry.disclosure.disclosed_on in days
+    )
+    return [entry for entry in entries if entry.contract_id in contract_ids]
 
 
 def _find_old_contract(

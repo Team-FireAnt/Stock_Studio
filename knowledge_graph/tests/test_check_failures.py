@@ -61,3 +61,19 @@ def test_lost_correction_tells_if_original_exists(
     )
     assert "계약을 못 찾은 정정 1건" in output
     assert "1  그날 공시가 없음, 3일 안에는 있음" in output
+
+
+def test_lost_correction_without_corrected_day_is_listed(
+    tmp_path, companies, capsys
+):
+    output = _run(
+        tmp_path, companies, capsys, create_disclosure_row(),
+        create_disclosure_row(
+            rcept_no="20260302800011", rcept_dt="2026-03-02",
+            report_nm="[기재정정]단일판매ㆍ공급계약체결",
+            related="2026-01-14 단일판매ㆍ공급계약체결",
+            signed_dt="2026-01-13", detail="검사 장비",
+        ),
+    )
+    assert "그날 공시가 있음" in output
+    assert "20260302800011 한미반도체 -> 2026-01-14" in output

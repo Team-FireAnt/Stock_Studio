@@ -12,6 +12,7 @@ from knowledge_graph.supply.company_lookup import (
     CompanyIndex,
     create_company_index,
 )
+from knowledge_graph.supply.contract_history import ContractEntry
 from knowledge_graph.supply.disclosure import Disclosure, DisclosureKind
 from knowledge_graph.supply.relation_builder import RelationBuilder
 
@@ -61,5 +62,25 @@ def make_disclosure() -> Callable[..., Disclosure]:
             "related_on": (),
         }
         return Disclosure(**(values | changes))
+
+    return _make
+
+
+@pytest.fixture
+def make_entry(
+    make_disclosure: Callable[..., Disclosure],
+) -> Callable[..., ContractEntry]:
+    """사는 회사를 안 주면 SK하이닉스다."""
+
+    def _make(
+        disclosure_id: str,
+        buyer_key: frozenset[str] = frozenset({"C02"}),
+        contract_id: str | None = None,
+        **changes: object,
+    ) -> ContractEntry:
+        disclosure = make_disclosure(disclosure_id, **changes)
+        return ContractEntry(
+            contract_id or disclosure_id, disclosure, buyer_key
+        )
 
     return _make

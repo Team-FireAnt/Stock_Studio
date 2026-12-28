@@ -85,7 +85,7 @@ def _check_cancellations(graph: SupplyGraph) -> list[str]:
 
 
 def _check_corrections(graph: SupplyGraph) -> list[str]:
-    """고치는 날짜에 그 회사의 공시가 우리 데이터에 있는지 본다."""
+    """가리키는 날짜에 그 회사의 공시가 우리 데이터에 있는지 본다."""
     days = defaultdict(dict)
     for item, result in graph.results:
         days[item.seller_corp_code][item.disclosed_on] = result
@@ -97,10 +97,13 @@ def _check_corrections(graph: SupplyGraph) -> list[str]:
     )
     for item, result in failed:
         same_company = days[item.seller_corp_code]
-        original = same_company.get(item.corrected_on)
+        original = next((
+            same_company[day] for day in sorted(item.pointed_days)
+            if day in same_company and day < item.disclosed_on
+        ), None)
         near = any(
-            0 < abs((day - item.corrected_on).days) <= 3
-            for day in same_company
+            0 < abs((day - pointed).days) <= 3
+            for day in same_company for pointed in item.pointed_days
         )
         if original is not None:
             reasons = {issue.reason.value for issue in original.issues}
@@ -110,7 +113,8 @@ def _check_corrections(graph: SupplyGraph) -> list[str]:
         counts[label] += 1
         counts["(이 중 사는 쪽이 상장사)"] += bool(result.buyers)
         examples[label].append(
-            f"{item.disclosure_id} {item.seller_name} -> {item.corrected_on}"
+            f"{item.disclosure_id} {item.seller_name} -> "
+            + ", ".join(map(str, sorted(item.pointed_days)))
         )
     lines = [
         f"== 계약을 못 찾은 정정 {len(failed)}건 ==", *_format_counts(counts)

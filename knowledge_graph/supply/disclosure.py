@@ -16,8 +16,8 @@ class Disclosure:
 
     corrected_on은 정정 공시가 고치는 공시의 날짜다. 처음 공시한 날이
     아니라 바로 앞 정정 공시의 날짜일 수 있다.
-    related_on은 해지 공시의 "관련공시" 칸에 적힌 날짜다. 해지하는 계약을
-    처음 공시한 날과 정정한 날들이다.
+    related_on은 정정이나 해지 공시의 "관련공시" 칸에 적힌 날짜다. 그 계약을
+    처음 공시한 날과 정정한 날들이다. 가끔 다른 공시의 날짜도 섞인다.
     """
 
     disclosure_id: str
@@ -43,6 +43,14 @@ class Disclosure:
         return self.corrected_on is not None or (
             self.report_name.lstrip().startswith("[")
         )
+
+    @property
+    def pointed_days(self) -> frozenset[date]:
+        """정정 공시가 가리키는 앞 공시의 날짜. 틀린 날짜도 섞일 수 있다."""
+        days = frozenset(self.related_on)
+        if self.corrected_on is None:
+            return days
+        return days | {self.corrected_on}
 
     @property
     def content(self) -> str:

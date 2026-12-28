@@ -22,6 +22,14 @@ cargo test --locked --manifest-path vm/Cargo.toml
 cargo run --locked --manifest-path vm/Cargo.toml -- examples/stop_loss.alc examples/seven-bars.tsv --json
 ```
 
+거래정지로 체결되지 않은 주문을 가리려면 `--halts 파일`을 붙인다. 그런 주문은 취소되고 이유가 `halted`로 나온다. 파일은 수집기의 `market_events`에서 아래처럼 뽑는다. 이때 시세 파일에는 `stock.ticker` 열이 있어야 하고 값이 비어 있으면 안 된다. 주문하기 전에 풀린 정지(`off`)는 주문을 막지 않는다. 파일을 주지 않으면 정지된 동안의 주문도 다시 거래된 첫 봉에서 체결된다.
+
+```sql
+SELECT symbol AS `stock.ticker`, toUnixTimestamp(ts) AS ts, state
+FROM market_events WHERE kind = 'halt' ORDER BY ts
+FORMAT TabSeparatedWithNames
+```
+
 ## 명령을 확인하거나 모듈을 저장하기
 
 한 전략을 여러 시세 파일로 반복 검증할 때는 `compile`로 한 번 저장해 두고 `.albc`를 재사용할 수 있다.

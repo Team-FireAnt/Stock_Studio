@@ -6,11 +6,10 @@ import type { Link } from '../../state/status';
 const LAST = '15:30';
 
 type Clock = Pick<Status, 'now' | 'day' | 'phase'>;
-type Feed = { feed: Pick<Status['feed'], 'state'> };
 
 /** 화면의 시세가 어느 날 것인지에 붙이는 한 문장. at 은 마지막 체결이 있던 시각이고, 아직 모르면 null 이다 */
-export function dayNote({ now, day, phase, feed }: Clock & Feed, at: Epoch | null): string {
-  if (day !== kst(now).day) return feed.state === 'ended' ? '읽는 파일의 마지막 거래일이에요' : whyBefore(phase);
+export function dayNote({ now, day, phase }: Clock, at: Epoch | null): string {
+  if (day !== kst(now).day) return whyBefore(phase);
   if (phase === 'regular') return '정규장이 열려 있어요';
   if (phase === 'auction') return '종가를 정하는 동시호가 시간이에요';
   if (phase === 'pre' || phase === 'nxt_pre') return '아직 정규장이 열리지 않았어요'; // 저장된 거래일이 하나도 없을 때

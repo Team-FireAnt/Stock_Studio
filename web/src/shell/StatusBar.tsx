@@ -13,7 +13,6 @@ const LINK: Record<LinkState, string> = {
   live: '실시간',
   stale: '시세 끊김',
   closed: '',
-  ended: '새 시세 없음',
   lost: '서버와 끊김',
   wait: '연결 중',
 };

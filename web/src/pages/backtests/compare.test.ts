@@ -30,7 +30,7 @@ describe('두 실행의 차이', () => {
 });
 
 const request: BacktestRequest = {
-  strategy_id: 4, from: '2026-11-25', to: '2026-12-24', cash: 10_000_000, fee_pct: 0.015,
+  strategy_id: 4, from: '2026-11-25', to: '2026-12-24', cash: 10_000_000, fee_pct: 0.015, tax_pct: 0.2,
 };
 
 describe('바뀐 설정', () => {

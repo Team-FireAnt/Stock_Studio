@@ -8,6 +8,8 @@ export interface Settings {
   cash: number | null;
   /** 퍼센트. 0.015 는 0.015% */
   fee: number | null;
+  /** 팔 때만 내는 세금. 퍼센트 */
+  tax: number | null;
   /** 종목을 정하지 않은 전략이 사고팔 종목 */
   symbol: string | null;
 }
@@ -15,8 +17,9 @@ export interface Settings {
 /** 서버가 받는 범위 */
 export const CASH = { min: 100_000, max: 10_000_000_000 };
 export const FEE = { min: 0, max: 1 };
+export const TAX = { min: 0, max: 1 };
 
-const USUAL = { cash: 10_000_000, fee: 0.015, symbol: null };
+const USUAL = { cash: 10_000_000, fee: 0.015, tax: 0.2, symbol: null };
 
 export const QUICK = [
   { value: '5', label: '최근 5일' },
@@ -57,7 +60,7 @@ export function firstSettings(list: readonly Strategy[], days: readonly string[]
 
 /** 지난 백테스트의 설정을 다시 칸에 채운다 */
 export const settingsOf = (r: BacktestRequest): Settings => ({
-  strategy: r.strategy_id ?? null, from: r.from, to: r.to, cash: r.cash, fee: r.fee_pct, symbol: r.symbol ?? null,
+  strategy: r.strategy_id ?? null, from: r.from, to: r.to, cash: r.cash, fee: r.fee_pct, tax: r.tax_pct, symbol: r.symbol ?? null,
 });
 
 /** 칸마다의 문제. 비어 있으면 돌릴 수 있다 */
@@ -76,11 +79,12 @@ export function troubleOf(
   if (!s.from || !s.to) out.from = '저장된 시세가 없어요.';
   if (s.cash === null || s.cash < CASH.min || s.cash > CASH.max) out.cash = '10만 원부터 100억 원까지 적을 수 있어요.';
   if (s.fee === null || s.fee < FEE.min || s.fee > FEE.max) out.fee = '0%부터 1%까지 적을 수 있어요.';
+  if (s.tax === null || s.tax < TAX.min || s.tax > TAX.max) out.tax = '0%부터 1%까지 적을 수 있어요.';
   return out;
 }
 
 /** 문제가 없는 설정을 서버에 보낼 모양으로 바꾼다 */
 export const requestOf = (s: Settings, needsStock: boolean): BacktestRequest => ({
-  strategy_id: s.strategy!, from: s.from, to: s.to, cash: s.cash!, fee_pct: s.fee!,
+  strategy_id: s.strategy!, from: s.from, to: s.to, cash: s.cash!, fee_pct: s.fee!, tax_pct: s.tax!,
   ...(needsStock && s.symbol ? { symbol: s.symbol } : {}),
 });

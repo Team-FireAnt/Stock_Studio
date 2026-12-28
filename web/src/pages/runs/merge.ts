@@ -89,7 +89,7 @@ function addDrawings(all: Drawings, fresh: Drawings): Drawings {
   };
 }
 
-/** 분이 끝나고 이만큼(초) 뒤에 그 분의 값이 정해진다(Demo 브랜치의 demo/docs/engine.md) */
+/** 분이 끝나고 이만큼(초) 뒤에 그 분의 값이 정해진다 */
 const GRACE_S = 2;
 
 /** 조각에는 막 끝난 분의 코스피 하나만 온다. 서버가 처음에 준 선의 뒤에 잇는다. */

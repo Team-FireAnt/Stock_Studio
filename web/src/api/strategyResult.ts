@@ -58,7 +58,7 @@ export interface TeamResult {
 export interface TeamError {
   line: number | null;
   column: number | null;
-  /** 틀린 부분이 끝나는 자리. #89 에서 요청했고 아직 답이 없다. 없으면 그 줄의 끝까지 표시한다 */
+  /** 틀린 부분이 끝나는 자리. 지금은 오지 않는다(#89). 없으면 그 줄의 끝까지 표시한다 */
   end_line?: number | null;
   end_column?: number | null;
   type: string;

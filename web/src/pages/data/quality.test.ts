@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { kstEpoch } from '../../format';
-import { axisTo, busiest, bytes, delayTop, everyMinute, gapsIn, holesIn, minutesIn, settled, usualDelay, usualSlow, type Minute } from './quality';
+import { axisTo, busiest, bytes, delayTop, everyMinute, gapsIn, minutesIn, settled, usualDelay, usualSlow, type Minute } from './quality';
 
 const DAY = '2026-12-23';
 const at = (time: string, rest: Partial<Minute> = {}): Minute =>
@@ -18,19 +18,6 @@ describe('everyMinute', () => {
     const spots = everyMinute([at('08:49'), at('08:52', { trades: 7 })]);
     expect(spots.map((s) => [s.trades, s.median])).toEqual([[10, 0.6], [0, null], [0, null], [7, 0.6]]);
     expect(spots.every((s, i) => s.t === spots[0]!.t + i * 60)).toBe(true);
-  });
-});
-
-describe('holesIn', () => {
-  const gap = (from: string, to: string): [number, number] => [kstEpoch(DAY, from), kstEpoch(DAY, to)];
-  it('원래 거래가 없는 시간은 빈 것으로 세지 않는다', () => {
-    expect(holesIn({ gaps: [gap('08:50', '09:00'), gap('15:20', '15:30'), gap('15:31', '15:40')] }, DAY)).toEqual([]);
-    expect(holesIn({ gaps: [gap('08:52', '09:00')] }, DAY)).toEqual([]);
-  });
-  it('그 밖의 시간이 조금이라도 비었으면 센다', () => {
-    expect(holesIn({ gaps: [gap('08:48', '09:00'), gap('10:12', '10:15')] }, DAY)).toEqual([
-      { from: kstEpoch(DAY, '08:48'), to: kstEpoch(DAY, '09:00') }, { from: kstEpoch(DAY, '10:12'), to: kstEpoch(DAY, '10:15') },
-    ]);
   });
 });
 

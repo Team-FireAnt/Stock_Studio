@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { Trade } from '../../api/types';
 import { gridValues, niceStep, placeLabels } from '../../chart/scale';
-import { hm, md, mdhm, pct, won } from '../../format';
+import { hm, md, mdhm, num, pct, won } from '../../format';
 import { averagePrice, EXIT } from '../../parts/trades';
 import { cx, dirClass } from '../../ui';
 import {
@@ -178,8 +178,9 @@ function Tip({ point, name, other, marks, x, width }: {
 }) {
   const deals = marks.flatMap(({ side, trades }) => trades.map((t) => ({
     key: `${side}${t.no}`,
-    text: `${t.no}번 ${t.name} ` + (side === 'buy'
+    text: `${t.no}번 ${t.name} ${num(t.quantity)}주 ` + (side === 'buy'
       ? `${averagePrice(t.buy_price)}에 매수` : `${averagePrice(t.sell_price)}에 매도(${EXIT[t.exit]})`),
+    gain: side === 'sell' ? t.pnl_pct : null,
   })));
   const place = x > width / 2 ? { right: width - x + 14 } : { left: x + 14 };
   return (
@@ -191,7 +192,9 @@ function Tip({ point, name, other, marks, x, width }: {
       {!other && point.fall < 0 && <Row value={point.fall} name="가장 높았던 때보다" />}
       {deals.length > 0 && (
         <ul className={s.deals}>
-          {deals.slice(0, TIP_TRADES).map(({ key, text }) => <li key={key}>{text}</li>)}
+          {deals.slice(0, TIP_TRADES).map(({ key, text, gain }) => (
+            <li key={key}>{text}{gain !== null && <> <b className={dirClass(gain)}>{pct(gain)}</b></>}</li>
+          ))}
           {deals.length > TIP_TRADES && <li>이 근처에 {deals.length - TIP_TRADES}건 더 있어요</li>}
         </ul>
       )}

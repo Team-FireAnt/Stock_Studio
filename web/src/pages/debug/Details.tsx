@@ -89,7 +89,7 @@ function Orders({ session: { trade, frames, start }, orders, onLine }: {
 
 function Facts({ findings, known }: { findings: DebugSession['findings'] | null; known: boolean }) {
   if (!findings) return <Empty title="산 뒤에 볼 수 있어요" text="산 때로 가면, 전략 조건에는 없지만 그때 함께 있던 사실을 보여 줘요." />;
-  if (findings.length === 0 && !known) return <Empty title="그때 시장이 어땠는지는 알 수 없어요" text="지금 읽는 파일에는 지수와 뉴스가 없어요." />;
+  if (findings.length === 0 && !known) return <Empty title="그때 시장이 어땠는지는 알 수 없어요" text="지수와 뉴스는 시세 서버가 아직 주지 않아요." />;
   if (findings.length === 0) return <Empty title="따로 적을 사실이 없었어요" />;
   return (
     <div className={s.facts}>

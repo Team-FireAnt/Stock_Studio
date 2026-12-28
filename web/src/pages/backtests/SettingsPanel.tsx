@@ -8,7 +8,7 @@ import { pickStock } from '../../state/search';
 import type { useStrategyList } from '../../state/strategies';
 import { Button, ButtonLink, ChipButton, Empty, Field, Loaded, NumberField, Panel, Select, Skeleton } from '../../ui';
 import { readable } from '../../ui/number';
-import { CASH, daysIn, FEE, quickOf, quickRange, quicksFor, requestOf, troubleOf, type Settings } from './settings';
+import { CASH, daysIn, FEE, TAX, quickOf, quickRange, quicksFor, requestOf, troubleOf, type Settings } from './settings';
 import s from './SettingsPanel.module.css';
 
 export interface SettingsPanelProps {
@@ -160,6 +160,10 @@ function Form({ strategies, days, settings, onChange, running, onStarted }: Form
         <NumberField
           label="수수료" unit="%" value={settings.fee} onChange={(fee) => set({ fee })} error={shown('fee')}
           min={FEE.min} max={FEE.max} digits={3} hint="사고팔 때 각각"
+        />
+        <NumberField
+          label="세금" unit="%" value={settings.tax} onChange={(tax) => set({ tax })} error={shown('tax')}
+          min={TAX.min} max={TAX.max} digits={3} hint="팔 때만"
         />
       </div>
 

@@ -4,7 +4,7 @@ let ahead = 0; // 서버 시각 - 이 컴퓨터 시각(초)
 
 /**
  * 서버의 시각(epoch 초). 시세와 견줄 때는 Date.now() 대신 언제나 이것을 쓴다.
- * 이 컴퓨터의 시계가 틀렸거나 시계를 지난 날로 돌려 켰으면(Demo 브랜치의 demo/run.sh live) 둘이 다르다.
+ * 이 컴퓨터의 시계가 틀렸거나 시계를 지난 날로 돌려 켰으면 둘이 다르다.
  */
 export const serverNow = (): Epoch => Date.now() / 1_000 + ahead;
 

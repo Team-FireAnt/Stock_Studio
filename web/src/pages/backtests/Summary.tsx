@@ -112,5 +112,5 @@ function Request({ of: { request: r, result } }: { of: Backtest }) {
   const stock = result?.symbols.find((x) => x.symbol === r.symbol)?.name;
   const period = r.from === r.to ? longDay(r.from) : `${longDay(r.from)} ~ ${longDay(r.to)}`;
   const days = result && `거래일 ${result.summary.days}일`;
-  return <>{[stock, period, days, `${won(r.cash)}으로 시작`, `수수료 ${r.fee_pct}%`].filter(Boolean).join(' · ')}</>;
+  return <>{[stock, period, days, `${won(r.cash)}으로 시작`, `수수료 ${r.fee_pct}%`, `세금 ${r.tax_pct}%`].filter(Boolean).join(' · ')}</>;
 }

@@ -53,7 +53,7 @@ function List({ list, chosen, onChoose }: { list: Theme[] } & Pick<ThemesProps, 
   );
 }
 
-/** 1분봉 파일에는 몇 종목만 들어 있어서 테마도 한 줄뿐일 때가 많다 */
+/** 체결이 없으면 테마도 한 줄뿐일 때가 많다 */
 function Bones() {
   const many = useHas('trades');
   return (

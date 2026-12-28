@@ -4,7 +4,7 @@ import { Tag } from '@lezer/highlight';
 /**
  * Alchemy 코드에 색을 입히는 작은 토크나이저. 문법을 검사하지는 않는다. 그 일은 서버의 컴파일러가 한다.
  *
- * `strategy guard fn if where` 는 자리로 구별하는 낱말이다(Demo 브랜치의 demo/docs/alchemy.md). 같은 글자라도 변수 이름으로 쓴 자리에서는
+ * `strategy guard fn if where` 는 자리로 구별하는 낱말이다. 같은 글자라도 변수 이름으로 쓴 자리에서는
  * 색을 입히지 않아야 해서, 바로 앞 낱말과 뒤에 오는 기호를 함께 본다.
  */
 

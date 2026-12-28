@@ -6,7 +6,6 @@ import type { StockDetail } from '../api/types';
 import { num } from '../format';
 import { lazyFile } from '../shell/lazyFile';
 import { openSearch } from '../state/search';
-import { useStatus } from '../state/status';
 import { useTitle } from '../state/title';
 import { Button, ButtonLink, Empty, ErrorBox, Page, Panel, Skeleton } from '../ui';
 import { CommunityTab } from './stock/community/CommunityTab';
@@ -93,14 +92,10 @@ const Find = () => <Button icon="search" onClick={openSearch}>종목 찾기</But
 
 /** 이름과 전일 종가만 아는 종목 */
 function NoPrices() {
-  const status = useStatus();
-  const text = status && (status.mode === 'sample'
-    ? `지금 읽는 파일에는 ${num(status.symbols)}종목의 1분봉만 들어 있어요.`
-    : `지금은 거래가 많은 ${num(status.symbols)}종목의 체결과 호가만 모으고 있어요.`);
   return (
     <Panel>
       <Empty
-        icon="chart" title="시세가 없는 종목이에요" text={text}
+        icon="chart" title="시세가 없는 종목이에요" text="시세 서버에 이 종목의 시세가 없어요."
         action={<><Find /><ButtonLink to="/">시세가 있는 종목 보기</ButtonLink></>}
       />
     </Panel>

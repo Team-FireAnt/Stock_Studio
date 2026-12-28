@@ -1,6 +1,6 @@
 /**
- * 화면이 쓰는 값의 모양. 처음에 Demo 브랜치의 서버(demo/docs/api.md)에 맞춰 만든 것이다.
- * 지금은 그 서버에 붙지 않는다. 시세 서버의 답은 candles.ts, stocks.ts, orderbook.ts 가 이 모양으로 바꿔 주고,
+ * 화면이 쓰는 값의 모양.
+ * 시세 서버의 답은 candles.ts, stocks.ts, orderbook.ts 가 이 모양으로 바꿔 주고,
  * 받을 곳이 아직 없는 값은 화면이 "아직 연결되지 않았어요"로 비워 둔다(client.ts).
  *
  * - 시각은 epoch 초. 화면에서는 언제나 한국 시간으로 보여 준다.
@@ -31,10 +31,9 @@ export interface StockRef {
 export type Phase = 'pre' | 'nxt_pre' | 'regular' | 'auction' | 'break' | 'after' | 'closed' | 'holiday';
 
 export interface Status {
-  mode: 'sample' | 'collector';
-  /** 화면에 항상 보여 줄 데이터 이름. "sample_data · 12월 24일 1분봉", "수집 데이터" */
+  /** 화면에 항상 보여 줄 데이터 이름. "수집 데이터" */
   label: string;
-  /** 지금 읽는 저장소에 무엇이 있는지. 1분봉은 언제나 있다. 없는 것은 지어내지 않고 빈 답을 준다 */
+  /** 시세 서버가 무엇을 주는지. 1분봉은 언제나 있다. 없는 것은 지어내지 않고 비워 둔다 */
   has: { trades: boolean; book: boolean; index: boolean; news: boolean; filings: boolean };
   now: Epoch;
   /** 시세를 보여 주는 날. 정규장 체결이 저장된 마지막 날이다. */
@@ -44,10 +43,9 @@ export interface Status {
   phase_label: string;
   feed: {
     /**
-     * live 새 체결이나 봉이 들어오는 중, stale 장중인데 끊겼거나 DB 를 읽지 못함, closed 장이 닫혔거나 시간외라 조용함,
-     * ended 파일에 담긴 봉을 끝까지 보여 줘서 더 올 것이 없음
+     * live 새 체결이나 봉이 들어오는 중, stale 장중인데 끊겼거나 DB 를 읽지 못함, closed 장이 닫혔거나 시간외라 조용함
      */
-    state: 'live' | 'stale' | 'closed' | 'ended';
+    state: 'live' | 'stale' | 'closed';
     last_recv: Epoch | null;
     /** 거래소 체결부터 이 서버가 읽기까지 걸린 시간(초). 봉만 있으면 null 이다 */
     lag_s: number | null;
@@ -269,31 +267,12 @@ export interface Theme {
   members: (StockRef & { change_pct: number | null })[];
 }
 
-/** 파일에 담긴 한 종목의 하루. 지금까지 끝난 봉만 센다 */
-export interface Coverage {
-  symbol: string;
-  name: string;
-  /** 봉의 수: 장 시작 전, 정규장, 장 마감 뒤 */
-  pre: number;
-  regular: number;
-  after: number;
-  first: Epoch;
-  last: Epoch;
-  /** 봉이 없는 시간 [시작, 끝) */
-  gaps: [Epoch, Epoch][];
-  volume: number;
-  value: number;
-}
-
-/** 수집 DB 를 읽으면 files 와 bars 가 비어 있고, 1분봉 파일을 읽으면 total 이 null 이고 minutes, worst, tables 가 비어 있다 */
 export interface Pipeline {
   day: string;
   days: string[];
   total: {
     trades: number; duplicates: number; got: number; expected: number; missing: number; missing_pct: number; symbols: number;
   } | null;
-  files: { name: string; bytes: number; bars: number }[];
-  bars: Coverage[];
   /** delay 는 거래소 체결부터 수집기가 받기까지의 초. 거래소 시각이 초에서 잘려서 0~1초가 더 들어 있다 */
   minutes: { t: Epoch; trades: number; peak_per_s: number; delay_p50: number; delay_p99: number }[];
   worst: { symbol: string; name: string; trades: number; duplicates: number; missing: number; missing_pct: number }[];
@@ -564,7 +543,10 @@ export interface BacktestRequest {
   from: string;
   to: string;
   cash: number;
+  /** 사고팔 때 각각 내는 수수료(%) */
   fee_pct: number;
+  /** 팔 때만 내는 세금(%) */
+  tax_pct: number;
 }
 export interface BacktestSummary {
   return_pct: number;

@@ -49,6 +49,7 @@ export function changedSettings(
     { label: '기간', before: period(before), now: period(now) },
     { label: '시작 금액', before: won(before.cash), now: won(now.cash) },
     { label: '수수료', before: `${before.fee_pct}%`, now: `${now.fee_pct}%` },
+    { label: '세금', before: `${before.tax_pct}%`, now: `${now.tax_pct}%` },
     { label: '종목', before: before.symbol ? nameOf(before.symbol) : NONE, now: now.symbol ? nameOf(now.symbol) : NONE },
   ];
   return all.filter((c) => c.before !== c.now);

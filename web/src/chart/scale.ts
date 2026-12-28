@@ -52,7 +52,7 @@ export function stretch(range: Range, factor: number): Range {
 
 // ---- 눈금 --------------------------------------------------------------------
 
-/** 호가 단위. 서버(Demo 브랜치의 demo/server/app/market/rules.py)와 같은 표다. */
+/** 호가 단위. 한국거래소의 가격대별 표다. */
 export function tickSize(price: number): number {
   if (price < 2_000) return 1;
   if (price < 5_000) return 5;

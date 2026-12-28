@@ -1,4 +1,4 @@
-import type { Coverage, Epoch, Pipeline } from '../../api/types';
+import type { Epoch, Pipeline } from '../../api/types';
 import { niceStep } from '../../chart/scale';
 import { kstEpoch } from '../../format';
 
@@ -54,15 +54,6 @@ export function gapsIn(minutes: readonly Minute[], day: string, now: Epoch): Gap
   }
   return gaps;
 }
-
-/** 거래가 없는 것이 맞는 시간: 장 시작 전 거래가 끝난 뒤, 종가 동시호가, 장 마감 뒤 거래가 열리기 전 */
-const QUIET = [['08:50', '09:00'], ['15:20', '15:30'], ['15:31', '15:40']] as const;
-
-/** 파일에 봉이 없는 시간. 원래 거래가 없는 시간은 뺀다 */
-export const holesIn = ({ gaps }: Pick<Coverage, 'gaps'>, day: string): Gap[] =>
-  gaps
-    .filter(([from, to]) => !QUIET.some(([start, end]) => from >= kstEpoch(day, start) && to <= kstEpoch(day, end)))
-    .map(([from, to]) => ({ from, to }));
 
 export const minutesIn = (gaps: readonly Gap[]) => gaps.reduce((sum, g) => sum + (g.to - g.from) / 60, 0);
 

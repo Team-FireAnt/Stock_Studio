@@ -5,7 +5,7 @@ import { daysIn, firstSettings, quickOf, quickRange, quicksFor, requestOf, setti
 const DAYS = ['12-10', '12-11', '12-14', '12-15', '12-16', '12-17', '12-18'].map((d) => `2026-${d}`);
 const strategy = (id: number, over: Partial<Strategy> = {}) =>
   ({ id, name: `전략 ${id}`, ok: true, errors: 0, chart_only: false, ...over }) as Strategy;
-const good = { strategy: 4, from: DAYS[0]!, to: DAYS[6]!, cash: 10_000_000, fee: 0.015, symbol: null };
+const good = { strategy: 4, from: DAYS[0]!, to: DAYS[6]!, cash: 10_000_000, fee: 0.015, tax: 0.2, symbol: null };
 
 describe('기간', () => {
   it('저장된 거래일만 센다', () => {
@@ -66,7 +66,7 @@ describe('돌리기 전 검사', () => {
 it('보낸 설정을 그대로 되돌려 채운다', () => {
   const picked = { ...good, symbol: '005930' };
   expect(requestOf(picked, true)).toEqual({
-    strategy_id: 4, from: '2026-12-10', to: '2026-12-18', cash: 10_000_000, fee_pct: 0.015, symbol: '005930',
+    strategy_id: 4, from: '2026-12-10', to: '2026-12-18', cash: 10_000_000, fee_pct: 0.015, tax_pct: 0.2, symbol: '005930',
   });
   expect(settingsOf(requestOf(picked, true))).toEqual(picked);
   expect(requestOf(picked, false)).not.toHaveProperty('symbol'); // 종목을 스스로 정한 전략에는 보내지 않는다

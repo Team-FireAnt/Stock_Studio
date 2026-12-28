@@ -15,7 +15,7 @@ function local(): Status {
   const { day } = kst(now);
   const weekday = ![0, 6].includes(new Date((now + 9 * 3_600) * 1_000).getUTCDay());
   return {
-    mode: 'collector', label: '시세 서버', has: { trades: false, book: true, index: false, news: false, filings: false },
+    label: '시세 서버', has: { trades: false, book: true, index: false, news: false, filings: false },
     now, day, days: [day], phase: weekday && isRegular(now) ? 'regular' : 'closed', phase_label: '',
     feed: { state: 'closed', last_recv: null, lag_s: null, poll_ms: null }, symbols: 0, ai: 'rules', slack: false,
   };
@@ -53,7 +53,7 @@ export function useNow(): Epoch {
 
 /**
  * 화면의 숫자가 지금 것인지.
- * live 새 시세가 들어옴, stale 장중인데 시세가 끊김, closed 장이 닫힘, ended 파일의 시세가 끝남, lost 서버와 끊김, wait 아직 모름
+ * live 새 시세가 들어옴, stale 장중인데 시세가 끊김, closed 장이 닫힘, lost 서버와 끊김, wait 아직 모름
  */
 export type Link = Status['feed']['state'] | 'lost' | 'wait';
 

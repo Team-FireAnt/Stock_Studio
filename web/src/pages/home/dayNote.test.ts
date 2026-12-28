@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { Phase, Status } from '../../api/types';
+import type { Phase } from '../../api/types';
 import type { Link } from '../../state/status';
 import { kstEpoch } from '../../format';
 import { dayNote, freshness } from './dayNote';
 
-const note = (now: string, day: string, phase: Phase, last: string | null = null, state: Status['feed']['state'] = 'live') =>
-  dayNote({ now: kstEpoch(now.slice(0, 10), now.slice(11)), day, phase, feed: { state } }, last === null ? null : kstEpoch(day, last));
+const note = (now: string, day: string, phase: Phase, last: string | null = null) =>
+  dayNote({ now: kstEpoch(now.slice(0, 10), now.slice(11)), day, phase }, last === null ? null : kstEpoch(day, last));
 
 describe('어느 날의 시세인지', () => {
   it('장이 끝난 뒤에는 종가까지 다 모았을 때만 종가라고 한다', () => {
@@ -24,13 +24,6 @@ describe('어느 날의 시세인지', () => {
     expect(note('2026-12-24 09:00', '2026-12-23', 'regular')).toContain('첫 체결이 들어오면');
     expect(note('2026-12-24 21:00', '2026-12-23', 'closed')).toContain('오늘 모은 시세가 없어서');
   });
-});
-
-it('파일의 시세가 다 끝났으면 언제든 더 올 것처럼 말하지 않는다', () => {
-  for (const [now, phase] of [['2026-12-25 10:00', 'holiday'], ['2026-12-28 08:30', 'nxt_pre'], ['2026-12-28 10:00', 'regular']] as const) {
-    expect(note(now, '2026-12-24', phase, '15:30', 'ended')).toBe('읽는 파일의 마지막 거래일이에요');
-  }
-  expect(note('2026-12-24 21:00', '2026-12-24', 'closed', '15:30', 'ended')).toContain('종가 기준');
 });
 
 describe('표가 언제의 것인지', () => {

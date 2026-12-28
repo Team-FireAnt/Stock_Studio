@@ -48,7 +48,7 @@ export function Facts({ stock }: { stock: StockDetail | undefined }) {
         </ul>
       ) : (
         <p className={styles.none}>
-          {known ? `${on} 들어온 공시나 함께 움직인 테마가 없어요.` : '지금 읽는 파일에는 공시와 뉴스가 없어요.'}
+          {known ? `${on} 들어온 공시나 함께 움직인 테마가 없어요.` : '공시와 뉴스는 시세 서버가 아직 주지 않아요.'}
         </p>
       )}
     </Panel>

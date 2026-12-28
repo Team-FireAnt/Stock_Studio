@@ -1,7 +1,7 @@
-import { ButtonLink, Empty } from '../ui';
+import { Empty } from '../ui';
 
-/** 수집 DB 에는 다 있으므로, 무엇인가 없다면 1분봉 파일을 읽는 중이다 */
-export const ONLY_BARS = '지금 읽는 파일에는 1분봉만 들어 있어요.';
+/** 시세 서버가 주지 않는 것의 자리에 적는 말 */
+export const NOT_GIVEN = '시세 서버가 아직 주지 않아요.';
 
 export interface MissingProps {
   /** 무엇이 없는지. "호가", "뉴스" */
@@ -17,9 +17,6 @@ export const Unopened = ({ className }: Pick<MissingProps, 'className'>) => (
 );
 
 /** 지금 읽는 시세에 들어 있지 않은 것의 자리. 지어내지 않고 없다고 적는다 */
-export const Missing = ({ what, text = ONLY_BARS, className }: MissingProps) => (
-  <Empty
-    title={`${what} 데이터가 없어요`} text={text} className={className}
-    action={<ButtonLink kind="quiet" size="s" to="/data">무엇이 들어 있는지 보기</ButtonLink>}
-  />
+export const Missing = ({ what, text = NOT_GIVEN, className }: MissingProps) => (
+  <Empty title={`${what} 데이터가 없어요`} text={text} className={className} />
 );

@@ -7,7 +7,6 @@ import { clamp } from '../../ui/number';
 
 /**
  * 주문 창에 적는 안내 계산. 주문을 받을지 막을지는 서버가 정하고, 여기서는 같은 규칙으로 미리 알려 주기만 한다.
- * 수수료는 Demo 브랜치의 demo/server/app/engine/account.py, 한도는 같은 폴더의 constitution.py 와 같은 셈이다.
  */
 const MILLION = 1_000_000;
 /** 수수료 0.015% */

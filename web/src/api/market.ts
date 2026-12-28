@@ -22,10 +22,18 @@ export function marketUrl(path: string, params: Record<string, string | number |
   return `${MARKET}${path}${text ? `?${text}` : ''}`;
 }
 
-export async function marketGet<T>(path: string, params: Record<string, string | number | undefined>, signal?: AbortSignal): Promise<T> {
+export const marketGet = <T>(path: string, params: Record<string, string | number | undefined>, signal?: AbortSignal): Promise<T> =>
+  ask<T>(marketUrl(path, params), { signal });
+
+/** 값을 JSON 으로 보낸다. 전략을 검사하고 실행해 달라는 요청(#89)이 쓴다 */
+export const marketPost = <T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> =>
+  ask<T>(marketUrl(path, {}), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal });
+
+async function ask<T>(url: string, init: RequestInit): Promise<T> {
+  const { signal } = init;
   let res: Response;
   try {
-    res = await fetch(marketUrl(path, params), { signal });
+    res = await fetch(url, init);
   } catch (e) {
     if (signal?.aborted) throw e;
     throw new ApiError(UNREACHED, 0);

@@ -31,6 +31,7 @@ SK하이닉스를 고르면 관련 회사와 그 근거 공시가 나온다. 지
 | 공시 전체를 처리하기 | `supply_graph.py` |
 | PostgreSQL 표와 저장 | `schema.sql`, `postgres_store.py` |
 | 화면에 보여 주는 요약 | `summary.py` |
+| 관계로 못 만든 이유를 자세히 세기 | `check_failures.py` |
 | 종목마다 공급사 목록이 바뀌는 시각 | `supplier_timeline.py` |
 | 그래프 서버의 답과 비교할 파일 | `leader_file.py`, `relation_store.py` |
 | 헷갈리는 이름 시험 더하기 | `tests/data/confusing_names.tsv` |

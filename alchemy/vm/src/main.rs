@@ -12,12 +12,13 @@ use std::process::ExitCode;
 use alchemy_vm::compiler::{self, Diagnostic};
 use alchemy_vm::engine::{Bar, Engine, SCALE};
 use alchemy_vm::event::Event;
+use alchemy_vm::graph::GraphServer;
 use alchemy_vm::halts::Halts;
 use alchemy_vm::module::{is_stock_set_field, Module, Node, Output, Result, Value};
 use alchemy_vm::report::Report;
 
 const USAGE: &str =
-    "사용법: alchemy-vm <strategy.alc|module.albc> <bars.tsv> [--halts <halts.tsv>] [--json]\n        alchemy-vm <strategy.alc|module.albc> --stream";
+    "사용법: alchemy-vm <strategy.alc|module.albc> <bars.tsv> [--halts <halts.tsv>] [--graph <address>] [--json]\n        alchemy-vm <strategy.alc|module.albc> --stream [--graph <address>]";
 /// 거래가 정지돼 체결되지 않은 주문의 이유.
 const HALTED: &str = "halted";
 const FRACTION_DIGITS: usize = 6;
@@ -54,6 +55,8 @@ struct Arguments {
     /// 없으면 표준 입력에서 읽는다.
     bars: Option<PathBuf>,
     halts: Option<PathBuf>,
+    /// 그래프 서버 주소. 없으면 관계도 시세의 열에서 읽는다.
+    graph: Option<String>,
     format: Format,
 }
 
@@ -77,6 +80,7 @@ impl Arguments {
             strategy: strategy.into(),
             bars: Some(bars.into()),
             halts: None,
+            graph: None,
             format: Format::Text,
         };
         while let Some(option) = inputs.next() {
@@ -85,6 +89,7 @@ impl Arguments {
                 Some("--halts") => {
                     arguments.halts = Some(inputs.next().ok_or(USAGE)?.into());
                 }
+                Some("--graph") => arguments.graph = Some(parse_address(inputs.next())?),
                 _ => return Err(USAGE.into()),
             }
         }
@@ -93,6 +98,11 @@ impl Arguments {
 
     /// 정지 파일은 켤 때 한 번만 읽어서 장중에 생긴 정지를 알 수 없으므로 함께 받지 않는다.
     fn create_stream(strategy: PathBuf, mut rest: impl Iterator<Item = OsString>) -> Result<Self> {
+        let graph = match rest.next() {
+            Some(option) if option == "--graph" => Some(parse_address(rest.next())?),
+            Some(_) => return Err(USAGE.into()),
+            None => None,
+        };
         if rest.next().is_some() {
             return Err(USAGE.into());
         }
@@ -100,9 +110,16 @@ impl Arguments {
             strategy,
             bars: None,
             halts: None,
+            graph,
             format: Format::Stream,
         })
     }
+}
+
+fn parse_address(input: Option<OsString>) -> Result<String> {
+    input
+        .and_then(|address| address.into_string().ok())
+        .ok_or_else(|| USAGE.into())
 }
 
 /// 결과를 표준 출력에 쓴다. JSON은 실패해도 표준 출력에 낸다. 화면이 에러도 같은 자리에서 읽게 하기 위해서다.
@@ -216,13 +233,18 @@ fn load_strategy(path: &Path) -> std::result::Result<Module, Failure> {
 }
 
 fn replay(module: &Module, arguments: &Arguments, writer: &mut Writer) -> Result<()> {
-    let mut bars = BarReader::new(open_bars(arguments.bars.as_deref())?, module)?;
+    let mut relations = RelationReader::open(arguments, module)?;
+    let input = open_bars(arguments.bars.as_deref())?;
+    let mut bars = BarReader::new(input, module, relations.is_some())?;
     let halts = load_halts(arguments.halts.as_deref(), &bars)?;
     writer.set_market(None, module.minutes);
     writer.write_ready()?;
     let mut engine = Engine::new(module);
     let mut last_bar = None;
-    while let Some(InputBar { row, time, bar }) = bars.read_next()? {
+    while let Some(InputBar { row, time, mut bar }) = bars.read_next()? {
+        if let Some(relations) = &mut relations {
+            relations.fill(&mut bar, time)?;
+        }
         if arguments.halts.is_some() {
             check_stock_code(&bars)?;
         }
@@ -294,6 +316,69 @@ fn is_halted(halts: &Halts, bars: &BarReader, ordered_at: i64, next_open: Option
     })
 }
 
+/// 전략이 쓰는 관계를 봉마다 그래프 서버에 물어 채운다.
+struct RelationReader<'a> {
+    server: GraphServer,
+    fields: Vec<&'a str>,
+    /// 실시간에서는 서버가 답하지 않아도 손절해야 하므로, 멈추지 않고 모름으로 둔다.
+    is_live: bool,
+    is_failing: bool,
+}
+
+impl<'a> RelationReader<'a> {
+    fn open(arguments: &Arguments, module: &'a Module) -> Result<Option<Self>> {
+        let Some(address) = &arguments.graph else {
+            return Ok(None);
+        };
+        let mut fields = find_required_fields(module)
+            .into_iter()
+            .filter(|name| is_stock_set_field(name))
+            .collect::<Vec<_>>();
+        fields.sort_unstable();
+        Ok(Some(Self {
+            server: GraphServer::new(address)?,
+            fields,
+            is_live: arguments.bars.is_none(),
+            is_failing: false,
+        }))
+    }
+
+    fn fill(&mut self, bar: &mut Bar, time: i64) -> Result<()> {
+        // 기준 종목을 모르면 물을 수 없다. 넣지 않은 값은 값없음으로 읽힌다.
+        let Some(Value::Text(leader)) = bar.get("leader.ticker").cloned() else {
+            return Ok(());
+        };
+        for field in self.fields.clone() {
+            let stocks = self.find_stocks(field, &leader, time)?;
+            bar.insert(field.into(), stocks);
+        }
+        Ok(())
+    }
+
+    fn find_stocks(&mut self, field: &str, leader: &str, time: i64) -> Result<Value> {
+        match self.server.find_stocks(field, leader, time) {
+            Ok(stocks) => {
+                self.is_failing = false;
+                Ok(stocks)
+            }
+            // 지난 시세에서 모름으로 넘어가면 안 산 이유가 전략인지 서버인지 알 수 없다.
+            Err(error) if !self.is_live => Err(error),
+            Err(error) => {
+                self.report_failure(&error);
+                Ok(Value::Missing)
+            }
+        }
+    }
+
+    /// 봉마다 같은 말을 되풀이하지 않게, 답이 끊긴 순간에만 알린다.
+    fn report_failure(&mut self, error: &str) {
+        if !self.is_failing {
+            eprintln!("{error} 답이 올 때까지 관계를 모르는 것으로 봅니다.");
+        }
+        self.is_failing = true;
+    }
+}
+
 struct InputBar {
     /// 시세 파일의 줄 번호. 첫 줄은 열 이름이라 첫 봉이 2다.
     row: usize,
@@ -313,14 +398,18 @@ struct BarReader<'a> {
 }
 
 impl<'a> BarReader<'a> {
-    fn new(input: Box<dyn BufRead>, module: &'a Module) -> Result<Self> {
+    /// `asks_graph`면 관계는 그래프 서버가 채우므로 시세의 열에서 읽지 않는다.
+    fn new(input: Box<dyn BufRead>, module: &'a Module, asks_graph: bool) -> Result<Self> {
         let mut lines = input.lines();
         let header = lines
             .next()
             .ok_or("입력 헤더가 없습니다.")?
             .map_err(|error| error.to_string())?;
         let columns = parse_columns(&header)?;
-        let required = find_required_fields(module);
+        let mut required = find_required_fields(module);
+        if asks_graph {
+            replace_relation_fields(&columns, &mut required)?;
+        }
         check_required_columns(&columns, &required)?;
         Ok(Self {
             lines,
@@ -434,6 +523,21 @@ fn find_required_fields(module: &Module) -> HashSet<&str> {
         names.extend(["open", "close"]);
     }
     names
+}
+
+/// 관계 열 대신, 서버에 물을 때 필요한 기준 종목 코드를 요구한다.
+fn replace_relation_fields(columns: &[String], required: &mut HashSet<&str>) -> Result<()> {
+    if let Some(column) = columns.iter().find(|column| is_stock_set_field(column)) {
+        return Err(format!(
+            "{column} 열과 --graph 중 하나만 쓰세요. 어느 쪽 관계를 쓸지 알 수 없습니다."
+        ));
+    }
+    let field_count = required.len();
+    required.retain(|name| !is_stock_set_field(name));
+    if required.len() < field_count {
+        required.insert("leader.ticker");
+    }
+    Ok(())
 }
 
 /// 전략이 쓰는 이름을 계산하는 데 필요한 시세 열. 보유 정보는 VM이 알고 있어 열이 없다.

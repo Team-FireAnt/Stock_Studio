@@ -11,7 +11,6 @@
 import argparse
 import asyncio
 import hmac
-import json
 import logging
 import os
 import time as clock
@@ -28,18 +27,23 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
-from candles import read_candles, read_finished_candles, read_forming_candles
 from history import router as history
 from live import Live, show
+from loaders import (
+    load_finished_from_server,
+    load_forming_from_server,
+    load_from_samples,
+    load_from_server,
+    load_orderbooks_from_server,
+)
 from messages import Codes, to_error_message
-from orderbook import read_orderbooks
 from relations import router as relations
+from strategy_requests import router as strategies
 
 logger = logging.getLogger("uvicorn.error")
 WRONG_KEY = "열쇠가 없거나 맞지 않습니다. 주소 뒤에 ?key=열쇠 를 붙이세요."
 
 SEOUL = timezone(timedelta(hours=9))
-SAMPLES = Path(__file__).parent.parent / "samples"
 TEST_PAGE = Path(__file__).parent / "replay_test.html"
 
 Speed = Literal[1, 10, 60]
@@ -136,30 +140,6 @@ class Playback:
                 "playing": self.is_playing, "speed": self.speed}
 
 
-def load_from_samples(day: date, codes: list[str]) -> list[dict]:
-    path = SAMPLES / f"{day:%Y%m%d}-candles.jsonl"
-    if not path.exists():
-        return []
-    with path.open(encoding="utf-8") as lines:
-        return [candle for candle in map(json.loads, lines) if candle["code"] in codes]
-
-
-def load_from_server(day: date, codes: list[str]) -> list[dict]:
-    return list(read_candles(day, 1, codes))
-
-
-def load_finished_from_server(opened: datetime, codes: list[str]) -> list[dict]:
-    return list(read_finished_candles(opened, codes))
-
-
-def load_forming_from_server(since: datetime, codes: list[str]) -> list[dict]:
-    return list(read_forming_candles(since, codes))
-
-
-def load_orderbooks_from_server(since: datetime, codes: list[str]) -> list[dict]:
-    return list(read_orderbooks(since, codes))
-
-
 async def play(socket: WebSocket, load: CandleLoader) -> None:
     """연결 하나가 재생 하나다. 한 사람이 멈춰도 다른 사람의 재생은 그대로 간다."""
     playback: Playback | None = None
@@ -249,10 +229,11 @@ def create_app(load: CandleLoader, live: Live | None = None, key: str | None = N
 
     app = FastAPI(title="재생기", lifespan=lifespan)
     # 화면은 다른 주소에서 켜지므로, 브라우저가 답을 읽게 하려면 허락해야 한다
-    app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"])
+    app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
     if live:
         app.include_router(history, dependencies=[Depends(check_key)])
         app.include_router(relations, dependencies=[Depends(check_key)])
+        app.include_router(strategies, dependencies=[Depends(check_key)])
 
     @app.get("/")
     def test_page() -> FileResponse:

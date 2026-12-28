@@ -22,7 +22,7 @@ from tempfile import TemporaryDirectory
 
 from candles import TSV_COLUMNS, to_tsv_row
 from live import Live
-from replay import (
+from loaders import (
     load_finished_from_server,
     load_forming_from_server,
     load_from_samples,
@@ -51,6 +51,7 @@ class StrategyRun:
     def __init__(self, process: Process, code: str, leader: str | None):
         self.code = code
         self.leader = leader
+        self.started: dict = {}  # 봉을 넣기 전의 결과. 봉 하나의 길이(interval)를 알 수 있다
         self._process = process
         self._leader_candles: dict[str, dict] = {}  # 봉이 끝난 시각 -> 봉
         self._last_close_time = ""
@@ -77,7 +78,7 @@ class StrategyRun:
 
     async def send_header(self) -> None:
         """전략이 틀렸으면 여기서 StrategyError가 난다."""
-        await self._send("\t".join([*TSV_COLUMNS, *(LEADER_COLUMNS if self.leader else ())]))
+        self.started = await self._send("\t".join([*TSV_COLUMNS, *(LEADER_COLUMNS if self.leader else ())]))
 
     async def _send(self, row: str) -> dict:
         try:

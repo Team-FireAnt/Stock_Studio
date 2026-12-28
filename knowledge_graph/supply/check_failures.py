@@ -11,7 +11,7 @@ from pathlib import Path
 from knowledge_graph.supply.alias_file import read_aliases
 from knowledge_graph.supply.build_result import BuildResult, IssueReason
 from knowledge_graph.supply.company_lookup import Company, UnmatchedReason
-from knowledge_graph.supply.contract_matching import MatchFailure
+from knowledge_graph.supply.contract_comparison import MatchFailure
 from knowledge_graph.supply.disclosure import Disclosure, DisclosureKind
 from knowledge_graph.supply.input_files import (
     read_companies,
@@ -60,40 +60,27 @@ def _find_issues(
     ]
 
 
-def _get_buyers(item: Disclosure, result: BuildResult) -> frozenset[str]:
-    codes = {buyer.company.corp_code for buyer in result.buyers}
-    return frozenset(codes or {clean_name(item.counterparty)} - {""})
-
-
 def _check_cancellations(graph: SupplyGraph) -> list[str]:
-    """종료일로 찾으면 해지가 몇 건이나 이어지는지 본다."""
-    signed = defaultdict(list)
-    for item, result in graph.results:
-        if item.kind is DisclosureKind.SIGNED:
-            signed[item.seller_corp_code].append((item, result))
+    """상장사에 판 계약은 원문과 비교할 수 있게 모두 적는다."""
     cancelled = [
         (item, result) for item, result in graph.results
         if item.kind is DisclosureKind.CANCELLED and not item.is_correction
     ]
     counts: Counter[str] = Counter()
+    listed = []
     for item, result in cancelled:
-        buyers = _get_buyers(item, result)
-        contracts = {
-            other_result.contract_id or other.disclosure_id
-            for other, other_result in signed[item.seller_corp_code]
-            if other.disclosed_on <= item.disclosed_on
-            and other.contract_end == item.contract_end is not None
-            and buyers and _get_buyers(other, other_result) == buyers
-        }
-        label = {0: "없음", 1: "하나"}.get(len(contracts), "둘 이상")
-        listed = "상장사" if result.buyers else "그 밖"
-        counts[f"{listed}: 종료일까지 같은 계약 {label}"] += 1
-    with_day = sum(item.signed_on is not None for item, _ in cancelled)
-    linked = sum(result.contract_id is not None for _, result in cancelled)
+        reason = ", ".join(issue.detail for issue in result.issues)
+        found = result.contract_id or reason
+        group = "상장사" if result.buyers else "그 밖"
+        counts[f"{group}: {reason or '이음'}"] += 1
+        if result.buyers:
+            listed.append(
+                f"{item.disclosure_id} {item.seller_name}"
+                f" -> {item.counterparty}: {found}"
+            )
     return [
-        f"== 해지 {len(cancelled)}건 (지금 규칙으로 이은 것 {linked}건,"
-        f" 계약한 날이 적힌 것 {with_day}건) ==",
-        *_format_counts(counts),
+        f"== 해지 {len(cancelled)}건 ==", *_format_counts(counts),
+        "-- 상장사에 판 계약의 해지 (해지 공시, 해지한 계약)", *listed,
     ]
 
 

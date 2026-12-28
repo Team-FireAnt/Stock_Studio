@@ -13,12 +13,12 @@ from knowledge_graph.supply.build_result import (
     create_issue_result,
 )
 from knowledge_graph.supply.company_lookup import CompanyIndex
+from knowledge_graph.supply.contract_comparison import MatchFailure
 from knowledge_graph.supply.contract_history import (
     ContractEntry,
     ContractHistory,
 )
 from knowledge_graph.supply.contract_matching import (
-    MatchFailure,
     create_buyer_key,
     find_cancelled_contract,
     find_corrected_contract,
@@ -149,7 +149,7 @@ class RelationBuilder:
         )
         if isinstance(contract_id, MatchFailure):
             return create_issue_result(
-                disclosure, _get_cancellation_reason(contract_id),
+                disclosure, IssueReason.UNKNOWN_CANCELLATION,
                 contract_id.value,
             )
         self._history.add_cancellation(contract_id)
@@ -170,12 +170,6 @@ def _find_unusable_reason(disclosure: Disclosure) -> IssueReason | None:
     if not disclosure.seller_stock_code:
         return IssueReason.NO_SELLER_CODE
     return None
-
-
-def _get_cancellation_reason(failure: MatchFailure) -> IssueReason:
-    if failure is MatchFailure.NO_SIGNED_DAY:
-        return IssueReason.CANCELLATION_WITHOUT_DAY
-    return IssueReason.UNKNOWN_CANCELLATION
 
 
 def _create_active_result(

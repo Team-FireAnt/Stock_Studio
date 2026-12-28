@@ -58,6 +58,7 @@ def make_disclosure() -> Callable[..., Disclosure]:
             "signed_on": date(2026, 1, 14),
             "contract_end": date(2026, 4, 1),
             "corrected_on": None,
+            "related_on": (),
         }
         return Disclosure(**(values | changes))
 

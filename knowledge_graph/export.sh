@@ -17,7 +17,12 @@ query() {
 query disclosures.jsonl <<'SQL'
 SELECT rcept_dt, rcept_no, corp_code, corp_name, stock_code, report_nm,
        kind, status, subsidiary, counterparty, item, detail,
-       end_dt, signed_dt, origin_dt
+       end_dt, signed_dt, origin_dt,
+       -- 해지 공시가 가리키는 원래 공시의 날짜. fields는 [항목, 값]의 목록이다.
+       arrayStringConcat(arrayMap(row -> row[2], arrayFilter(
+           row -> kind = 'cancelled' AND row[1] LIKE '%관련공시%',
+           JSONExtract(fields, 'Array(Array(String))')
+       )), ' ') AS related
 FROM stock.dart_supply_contracts FINAL
 FORMAT JSONEachRow
 SQL

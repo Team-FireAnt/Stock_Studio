@@ -28,6 +28,7 @@
 | 공시 하나의 칸 | `disclosure.py` |
 | 공시 하나를 관계 줄로 바꾸는 순서 | `relation_builder.py` |
 | 정정이나 해지가 어느 계약 것인지 찾기 | `contract_matching.py` |
+| 두 공시의 값이 같은지 비교하기, 계약을 못 찾은 이유 | `contract_comparison.py` |
 | 처리한 계약 기억하기 | `contract_history.py` |
 | 새 줄에 적는 값과 근거 문장 | `relation_lines.py` |
 | 관계로 못 만든 이유 | `build_result.py` |

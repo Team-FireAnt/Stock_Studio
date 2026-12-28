@@ -26,24 +26,26 @@ def _create_cancellation(**changes):
     })
 
 
-def test_cancellation_with_same_end_is_counted(tmp_path, companies, capsys):
-    output = _run(
-        tmp_path, companies, capsys,
-        create_disclosure_row(), _create_cancellation(),
-    )
-    assert "해지 1건 (지금 규칙으로 이은 것 0건" in output
-    assert "1  상장사: 종료일까지 같은 계약 하나" in output
-
-
-def test_two_contracts_with_same_end_are_counted(
+def test_cancellation_is_listed_with_its_contract(
     tmp_path, companies, capsys
 ):
     output = _run(
         tmp_path, companies, capsys, create_disclosure_row(),
-        create_disclosure_row(rcept_no="20260114800029"),
-        _create_cancellation(),
+        _create_cancellation(related="2026-01-14 단일판매ㆍ공급계약체결"),
     )
-    assert "1  상장사: 종료일까지 같은 계약 둘 이상" in output
+    assert "1  상장사: 이음" in output
+    assert "20260301800001 한미반도체 -> SK하이닉스" in output
+    assert ": 20260114800028" in output
+
+
+def test_lost_cancellation_is_listed_with_its_reason(
+    tmp_path, companies, capsys
+):
+    output = _run(
+        tmp_path, companies, capsys,
+        create_disclosure_row(), _create_cancellation(),
+    )
+    assert "1  상장사: 관련공시의 날짜가 없음" in output
 
 
 def test_lost_correction_tells_if_original_exists(

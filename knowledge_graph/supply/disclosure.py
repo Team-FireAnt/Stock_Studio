@@ -16,6 +16,8 @@ class Disclosure:
 
     corrected_on은 정정 공시가 고치는 공시의 날짜다. 처음 공시한 날이
     아니라 바로 앞 정정 공시의 날짜일 수 있다.
+    related_on은 해지 공시의 "관련공시" 칸에 적힌 날짜다. 해지하는 계약을
+    처음 공시한 날과 정정한 날들이다.
     """
 
     disclosure_id: str
@@ -33,6 +35,7 @@ class Disclosure:
     signed_on: date | None
     contract_end: date | None
     corrected_on: date | None
+    related_on: tuple[date, ...]
 
     @property
     def is_correction(self) -> bool:

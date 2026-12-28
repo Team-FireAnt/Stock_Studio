@@ -13,7 +13,6 @@ class IssueReason(Enum):
     NO_SELLER_CODE = "파는 회사의 종목코드가 없음"
     UNKNOWN_CORRECTION = "어느 계약인지 모르는 정정"
     UNKNOWN_CANCELLATION = "어느 계약인지 모르는 해지"
-    CANCELLATION_WITHOUT_DAY = "계약한 날이 없는 해지"
     CORRECTED_CANCELLATION = "해지 공시의 정정"
     CORRECTION_AFTER_CANCEL = "해지된 계약의 정정"
     NO_END_DATE = "종료일 모름"

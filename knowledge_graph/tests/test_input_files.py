@@ -54,6 +54,19 @@ def test_v1_bad_rows_are_reported_and_others_are_kept(tmp_path):
     ]
 
 
+def test_v9_reads_every_related_day(tmp_path):
+    """프리시젼바이오의 해지 공시(20261228900542)에 적힌 모양이다."""
+    related = (
+        "2021-02-26 단일판매ㆍ공급계약체결"
+        " 2024-12-24 단일판매ㆍ공급계약체결"
+    )
+    path = _write(tmp_path, create_disclosure_row(related=related),
+                  create_disclosure_row(related="-"))
+    first, second = read_disclosures(path).disclosures
+    assert first.related_on == (date(2021, 2, 26), date(2024, 12, 24))
+    assert second.related_on == ()
+
+
 def test_missing_file_is_an_error(tmp_path):
     with pytest.raises(SupplyError, match="not found"):
         read_disclosures(tmp_path / "nothing.jsonl")

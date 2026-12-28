@@ -1,6 +1,7 @@
 """ClickHouse에서 꺼낸 파일을 읽는다. 한 줄이 JSON 하나다. (검증 1)"""
 
 import json
+import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import date
@@ -76,6 +77,7 @@ def _parse_disclosure(line: str, place: str) -> Disclosure:
             signed_on=_parse_date(row["signed_dt"]),
             contract_end=_parse_date(row["end_dt"]),
             corrected_on=_parse_date(row["origin_dt"]),
+            related_on=_parse_related_days(row["related"]),
         )
     except (ValueError, KeyError, TypeError) as error:
         raise SupplyError(
@@ -85,6 +87,12 @@ def _parse_disclosure(line: str, place: str) -> Disclosure:
 
 def _parse_date(value: str | None) -> date | None:
     return None if value is None else date.fromisoformat(value)
+
+
+def _parse_related_days(text: str) -> tuple[date, ...]:
+    # "2026-06-25 단일판매ㆍ공급계약체결"처럼 날짜와 공시 이름이 이어진다.
+    days = re.findall(r"\d{4}-\d{2}-\d{2}", text)
+    return tuple(date.fromisoformat(day) for day in days)
 
 
 def _parse_company(line: str, place: str) -> Company:

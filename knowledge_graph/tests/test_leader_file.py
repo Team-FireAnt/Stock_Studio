@@ -75,7 +75,7 @@ def _make_random_disclosures(make_disclosure, seed):
             changes["corrected_on"] = chance.choice(days)
         elif days and action < 0.5:
             changes["kind"] = DisclosureKind.CANCELLED
-            changes["signed_on"] = chance.choice(days)
+            changes["related_on"] = (chance.choice(days),)
         days.append(day)
         yield make_disclosure(f"{day:%Y%m%d}{number:06d}", **changes)
 

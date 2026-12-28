@@ -2,7 +2,7 @@
 
 use alchemy_vm::halts::Halts;
 use std::fs;
-use std::process::Command;
+use std::process::{Command, Output};
 
 const STRATEGY: &str = "guard { stop_loss = 3% }
 on candle(1m) {
@@ -12,11 +12,18 @@ on candle(1m) {
 
 /// `(봉이 끝난 시각, 시가, 종가)`로 시세 파일을 만들어 실행한다.
 fn run(name: &str, bars: &[(i64, i64, i64)], halts: &str) -> Vec<String> {
+    let output = run_stock(name, "042700", bars, halts);
+    assert!(output.status.success(), "{output:?}");
+    let text = String::from_utf8(output.stdout).unwrap();
+    text.lines().map(|line| line.replace('\t', " ")).collect()
+}
+
+fn run_stock(name: &str, stock_code: &str, bars: &[(i64, i64, i64)], halts: &str) -> Output {
     let folder = std::env::temp_dir().join(format!("alchemy-halts-{}-{name}", std::process::id()));
     fs::create_dir_all(&folder).unwrap();
     let mut text = String::from("stock.ticker\tbar_close_time\topen\tclose\n");
     for (time, open, close) in bars {
-        text += &format!("042700\t{time}\t{open}\t{close}\n");
+        text += &format!("{stock_code}\t{time}\t{open}\t{close}\n");
     }
     fs::write(folder.join("strategy.alc"), STRATEGY).unwrap();
     fs::write(folder.join("bars.tsv"), text).unwrap();
@@ -33,9 +40,11 @@ fn run(name: &str, bars: &[(i64, i64, i64)], halts: &str) -> Vec<String> {
         .output()
         .unwrap();
     fs::remove_dir_all(&folder).unwrap();
-    assert!(output.status.success(), "{output:?}");
-    let text = String::from_utf8(output.stdout).unwrap();
-    text.lines().map(|line| line.replace('\t', " ")).collect()
+    output
+}
+
+fn parse_halts(rows: &str) -> Halts {
+    Halts::parse(&format!("stock.ticker\tts\tstate\n{rows}")).unwrap()
 }
 
 #[test]
@@ -110,8 +119,54 @@ fn consecutive_bars_mean_trading_did_not_stop() {
 
 #[test]
 fn halt_inside_the_ordering_bar_blocks_the_order() {
-    let halts = Halts::parse("stock.ticker\tts\tstate\n042700\t590\ton\n").unwrap();
+    let halts = parse_halts("042700\t590\ton\n");
     assert!(halts.has_blocked_order("042700", 600, 60, Some(4140)));
+}
+
+#[test]
+fn halt_lifted_before_the_order_does_not_block_it() {
+    // 15분봉이 900초에 끝나며 주문했고, 거래가 없어 다음 봉은 1800초에 시작한다.
+    let lifted = parse_halts("042700\t300\ton\n042700\t600\toff\n");
+    assert!(!lifted.has_blocked_order("042700", 900, 900, Some(1800)));
+    assert!(!lifted.has_blocked_order("042700", 900, 900, None));
+
+    let continued = parse_halts("042700\t300\ton\n042700\t1200\toff\n");
+    assert!(continued.has_blocked_order("042700", 900, 900, Some(1800)));
+    assert!(continued.has_blocked_order("042700", 900, 900, None));
+}
+
+#[test]
+fn halt_that_starts_again_blocks_the_order() {
+    let halts = parse_halts("042700\t300\ton\n042700\t600\toff\n042700\t840\ton\n");
+    assert!(halts.has_blocked_order("042700", 900, 900, Some(1800)));
+}
+
+#[test]
+fn another_stock_being_lifted_does_not_end_the_halt() {
+    let halts = parse_halts("042700\t300\ton\n000660\t600\toff\n");
+    assert!(halts.has_blocked_order("042700", 900, 900, Some(1800)));
+}
+
+#[test]
+fn order_after_the_halt_is_lifted_fills_at_the_next_bar() {
+    let events = run(
+        "lifted",
+        &[(600, 100, 101), (4200, 90, 90)],
+        "042700\t560\ton\n042700\t590\toff\n",
+    );
+    assert_eq!(events[1], "2 4200 fill buy 5 90");
+}
+
+#[test]
+fn blank_stock_codes_are_rejected_when_halts_are_given() {
+    let halts = "042700\t780\ton\n";
+    for code in ["", "  "] {
+        let output = run_stock("blank", code, &[(600, 100, 101), (4200, 90, 90)], halts);
+        assert!(!output.status.success(), "{output:?}");
+        assert!(output.stdout.is_empty(), "{output:?}");
+        let error = String::from_utf8(output.stderr).unwrap();
+        assert!(error.contains("입력 2행: stock.ticker"), "{error}");
+    }
 }
 
 #[test]
@@ -119,6 +174,7 @@ fn broken_halt_files_are_rejected_with_the_row() {
     let cases = [
         ("symbol\tts\tstate\n", "stock.ticker, ts, state"),
         ("stock.ticker\tts\tstate\n042700\t1\n", "2행: 열 개수"),
+        ("stock.ticker\tts\tstate\n \t1\ton\n", "2행: stock.ticker"),
         (
             "stock.ticker\tts\tstate\n042700\tx\ton\n",
             "2행: 잘못된 Unix 초: x",

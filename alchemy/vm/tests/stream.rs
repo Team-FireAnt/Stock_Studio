@@ -141,6 +141,22 @@ fn waiting_order_is_unfilled_when_the_input_ends() {
 }
 
 #[test]
+fn feeding_the_same_bars_again_restores_the_state() {
+    let lines = read_bars("expected/bars.tsv");
+    let mut first = Stream::start("expected/trade.alc");
+    let expected: Vec<_> = lines.iter().map(|line| first.send(line)).collect();
+    let mut stopped = Stream::start("expected/trade.alc");
+    for line in &lines[..7] {
+        stopped.send(line);
+    }
+    stopped.child.kill().unwrap();
+    stopped.child.wait().unwrap();
+    let mut restarted = Stream::start("expected/trade.alc");
+    let results: Vec<_> = lines.iter().map(|line| restarted.send(line)).collect();
+    assert_eq!(results, expected);
+}
+
+#[test]
 fn broken_strategy_is_reported_before_any_bar() {
     let mut stream = Stream::start("expected/no_stop.alc");
     let result = stream.read().unwrap();

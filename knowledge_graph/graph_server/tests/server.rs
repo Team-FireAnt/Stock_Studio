@@ -37,12 +37,13 @@ fn create_hanmi_graph() -> Graph {
         contract_id: "20260114800028".into(),
         is_active: true,
         known_at: KNOWN_AT,
+        known_on: "2026-01-15".into(),
         hidden_at: HIDDEN_AT,
         valid_until: "2026-04-01".into(),
         evidence: "\"TC BONDER\" 장비 수주".into(),
         source_url: "https://example.com".into(),
     };
-    let stocks = ["000660", "042700"].map(String::from);
+    let stocks = ["000660", "042700"].map(|stock| (stock.into(), stock.into()));
     Graph::new(1_420_124_400, stocks, [relation])
 }
 

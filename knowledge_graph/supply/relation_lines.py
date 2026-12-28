@@ -79,6 +79,7 @@ def _create_relation_id(
 
 
 def _create_evidence(disclosure: Disclosure, buyer_name: str) -> str:
+    # graph_server/src/relation.rs가 "내용: " 뒤를 잘라 화면에 보여 준다.
     parts = [
         f"{disclosure.disclosed_on} 공시",
         f"파는 회사: {disclosure.seller_name}",

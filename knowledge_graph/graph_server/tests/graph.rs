@@ -16,6 +16,7 @@ fn create_line(seller: &str, buyer: &str, contract: &str, known: i64, hidden: i6
         contract_id: contract.into(),
         is_active: true,
         known_at: known,
+        known_on: String::new(),
         hidden_at: hidden,
         valid_until: "2026-04-01".into(),
         evidence: format!("{contract} 근거"),
@@ -32,7 +33,7 @@ fn create_cancellation(line: &Relation, known: i64) -> Relation {
 }
 
 fn create_graph(relations: Vec<Relation>) -> Graph {
-    let stocks = [HYNIX, SAMSUNG, HANMI, OTHER].map(String::from);
+    let stocks = [HYNIX, SAMSUNG, HANMI, OTHER].map(|stock| (stock.into(), stock.into()));
     Graph::new(DATA_START, stocks, relations)
 }
 

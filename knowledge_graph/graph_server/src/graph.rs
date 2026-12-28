@@ -1,6 +1,6 @@
 //! 어느 시각에 알려져 있던 공급사, 고객사, 근거를 찾는다.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap};
 
 use crate::relation::Relation;
 
@@ -12,7 +12,8 @@ use crate::relation::Relation;
 /// 훑지 않고 그 회사의 계약만 본다.
 pub struct Graph {
     data_start: i64,
-    stocks: HashSet<String>,
+    /// 종목코드와 회사 이름.
+    stocks: HashMap<String, String>,
     contracts: Vec<Contract>,
     bought: HashMap<String, Vec<usize>>,
     sold: HashMap<String, Vec<usize>>,
@@ -21,10 +22,10 @@ pub struct Graph {
 impl Graph {
     /// `relations`는 저장한 순서여야 한다. `known_at`이 같으면 나중 줄이 맞다.
     ///
-    /// `stocks`에 없는 종목과 `data_start`보다 앞선 시각은 "모름"이다.
+    /// `stocks`는 종목코드와 회사 이름이다. 여기 없는 종목과 `data_start`보다 앞선 시각은 "모름"이다.
     pub fn new(
         data_start: i64,
-        stocks: impl IntoIterator<Item = String>,
+        stocks: impl IntoIterator<Item = (String, String)>,
         relations: impl IntoIterator<Item = Relation>,
     ) -> Self {
         let mut graph = Self {
@@ -40,7 +41,7 @@ impl Graph {
 
     /// 종목코드 순서다.
     pub fn list_stocks(&self) -> Vec<&str> {
-        let mut stocks: Vec<_> = self.stocks.iter().map(String::as_str).collect();
+        let mut stocks: Vec<_> = self.stocks.keys().map(String::as_str).collect();
         stocks.sort_unstable();
         stocks
     }
@@ -54,6 +55,30 @@ impl Graph {
             .iter()
             .map(|contract| contract.lines.len())
             .sum()
+    }
+
+    pub fn find_name(&self, stock: &str) -> Option<&str> {
+        self.stocks.get(stock).map(String::as_str)
+    }
+
+    /// 여기서 `false`면 관계가 없는 것이 아니라 모르는 것이다.
+    pub fn is_known(&self, stock: &str, at: i64) -> bool {
+        at >= self.data_start && self.stocks.contains_key(stock)
+    }
+
+    /// `stock`이 사거나 파는 계약. (처음 알려진 줄, 지금 맞는 줄)이다.
+    pub fn find_contracts(&self, stock: &str, at: i64) -> Vec<(&Relation, &Relation)> {
+        let sides = [&self.bought, &self.sold];
+        sides
+            .into_iter()
+            .filter_map(|side| side.get(stock))
+            .flatten()
+            .filter_map(|&number| {
+                let contract = &self.contracts[number];
+                Some((contract.lines.first()?, contract.find_visible(at)?))
+            })
+            .filter(|(_, line)| line.buyer == stock || line.seller == stock)
+            .collect()
     }
 
     /// `stock`에 파는 회사들. `None`은 모름, 빈 목록은 없음이다.
@@ -133,7 +158,7 @@ impl Graph {
         at: i64,
         companies: impl Iterator<Item = &'a str>,
     ) -> Option<Vec<&'a str>> {
-        if at < self.data_start || !self.stocks.contains(stock) {
+        if !self.is_known(stock, at) {
             return None;
         }
         Some(companies.collect::<BTreeSet<_>>().into_iter().collect())

@@ -14,6 +14,7 @@ pub enum Reply {
     Pong,
     /// `None`은 모름, 빈 목록은 없음이다.
     List(Option<Vec<String>>),
+    Text(String),
     Error(String),
 }
 
@@ -45,12 +46,12 @@ pub fn write_reply(writer: &mut impl Write, reply: &Reply) -> io::Result<()> {
         Reply::Ok => write!(writer, "+OK\r\n"),
         Reply::Pong => write!(writer, "+PONG\r\n"),
         Reply::Error(message) => write!(writer, "-ERR {message}\r\n"),
+        Reply::Text(text) => write_text(writer, text),
         Reply::List(None) => write!(writer, "*-1\r\n"),
         Reply::List(Some(items)) => {
             write!(writer, "*{}\r\n", items.len())?;
             for item in items {
-                // 길이는 글자 수가 아니라 바이트 수다. 한글은 한 글자가 3바이트다.
-                write!(writer, "${}\r\n{item}\r\n", item.len())?;
+                write_text(writer, item)?;
             }
             Ok(())
         }
@@ -65,6 +66,11 @@ pub fn write_reply(writer: &mut impl Write, reply: &Reply) -> io::Result<()> {
 const MAX_WORDS: usize = 32;
 const MAX_WORD_BYTES: usize = 4096;
 const MAX_SIZE_LINE_BYTES: u64 = 32;
+
+/// 길이는 글자 수가 아니라 바이트 수다. 한글은 한 글자가 3바이트다.
+fn write_text(writer: &mut impl Write, text: &str) -> io::Result<()> {
+    write!(writer, "${}\r\n{text}\r\n", text.len())
+}
 
 fn read_size(reader: &mut impl BufRead, mark: char, limit: usize) -> Result<usize, ReadError> {
     let mut line = Vec::new();

@@ -63,6 +63,8 @@ fn dates_become_korean_midnight() {
     let evidence = graph.find_evidence("042700", "000660", KNOWN_AT);
     assert_eq!(evidence[0].evidence, "근거 문장");
     assert_eq!(evidence[0].valid_until, "2026-04-01");
+    assert_eq!(evidence[0].known_on, "2026-01-15");
+    assert_eq!(graph.find_name("000660"), Some("SK하이닉스"));
 }
 
 #[test]

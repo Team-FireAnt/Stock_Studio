@@ -43,6 +43,7 @@
 | 메모리에서 공급사, 고객사, 근거 찾기 | `graph_server/src/graph.rs` |
 | PostgreSQL에서 읽어 메모리에 올리기 | `graph_server/src/store.rs` (표를 바꾸면 여기도 고친다) |
 | VM의 질문에 답하기, 새 명령 더하기 | `graph_server/src/commands.rs` (모양은 `vm-guide.md`) |
+| 화면이 그림을 그릴 때 쓰는 JSON (`RELATIONS`) | `graph_server/src/network.rs` (모양은 #88의 5번) |
 | Redis와 같은 글자 모양으로 읽고 쓰기 | `graph_server/src/resp.rs` |
 | DB의 신호를 받아 관계 바꾸기, 끊기면 다시 연결하기 | `graph_server/src/watcher.rs`, `live_graph.rs` (신호는 `postgres_store.py`가 보낸다) |
 | 언어 팀에 준 테스트 데이터와 정답 표 | `graph_server/test_server/` |

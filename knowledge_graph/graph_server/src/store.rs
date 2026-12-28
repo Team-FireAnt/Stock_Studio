@@ -29,12 +29,12 @@ pub fn read_graph(client: &mut Client) -> Result<Graph, String> {
         .map_err(describe)?;
     let data_start = read_data_start(&mut transaction)?;
     let stocks = transaction
-        .query("SELECT stock_code FROM stocks", &[])
+        .query("SELECT stock_code, company_name FROM stocks", &[])
         .map_err(describe)?;
     let relations = transaction.query(RELATION_QUERY, &[]).map_err(describe)?;
     Ok(Graph::new(
         data_start,
-        stocks.iter().map(|row| row.get(0)),
+        stocks.iter().map(|row| (row.get(0), row.get(1))),
         relations.iter().map(create_relation),
     ))
 }
@@ -50,7 +50,8 @@ const RELATION_QUERY: &str = "
            ceil(extract(epoch FROM known_at))::bigint,
            extract(epoch FROM
                (valid_until + 1)::timestamp AT TIME ZONE 'Asia/Seoul')::bigint,
-           to_char(valid_until, 'YYYY-MM-DD'), evidence, source_url
+           to_char(valid_until, 'YYYY-MM-DD'), evidence, source_url,
+           to_char(known_at AT TIME ZONE 'Asia/Seoul', 'YYYY-MM-DD')
     FROM relations
     WHERE relation_type = 'supply'
     ORDER BY line_no";
@@ -79,6 +80,7 @@ fn create_relation(row: &Row) -> Relation {
         valid_until: row.get(6),
         evidence: row.get(7),
         source_url: row.get(8),
+        known_on: row.get(9),
     }
 }
 

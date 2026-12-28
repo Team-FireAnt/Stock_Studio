@@ -1,8 +1,10 @@
-//! 질문 하나에 답한다. 질문과 답의 모양은 `knowledge_graph/vm-guide.md`에 있다.
+//! 질문 하나에 답한다. VM이 쓰는 질문과 답의 모양은
+//! `knowledge_graph/vm-guide.md`에 있다.
 
 use serde::Serialize;
 
 use crate::graph::Graph;
+use crate::network::write_network;
 use crate::relation::Relation;
 use crate::resp::Reply;
 
@@ -20,6 +22,7 @@ pub fn answer(graph: &Graph, words: &[String]) -> Reply {
         "SUPPLIERS" => answer_companies(arguments, |stock, at| graph.find_suppliers(stock, at)),
         "CUSTOMERS" => answer_companies(arguments, |stock, at| graph.find_customers(stock, at)),
         "EVIDENCE" => answer_evidence(graph, arguments),
+        "RELATIONS" => answer_network(graph, arguments),
         "PING" => Ok(Reply::Pong),
         // redis 라이브러리가 연결하자마자 자기 이름을 알려 준다. 쓰지 않는다.
         "CLIENT" => Ok(Reply::Ok),
@@ -64,6 +67,14 @@ fn answer_evidence(graph: &Graph, arguments: &[&str]) -> Result<Reply, String> {
     let found = graph.find_evidence(seller, buyer, parse_time(time)?);
     let lines = found.into_iter().map(write_evidence);
     Ok(Reply::List(Some(lines.collect::<Result<_, _>>()?)))
+}
+
+fn answer_network(graph: &Graph, arguments: &[&str]) -> Result<Reply, String> {
+    let [stock, time] = arguments else {
+        return Err("expected: RELATIONS <stock> <unix seconds>".into());
+    };
+    let network = write_network(graph, stock, parse_time(time)?);
+    network.map(Reply::Text).map_err(|error| error.to_string())
 }
 
 fn parse_time(text: &str) -> Result<i64, String> {

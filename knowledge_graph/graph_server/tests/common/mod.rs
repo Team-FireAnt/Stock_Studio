@@ -11,7 +11,7 @@ pub fn read_graph(rows: &[Vec<&str>]) -> Graph {
     for row in rows {
         match row[..] {
             ["start", start] => data_start = Some(start.parse().unwrap()),
-            ["stock", stock] => stocks.push(stock.to_string()),
+            ["stock", stock] => stocks.push((stock.to_string(), stock.to_string())),
             ["relation", seller, buyer, contract, status, known, hidden, evidence, url] => {
                 relations.push(Relation {
                     seller: seller.into(),
@@ -20,6 +20,7 @@ pub fn read_graph(rows: &[Vec<&str>]) -> Graph {
                     is_active: status == "active",
                     known_at: known.parse().unwrap(),
                     hidden_at: hidden.parse().unwrap(),
+                    known_on: String::new(),
                     valid_until: String::new(),
                     evidence: evidence.into(),
                     source_url: url.into(),

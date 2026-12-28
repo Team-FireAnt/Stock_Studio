@@ -1,0 +1,45 @@
+# 코드 지도와 실행 방법
+
+## 시험하고 실행하기
+
+- 시험: 저장소 맨 위 폴더에서 `python -m pytest` (pytest가 없으면 `python -m pip install pytest`)
+- PostgreSQL까지 시험하려면 `TEST_DATABASE_URL`을 넣고 돌린다. 없으면 그 시험 4건은 건너뛴다. `python -m pip install -r knowledge_graph/requirements.txt`도 필요하다.
+- 실행: 서버에서 `sh export.sh`로 공시를 꺼내고 `sudo docker compose run --rm extract`로 뽑아 저장한다. 저장하지 않고 보려면 뒤에 `/data/disclosures.jsonl /data/companies.jsonl --dry-run`을 붙인다.
+- 그래프 서버(Rust) 시험: `graph_server/`에서 `cargo test`. DB까지 시험하려면 `TEST_DATABASE_URL`을 넣는다. 없으면 그 시험 4건은 건너뛴다.
+- 모든 종목의 답을 파이썬과 그래프 서버로 구해 비교: 서버에서 `extract`를 돌린 뒤 `sh compare.sh` (`print_answers.py`와 `graph-server --all`을 쓴다)
+- 그래프 서버 실행: `GRAPH_DATABASE_URL`을 넣고 `graph-server 종목코드 [Unix 초]`. 관계를 메모리에 올리고 그 종목의 공급사와 고객사를 보여 준다. 통신은 아직 없다.
+
+## 고칠 때 볼 파일
+
+코드는 `supply/`, 테스트는 `tests/`의 `test_파일이름.py`에 있다. 필요한 것만 연다.
+
+| 할 일 | 파일 |
+|---|---|
+| 이름 표기 맞추기 | `name_cleaning.py` |
+| 이름으로 상장사 찾기, 못 찾은 이유 | `company_lookup.py` |
+| 계약상대가 여러 곳일 때 나누기 | `counterparty.py` |
+| 별명 더하기 | `company_aliases.tsv` (읽는 코드는 `alias_file.py`) |
+| 못 바꾼 이름을 파일로 남기기 | `unmatched_file.py` |
+| 언제부터 언제까지 보여 줄지 | `contract_period.py` |
+| 관계 한 줄의 칸 | `relation.py` |
+| 공시 하나의 칸 | `disclosure.py` |
+| 공시 하나를 관계 줄로 바꾸는 순서 | `relation_builder.py` |
+| 정정이나 해지가 어느 계약 것인지 찾기 | `contract_matching.py` |
+| 처리한 계약 기억하기 | `contract_history.py` |
+| 새 줄에 적는 값과 근거 문장 | `relation_lines.py` |
+| 관계로 못 만든 이유 | `build_result.py` |
+| 여러 공시를 날짜 순서로 처리하기 | `disclosure_batch.py` |
+| 어느 시각에 보이는 관계 고르기 | `relation_view.py` |
+| 서버에서 꺼낸 파일 읽기 | `input_files.py` (꺼내는 명령은 `export.sh`) |
+| 공시 전체를 처리하기 | `supply_graph.py` |
+| PostgreSQL 표와 저장 | `schema.sql`, `postgres_store.py` |
+| 화면에 보여 주는 요약 | `summary.py` |
+| 관계로 못 만든 이유를 자세히 세기 | `check_failures.py` |
+| 종목마다 공급사 목록이 바뀌는 시각 | `supplier_timeline.py` |
+| 그래프 서버의 답과 비교할 파일 | `leader_file.py`, `relation_store.py` |
+| 메모리에서 공급사, 고객사, 근거 찾기 | `graph_server/src/graph.rs` |
+| PostgreSQL에서 읽어 메모리에 올리기 | `graph_server/src/store.rs` (표를 바꾸면 여기도 고친다) |
+| 파이썬 규칙을 바꾼 뒤 Rust와 비교 | `graph_server/tests/create_python_answers.py`를 다시 돌리고 `cargo test` |
+| 헷갈리는 이름 시험 더하기 | `tests/data/confusing_names.tsv` |
+
+파이썬 코드나 테스트를 쓰거나 고칠 때는 첫 줄을 쓰기 전에 `docs/clean-code.md`를 읽는다.

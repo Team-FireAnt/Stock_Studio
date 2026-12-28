@@ -1,0 +1,41 @@
+.form {
+  display: grid;
+  gap: 12px;
+  width: 232px;
+}
+
+.note {
+  color: var(--text-3);
+  font-size: 13px;
+}
+
+.colors {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin: -6px;
+}
+.colors > button {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 76px;
+  padding: 10px 0 8px;
+  border-radius: var(--r-m);
+  font-size: 13px;
+}
+.colors > button:hover {
+  background: var(--surface-2);
+}
+.colors > button[aria-pressed='true'] {
+  background: var(--surface-3);
+  font-weight: 700;
+}
+.swatch {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--surface);
+}

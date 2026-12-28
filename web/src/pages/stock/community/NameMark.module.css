@@ -1,0 +1,27 @@
+/* ui 의 StockMark 와 같은 모양 */
+.mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--tone) 17%, transparent);
+  color: color-mix(in srgb, var(--tone) 56%, var(--text));
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+}
+.mark[data-small] {
+  width: 24px;
+  height: 24px;
+  font-size: 11px;
+}
+@container board (max-width: 480px) {
+  .mark {
+    width: 28px;
+    height: 28px;
+    font-size: 12px;
+  }
+}

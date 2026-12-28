@@ -1,0 +1,27 @@
+@layer ui {
+  .lamp {
+    forced-color-adjust: none;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border: 2px solid var(--text-3);
+    border-radius: 50%;
+    color: var(--surface);
+    transition:
+      background-color 160ms,
+      border-color 160ms;
+  }
+  .on {
+    border-color: var(--on);
+    background: var(--on);
+  }
+  .none {
+    border-style: dashed;
+  }
+  .small {
+    width: 16px;
+    height: 16px;
+  }
+}

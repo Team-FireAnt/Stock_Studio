@@ -1,0 +1,150 @@
+.card {
+  display: flex;
+  gap: 10px;
+  min-height: 52px;
+  margin-left: calc(var(--depth) * 20px);
+  padding: 10px 10px 10px 16px;
+  border-radius: var(--r-m);
+  background: var(--surface-2);
+  transition: background-color 140ms;
+}
+.card:hover {
+  background: color-mix(in srgb, var(--surface-2) 97%, var(--text));
+}
+.active {
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+.lit,
+.lit:hover {
+  background: var(--on-soft);
+}
+
+.body {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+/* 값의 누르는 넓이가 32px 이 되게 줄 높이를 맞춘다 */
+.sentence {
+  font-size: 15px;
+  line-height: 32px;
+}
+.phrase {
+  white-space: nowrap;
+}
+.value,
+.chip {
+  font-weight: 700;
+  white-space: normal;
+}
+.chip {
+  position: relative;
+  max-width: calc(100% - 4em); /* 긴 글자도 뒤에 붙은 말과 함께 카드 안에 든다 */
+  margin: 0 2px;
+  padding: 0 8px;
+  border-radius: var(--r-s);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  line-height: 28px;
+  text-align: left;
+  transition: background-color 140ms;
+}
+.chip::after {
+  position: absolute;
+  inset: -2px -3px;
+  content: '';
+}
+.chip:hover,
+.chip[aria-expanded='true'] {
+  background: var(--surface-3);
+}
+.chip[aria-expanded='true'] {
+  box-shadow: inset 0 0 0 1.5px var(--focus);
+}
+.chip:disabled {
+  color: var(--text-3);
+}
+/* 문장의 글자 크기와 줄바꿈을 물려받지 않게 한다 */
+.panel {
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: normal;
+}
+.dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 5px;
+  border-radius: 50%;
+}
+.changed {
+  margin-left: 6px;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* 마우스로 쓸 때만 숨긴다. 손가락으로 누르는 화면에는 올려놓기가 없다 */
+.remove {
+  transition: opacity 140ms;
+}
+@media (hover: hover) {
+  .card:not(:hover, :focus-within) > .remove {
+    opacity: 0;
+  }
+}
+
+/* ---- 지금 상태 ---- */
+.lamp {
+  padding-top: 6px; /* 문장 첫 줄의 가운데에 맞춘다 */
+}
+.state {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.onText {
+  color: var(--on);
+  font-weight: 600;
+}
+.members {
+  color: var(--text-2);
+  font-size: 13px;
+}
+.members > summary {
+  width: fit-content;
+  min-height: 32px;
+  border-radius: var(--r-s);
+  line-height: 32px;
+  cursor: pointer;
+}
+.members li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+.memberValue {
+  margin-left: auto;
+}
+
+/* 손가락으로 누르는 화면에서는 값의 누르는 넓이가 40px 이다. 줄도 같이 벌려서 위아래의 값과 겹치지 않게 한다 */
+@media (pointer: coarse) {
+  .sentence {
+    line-height: 40px;
+  }
+  .chip::after {
+    inset: -6px -4px;
+  }
+  .lamp {
+    padding-top: 10px;
+  }
+  .members > summary {
+    min-height: 40px;
+    line-height: 40px;
+  }
+}

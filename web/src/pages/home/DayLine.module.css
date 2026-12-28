@@ -1,0 +1,92 @@
+.line {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.plot {
+  position: relative;
+  flex: 1;
+  min-height: 76px;
+  margin-right: 24px; /* 기준선의 이름이 들어갈 자리 */
+}
+.plot > svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+/* 그림은 상자에 맞춰 가로로 늘어나도 선의 두께는 그대로여야 한다 */
+.plot path {
+  vector-effect: non-scaling-stroke;
+}
+.up > .area {
+  fill: var(--up-soft);
+}
+.down > .area {
+  fill: var(--down-soft);
+}
+
+.zero {
+  position: absolute;
+  left: calc(100% + 5px);
+  color: var(--text-3);
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+  translate: 0 -50%;
+}
+
+/* 지금까지 온 자리. 마우스를 올리면 짚은 자리로 옮긴다 */
+.dot {
+  forced-color-adjust: none;
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 2px var(--surface);
+  translate: -50% -50%;
+  pointer-events: none;
+}
+.rule {
+  position: absolute;
+  inset: 0 auto;
+  width: 1px;
+  background: var(--line-strong);
+  pointer-events: none;
+}
+.read {
+  position: absolute;
+  top: 0;
+  padding: 0 4px;
+  border-radius: var(--r-s);
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  color: var(--text-2);
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.read[data-side='left'] {
+  left: 0;
+}
+.read[data-side='right'] {
+  right: 0;
+}
+
+.hours {
+  display: flex;
+  justify-content: space-between;
+  margin: 4px 24px 0 0;
+  color: var(--text-3);
+  font-size: 11px;
+  line-height: 14px;
+}
+.none {
+  color: var(--text-3);
+  font-size: 13px;
+}
+
+@container page (max-width: 1100px) {
+  .plot {
+    min-height: 48px;
+  }
+}

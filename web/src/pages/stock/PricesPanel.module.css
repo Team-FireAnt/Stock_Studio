@@ -1,0 +1,60 @@
+.panel > div {
+  display: flex;
+  flex-direction: column;
+  padding: 2px 16px 12px;
+}
+.body {
+  container-type: inline-size;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto; /* 아주 낮은 창에서는 세 줄도 다 들어가지 않는다 */
+  scrollbar-width: thin;
+}
+
+.bands {
+  width: 100%;
+  font-size: 13px;
+}
+.bands tr {
+  height: 24px;
+}
+.bands th {
+  width: 1%;
+  padding-right: 12px;
+  color: var(--text-2);
+  font-weight: 500;
+  text-align: right;
+  white-space: nowrap;
+}
+.bands td:last-child {
+  width: 52px;
+  color: var(--text-2);
+  text-align: right;
+}
+.track > i {
+  forced-color-adjust: none;
+  display: block;
+  min-width: 1px;
+  height: 14px;
+  border-radius: 0 4px 4px 0;
+  background: var(--line-strong);
+  transition: width 180ms;
+}
+.bands tr:hover i {
+  background: var(--text-3);
+}
+/* 마지막 가격이 있는 줄 */
+.bands tr[data-here] :is(th, td) {
+  color: var(--text);
+  font-weight: 700;
+}
+.bands tr[data-here] i {
+  background: var(--ink);
+}
+
+/* 좁은 패널에서는 낮은 쪽 가격만 적어 막대가 보일 자리를 남긴다 */
+@container (max-width: 299px) {
+  .bands th > span {
+    display: none;
+  }
+}

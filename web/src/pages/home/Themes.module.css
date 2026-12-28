@@ -1,0 +1,91 @@
+.panel > header {
+  min-height: 48px;
+}
+
+/* 많이 오른 것부터 왼쪽 위에서 아래로, 그다음 오른쪽 줄로 읽는다 */
+.themes {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(5, 32px);
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0 16px;
+  padding: 0 10px 12px;
+}
+.themes[data-few] {
+  grid-template-rows: 32px;
+  grid-auto-columns: minmax(0, 260px);
+}
+.themes button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 38px;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--r-s);
+  text-align: left;
+  white-space: nowrap;
+  transition: background-color 120ms;
+}
+.themes button:hover {
+  background: var(--surface-2);
+}
+.themes button[aria-pressed='true'] {
+  background: var(--surface-3);
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+.name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+.change {
+  font-size: 14px;
+  font-weight: 600;
+}
+.count {
+  color: var(--text-3);
+  font-size: 13px;
+  text-align: right;
+}
+.bone {
+  margin: 6px 10px;
+  max-width: calc(100% - 20px);
+}
+
+@container page (max-width: 1100px) {
+  .themes {
+    gap: 0 8px;
+    padding: 0 14px 12px;
+  }
+  .themes button {
+    grid-template-columns: minmax(0, 1fr) auto 36px;
+    padding: 0 6px;
+  }
+}
+/* 휴대전화: 표가 멀어지지 않게 한 줄로 두고 옆으로 넘긴다 */
+@container page (max-width: 699px) {
+  .panel > header {
+    padding-inline: 16px;
+  }
+  .themes {
+    position: relative; /* 화면 낭독기용 글자가 이 상자를 빠져나가 화면을 넓히지 않게 한다 */
+    grid-template-rows: 40px;
+    grid-auto-columns: max-content;
+    gap: 6px;
+    padding: 0 16px 14px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .themes button {
+    grid-template-columns: auto auto auto;
+    height: 40px;
+    padding: 0 12px;
+    background: var(--surface-2);
+  }
+  .bone {
+    width: 120px !important;
+    margin: 10px 0;
+  }
+}

@@ -1,0 +1,15 @@
+.panel > div {
+  display: flex;
+  flex-direction: column;
+}
+.tabs {
+  flex: none;
+  padding: 0 8px;
+}
+.panel [role='tabpanel'] {
+  container-type: inline-size;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}

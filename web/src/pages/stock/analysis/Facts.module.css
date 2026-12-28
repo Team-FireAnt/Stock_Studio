@@ -1,0 +1,48 @@
+.facts {
+  display: grid;
+}
+.facts > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+}
+.facts dt {
+  min-width: 0;
+  color: var(--text-2);
+}
+.facts small {
+  color: var(--text-3);
+  font-size: 12px;
+}
+.facts dd {
+  flex: none;
+  font-weight: 600;
+}
+.reasons {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.reasons span {
+  display: block;
+  color: var(--text-3);
+  font-size: 12px;
+}
+.reasons a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.reasons svg {
+  display: inline-block;
+  vertical-align: -2px;
+}
+.none {
+  margin-top: 8px;
+  color: var(--text-3);
+  font-size: 13px;
+}

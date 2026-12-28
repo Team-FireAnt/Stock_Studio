@@ -1,0 +1,93 @@
+.cards {
+  display: grid;
+  gap: 24px;
+}
+.section {
+  display: grid;
+  gap: 8px;
+}
+.title {
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+.title > span {
+  margin-left: 2px;
+  color: var(--text-3);
+  font-weight: 450;
+}
+.list {
+  display: grid;
+  gap: 6px;
+}
+
+/* 글자를 치는 동안의 짧은 기다림에는 그대로 두고, 오래 걸릴 때만 흐려진다 */
+.list {
+  transition: opacity 160ms;
+}
+.waiting .list {
+  opacity: 0.5;
+  transition-delay: 700ms;
+}
+
+/* ---- 카드로 못 옮긴 문제, 지운 자리, 말로 더하기 ---- */
+.notice {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: var(--r-m);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 13px;
+}
+/* 아래쪽 카드를 고치고 있어도 까닭이 보이게 위에 붙어 있는다 */
+.failed {
+  position: sticky;
+  z-index: 1;
+  top: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+}
+.noticeTitle {
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 10px 10px 16px;
+  color: var(--text-3);
+}
+.undo del {
+  display: block;
+}
+
+.ideas {
+  display: grid;
+}
+.ideas button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: var(--r-m);
+  color: var(--text-2);
+  text-align: left;
+  transition: background-color 140ms;
+}
+.ideas button:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.bone {
+  border-radius: var(--r-m);
+}

@@ -1,0 +1,36 @@
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 14px 20px 6px;
+}
+
+/* 차트를 보면서 거래를 고를 수 있게 목록만 스크롤한다 */
+.list {
+  max-height: 372px;
+  overflow: auto;
+  scroll-padding-inline-end: 96px; /* 글자판으로 옮겨 간 정렬 버튼이 오른쪽에 붙은 버튼 열 밑에 숨지 않게 */
+  border-radius: 0 0 var(--r-l) var(--r-l);
+}
+.list > div {
+  overflow: visible;
+}
+.list thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface);
+}
+/* 붙어 있는 버튼은 언제나 보이므로, 초점이 가도 목록을 옆으로 밀지 않게 비워 둔 폭만큼 왼쪽에 있는 것으로 친다 */
+.list tbody td:last-child > button {
+  scroll-margin-inline: 96px -96px;
+}
+/* 오른쪽에도 붙어 있는 버튼 열의 머리가 맨 위에 온다 */
+.list thead th:last-child {
+  z-index: 3;
+}
+@container page (max-width: 699px) {
+  .list {
+    max-height: 480px;
+  }
+}

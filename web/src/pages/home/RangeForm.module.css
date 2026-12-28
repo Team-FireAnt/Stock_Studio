@@ -1,0 +1,19 @@
+.form {
+  display: grid;
+  gap: 14px;
+  width: 296px;
+  max-width: 100%;
+}
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.fields {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.fields > div {
+  flex: 1;
+}

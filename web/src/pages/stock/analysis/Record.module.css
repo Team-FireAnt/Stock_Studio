@@ -1,0 +1,81 @@
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px 4px 20px;
+  border-top: 1px solid var(--line);
+}
+.head > h3 {
+  font-size: 15px;
+}
+.head > h3 > span {
+  margin: 0 5px;
+  color: var(--text-2);
+  font-weight: 500;
+}
+
+.rules {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 6px;
+  padding: 4px 14px 12px 20px;
+}
+
+.counted {
+  transition: opacity 140ms;
+}
+.counted[aria-busy='true'] {
+  opacity: 0.45;
+}
+.line {
+  padding: 0 20px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.55;
+}
+.line > span {
+  color: var(--text-3);
+  font-weight: 450;
+}
+.numbers {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  gap: 8px;
+  padding: 12px 20px 8px;
+}
+.days :is(th, td) {
+  padding: 0 5px;
+}
+.days :is(th, td):first-child {
+  padding-left: 20px;
+}
+.days :is(th, td):last-child {
+  padding-right: 20px;
+}
+.missed {
+  color: var(--text-3);
+}
+.more {
+  margin: 4px 10px 0;
+}
+.note {
+  padding: 10px 20px 14px;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+/* 표가 길어도 단추는 언제나 칸의 아래에 있다 */
+.make {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  gap: 8px;
+  padding: 10px 20px 16px;
+  background: var(--surface);
+}
+.make > p {
+  color: var(--bad);
+  font-size: 13px;
+}

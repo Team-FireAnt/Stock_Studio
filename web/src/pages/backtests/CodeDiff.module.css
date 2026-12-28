@@ -1,0 +1,40 @@
+.scroll {
+  overflow-x: auto;
+  border-radius: var(--r-m);
+  background: var(--surface-2);
+}
+.diff {
+  width: 100%;
+  font: 13px / 1.65 var(--mono);
+  white-space: pre;
+}
+.diff td {
+  padding: 0 14px 0 0;
+}
+.diff .no {
+  width: 1%;
+  padding: 0 10px 0 14px;
+  color: var(--text-3);
+  text-align: right;
+  user-select: none;
+}
+.diff .sign {
+  width: 1%;
+  padding-right: 8px;
+  font-weight: 700;
+}
+
+/* 빨강과 파랑은 가격에만 쓴다. 더해진 줄은 초록 바탕, 빠진 줄은 회색 바탕에 줄을 긋고, 기호로도 갈린다 */
+.diff tr[data-kind='added'] {
+  background: var(--on-soft);
+}
+.diff tr[data-kind='removed'] {
+  background: var(--surface-3);
+  color: var(--text-3);
+}
+
+.fold > td {
+  padding: 4px 14px;
+  color: var(--text-3);
+  font: 12px / 1.6 var(--font);
+}

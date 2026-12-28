@@ -1,0 +1,35 @@
+@layer ui {
+  .empty {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 4px;
+    padding: 32px 20px;
+    text-align: center;
+    text-wrap: balance;
+  }
+
+  .icon {
+    margin-bottom: 6px;
+    color: var(--text-3);
+  }
+  .bad {
+    margin-bottom: 6px;
+    color: var(--bad);
+  }
+  .title {
+    font-weight: 600;
+  }
+  .text {
+    max-width: 36em;
+    color: var(--text-3);
+    font-size: 13px;
+  }
+  .action {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 12px;
+  }
+}

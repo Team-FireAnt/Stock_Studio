@@ -1,0 +1,66 @@
+@layer ui {
+  .dialog {
+    --control: var(--surface-3);
+    width: calc(100vw - 32px);
+    max-height: calc(100dvh - 64px);
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-l);
+    background: var(--surface);
+    box-shadow: var(--shadow-pop);
+    color: var(--text);
+  }
+  .dialog[open] {
+    display: flex;
+    transition:
+      opacity 160ms,
+      translate 160ms;
+
+    @starting-style {
+      opacity: 0;
+      translate: 0 8px;
+    }
+  }
+  .dialog::backdrop {
+    background: var(--scrim);
+  }
+  .s {
+    max-width: 400px;
+  }
+  .m {
+    max-width: 560px;
+  }
+  .l {
+    max-width: 840px;
+  }
+
+  .box {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .title {
+    padding: 22px 64px 8px 24px;
+    font-size: 18px;
+  }
+  .close {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+  }
+  .body {
+    flex: 1;
+    min-height: 0;
+    padding: 6px 24px 24px;
+    overflow: auto;
+  }
+  .footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 0 24px 24px;
+  }
+}

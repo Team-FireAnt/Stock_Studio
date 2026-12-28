@@ -202,16 +202,16 @@ def read_candles(day: date, minutes: int, codes: list[str]) -> Iterator[dict]:
     """시간순, 같은 시각이면 종목코드순으로 준다. 거래가 없던 시간은 봉이 없다."""
     if minutes not in ALLOWED_MINUTES:
         raise ValueError(f"minutes: expected one of {ALLOWED_MINUTES} but got {minutes}")
-    return _query(CANDLE_QUERY, codes, param_day=day.isoformat(), param_first_realtime_day=FIRST_REALTIME_DAY,
-                  param_minutes=minutes)
+    return query(CANDLE_QUERY, codes, param_day=day.isoformat(), param_first_realtime_day=FIRST_REALTIME_DAY,
+                 param_minutes=minutes)
 
 
 def read_forming_candles(since: datetime, codes: list[str]) -> Iterator[dict]:
     """since부터 지금까지 온 체결로 만든 1분봉. 아직 끝나지 않은 봉도 준다."""
-    return _query(FORMING_QUERY, codes, param_since=int(since.timestamp()))
+    return query(FORMING_QUERY, codes, param_since=int(since.timestamp()))
 
 
-def _query(sql: str, codes: list[str], **parameters: str | int) -> Iterator[dict]:
+def query(sql: str, codes: list[str], **parameters: str | int) -> Iterator[dict]:
     for code in codes:
         if not re.fullmatch(r"[0-9A-Z]{6}", code):
             raise ValueError(f"code: expected 6 characters but got {code!r}")

@@ -1,7 +1,7 @@
 """저장한 하루의 1분봉을 실제 장처럼 시간 순서대로 화면에 보낸다.
 
 실행: python replay.py                    samples 폴더의 봉으로 튼다
-      python replay.py --source server   서버에 쌓인 체결로 봉을 만들어 튼다. 장중 봉(live.py)도 함께 나간다
+      python replay.py --source server   서버에 쌓인 체결로 봉을 만들어 튼다. 장중 봉과 호가(live.py)도 함께 나간다
 시험 화면: http://127.0.0.1:8100
 환경 변수 REPLAY_KEY를 두면 주소 뒤에 ?key=열쇠 를 붙인 연결만 받는다.
 주고받는 말의 모양은 market-data.md의 "재생기"와 "장중 1분봉"에 있다.
@@ -29,6 +29,7 @@ from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 from candles import read_candles, read_forming_candles
 from live import Live, show
 from messages import Codes, to_error_message
+from orderbook import read_orderbooks
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -146,6 +147,10 @@ def load_forming_from_server(since: datetime, codes: list[str]) -> list[dict]:
     return list(read_forming_candles(since, codes))
 
 
+def load_orderbooks_from_server(since: datetime, codes: list[str]) -> list[dict]:
+    return list(read_orderbooks(since, codes))
+
+
 async def play(socket: WebSocket, load: CandleLoader) -> None:
     """연결 하나가 재생 하나다. 한 사람이 멈춰도 다른 사람의 재생은 그대로 간다."""
     playback: Playback | None = None
@@ -261,7 +266,8 @@ def main() -> None:
     if arguments.source == "samples":
         app = create_app(load_from_samples, key=key)
     else:
-        app = create_app(load_from_server, Live(load_from_server, load_forming_from_server), key)
+        live = Live(load_from_server, load_forming_from_server, load_orderbooks_from_server)
+        app = create_app(load_from_server, live, key)
     print(f"재생기를 켰습니다: http://127.0.0.1:{arguments.port}", flush=True)
     # info 기록에는 열쇠가 든 주소가 남으므로 warning부터 남긴다
     uvicorn.run(app, host=arguments.host, port=arguments.port, log_level="warning")

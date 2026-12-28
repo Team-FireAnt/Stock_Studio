@@ -18,6 +18,7 @@ class Market:
         self.volumes = {"000660": {}, "042700": {}}  # 종목 -> 봉이 시작한 시각 -> 거래량
         self.reads = []
         self.forming_reads = []
+        self.quotes = []  # (저장된 시각, 종목, 매도 1호가 잔량)
         self.is_broken = False
 
     def now(self):
@@ -39,6 +40,14 @@ class Market:
         return [{"code": code, "time": opened.isoformat(), "volume": volume}
                 for code in codes for opened, volume in sorted(self.volumes[code].items()) if opened >= since]
 
+    def quote(self, volume, code="000660"):
+        self.quotes.append((self.time, code, volume))
+
+    def load_orderbooks(self, since, codes):
+        latest = {code: {"code": code, "time": at.isoformat(timespec="seconds"), "asks": [[100, volume]]}
+                  for at, code, volume in self.quotes if at >= since and code in codes}
+        return list(latest.values())
+
 
 def take_all(mailbox):
     """(말의 종류, [(시각, 거래량), ...])"""
@@ -57,7 +66,7 @@ def market():
 
 @pytest.fixture
 def live(market):
-    return Live(market.load, market.load_forming, market.now)
+    return Live(market.load, market.load_forming, market.load_orderbooks, market.now)
 
 
 @pytest.mark.parametrize("now, expected", [
@@ -164,19 +173,17 @@ def test_forming_candle_moves_until_the_finished_one_comes(market, live):
         take_all(mailbox)
         market.trade("09:00", 1)
         await live.update_forming()
-        await live.update_forming()  # 달라지지 않으면 다시 보내지 않는다
         assert mailbox.get_nowait()["candle"]["prev_close"] == 100
         assert mailbox.empty()
         market.time += timedelta(seconds=57)  # 09:01:02. 늦게 온 체결까지 움직이는 봉에 들어간다
         market.trade("09:00", 5)
         market.trade("09:01", 7)
         await live.update_forming()
-        await live.update_forming()
         assert take_all(mailbox) == [("forming", [("09:00", 5)]), ("forming", [("09:01", 7)])]
-        market.time += timedelta(seconds=3)
+        market.time += timedelta(seconds=4)
         await live.update()
         await live.update_forming()
-        assert take_all(mailbox) == [("candle", [("09:00", 5)])]
+        assert take_all(mailbox) == [("candle", [("09:00", 5)]), ("forming", [("09:01", 7)])]
     asyncio.run(scenario())
 
 
@@ -203,7 +210,7 @@ def test_finished_candle_is_not_undone_by_a_slow_forming_read(market, live):
         await live.update()
         may_finish.set()
         await reading
-        assert take_all(mailbox) == [("history", []), ("candle", [("09:00", 2)])]
+        assert take_all(mailbox) == [("history", []), ("candle", [("09:00", 2)]), ("forming", [("09:00", 2)])]
     asyncio.run(scenario())
 
 
@@ -214,6 +221,7 @@ def test_newcomer_gets_the_forming_candle_too(market, live):
         await live.update_forming()
         await live.watch(second := asyncio.Queue(), {"000660"})
         await live.update_forming()
+        assert take_all(first)[-1] == ("forming", [("09:00", 1)])
         assert take_all(second) == [("history", []), ("forming", [("09:00", 1)])]
         live.leave(first)
         live.leave(second)
@@ -274,3 +282,98 @@ def test_only_the_right_key_gets_in(market, live, path):
     with client.websocket_connect(path + "?key=right") as socket:
         socket.send_json({"type": "no such command"})
         assert "열쇠" not in socket.receive_json()["message"]
+
+
+def take_books(mailbox):
+    """[(봉의 시각, 봉의 거래량, 매도 1호가 잔량), ...]"""
+    received = []
+    while not mailbox.empty():
+        if (message := mailbox.get_nowait())["type"] == "forming":
+            candle, book = message["candle"], message["book"]
+            received.append((candle["time"][11:16], candle["volume"], book and book["asks"][0][1]))
+    return received
+
+
+def test_candle_and_book_come_every_second_even_without_changes(market, live):
+    async def scenario():
+        mailbox = asyncio.Queue()
+        market.trade("09:00", 1)
+        await live.watch(mailbox, {"000660"})
+        await live.update_forming()
+        market.quote(10)
+        await live.update_forming()
+        await live.update_forming()
+        market.trade("09:00", 2)
+        market.quote(11)
+        await live.update_forming()
+        assert take_books(mailbox) == [("09:00", 1, None), ("09:00", 1, 10), ("09:00", 1, 10), ("09:00", 2, 11)]
+    asyncio.run(scenario())
+
+
+def test_last_candle_repeats_until_the_next_trade(market, live):
+    async def scenario():
+        mailbox = asyncio.Queue()
+        market.trade("08:59", 9)
+        market.trade("09:00", 1)
+        await live.watch(mailbox, {"000660"})
+        await live.update_forming()
+        take_books(mailbox)
+        market.time += timedelta(minutes=1)  # 09:01:05.5. 09:01에는 아직 체결이 없고, 끝난 봉은 아직 읽지 않았다
+        market.quote(20)
+        await live.update_forming()
+        assert take_books(mailbox) == [("09:00", 1, 20)]
+        market.trade("09:00", 3)
+        market.trade("08:58", 5)  # 앞 봉이 나중에 채워져도 가장 최근 봉은 그대로다
+        await live.update()
+        await live.update_forming()
+        assert take_books(mailbox) == [("09:00", 3, 20)]  # 끝난 봉의 정확한 값을 쓴다
+        market.trade("09:01", 4)
+        await live.update_forming()
+        assert take_books(mailbox) == [("09:01", 4, 20)]
+    asyncio.run(scenario())
+
+
+def test_newcomer_gets_the_last_book_of_the_day(market, live):
+    async def scenario():
+        market.trade("08:59", 9)
+        market.quote(10)
+        market.quote(7, "042700")
+        market.time += timedelta(hours=1)
+        for _ in range(2):
+            await live.watch(mailbox := asyncio.Queue(), {"000660", "042700"})
+            await live.update_forming()
+            assert take_books(mailbox) == [("08:59", 9, 10)]  # 042700은 오늘 체결이 없어 보낼 봉이 없다
+        market.time += timedelta(days=1)
+        await live.update()
+        await live.update_forming()
+        assert take_books(mailbox) == []
+        market.trade("08:00", 1)
+        await live.update_forming()
+        assert take_books(mailbox) == []  # 이번 1분보다 앞선 체결은 끝난 봉으로 온다
+        await live.update()
+        await live.update_forming()
+        assert take_books(mailbox) == [("08:00", 1, None)]  # 어제 호가는 남지 않는다
+    asyncio.run(scenario())
+
+
+def test_candles_go_on_while_books_cannot_be_read(market, live, monkeypatch):
+    async def scenario():
+        mailbox = asyncio.Queue()
+        market.trade("09:00", 1)
+        await live.watch(mailbox, {"000660"})
+        await live.update_forming()
+        market.quote(5)
+
+        def fail(since, codes):
+            raise RuntimeError("ClickHouse 조회 실패")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(live.orderbooks, "load", fail)
+            for volume in range(2, 32):
+                market.time += timedelta(seconds=1)
+                market.trade("09:00", volume)
+                await live.update_forming()
+        assert take_books(mailbox)[-1] == ("09:00", 31, None)
+        await live.update_forming()  # 못 읽는 동안 온 호가도 빠지지 않는다
+        assert take_books(mailbox) == [("09:00", 31, 5)]
+    asyncio.run(scenario())

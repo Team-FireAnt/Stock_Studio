@@ -182,6 +182,28 @@ fn error_location_code_and_message_match_all_42_cases() {
 }
 
 #[test]
+fn volume_strategy_compiles_after_fixing_the_reported_quantity_unit() {
+    let source = include_str!("../../examples/composition/volume_trend.alc");
+    let broken = source.replace("sell(position.shares / 2)", "sell(close / 2)");
+    let error = alchemy_vm::compiler::compile(&broken)
+        .err()
+        .expect("selling a price must fail");
+    assert_eq!(error.code, "E_UNIT");
+    assert_eq!(error.message, "매도 수량식은 주 단위여야 합니다.");
+
+    // 진단은 1부터 세는 줄·열로 주문 호출을 가리킨다. 그 위치의 식만 고친다.
+    let mut lines: Vec<_> = broken.lines().map(str::to_owned).collect();
+    let line = &mut lines[error.line - 1];
+    let call = line.char_indices().nth(error.column - 1).unwrap().0;
+    let wrong = "sell(close / 2)";
+    assert!(line[call..].starts_with(wrong));
+    line.replace_range(call..call + wrong.len(), "sell(position.shares / 2)");
+    let fixed = lines.join("\n");
+    assert_eq!(fixed, source.lines().collect::<Vec<_>>().join("\n"));
+    alchemy_vm::compiler::compile(&fixed).unwrap();
+}
+
+#[test]
 fn failed_compile_keeps_existing_output() {
     let directory = Scratch::new();
     let source = directory.write(

@@ -1,0 +1,10 @@
+on candle(1m) {
+    fast = ema(close, 12)
+    slow = ema(close, 26)
+    plot(fast, "빨강")
+    plot(slow, "파랑")
+    marker(crosses_above(fast, slow), "골든크로스", "노랑", "별")
+    panel("RSI") {
+        plot(rsi(close, 14), "보라")
+    }
+}

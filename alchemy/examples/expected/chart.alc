@@ -1,0 +1,4 @@
+on candle(1m) {
+    average = sma(close, 3)
+    plot(average)
+}

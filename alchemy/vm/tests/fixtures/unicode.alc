@@ -1,0 +1,17 @@
+on bar_close(1m) {
+평균 = sma(
+    close[1], 2 + 1 // previous bars
+)
+가 = highest(high[1], 3)
+바닥 = lowest(low, 3)
+shares_local = 1.5만주
+large_trade = 1.5억
+signal selected = stock.ticker == "005930" and close > 가 and traded_value > large_trade
+signal text = "안녕\\시장" != "안녕\"시장"
+signal cross = crosses_above(close, 평균) or crosses_below(close, 바닥)
+signal clock = bar_open_time < bar_close_time
+signal ratio = change_from_prev_close_pct >= 1.5% and (high - low) / 2 > 0원
+signal all = not false and 1 / 128 == 0.007812
+plot(평균)
+plot(close + 500원)
+}

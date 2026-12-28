@@ -52,6 +52,8 @@ pub enum Event {
         side: Side,
         shares: i64,
         reason: &'static str,
+        /// 주문을 낸 봉의 종가. 탭 출력에는 나오지 않는다.
+        signal_price: Option<i64>,
         /// 탭 출력에는 나오지 않는다.
         conditions: Vec<Condition>,
     },

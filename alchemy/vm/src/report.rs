@@ -225,13 +225,14 @@ impl Report {
                 side,
                 shares,
                 reason,
+                signal_price,
                 conditions,
             } => {
                 self.pending_order = Some(PendingOrder {
                     side: side.name(),
                     shares,
                     reason,
-                    decision: Decision::new(bar_close_time, conditions)?,
+                    decision: Decision::new(bar_close_time, signal_price, conditions)?,
                 });
             }
             Event::Fill {
@@ -398,21 +399,27 @@ struct PendingOrder {
     decision: Decision,
 }
 
-/// 주문을 낸 시각과 그때의 조건. 체결은 다음 봉에서 되므로 체결 시각과 다르다.
+/// 주문을 낸 시각과 그때의 가격, 조건. 체결은 다음 봉에서 되므로 체결 시각과 다르다.
 #[derive(Serialize)]
 struct Decision {
     ordered_at: String,
+    signal_price: Option<Number>,
     conditions: Vec<ReportCondition>,
 }
 
 impl Decision {
-    fn new(ordered_at: String, conditions: Vec<Condition>) -> Result<Self> {
+    fn new(
+        ordered_at: String,
+        signal_price: Option<i64>,
+        conditions: Vec<Condition>,
+    ) -> Result<Self> {
         let conditions = conditions
             .into_iter()
             .map(ReportCondition::new)
             .collect::<Result<_>>()?;
         Ok(Self {
             ordered_at,
+            signal_price: signal_price.and_then(to_json_number),
             conditions,
         })
     }

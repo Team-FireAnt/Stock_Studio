@@ -10,8 +10,8 @@ use std::fmt;
 
 use crate::engine::{rounded, SCALE};
 use crate::module::{
-    Binary, Label, Level, Marker, Module, Node, Output, Period, Plot, Unary, Unit, Value, Window,
-    MAX_INDICATORS, MAX_ORDER_SHARES, MAX_STOP_LOSS,
+    is_stock_set_field, Binary, Label, Level, Marker, Module, Node, Output, Period, Plot, Unary,
+    Unit, Value, Window, MAX_INDICATORS, MAX_ORDER_SHARES, MAX_STOP_LOSS,
 };
 
 use lexer::{is_keyword, korean_unit, Token};
@@ -64,6 +64,8 @@ enum Kind {
     Text,
     Timestamp,
     Event,
+    Stock,
+    StockSet,
 }
 use Kind::*;
 
@@ -85,6 +87,8 @@ impl Kind {
             Text => "string",
             Timestamp => "timestamp",
             Event => "event",
+            Stock => "stock",
+            StockSet => "stock set",
         }
     }
 
@@ -94,13 +98,15 @@ impl Kind {
             Ratio => Unit::Percent,
             Quantity => Unit::Shares,
             Timestamp => Unit::Time,
-            Number | Duration | Bool | Text | Event => Unit::Plain,
+            Number | Duration | Bool | Text | Event | Stock | StockSet => Unit::Plain,
         }
     }
 }
 
 fn field(name: &str) -> Option<Kind> {
     Some(match name {
+        "stock" => Stock,
+        _ if is_stock_set_field(name) => StockSet,
         "open"
         | "high"
         | "low"
@@ -154,8 +160,9 @@ fn is_reserved(name: &str) -> bool {
         || is_cross(name)
         || matches!(
             name,
-            "stock"
-                | "leader"
+            "leader"
+                | "contains_stock"
+                | "stock_count"
                 | "market"
                 | "position"
                 | "bar_close"
@@ -306,7 +313,7 @@ fn binary_kind(op: Binary, mut a: Kind, mut b: Kind, token: &Token<'_>) -> Resul
     Ok(match op {
         And | Or if a == Bool && b == Bool => Bool,
         Eq | Ne | Lt | Le | Gt | Ge if matches!((a, b), (Number, Ratio) | (Ratio, Number)) => Bool,
-        Eq | Ne if a == b && a != Event => Bool,
+        Eq | Ne if a == b && !matches!(a, Event | Stock | StockSet) => Bool,
         Lt | Le | Gt | Ge if a == b && (a.numeric() || a == Timestamp) => Bool,
         Add | Sub if a == b && a.numeric() => a,
         Mul if a == Number && b.numeric() => b,
@@ -406,7 +413,9 @@ impl<'p, 'a> Compiler<'p, 'a> {
                 if let Some(value) = self.locals.get(name.as_ref()) {
                     *value
                 } else if let Some(kind) = field(name) {
-                    self.push(Node::Field(name.to_string()), kind, true, None)
+                    // 관계는 평가 시점에 조회한다. 이력은 판정 결과나 개수에 적용한다.
+                    let series = !matches!(kind, Stock | StockSet);
+                    self.push(Node::Field(name.to_string()), kind, series, None)
                 } else {
                     return Err(token.error("E_NAME", format!("정의되지 않은 변수: {name}")));
                 }
@@ -483,6 +492,9 @@ impl<'p, 'a> Compiler<'p, 'a> {
 
     fn function(&mut self, token: &Token<'_>, args: &[ExprId], depth: usize) -> Result<Typed> {
         let name = token.text.as_ref();
+        if matches!(name, "contains_stock" | "stock_count") {
+            return self.stock_function(token, args, depth);
+        }
         let window = window(name);
         if window.is_none() && !is_cross(name) && name != "within" {
             return Err(token.error("E_NAME", format!("지원하지 않는 값 반환 함수: {name}")));
@@ -528,6 +540,46 @@ impl<'p, 'a> Compiler<'p, 'a> {
             Node::Cross(name == "crosses_above", a.node, b.node),
             Bool,
         )
+    }
+
+    fn stock_function(
+        &mut self,
+        token: &Token<'_>,
+        args: &[ExprId],
+        depth: usize,
+    ) -> Result<Typed> {
+        let name = token.text.as_ref();
+        let (set, member) = match (name, args) {
+            ("stock_count", [set]) => (*set, None),
+            ("contains_stock", [set, member]) => (*set, Some(*member)),
+            ("stock_count", _) => {
+                return Err(token.error("E_ARITY", "stock_count에는 인자 한 개가 필요합니다."))
+            }
+            _ => return Err(token.error("E_ARITY", "contains_stock에는 인자 두 개가 필요합니다.")),
+        };
+        let stocks = self.expression(set, depth)?;
+        if stocks.kind != StockSet {
+            return Err(self.expressions[set].token.error(
+                "E_TYPE",
+                format!("{name}의 첫 인자는 종목 집합이어야 합니다."),
+            ));
+        }
+        let Some(member) = member else {
+            return Ok(self.push(Node::StockCount(stocks.node), Number, true, None));
+        };
+        let stock = self.expression(member, depth)?;
+        if stock.kind != Stock {
+            return Err(self.expressions[member].token.error(
+                "E_TYPE",
+                "contains_stock의 두 번째 인자는 평가 대상 종목(stock)이어야 합니다.",
+            ));
+        }
+        Ok(self.push(
+            Node::ContainsStock(stocks.node, stock.node),
+            Bool,
+            true,
+            None,
+        ))
     }
 
     fn within(&mut self, token: &Token<'_>, event: Typed, lookback: Typed) -> Result<Typed> {

@@ -14,8 +14,9 @@ from knowledge_graph.supply.supply_graph import SupplyGraph
 
 
 def replace_graph(connection: psycopg.Connection, graph: SupplyGraph) -> None:
-    """저장된 그래프를 통째로 바꾼다. 중간에 실패하면 옛것이 남는다.
+    """저장된 그래프를 통째로 바꾸고, 그래프 서버에 바뀌었다고 알린다.
 
+    중간에 실패하면 옛것이 남고 알리지 않는다.
     발표 전에는 규칙과 별명이 자주 바뀌어서 공시 전체를 다시 처리한다.
     """
     with connection.transaction():
@@ -23,11 +24,16 @@ def replace_graph(connection: psycopg.Connection, graph: SupplyGraph) -> None:
         _delete_all(connection)
         for table, rows in _create_rows(graph).items():
             _copy_rows(connection, table, rows)
+        # 신호는 저장이 끝나야 나간다.
+        connection.execute(f"NOTIFY {_CHANGE_CHANNEL}")
 
 
 # ---------------------------------------------------------------------------
 # 도우미: 이 파일 안에서만 쓴다. 이름 앞에 _를 붙인다.
 # ---------------------------------------------------------------------------
+
+# graph_server/src/watcher.rs가 같은 이름으로 기다린다.
+_CHANGE_CHANNEL = "graph_changed"
 
 _SCHEMA_PATH = Path(__file__).with_name("schema.sql")
 

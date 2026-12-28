@@ -135,6 +135,19 @@ def test_running_twice_does_not_add_lines(input_files, database):
     assert count == (2,)
 
 
+def _find_signals(database):
+    return [
+        signal.channel for signal in database.notifies(timeout=0.3)
+    ]
+
+
+@needs_database
+def test_saving_sends_one_signal(input_files, database):
+    database.execute("LISTEN graph_changed")
+    program.main(input_files(create_disclosure_row()))
+    assert _find_signals(database) == ["graph_changed"]
+
+
 @needs_database
 def test_failed_save_keeps_the_old_graph(
     input_files, database, monkeypatch, capsys
@@ -148,7 +161,9 @@ def test_failed_save_keeps_the_old_graph(
         postgres_store, "_create_relation_row",
         lambda relation: (*row(relation)[:5], "wrong", *row(relation)[6:]),
     )
+    database.execute("LISTEN graph_changed")
     assert program.main(files) == 1
+    assert _find_signals(database) == []
     assert "postgres" in capsys.readouterr().err
     status = database.execute("SELECT status FROM relations").fetchall()
     assert status == [("active",)]

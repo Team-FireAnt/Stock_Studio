@@ -3,11 +3,12 @@
 ## 시험하고 실행하기
 
 - 시험: 저장소 맨 위 폴더에서 `python -m pytest` (pytest가 없으면 `python -m pip install pytest`)
-- PostgreSQL까지 시험하려면 `TEST_DATABASE_URL`을 넣고 돌린다. 없으면 그 시험 4건은 건너뛴다. `python -m pip install -r knowledge_graph/requirements.txt`도 필요하다.
+- PostgreSQL까지 시험하려면 `TEST_DATABASE_URL`을 넣고 돌린다. 없으면 그 시험 5건은 건너뛴다. `python -m pip install -r knowledge_graph/requirements.txt`도 필요하다.
 - 실행: 서버에서 `sh export.sh`로 공시를 꺼내고 `sudo docker compose run --rm extract`로 뽑아 저장한다. 저장하지 않고 보려면 뒤에 `/data/disclosures.jsonl /data/companies.jsonl --dry-run`을 붙인다.
-- 그래프 서버(Rust) 시험: `graph_server/`에서 `cargo test`. DB까지 시험하려면 `TEST_DATABASE_URL`을 넣는다. 없으면 그 시험 4건은 건너뛴다.
+- 그래프 서버(Rust) 시험: `graph_server/`에서 `cargo test`. DB까지 시험하려면 `TEST_DATABASE_URL`을 넣는다. 없으면 그 시험 9건은 건너뛴다.
 - 모든 종목의 답을 파이썬과 그래프 서버로 구해 비교: 서버에서 `extract`를 돌린 뒤 `sh compare.sh` (`print_answers.py`와 `graph-server --all`을 쓴다)
-- 그래프 서버 실행: `GRAPH_DATABASE_URL`을 넣고 `graph-server 종목코드 [Unix 초]`. 관계를 메모리에 올리고 그 종목의 공급사와 고객사를 보여 준다. 통신은 아직 없다.
+- 그래프 서버 실행: `GRAPH_DATABASE_URL`을 넣고 `graph-server 종목코드 [Unix 초]`. 관계를 메모리에 올리고 그 종목의 공급사와 고객사를 보여 준다.
+- 켜 두고 다른 프로그램의 질문에 답하기: `graph-server --serve 주소:포트`. 관계를 다시 저장하면 DB의 신호를 받아 바로 새 관계로 바뀐다. AWS에서 켜 두는 설정은 아직 없다.
 
 ## 고칠 때 볼 파일
 
@@ -39,6 +40,10 @@
 | 그래프 서버의 답과 비교할 파일 | `leader_file.py`, `relation_store.py` |
 | 메모리에서 공급사, 고객사, 근거 찾기 | `graph_server/src/graph.rs` |
 | PostgreSQL에서 읽어 메모리에 올리기 | `graph_server/src/store.rs` (표를 바꾸면 여기도 고친다) |
+| VM의 질문에 답하기, 새 명령 더하기 | `graph_server/src/commands.rs` (모양은 `vm-guide.md`) |
+| Redis와 같은 글자 모양으로 읽고 쓰기 | `graph_server/src/resp.rs` |
+| DB의 신호를 받아 관계 바꾸기, 끊기면 다시 연결하기 | `graph_server/src/watcher.rs`, `live_graph.rs` (신호는 `postgres_store.py`가 보낸다) |
+| 연결을 받고 스레드에 맡기기 | `graph_server/src/server.rs` |
 | 파이썬 규칙을 바꾼 뒤 Rust와 비교 | `graph_server/tests/create_python_answers.py`를 다시 돌리고 `cargo test` |
 | 헷갈리는 이름 시험 더하기 | `tests/data/confusing_names.tsv` |
 

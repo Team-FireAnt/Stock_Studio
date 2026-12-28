@@ -50,7 +50,7 @@ const RELATION_QUERY: &str = "
            ceil(extract(epoch FROM known_at))::bigint,
            extract(epoch FROM
                (valid_until + 1)::timestamp AT TIME ZONE 'Asia/Seoul')::bigint,
-           evidence, source_url
+           to_char(valid_until, 'YYYY-MM-DD'), evidence, source_url
     FROM relations
     WHERE relation_type = 'supply'
     ORDER BY line_no";
@@ -76,13 +76,14 @@ fn create_relation(row: &Row) -> Relation {
         is_active: row.get(3),
         known_at: row.get(4),
         hidden_at: row.get(5),
-        evidence: row.get(6),
-        source_url: row.get(7),
+        valid_until: row.get(6),
+        evidence: row.get(7),
+        source_url: row.get(8),
     }
 }
 
 /// 자세한 이유는 안쪽 오류에 있어서 함께 적는다.
-fn describe(error: postgres::Error) -> String {
+pub(crate) fn describe(error: postgres::Error) -> String {
     match error.source() {
         Some(source) => format!("postgres: {error}: {source}"),
         None => format!("postgres: {error}"),

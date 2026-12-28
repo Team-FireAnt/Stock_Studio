@@ -5,33 +5,9 @@
 
 use std::time::Instant;
 
-use graph_server::graph::Graph;
-use graph_server::relation::Relation;
+mod common;
 
-fn read_graph(rows: &[Vec<&str>]) -> Graph {
-    let mut data_start = None;
-    let (mut stocks, mut relations) = (Vec::new(), Vec::new());
-    for row in rows {
-        match row[..] {
-            ["start", start] => data_start = Some(start.parse().unwrap()),
-            ["stock", stock] => stocks.push(stock.to_string()),
-            ["relation", seller, buyer, contract, status, known, hidden, evidence, url] => {
-                relations.push(Relation {
-                    seller: seller.into(),
-                    buyer: buyer.into(),
-                    contract_id: contract.into(),
-                    is_active: status == "active",
-                    known_at: known.parse().unwrap(),
-                    hidden_at: hidden.parse().unwrap(),
-                    evidence: evidence.into(),
-                    source_url: url.into(),
-                });
-            }
-            _ => {}
-        }
-    }
-    Graph::new(data_start.unwrap(), stocks, relations)
-}
+use common::{read_graph, ANSWER_PATH};
 
 fn write_companies(answer: Option<Vec<&str>>) -> String {
     answer.map_or("null".into(), |companies| companies.join(","))
@@ -39,8 +15,7 @@ fn write_companies(answer: Option<Vec<&str>>) -> String {
 
 #[test]
 fn answers_are_the_same_as_python() {
-    let path = std::env::var("PYTHON_ANSWERS")
-        .unwrap_or(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/python_answers.tsv").into());
+    let path = std::env::var("PYTHON_ANSWERS").unwrap_or(ANSWER_PATH.into());
     let text = std::fs::read_to_string(path).unwrap();
     let rows: Vec<Vec<&str>> = text
         .lines()

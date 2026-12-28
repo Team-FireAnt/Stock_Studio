@@ -12,6 +12,8 @@ pub struct Relation {
     pub is_active: bool,
     pub known_at: i64,
     pub hidden_at: i64,
+    /// 공시에 적힌 계약 종료일. `2026-04-01`처럼 쓴다.
+    pub valid_until: String,
     pub evidence: String,
     pub source_url: String,
 }

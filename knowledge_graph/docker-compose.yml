@@ -1,6 +1,7 @@
 # 지식 그래프. 수집기와 따로 켜고 끈다.
 # 비밀번호는 서버의 .env에만 둔다. PostgreSQL은 포트를 열지 않아서 이 파일의
 # 프로그램만 붙을 수 있다. 그래프 서버는 같은 컴퓨터에서만 붙을 수 있다.
+# 시세 서버의 네트워크 이름도 .env의 COLLECTOR_NETWORK에 둔다.
 name: knowledge-graph
 services:
   postgres:
@@ -41,7 +42,7 @@ services:
     cpus: 1
 
   # VM의 질문에 답한다. 꺼지면 다시 켜지고, 관계가 바뀌면 DB의 신호로 안다.
-  # 컨테이너는 knowledge-graph_graph 네트워크에서 graph-server:6379로 붙는다.
+  # 시세 서버와 그 안의 VM은 graph-server:6379로 붙는다.
   graph-server:
     build: ./graph_server
     image: graph-server
@@ -51,8 +52,9 @@ services:
     # 비밀번호가 없는 서버다. 127.0.0.1을 지우면 밖에서 붙을 수 있게 된다.
     ports: ["127.0.0.1:${GRAPH_PORT:-6379}:6379"]
     environment:
-      GRAPH_DATABASE_URL: postgresql://graph:${GRAPH_DB_PASSWORD}@postgres/graph
-    networks: [graph]
+      # 시세 쪽 네트워크에 postgres라는 이름이 있어도 헷갈리지 않게 한다.
+      GRAPH_DATABASE_URL: postgresql://graph:${GRAPH_DB_PASSWORD}@graph-postgres/graph
+    networks: [graph, collector]
     depends_on:
       postgres:
         condition: service_healthy
@@ -65,3 +67,7 @@ volumes:
   postgres:
 networks:
   graph:
+  # 시세 서버와 수집기가 쓰는 네트워크. 우리가 만들거나 지우지 않는다.
+  collector:
+    external: true
+    name: ${COLLECTOR_NETWORK:?.env 에 COLLECTOR_NETWORK 를 넣으세요}

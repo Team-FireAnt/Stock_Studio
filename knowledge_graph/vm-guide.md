@@ -88,7 +88,9 @@ let suppliers: Option<Vec<String>> = redis::cmd("SUPPLIERS")
 |---|---|
 | 개인 PC | 테스트 서버를 켜고 `redis://127.0.0.1:6379`. 켜는 방법과 정답 표는 [test_server](graph_server/test_server/README.md)에 있다 |
 | AWS에서 실행 파일로 | `redis://127.0.0.1:6379` |
-| AWS에서 Docker로 | `knowledge-graph_graph` 네트워크에 넣고 `redis://graph-server:6379` |
+| AWS의 시세 서버 컨테이너 안에서 | `redis://graph-server:6379`. 그래프 서버가 시세 서버의 네트워크에 들어가므로 따로 설정할 것은 없다 |
+
+컨테이너 안에서 `127.0.0.1`은 그 컨테이너 자신이라 그래프 서버를 찾지 못한다. 주소는 코드에 박지 않고 설정으로 받는다.
 
 발표(12/30)까지는 같은 AWS 서버 안에서만 붙을 수 있다. 발표 뒤 VM을 다른 서버로 옮기기 전에 여는 방법을 다시 정한다.
 

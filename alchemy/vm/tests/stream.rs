@@ -88,8 +88,24 @@ fn merge(total: &mut Value, mut update: Value) {
 }
 
 #[test]
+fn only_a_confirmed_customer_places_an_order() {
+    let mut stream = Stream::start("supplier/customer.alc");
+    let lines = read_bars("supplier/customer-bars.tsv");
+    let results: Vec<_> = lines.iter().map(|line| stream.send(line)).collect();
+    assert_eq!(stream.finish(), (None, true));
+    for result in &results[..4] {
+        assert_eq!(result["ok"], true);
+        assert!(result.get("pending_order").is_none());
+    }
+    assert_eq!(results[4]["pending_order"]["shares"], 2);
+    assert_eq!(results[5]["fills"][0]["price"], 105);
+    assert_eq!(results[5]["fills"][0]["conditions"][0]["passed"], true);
+}
+
+#[test]
 fn merged_lines_match_the_file_run() {
     let cases = [
+        ("supplier/customer.alc", "supplier/customer-bars.tsv"),
         ("expected/trade.alc", "expected/bars.tsv"),
         ("expected/alert.alc", "expected/bars.tsv"),
         ("expected/chart.alc", "expected/bars.tsv"),

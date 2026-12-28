@@ -7,6 +7,29 @@ fn price(value: i64) -> Value {
     Value::Number(value * SCALE as i64)
 }
 
+#[test]
+fn unknown_relationship_does_not_become_a_negative_match_or_zero() {
+    let module = round_trip(
+        "guard { stop_loss = 5% }
+on candle(1m) {
+    absent = not contains_stock(leader.suppliers, stock)
+    empty = stock_count(leader.suppliers) == 0
+    if absent or empty { buy(1주) }
+}",
+    );
+    let mut engine = Engine::new(&module);
+    let mut bar = Bar::from([
+        ("stock.ticker".into(), Value::Text("042700".into())),
+        ("leader.suppliers".into(), Value::stock_set(None)),
+    ]);
+    assert!(engine.step(&bar).unwrap().is_empty());
+    bar.insert("leader.suppliers".into(), Value::stock_set(Some(vec![])));
+    assert!(matches!(
+        &engine.step(&bar).unwrap()[..],
+        [Event::Intent { shares: 1, .. }]
+    ));
+}
+
 fn round_trip(source: &str) -> Module {
     let text = compile(source).unwrap().to_text().unwrap();
     let saved = Module::load(&text).unwrap();

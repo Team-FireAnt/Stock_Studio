@@ -18,6 +18,14 @@ SK하이닉스를 고르면 관련 회사와 그 근거 공시가 나온다. 지
 | 못 바꾼 이름을 파일로 남기기 | `unmatched_file.py` |
 | 언제부터 언제까지 보여 줄지 | `contract_period.py` |
 | 관계 한 줄의 칸 | `relation.py` |
+| 공시 하나의 칸 | `disclosure.py` |
+| 공시 하나를 관계 줄로 바꾸는 순서 | `relation_builder.py` |
+| 정정이나 해지가 어느 계약 것인지 찾기 | `contract_matching.py` |
+| 처리한 계약 기억하기 | `contract_history.py` |
+| 새 줄에 적는 값과 근거 문장 | `relation_lines.py` |
+| 관계로 못 만든 이유 | `build_result.py` |
+| 여러 공시를 날짜 순서로 처리하기 | `disclosure_batch.py` |
+| 어느 시각에 보이는 관계 고르기 | `relation_view.py` |
 | 헷갈리는 이름 시험 더하기 | `tests/data/confusing_names.tsv` |
 
 파이썬 코드나 테스트를 쓰거나 고칠 때는 첫 줄을 쓰기 전에 `docs/clean-code.md`를 읽는다.

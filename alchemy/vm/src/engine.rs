@@ -1,5 +1,8 @@
+use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
+use std::rc::Rc;
 
+use crate::account::Account;
 use crate::event::{format_value, Condition, Event, Side};
 use crate::module::{
     Binary, Level, Marker, Module, Node, Output, Result, Unary, Unit, Value, Window,
@@ -227,11 +230,15 @@ impl Order {
 struct Position {
     shares: i64,
     entry: Option<i64>,
+    /// 들고 있는 주식을 살 때 낸 수수료. 팔 때마다 판 만큼 손익에서 뺀다.
+    buy_fee: i64,
+    /// 가장 최근 종가. 봉이 없는 동안에는 이 가격으로 평가한다.
+    last_close: Option<i64>,
     pending: Option<Order>,
 }
 
 impl Position {
-    fn fill(&mut self, open: &Value) -> Result<Option<Event>> {
+    fn fill(&mut self, open: &Value, account: &mut Account) -> Result<Option<Event>> {
         let Some(order) = self.pending.take() else {
             return Ok(None);
         };
@@ -239,29 +246,38 @@ impl Position {
             return Ok(Some(order.unfilled("no_price")));
         };
         match order.side {
-            Side::Buy if self.shares == 0 => Ok(Some(self.buy(order, price))),
-            Side::Sell if self.shares > 0 => self.sell(order, price).map(Some),
+            Side::Buy if self.shares == 0 => self.buy(order, price, account).map(Some),
+            Side::Sell if self.shares > 0 => self.sell(order, price, account).map(Some),
             _ => Ok(None),
         }
     }
 
-    fn buy(&mut self, order: Order, price: i64) -> Event {
+    /// 돈이 모자라면 살 수 있는 만큼만 사지 않고 주문을 취소한다. 전략에 적힌 수량을 지키기 위해서다.
+    fn buy(&mut self, order: Order, price: i64, account: &mut Account) -> Result<Event> {
+        let Some(fee) = account.pay(i128::from(price) * i128::from(order.shares))? else {
+            return Ok(order.unfilled("no_cash"));
+        };
         self.entry = Some(price);
         self.shares = order.shares;
-        Event::Fill {
+        self.buy_fee = fee;
+        Ok(Event::Fill {
             side: Side::Buy,
             shares: order.shares,
             price,
+            fee,
+            tax: 0,
             profit: None,
             reason: order.reason,
-        }
+        })
     }
 
-    fn sell(&mut self, order: Order, price: i64) -> Result<Event> {
+    fn sell(&mut self, order: Order, price: i64, account: &mut Account) -> Result<Event> {
         let shares = self.shares.min(order.shares);
         let entry = self.entry.ok_or("보유분 매입가가 없습니다.")?;
+        let (fee, tax) = account.receive(i128::from(price) * i128::from(shares))?;
+        let costs = i128::from(self.take_buy_fee(shares)?) + i128::from(fee) + i128::from(tax);
         let profit = rounded(
-            (i128::from(price) - i128::from(entry)) * i128::from(shares),
+            (i128::from(price) - i128::from(entry)) * i128::from(shares) - costs,
             1,
         )?;
         self.shares -= shares;
@@ -272,9 +288,28 @@ impl Position {
             side: Side::Sell,
             shares,
             price,
+            fee,
+            tax,
             profit: Some(profit),
             reason: order.reason,
         })
+    }
+
+    /// 살 때 낸 수수료 중 파는 주식의 몫. 1원이 안 되는 나머지는 마지막에 팔 때 모두 뺀다.
+    fn take_buy_fee(&mut self, sold_shares: i64) -> Result<i64> {
+        let share = i128::from(self.buy_fee) * i128::from(sold_shares) / i128::from(self.shares);
+        let fee = if sold_shares == self.shares {
+            self.buy_fee
+        } else {
+            rounded(share / SCALE * SCALE, 1)?
+        };
+        self.buy_fee -= fee;
+        Ok(fee)
+    }
+
+    fn market_value(&self) -> i128 {
+        let price = self.last_close.or(self.entry).unwrap_or(0);
+        i128::from(price) * i128::from(self.shares)
     }
 
     fn return_pct(&self, close: &Value) -> Result<Value> {
@@ -297,11 +332,18 @@ pub struct Engine<'a> {
     occurrences: HashMap<usize, Occurrence>,
     state_nodes: Vec<usize>,
     position: Position,
+    account: Rc<RefCell<Account>>,
     is_first_bar: bool,
 }
 
 impl<'a> Engine<'a> {
+    /// 돈을 따지지 않고 전략에 적힌 수량대로 사고판다.
     pub fn new(module: &'a Module) -> Self {
+        Self::with_account(module, Rc::default())
+    }
+
+    /// 종목 하나를 맡는다. 여러 종목이 한 계좌를 쓰려면 같은 `account`를 넘긴다.
+    pub fn with_account(module: &'a Module, account: Rc<RefCell<Account>>) -> Self {
         let state_nodes = module
             .nodes
             .iter()
@@ -317,6 +359,7 @@ impl<'a> Engine<'a> {
             occurrences: HashMap::new(),
             state_nodes,
             position: Position::default(),
+            account,
             is_first_bar: true,
         }
     }
@@ -440,8 +483,12 @@ impl<'a> Engine<'a> {
     pub fn step(&mut self, bar: &Bar) -> Result<Vec<Event>> {
         self.cache.fill(None);
         let mut events = Vec::new();
-        if let Some(fill) = self.position.fill(bar.get("open").unwrap_or(&Missing))? {
+        let open = bar.get("open").unwrap_or(&Missing);
+        if let Some(fill) = self.position.fill(open, &mut self.account.borrow_mut())? {
             events.push(fill);
+        }
+        if let Some(&Number(close)) = bar.get("close") {
+            self.position.last_close = Some(close);
         }
         for i in 0..self.state_nodes.len() {
             self.eval(self.state_nodes[i], bar, 0)?;
@@ -632,6 +679,11 @@ impl<'a> Engine<'a> {
         };
         self.position.pending = Some(order);
         Some(order)
+    }
+
+    /// 들고 있는 주식을 가장 최근 종가로 평가한 금액. 팔 때 낼 수수료와 세금은 빼지 않는다.
+    pub fn market_value(&self) -> i128 {
+        self.position.market_value()
     }
 
     /// 더 처리할 봉이 없을 때 부른다. 체결할 다음 봉이 없는 주문을 취소하고 이유를 돌려준다.

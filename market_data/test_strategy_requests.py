@@ -5,32 +5,31 @@ from fastapi.testclient import TestClient
 
 import history
 import strategy_requests
+from candles import TSV_COLUMNS
 from live import Live
 from replay import create_app
 
-# 진짜 VM 대신 켜는 프로그램. 봉마다 선의 점 하나를 내고, 첫 봉에는 기준선을 낸다.
+# 진짜 VM 대신 켜는 프로그램. 받은 옵션과 봉을 그대로 돌려줘서 무엇을 넣었는지 볼 수 있다.
 FAKE_VM = f"""#!{sys.executable}
 import json, sys, time
 source = open(sys.argv[1], encoding="utf-8").read()
+def tell(**new):
+    print(json.dumps({{"ok": True, "code": None, "interval": "1m", "return_pct": None, "trade_count": 0, "plots": [], "markers": [],
+                       "hlines": [], "signals": [], "fills": [], "unfilled": [], "equity": [], "errors": []}} | new), flush=True)
 if source == "틀린 전략":
-    print(json.dumps({{"ok": False, "errors": [{{"line": 3, "column": 5, "type": "E_PARSE", "message": "괄호가 닫히지 않았어요"}}]}}), flush=True)
+    tell(ok=False, trade_count=None, interval=None,
+         errors=[{{"line": 3, "column": 5, "type": "E_PARSE", "message": "괄호가 닫히지 않았어요"}}])
+    sys.exit(1)
+if source == "꺼지는 전략":
     sys.exit(1)
 if source == "끝나지 않는 전략":
     time.sleep(60)
-def tell(**new):
-    print(json.dumps({{"ok": True, "code": "042700", "interval": "1m", "return_pct": None, "trade_count": 0, "plots": [], "markers": [],
-                       "hlines": [], "signals": [], "fills": [], "unfilled": [], "errors": []}} | new), flush=True)
-sys.stdin.readline()
-tell()
-for count, line in enumerate(sys.stdin, 1):
-    cells = line.rstrip("\\n").split("\\t")
-    if source == "꺼지는 전략":
-        sys.exit(1)
-    points = [{{"bar_close_time": cells[1], "value": int(cells[5])}}]
-    tell(plots=[{{"name": "a", "color": "", "panel": "", "unit": "원", "points": points}}], hlines=[1] if count == 1 else [],
-         trade_count=count, pending_order={{"side": "buy"}}, signals=[cells[-3:]])
-if source == "주문이 남는 전략":
-    tell(unfilled=["end_of_data"], trade_count=9)
+if sys.argv[2] == "--stream":
+    sys.stdin.readline()
+    tell()
+else:
+    rows = [line.rstrip("\\n").split("\\t") for line in open(sys.argv[2], encoding="utf-8")]
+    tell(plots=rows, signals=sys.argv[3:])
 """
 
 
@@ -66,7 +65,7 @@ def post(client, path, **body):
     return client.post(path, params={"key": "열쇠"}, json=body)
 
 
-RUN = {"source": "전략", "code": "042700", "leader": None, "from": "2026-12-22", "to": "2026-12-24"}
+RUN = {"source": "전략", "codes": ["042700"], "leader": None, "from": "2026-12-22", "to": "2026-12-24", "cash": 1000}
 
 
 def test_check(client):
@@ -75,18 +74,24 @@ def test_check(client):
         {"line": 3, "column": 5, "type": "E_PARSE", "message": "괄호가 닫히지 않았어요"}]}
 
 
-def test_run_joins_days_into_one_result(client, asked):
+def test_run_gives_every_day_to_one_vm(client, asked):
     result = post(client, "/strategy/run", **RUN).json()
     assert asked == [("2026-12-22", "042700"), ("2026-12-23", "042700"), ("2026-12-24", "042700")]
-    assert [point["value"] for point in result["plots"][0]["points"]] == [220, 221, 230, 231, 240, 241]
-    assert (len(result["plots"]), result["hlines"], result["trade_count"]) == (1, [1], 6)
-    assert "pending_order" not in result
+    assert result["plots"][0] == list(TSV_COLUMNS)
+    assert [row[5] for row in result["plots"][1:]] == ["220", "221", "230", "231", "240", "241"]
 
 
-def test_run_gives_the_leader_and_the_cancelled_order(client, asked):
-    result = post(client, "/strategy/run", **RUN | {"source": "주문이 남는 전략", "leader": "000660", "from": "2026-12-24"}).json()
-    assert result["signals"] == [["000660", "240", "100"], ["000660", "241", "100"]]
-    assert (result["unfilled"], result["trade_count"]) == (["end_of_data"], 9)
+def test_run_mixes_stocks_by_time_and_adds_the_leader(client, asked):
+    result = post(client, "/strategy/run", **RUN | {"codes": ["095610", "042700"], "leader": "000660", "from": "2026-12-24"}).json()
+    # 같은 시각에는 codes에 적힌 순서이고, 기준 종목은 줄이 아니라 열로만 들어간다
+    assert [(row[5], row[9]) for row in result["plots"][1:]] == [
+        ("240", "095610"), ("240", "042700"), ("241", "095610"), ("241", "042700")]
+    assert [row[-3:] for row in result["plots"][1:]] == [["000660", "240", "100"]] * 2 + [["000660", "241", "100"]] * 2
+
+
+def test_run_gives_the_account_to_the_vm(client, asked):
+    result = post(client, "/strategy/run", **RUN | {"fee_pct": 0.015, "tax_pct": 0.00001}).json()
+    assert result["signals"] == ["--json", "--cash", "1000", "--fee", "0.015000", "--tax", "0.000010"]
 
 
 def test_run_tells_what_is_wrong_in_the_same_shape(client, asked, monkeypatch):
@@ -98,10 +103,12 @@ def test_run_tells_what_is_wrong_in_the_same_shape(client, asked, monkeypatch):
         assert bad.keys() == good.keys() and bad["ok"] is False
     assert wrong["errors"][0]["line"] == 3
     assert (stopped["errors"][0]["line"], stopped["errors"][0]["type"]) == (None, "E_RUN")
-    assert "봉이 없습니다" in empty["errors"][0]["message"]
+    assert "봉이 없는 종목" in empty["errors"][0]["message"]
 
 
-@pytest.mark.parametrize("change", [{"from": "2026-12-10"}, {"to": "2026-12-21"}, {"to": "2027-02-01"}, {"code": "42700"}])
+@pytest.mark.parametrize("change", [{"from": "2026-12-10"}, {"to": "2026-12-21"}, {"to": "2027-02-01"}, {"codes": ["42700"]}, {"codes": []},
+                                    {"codes": ["042700", "042700"]}, {"codes": [f"{n:06}" for n in range(10)], "to": "2026-12-30"},
+                                    {"cash": 0}, {"cash": 10**15}, {"fee_pct": -1}, {"tax_pct": 100}])
 def test_run_refuses_wrong_requests(client, asked, change):
     assert post(client, "/strategy/run", **RUN | change).status_code == 422
     assert asked == []

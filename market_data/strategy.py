@@ -14,8 +14,9 @@ import os
 import sys
 from asyncio.subprocess import PIPE, Process
 from bisect import bisect_right
-from collections.abc import AsyncIterator, Iterable
+from collections.abc import AsyncIterator, Iterable, Iterator
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -35,6 +36,7 @@ logger = logging.getLogger("uvicorn.error")
 LEADER_COLUMNS = ("leader.ticker", "leader.close", "leader.prev_day_close")
 # 결과 한 줄이 기본 한도(64KB)를 넘으면 읽다가 실패한다
 MAX_RESULT_BYTES = 4 * 1024 * 1024
+NO_RESULT = "VM이 결과를 내지 않고 꺼졌습니다."
 
 
 class StrategyError(Exception):
@@ -45,6 +47,44 @@ class StrategyError(Exception):
         self.errors = errors
 
 
+@dataclass(frozen=True)
+class Account:
+    """처음 가진 돈(원)과 사고팔 때 내는 비율(%). 수수료는 살 때와 팔 때 각각, 세금은 팔 때만 낸다."""
+
+    cash: int
+    fee_pct: float = 0
+    tax_pct: float = 0
+
+    def to_options(self) -> list[str]:
+        # VM은 1e-05 같은 글자를 읽지 못한다
+        return ["--cash", str(self.cash), "--fee", f"{self.fee_pct:.6f}", "--tax", f"{self.tax_pct:.6f}"]
+
+
+class LeaderPrices:
+    """봉마다 붙여 넣을 기준 종목의 값. 거래가 없던 분에는 봉이 없으므로, 그때까지 끝난 마지막 봉을 쓴다."""
+
+    def __init__(self, code: str | None):
+        self.code = code
+        self._candles: dict[str, dict] = {}  # 봉이 끝난 시각 -> 봉
+        self._times: list[str] = []
+
+    def add(self, candles: Iterable[dict]) -> None:
+        if new := {candle["bar_close_time"]: candle for candle in candles if candle["code"] == self.code}:
+            self._candles |= new
+            self._times = sorted(self._candles)
+
+    def create_header(self) -> str:
+        return "\t".join([*TSV_COLUMNS, *(LEADER_COLUMNS if self.code else ())])
+
+    def create_row(self, candle: dict) -> str:
+        if self.code is None:
+            return to_tsv_row(candle)
+        count = bisect_right(self._times, candle["bar_close_time"])
+        latest = self._candles[self._times[count - 1]] if count else {}
+        values = [self.code, latest.get("close"), latest.get("prev_close")]
+        return "\t".join([to_tsv_row(candle), *("" if value is None else str(value) for value in values)])
+
+
 class StrategyRun:
     """켜져 있는 VM 하나. 전략 하나와 종목 하나를 맡는다."""
 
@@ -53,7 +93,7 @@ class StrategyRun:
         self.leader = leader
         self.started: dict = {}  # 봉을 넣기 전의 결과. 봉 하나의 길이(interval)를 알 수 있다
         self._process = process
-        self._leader_candles: dict[str, dict] = {}  # 봉이 끝난 시각 -> 봉
+        self._leader_prices = LeaderPrices(leader)
         self._last_close_time = ""
 
     async def feed(self, candles: Iterable[dict]) -> AsyncIterator[dict]:
@@ -62,13 +102,12 @@ class StrategyRun:
         기준 종목의 봉도 함께 받는다. 이미 넣은 시각의 봉이 고쳐져서 다시 와도 넣지 않는다.
         """
         candles = sorted(candles, key=lambda candle: candle["bar_close_time"])
-        self._leader_candles |= {candle["bar_close_time"]: candle for candle in candles if candle["code"] == self.leader}
-        leader_times = sorted(self._leader_candles)
+        self._leader_prices.add(candles)
         for candle in candles:
             if candle["code"] != self.code or candle["bar_close_time"] <= self._last_close_time:
                 continue
             self._last_close_time = candle["bar_close_time"]
-            yield await self._send(self._to_row(candle, leader_times))
+            yield await self._send(self._leader_prices.create_row(candle))
 
     async def finish(self) -> dict | None:
         """더 넣을 봉이 없다고 알린다. 체결을 기다리던 주문이 있으면 취소된 결과를 준다."""
@@ -78,7 +117,7 @@ class StrategyRun:
 
     async def send_header(self) -> None:
         """전략이 틀렸으면 여기서 StrategyError가 난다."""
-        self.started = await self._send("\t".join([*TSV_COLUMNS, *(LEADER_COLUMNS if self.leader else ())]))
+        self.started = await self._send(self._leader_prices.create_header())
 
     async def _send(self, row: str) -> dict:
         try:
@@ -88,15 +127,6 @@ class StrategyRun:
             pass  # 전략이 틀리면 봉을 받기 전에 꺼진다. 이유는 아래에서 읽는다
         return _read_result(await self._process.stdout.readline())
 
-    def _to_row(self, candle: dict, leader_times: list[str]) -> str:
-        if self.leader is None:
-            return to_tsv_row(candle)
-        # 거래가 없던 분에는 봉이 없으므로, 그때까지 끝난 마지막 봉을 쓴다
-        count = bisect_right(leader_times, candle["bar_close_time"])
-        latest = self._leader_candles[leader_times[count - 1]] if count else {}
-        values = [self.leader, latest.get("close"), latest.get("prev_close")]
-        return "\t".join([to_tsv_row(candle), *("" if value is None else str(value) for value in values)])
-
 
 @asynccontextmanager
 async def open_strategy(source: str, code: str, leader: str | None = None) -> AsyncIterator[StrategyRun]:
@@ -105,16 +135,46 @@ async def open_strategy(source: str, code: str, leader: str | None = None) -> As
         path = Path(folder) / "strategy.alc"
         path.write_text(source, encoding="utf-8")
         process = await asyncio.create_subprocess_exec(
-            os.environ.get("ALCHEMY_VM", "alchemy-vm"), str(path), "--stream", *_create_graph_options(),
+            _find_vm(), str(path), "--stream", *_create_graph_options(),
             stdin=PIPE, stdout=PIPE, limit=MAX_RESULT_BYTES)
         try:
             run = StrategyRun(process, code, leader)
             await run.send_header()
             yield run
         finally:
-            if process.returncode is None:
-                process.kill()
-            await process.wait()
+            await _turn_off(process)
+
+
+async def run_backtest(source: str, codes: list[str], leader: str | None, candles: list[dict], account: Account) -> bytes:
+    """여러 종목을 계좌 하나로 지난 봉에 돌리고, VM이 낸 JSON을 그대로 준다. 전략이 틀려도 같은 모양이다.
+
+    결과가 수십 MB일 수 있어 풀어 보지 않는다. 쓰는 법은 alchemy/spec/backtest.md에 있다.
+    """
+    with TemporaryDirectory() as folder:
+        strategy, bars = Path(folder) / "strategy.alc", Path(folder) / "bars.tsv"
+        strategy.write_text(source, encoding="utf-8")
+        with bars.open("w", encoding="utf-8") as file:
+            file.writelines(f"{row}\n" for row in _create_rows(codes, leader, candles))
+        process = await asyncio.create_subprocess_exec(
+            _find_vm(), str(strategy), str(bars), "--json", *account.to_options(), *_create_graph_options(), stdout=PIPE)
+        try:
+            result, _ = await process.communicate()
+        finally:
+            await _turn_off(process)
+    if not result:
+        raise StrategyError([{"message": NO_RESULT}])
+    return result
+
+
+def _create_rows(codes: list[str], leader: str | None, candles: list[dict]) -> Iterator[str]:
+    """같은 시각에는 codes에 적힌 순서대로 넣는다. VM은 넣은 순서대로 사고판다."""
+    prices = LeaderPrices(leader)
+    prices.add(candles)
+    turns = {code: turn for turn, code in enumerate(codes)}
+    targets = [candle for candle in candles if candle["code"] in turns]
+    yield prices.create_header()
+    for candle in sorted(targets, key=lambda candle: (candle["bar_close_time"], turns[candle["code"]])):
+        yield prices.create_row(candle)
 
 
 async def follow_live(run: StrategyRun, live: Live) -> AsyncIterator[dict]:
@@ -150,6 +210,16 @@ def _find_finished_candles(messages: list[dict]) -> list[dict]:
     return candles
 
 
+def _find_vm() -> str:
+    return os.environ.get("ALCHEMY_VM", "alchemy-vm")
+
+
+async def _turn_off(process: Process) -> None:
+    if process.returncode is None:
+        process.kill()
+    await process.wait()
+
+
 def _create_graph_options() -> list[str]:
     server = os.environ.get("GRAPH_SERVER")
     return ["--graph", f"redis://{server}"] if server else []
@@ -157,7 +227,7 @@ def _create_graph_options() -> list[str]:
 
 def _read_result(line: bytes) -> dict:
     if not line:
-        raise StrategyError([{"message": "VM이 결과를 내지 않고 꺼졌습니다."}])
+        raise StrategyError([{"message": NO_RESULT}])
     result = json.loads(line)
     if not result["ok"]:
         raise StrategyError(result["errors"])

@@ -10,23 +10,28 @@ from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, Field, model_validator
 
 from history import FIRST_TICK_DAY, SEOUL, read_days
 from messages import Code
 from relations import ask_graph_server
-from strategy import StrategyError, open_strategy
+from strategy import Account, StrategyError, open_strategy, run_backtest
 
 logger = logging.getLogger("uvicorn.error")
 
 MAX_DAYS = 31
+MAX_CODES = 10
+MAX_CODE_DAYS = 60  # 종목 수 × 평일 수. 더 많으면 메모리가 모자라 시세까지 멈출 수 있다
+MAX_CASH = 1_000_000_000_000  # VM이 셀 수 있는 돈의 한도(약 9조 원)보다 작게 둔다
 TIMEOUT_SECONDS = 60
-LISTS = ("markers", "hlines", "signals", "fills", "unfilled")
+LISTS = ("plots", "markers", "hlines", "signals", "fills", "unfilled", "equity")
 SAMPLE_CODE = "000660"  # 검사할 때는 봉을 넣지 않아서 어떤 종목이든 괜찮다
 
 router = APIRouter()
 running = asyncio.Semaphore(1)  # 수집기와 같은 서버라서 전략은 한 번에 하나만 돌린다
+
+Percent = Annotated[float, Field(ge=0, lt=100)]
 
 
 class CheckRequest(BaseModel):
@@ -34,37 +39,35 @@ class CheckRequest(BaseModel):
 
 
 class RunRequest(CheckRequest):
-    code: Code
+    codes: Annotated[list[Code], Field(min_length=1, max_length=MAX_CODES)]
     leader: Code | None = None
     first: Annotated[date, Field(alias="from")]
     last: Annotated[date, Field(alias="to")]
+    cash: Annotated[int, Field(gt=0, le=MAX_CASH)]
+    fee_pct: Percent = 0  # 사고팔 때 각각 낸다
+    tax_pct: Percent = 0  # 팔 때만 낸다
 
     @model_validator(mode="after")
-    def check_days(self) -> "RunRequest":
+    def check_values(self) -> "RunRequest":
         if self.first < FIRST_TICK_DAY:
             raise ValueError(f"from: {FIRST_TICK_DAY}부터 돌릴 수 있습니다.")
         if not 0 <= (self.last - self.first).days < MAX_DAYS:
             raise ValueError(f"to: from과 같거나 뒤여야 하고, {MAX_DAYS}일까지 돌릴 수 있습니다.")
+        if len(set(self.codes)) < len(self.codes):
+            raise ValueError("codes: 같은 종목이 두 번 들어 있습니다.")
+        if len(self.codes) * len(self.list_weekdays()) > MAX_CODE_DAYS:
+            raise ValueError(f"codes: 종목 수와 평일 수를 곱해 {MAX_CODE_DAYS}까지 돌릴 수 있습니다.")
         return self
+
+    def list_weekdays(self) -> list[date]:
+        days = (self.first + timedelta(days=count) for count in range((self.last - self.first).days + 1))
+        return [day for day in days if day.weekday() < 5]
 
 
 def create_failure(errors: list[dict]) -> dict:
     empty = {"line": None, "column": None, "type": "E_RUN"}
-    return ({"ok": False, "code": None, "interval": None, "return_pct": None, "trade_count": None, "plots": []}
+    return ({"ok": False, "code": None, "interval": None, "return_pct": None, "trade_count": None}
             | {name: [] for name in LISTS} | {"errors": [empty | error for error in errors]})
-
-
-def merge_results(results: list[dict]) -> dict:
-    """봉마다 새로 생긴 것만 담긴 결과를 하나로 잇는다. 모두 이으면 VM이 한 번에 돌린 결과와 같다."""
-    merged = {key: value for key, value in results[-1].items() if key != "pending_order"}
-    for name in LISTS:
-        merged[name] = [item for result in results for item in result[name]]
-    plots: dict[tuple, dict] = {}
-    for plot in (plot for result in results for plot in result["plots"]):
-        key = (plot["panel"], plot["name"], plot["color"], plot["unit"])
-        plots.setdefault(key, plot | {"points": []})["points"] += plot["points"]
-    merged["plots"] = list(plots.values())
-    return merged
 
 
 async def check(source: str) -> dict:
@@ -75,15 +78,13 @@ async def check(source: str) -> dict:
         return {"ok": False, "interval": None, "errors": create_failure(error.errors)["errors"]}
 
 
-async def run(request: RunRequest, candles: list[dict]) -> dict:
+async def run(request: RunRequest, candles: list[dict]) -> dict | bytes:
+    traded = {candle["code"] for candle in candles}
+    if missing := [code for code in request.codes if code not in traded]:
+        return create_failure([{"message": f"이 기간에는 봉이 없는 종목입니다: {', '.join(missing)}"}])
+    account = Account(request.cash, request.fee_pct, request.tax_pct)
     try:
-        async with open_strategy(request.source, request.code, request.leader) as strategy:
-            results = [result async for result in strategy.feed(candles)]
-            if not results:
-                return create_failure([{"message": "이 기간에는 이 종목의 봉이 없습니다."}])
-            if cancelled := await strategy.finish():
-                results.append(cancelled)
-            return merge_results(results)
+        return await run_backtest(request.source, request.codes, request.leader, candles, account)
     except StrategyError as error:
         return create_failure(error.errors)
 
@@ -95,13 +96,13 @@ async def check_strategy(request: CheckRequest) -> dict:
 
 
 @router.post("/strategy/run")
-async def run_strategy(request: RunRequest) -> dict:
-    """며칠을 이어서 돌리고 결과를 하나로 준다. 산 주식도 다음 날로 이어진다."""
-    codes = list(dict.fromkeys(code for code in (request.code, request.leader) if code))
-    days = [request.first + timedelta(days=count) for count in range((request.last - request.first).days + 1)]
+async def run_strategy(request: RunRequest):
+    """며칠을 계좌 하나로 이어서 돌리고 결과를 하나로 준다. 산 주식도 다음 날로 이어진다."""
+    codes = list(dict.fromkeys(code for code in (*request.codes, request.leader) if code))
     async with running, _give_up_when_late("실행이"):
         await _require_graph_server(request)
-        return await run(request, await read_days(days, codes))
+        result = await run(request, await read_days(request.list_weekdays(), codes))
+    return Response(result, media_type="application/json") if isinstance(result, bytes) else result
 
 
 @asynccontextmanager
@@ -120,7 +121,7 @@ async def _require_graph_server(request: RunRequest) -> None:
         return
     now = int(datetime.now(SEOUL).timestamp())
     try:
-        await ask_graph_server("RELATIONS", request.leader or request.code, str(now))
+        await ask_graph_server("RELATIONS", request.leader or request.codes[0], str(now))
     except (OSError, EOFError, ValueError) as error:
         logger.warning("그래프 서버가 답하지 않아 전략을 돌리지 않았습니다: %r", error)
         raise HTTPException(502, "공급 관계를 읽지 못했습니다. 그래프 서버가 켜져 있는지 보세요.") from error

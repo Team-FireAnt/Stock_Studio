@@ -157,10 +157,40 @@ async def check_strategy_requests(bars):
     status, wrong, _ = await asyncio.to_thread(post, "/strategy/check", {"source": source.replace("sma(", "smaa(")})
     say(status == 200 and not wrong["ok"] and wrong["errors"][0]["line"] == 2, f"틀린 코드는 줄을 알려 줌: {wrong['errors']}")
     status, result, took = await asyncio.to_thread(
-        post, "/strategy/run", {"source": source, "code": "042700", "from": DAY, "to": DAY})
+        post, "/strategy/run", {"source": source, "codes": ["042700"], "from": DAY, "to": DAY, "cash": 10_000_000})
     closes = [(bar["bar_close_time"], bar["close"]) for bar in bars if bar["code"] == "042700"]
     points = [(point["bar_close_time"], point["value"]) for point in result["plots"][0]["points"]] if result.get("ok") else result
     say(points == closes, f"24일에 돌리기: 봉 {len(points)}개가 저장된 봉과 같음 ({took:.1f}초)")
+    await check_account()
+
+
+async def check_account():
+    """두 종목을 계좌 하나로 돌리고, 체결만으로 현금을 다시 세어 평가 금액과 견준다."""
+    source = "guard { stop_loss = 1% }\non candle(1m) {\n    if close > sma(close[1], 3) { buy(10주) }\n    if close < sma(close[1], 3) { sell(10주) }\n}\n"
+    codes = ["042700", "095610"]
+    last = {code: list(candles.read_candles(date.fromisoformat(DAY), 1, [code]))[-1]["close"] for code in codes}
+    for cash in (100_000_000, 3_000_000):
+        body = {"source": source, "codes": codes, "from": DAY, "to": DAY, "cash": cash, "fee_pct": 0.015, "tax_pct": 0.2}
+        status, result, took = await asyncio.to_thread(post, "/strategy/run", body)
+        if status != 200 or not result["ok"]:
+            say(False, f"두 종목을 {cash:,}원으로 돌리기: {status} {str(result)[:300]}")
+            continue
+        money, lowest, held = cash, cash, dict.fromkeys(codes, 0)
+        for fill in result["fills"]:
+            amount, sign = fill["price"] * fill["shares"], 1 if fill["side"] == "buy" else -1
+            money -= sign * amount + fill["fee"] + fill["tax"]
+            held[fill["code"]] += sign * fill["shares"]
+            lowest = min(lowest, money)
+        total = money + sum(held[code] * last[code] for code in codes)
+        short = sum(order["reason"] == "no_cash" for order in result["unfilled"])
+        say(abs(total - result["equity"][-1]["value"]) < 1 and lowest >= 0 and bool(result["fills"]),
+            f"두 종목을 {cash:,}원으로 돌리기: 체결 {len(result['fills'])}번, 돈이 모자라 안 산 것 {short}번, "
+            f"마지막 평가 금액 {total:,.0f}원 ({took:.1f}초)")
+    busy = ask("SELECT symbol FROM ticks_trade WHERE ts >= '2026-12-24 00:00:00' AND ts < '2026-12-25 00:00:00' "
+               "GROUP BY symbol ORDER BY sum(toUInt64(price) * volume) DESC LIMIT 10")
+    body = {"source": source, "codes": busy, "from": "2026-12-17", "to": DAY, "cash": 100_000_000}
+    status, result, took = await asyncio.to_thread(post, "/strategy/run", body)
+    say(status == 200 and result["ok"], f"가장 많이 돌리는 양(10종목 6일): {status}, {took:.1f}초 (60초를 넘으면 멈춰요)")
 
 
 async def main():

@@ -1,0 +1,64 @@
+"""여러 테스트가 같이 쓰는 가짜 회사 목록."""
+
+import csv
+from collections.abc import Callable
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from knowledge_graph.supply.company_lookup import (
+    Company,
+    CompanyIndex,
+    create_company_index,
+)
+from knowledge_graph.supply.disclosure import Disclosure, DisclosureKind
+from knowledge_graph.supply.relation_builder import RelationBuilder
+
+DATA_DIRECTORY = Path(__file__).parent / "data"
+
+
+@pytest.fixture
+def companies() -> list[Company]:
+    path = DATA_DIRECTORY / "companies.tsv"
+    with path.open(encoding="utf-8", newline="") as file:
+        rows = csv.DictReader(file, delimiter="\t")
+        return [Company(**row) for row in rows]
+
+
+@pytest.fixture
+def index(companies: list[Company]) -> CompanyIndex:
+    return create_company_index(companies, {"네이버": "035420"})
+
+
+@pytest.fixture
+def builder(index: CompanyIndex) -> RelationBuilder:
+    return RelationBuilder(index, data_start=date(2025, 1, 1))
+
+
+@pytest.fixture
+def make_disclosure() -> Callable[..., Disclosure]:
+    """한미반도체 → SK하이닉스 공시에서 필요한 칸만 바꿔 만든다."""
+
+    def _make(disclosure_id: str, **changes: object) -> Disclosure:
+        day = f"{disclosure_id[:4]}-{disclosure_id[4:6]}-{disclosure_id[6:8]}"
+        values = {
+            "disclosure_id": disclosure_id,
+            "disclosed_on": date.fromisoformat(day),
+            "report_name": "단일판매ㆍ공급계약체결",
+            "kind": DisclosureKind.SIGNED,
+            "is_readable": True,
+            "seller_corp_code": "C03",
+            "seller_name": "한미반도체",
+            "seller_stock_code": "042700",
+            "counterparty": "SK하이닉스(SK Hynix Inc.)",
+            "subsidiary": "",
+            "item": "기타 판매ㆍ공급계약",
+            "detail": "TC BONDER 장비 수주",
+            "signed_on": date(2026, 1, 14),
+            "contract_end": date(2026, 4, 1),
+            "corrected_on": None,
+        }
+        return Disclosure(**(values | changes))
+
+    return _make

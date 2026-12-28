@@ -1,30 +1,42 @@
 """저장한 하루의 1분봉을 실제 장처럼 시간 순서대로 화면에 보낸다.
 
 실행: python replay.py                    samples 폴더의 봉으로 튼다
-      python replay.py --source server   서버에 쌓인 체결로 봉을 만들어 튼다
+      python replay.py --source server   서버에 쌓인 체결로 봉을 만들어 튼다. 장중 봉과 호가(live.py),
+                                         지난 봉과 종목 정보(history.py), 공급 관계(relations.py)도 함께 나간다
 시험 화면: http://127.0.0.1:8100
-주고받는 말의 모양은 market-data.md의 "재생기"에 있다.
+환경 변수 REPLAY_KEY를 두면 주소 뒤에 ?key=열쇠 를 붙인 연결만 받는다.
+주고받는 말의 모양은 market-data.md의 "재생기"와 "장중 1분봉"에 있다.
 """
 
 import argparse
 import asyncio
+import hmac
 import json
 import logging
+import os
 import time as clock
 from bisect import bisect_right
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 from typing import Annotated, Literal
 
 import uvicorn
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
-from candles import read_candles
+from candles import read_candles, read_finished_candles, read_forming_candles
+from history import router as history
+from live import Live, show
+from messages import Codes, to_error_message
+from orderbook import read_orderbooks
+from relations import router as relations
 
 logger = logging.getLogger("uvicorn.error")
+WRONG_KEY = "열쇠가 없거나 맞지 않습니다. 주소 뒤에 ?key=열쇠 를 붙이세요."
 
 SEOUL = timezone(timedelta(hours=9))
 SAMPLES = Path(__file__).parent.parent / "samples"
@@ -37,7 +49,7 @@ CandleLoader = Callable[[date, list[str]], list[dict]]
 class Start(BaseModel):
     type: Literal["start"]
     day: date
-    codes: list[Annotated[str, Field(pattern=r"^[0-9A-Z]{6}$")]] = Field(min_length=1, max_length=20)
+    codes: Codes
     at: time = time(8, 0)
     speed: Speed = 1
 
@@ -136,6 +148,18 @@ def load_from_server(day: date, codes: list[str]) -> list[dict]:
     return list(read_candles(day, 1, codes))
 
 
+def load_finished_from_server(opened: datetime, codes: list[str]) -> list[dict]:
+    return list(read_finished_candles(opened, codes))
+
+
+def load_forming_from_server(since: datetime, codes: list[str]) -> list[dict]:
+    return list(read_forming_candles(since, codes))
+
+
+def load_orderbooks_from_server(since: datetime, codes: list[str]) -> list[dict]:
+    return list(read_orderbooks(since, codes))
+
+
 async def play(socket: WebSocket, load: CandleLoader) -> None:
     """연결 하나가 재생 하나다. 한 사람이 멈춰도 다른 사람의 재생은 그대로 간다."""
     playback: Playback | None = None
@@ -160,8 +184,7 @@ async def play(socket: WebSocket, load: CandleLoader) -> None:
             try:
                 command = Command.validate_json(text)
             except ValidationError as error:
-                reasons = [f"{'.'.join(map(str, item['loc']))}: {item['msg']}" for item in error.errors()]
-                await socket.send_json({"type": "error", "message": "; ".join(reasons)})
+                await socket.send_json(to_error_message(error))
                 continue
 
             if isinstance(command, Start):
@@ -198,8 +221,38 @@ async def play(socket: WebSocket, load: CandleLoader) -> None:
         incoming.cancel()
 
 
-def create_app(load: CandleLoader) -> FastAPI:
-    app = FastAPI(title="재생기")
+def is_right_key(given: str, key: str | None) -> bool:
+    return key is None or hmac.compare_digest(given.encode(), key.encode())
+
+
+async def accept(socket: WebSocket, key: str | None) -> bool:
+    """실제 시세를 아무나 보지 못하게, 열쇠가 있으면 맞는 연결만 받는다."""
+    await socket.accept()
+    if is_right_key(socket.query_params.get("key", ""), key):
+        return True
+    await socket.send_json({"type": "error", "message": WRONG_KEY})
+    await socket.close(1008)
+    return False
+
+
+def create_app(load: CandleLoader, live: Live | None = None, key: str | None = None) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        reading = asyncio.create_task(live.run()) if live else None
+        yield
+        if reading:
+            reading.cancel()
+
+    def check_key(given: Annotated[str, Query(alias="key")] = "") -> None:
+        if not is_right_key(given, key):
+            raise HTTPException(403, WRONG_KEY)
+
+    app = FastAPI(title="재생기", lifespan=lifespan)
+    # 화면은 다른 주소에서 켜지므로, 브라우저가 답을 읽게 하려면 허락해야 한다
+    app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"])
+    if live:
+        app.include_router(history, dependencies=[Depends(check_key)])
+        app.include_router(relations, dependencies=[Depends(check_key)])
 
     @app.get("/")
     def test_page() -> FileResponse:
@@ -207,8 +260,18 @@ def create_app(load: CandleLoader) -> FastAPI:
 
     @app.websocket("/replay")
     async def replay(socket: WebSocket) -> None:
-        await socket.accept()
-        await play(socket, load)
+        if await accept(socket, key):
+            await play(socket, load)
+
+    @app.websocket("/live")
+    async def show_live(socket: WebSocket) -> None:
+        if not await accept(socket, key):
+            return
+        if live:
+            await show(socket, live)
+        else:
+            await socket.send_json({"type": "error", "message": "장중 봉은 --source server로 켰을 때만 나옵니다."})
+            await socket.close()
 
     return app
 
@@ -219,8 +282,17 @@ def main() -> None:
     parser.add_argument("--host", default="127.0.0.1", help="다른 컴퓨터에서도 붙게 하려면 0.0.0.0")
     parser.add_argument("--port", type=int, default=8100)
     arguments = parser.parse_args()
-    load = load_from_samples if arguments.source == "samples" else load_from_server
-    uvicorn.run(create_app(load), host=arguments.host, port=arguments.port)
+    key = os.environ.get("REPLAY_KEY") or None
+    if arguments.host != "127.0.0.1" and key is None:
+        parser.error("다른 컴퓨터에서 붙게 하려면 환경 변수 REPLAY_KEY에 열쇠를 넣어야 합니다. 실제 시세가 공개될 수 있습니다.")
+    if arguments.source == "samples":
+        app = create_app(load_from_samples, key=key)
+    else:
+        live = Live(load_from_server, load_finished_from_server, load_forming_from_server, load_orderbooks_from_server)
+        app = create_app(load_from_server, live, key)
+    print(f"재생기를 켰습니다: http://127.0.0.1:{arguments.port}", flush=True)
+    # info 기록에는 열쇠가 든 주소가 남으므로 warning부터 남긴다
+    uvicorn.run(app, host=arguments.host, port=arguments.port, log_level="warning")
 
 
 if __name__ == "__main__":

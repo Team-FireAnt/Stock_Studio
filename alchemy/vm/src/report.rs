@@ -1,5 +1,7 @@
 //! 전략을 실행한 결과를 화면에 줄 JSON으로 만든다. 모양은 이슈 #72에 있다.
 
+use std::collections::HashMap;
+
 use chrono::{DateTime, FixedOffset, SecondsFormat};
 use serde::Serialize;
 use serde_json::{Number, Value as JsonValue};
@@ -26,10 +28,17 @@ pub struct Report {
     signals: Vec<Signal>,
     fills: Vec<Fill>,
     unfilled: Vec<Unfilled>,
+    equity: Vec<Equity>,
     errors: Vec<ReportError>,
-    /// 다음 봉을 기다리는 주문. 한 번에 하나뿐이고, 끝까지 돌린 결과에는 남지 않는다.
+    /// 지금 봉의 종목이 다음 봉을 기다리는 주문. 끝까지 돌린 결과에는 남지 않는다.
     #[serde(skip_serializing_if = "Option::is_none")]
     pending_order: Option<PendingOrder>,
+    /// 지금 넣고 있는 봉의 종목.
+    #[serde(skip)]
+    stock: Option<String>,
+    /// 다른 종목의 봉을 넣는 동안 맡아 두는 주문.
+    #[serde(skip)]
+    waiting_orders: HashMap<Option<String>, PendingOrder>,
     #[serde(skip)]
     sales: Sales,
 }
@@ -48,16 +57,35 @@ impl Report {
             signals: Vec::new(),
             fills: Vec::new(),
             unfilled: Vec::new(),
+            equity: Vec::new(),
             errors: Vec::new(),
-            sales: Sales::default(),
             pending_order: None,
+            stock: None,
+            waiting_orders: HashMap::new(),
+            sales: Sales::default(),
         }
     }
 
-    /// 시세 파일에 종목 코드가 없으면 `code`는 `None`이다.
-    pub fn set_market(&mut self, code: Option<String>, minutes: u16) {
-        self.code = code;
+    pub fn set_interval(&mut self, minutes: u16) {
         self.interval = Some(format!("{minutes}m"));
+    }
+
+    /// 이제부터 넣을 봉의 종목. 시세에 종목 코드가 없으면 `None`이다.
+    pub fn set_stock(&mut self, stock: Option<String>) {
+        if stock == self.stock {
+            return;
+        }
+        // 종목이 여럿이면 전체를 대표하는 종목 코드가 없다.
+        self.code = if self.stock.is_none() {
+            stock.clone()
+        } else {
+            None
+        };
+        if let Some(order) = self.pending_order.take() {
+            self.waiting_orders.insert(self.stock.take(), order);
+        }
+        self.pending_order = self.waiting_orders.remove(&stock);
+        self.stock = stock;
     }
 
     /// 코드가 틀려서 실행하지 못한 결과.
@@ -93,7 +121,7 @@ impl Report {
                     panel,
                     unit,
                 } => {
-                    let plot = Plot::new(name, color, panel, unit);
+                    let plot = Plot::new(self.stock.clone(), name, color, panel, unit);
                     let point = Point::new(&time, &value, unit);
                     self.add_point(plot_index, plot, point);
                     plot_index += 1;
@@ -101,6 +129,20 @@ impl Report {
                 other => self.add_event(&time, other)?,
             }
         }
+        Ok(())
+    }
+
+    /// 계좌의 평가 금액. 같은 시각에 끝난 봉이 여럿이면 마지막 봉까지 넣은 값만 남긴다.
+    pub fn set_equity(&mut self, close_time: i64, value: i128) -> Result<()> {
+        let bar_close_time = format_seoul_time(close_time)?;
+        let is_same_time = |last: &Equity| last.bar_close_time == bar_close_time;
+        if self.equity.last().is_some_and(is_same_time) {
+            self.equity.pop();
+        }
+        self.equity.push(Equity {
+            bar_close_time,
+            value: to_json_number(rounded(value, 1)?),
+        });
         Ok(())
     }
 
@@ -117,6 +159,7 @@ impl Report {
         self.signals.clear();
         self.fills.clear();
         self.unfilled.clear();
+        self.equity.clear();
         Ok(text)
     }
 
@@ -129,18 +172,27 @@ impl Report {
         }
     }
 
-    /// 이름이 같은 선이 둘이어도 섞이지 않게 이름 대신 순서로 찾는다.
+    /// 이름이 같은 선이 둘이어도 섞이지 않게 이름 대신 그 종목의 몇 번째 선인지로 찾는다.
     fn add_point(&mut self, plot_index: usize, plot: Plot, point: Point) {
-        if plot_index == self.plots.len() {
-            self.plots.push(plot);
+        let mut stock_plots = self
+            .plots
+            .iter_mut()
+            .filter(|other| other.code == plot.code);
+        match stock_plots.nth(plot_index) {
+            Some(existing) => existing.points.push(point),
+            None => self.plots.push(Plot {
+                points: vec![point],
+                ..plot
+            }),
         }
-        self.plots[plot_index].points.push(point);
     }
 
     fn add_event(&mut self, time: &str, event: Event) -> Result<()> {
         let bar_close_time = time.to_string();
+        let code = self.stock.clone();
         match event {
             Event::Signal { name } => self.signals.push(Signal {
+                code,
                 bar_close_time,
                 name,
             }),
@@ -150,6 +202,7 @@ impl Report {
                 shape,
                 price,
             } => self.markers.push(Marker {
+                code,
                 bar_close_time,
                 label,
                 color,
@@ -162,6 +215,7 @@ impl Report {
                 panel,
                 unit,
             } => self.hlines.push(Hline {
+                code,
                 value: read_number_in(&value, unit),
                 color,
                 panel,
@@ -184,18 +238,25 @@ impl Report {
                 side,
                 shares,
                 price,
+                fee,
+                tax,
                 profit,
                 reason,
             } => {
-                self.sales.add_fill(shares, price, profit);
+                let income =
+                    i128::from(price) * i128::from(shares) - i128::from(fee) - i128::from(tax);
+                self.sales.add_fill(&code, shares, income, profit);
                 self.return_pct = self.sales.calculate_return_pct()?;
                 self.trade_count = Some(self.sales.completed_trades);
                 self.fills.push(Fill {
+                    code,
                     bar_close_time,
                     side: side.name(),
                     shares,
                     price: to_json_number(price),
                     reason,
+                    fee: to_json_number(fee),
+                    tax: to_json_number(tax),
                     profit: profit.and_then(to_json_number),
                     decision: self.pending_order.take().map(|order| order.decision),
                 });
@@ -205,6 +266,7 @@ impl Report {
                 shares,
                 reason,
             } => self.unfilled.push(Unfilled {
+                code,
                 bar_close_time,
                 side: side.name(),
                 shares,
@@ -232,6 +294,7 @@ const PERCENT: i128 = 100;
 
 #[derive(Serialize)]
 struct Plot {
+    code: Option<String>,
     name: String,
     color: String,
     panel: String,
@@ -240,8 +303,9 @@ struct Plot {
 }
 
 impl Plot {
-    fn new(name: String, color: String, panel: String, unit: Unit) -> Self {
+    fn new(code: Option<String>, name: String, color: String, panel: String, unit: Unit) -> Self {
         Self {
+            code,
             name,
             color,
             panel,
@@ -268,6 +332,7 @@ impl Point {
 
 #[derive(Serialize)]
 struct Marker {
+    code: Option<String>,
     bar_close_time: String,
     label: String,
     color: String,
@@ -277,6 +342,7 @@ struct Marker {
 
 #[derive(Serialize)]
 struct Hline {
+    code: Option<String>,
     value: Option<Number>,
     color: String,
     panel: String,
@@ -285,17 +351,21 @@ struct Hline {
 
 #[derive(Serialize)]
 struct Signal {
+    code: Option<String>,
     bar_close_time: String,
     name: String,
 }
 
 #[derive(Serialize)]
 struct Fill {
+    code: Option<String>,
     bar_close_time: String,
     side: &'static str,
     shares: i64,
     price: Option<Number>,
     reason: &'static str,
+    fee: Option<Number>,
+    tax: Option<Number>,
     profit: Option<Number>,
     #[serde(flatten)]
     decision: Option<Decision>,
@@ -303,12 +373,20 @@ struct Fill {
 
 #[derive(Serialize)]
 struct Unfilled {
+    code: Option<String>,
     bar_close_time: String,
     side: &'static str,
     shares: i64,
     reason: &'static str,
     #[serde(flatten)]
     decision: Option<Decision>,
+}
+
+/// 봉이 끝난 때의 현금과 보유 주식을 더한 금액.
+#[derive(Serialize)]
+struct Equity {
+    bar_close_time: String,
+    value: Option<Number>,
 }
 
 #[derive(Serialize)]
@@ -368,28 +446,29 @@ impl ReportCondition {
 /// 전체 수익률과 거래 횟수를 내려고 체결을 모은다. 금액은 VM처럼 백만 배 한 정수다.
 #[derive(Default)]
 struct Sales {
-    held_shares: i64,
+    held_shares: HashMap<Option<String>, i64>,
     sold_cost: i128,
     profit: i128,
     completed_trades: u64,
 }
 
 impl Sales {
-    /// `profit`은 매도에만 있다.
-    fn add_fill(&mut self, shares: i64, price: i64, profit: Option<i64>) {
+    /// `income`은 수수료와 세금을 빼고 받은 돈이다. `profit`은 매도에만 있다.
+    fn add_fill(&mut self, code: &Option<String>, shares: i64, income: i128, profit: Option<i64>) {
+        let held_shares = self.held_shares.entry(code.clone()).or_default();
         let Some(profit) = profit.map(i128::from) else {
-            self.held_shares += shares;
+            *held_shares += shares;
             return;
         };
-        self.held_shares -= shares;
-        self.sold_cost += i128::from(price) * i128::from(shares) - profit;
-        self.profit += profit;
-        if self.held_shares == 0 {
+        *held_shares -= shares;
+        if *held_shares == 0 {
             self.completed_trades += 1;
         }
+        self.sold_cost += income - profit;
+        self.profit += profit;
     }
 
-    /// 판 주식의 손익 합계를 그 주식을 산 금액으로 나눈다. 한 번도 안 팔았으면 `None`이다.
+    /// 판 주식의 손익 합계를 그 주식을 산 금액(살 때 낸 수수료 포함)으로 나눈다. 한 번도 안 팔았으면 `None`이다.
     fn calculate_return_pct(&self) -> Result<Option<Number>> {
         if self.sold_cost == 0 {
             return Ok(None);

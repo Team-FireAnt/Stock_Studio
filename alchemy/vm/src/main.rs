@@ -1,6 +1,7 @@
 //! 전략 하나를 시세로 실행하고 결과를 탭 출력이나 JSON으로 낸다. 시세는 파일이나 표준 입력에서 읽는다.
 
-use std::collections::HashSet;
+use std::cell::RefCell;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::env;
 use std::ffi::OsString;
 use std::fmt::{self, Display, Formatter};
@@ -8,7 +9,9 @@ use std::fs::{self, File};
 use std::io::{self, BufRead, BufReader, Lines, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::rc::Rc;
 
+use alchemy_vm::account::{Account, Costs};
 use alchemy_vm::compiler::{self, Diagnostic};
 use alchemy_vm::engine::{Bar, Engine, SCALE};
 use alchemy_vm::event::Event;
@@ -18,16 +21,13 @@ use alchemy_vm::module::{is_stock_set_field, Module, Node, Output, Result, Value
 use alchemy_vm::report::Report;
 
 const USAGE: &str =
-    "사용법: alchemy-vm <strategy.alc|module.albc> <bars.tsv> [--halts <halts.tsv>] [--graph <address>] [--json]\n        alchemy-vm <strategy.alc|module.albc> --stream [--graph <address>]";
+    "사용법: alchemy-vm <strategy.alc|module.albc> <bars.tsv> [--halts <halts.tsv>] [--graph <address>] [--json] [계좌]\n        alchemy-vm <strategy.alc|module.albc> --stream [--graph <address>] [계좌]\n        계좌: --cash <won> [--fee <percent>] [--tax <percent>]";
 /// 거래가 정지돼 체결되지 않은 주문의 이유.
 const HALTED: &str = "halted";
 const FRACTION_DIGITS: usize = 6;
-const IDENTITY_FIELDS: [&str; 4] = [
-    "stock.exchange",
-    "stock.ticker",
-    "market.name",
-    "leader.ticker",
-];
+const MAX_COST_PCT: i64 = 100 * SCALE as i64;
+const TICKER: &str = "stock.ticker";
+const IDENTITY_FIELDS: [&str; 4] = ["stock.exchange", TICKER, "market.name", "leader.ticker"];
 
 fn main() -> ExitCode {
     let arguments = match Arguments::parse(env::args_os().skip(1)) {
@@ -57,6 +57,9 @@ struct Arguments {
     halts: Option<PathBuf>,
     /// 그래프 서버 주소. 없으면 관계도 시세의 열에서 읽는다.
     graph: Option<String>,
+    /// 처음에 가진 돈. 없으면 돈을 따지지 않고 종목 하나만 돌린다.
+    cash: Option<i64>,
+    costs: Costs,
     format: Format,
 }
 
@@ -73,53 +76,75 @@ impl Arguments {
         let (Some(strategy), Some(bars)) = (inputs.next(), inputs.next()) else {
             return Err(USAGE.into());
         };
-        if bars == "--stream" {
-            return Self::create_stream(strategy.into(), inputs);
-        }
+        let is_stream = bars == "--stream";
         let mut arguments = Self {
             strategy: strategy.into(),
-            bars: Some(bars.into()),
+            bars: (!is_stream).then(|| bars.into()),
             halts: None,
             graph: None,
-            format: Format::Text,
+            cash: None,
+            costs: Costs::default(),
+            format: if is_stream {
+                Format::Stream
+            } else {
+                Format::Text
+            },
         };
+        let mut has_costs = false;
         while let Some(option) = inputs.next() {
             match option.to_str() {
-                Some("--json") => arguments.format = Format::Json,
-                Some("--halts") => {
+                Some("--json") if !is_stream => arguments.format = Format::Json,
+                // 정지 파일은 켤 때 한 번만 읽어서 장중에 생긴 정지를 알 수 없다.
+                Some("--halts") if !is_stream => {
                     arguments.halts = Some(inputs.next().ok_or(USAGE)?.into());
                 }
-                Some("--graph") => arguments.graph = Some(parse_address(inputs.next())?),
+                Some("--graph") => arguments.graph = Some(read_text(inputs.next())?),
+                Some("--cash") => arguments.cash = Some(parse_cash(&read_text(inputs.next())?)?),
+                Some("--fee") => {
+                    arguments.costs.fee_pct = parse_cost(&read_text(inputs.next())?)?;
+                    has_costs = true;
+                }
+                Some("--tax") => {
+                    arguments.costs.tax_pct = parse_cost(&read_text(inputs.next())?)?;
+                    has_costs = true;
+                }
                 _ => return Err(USAGE.into()),
             }
+        }
+        if has_costs && arguments.cash.is_none() {
+            return Err("--fee와 --tax는 --cash와 함께 써야 합니다.".into());
         }
         Ok(arguments)
     }
 
-    /// 정지 파일은 켤 때 한 번만 읽어서 장중에 생긴 정지를 알 수 없으므로 함께 받지 않는다.
-    fn create_stream(strategy: PathBuf, mut rest: impl Iterator<Item = OsString>) -> Result<Self> {
-        let graph = match rest.next() {
-            Some(option) if option == "--graph" => Some(parse_address(rest.next())?),
-            Some(_) => return Err(USAGE.into()),
-            None => None,
-        };
-        if rest.next().is_some() {
-            return Err(USAGE.into());
+    fn create_account(&self) -> Account {
+        match self.cash {
+            Some(cash) => Account::new(cash, self.costs),
+            None => Account::default(),
         }
-        Ok(Self {
-            strategy,
-            bars: None,
-            halts: None,
-            graph,
-            format: Format::Stream,
-        })
     }
 }
 
-fn parse_address(input: Option<OsString>) -> Result<String> {
+fn read_text(input: Option<OsString>) -> Result<String> {
     input
-        .and_then(|address| address.into_string().ok())
+        .and_then(|text| text.into_string().ok())
         .ok_or_else(|| USAGE.into())
+}
+
+fn parse_cash(text: &str) -> Result<i64> {
+    match parse_scaled(text)? {
+        cash if cash > 0 => Ok(cash),
+        _ => Err(format!("--cash에는 0보다 큰 금액이 필요합니다: {text}")),
+    }
+}
+
+fn parse_cost(text: &str) -> Result<i64> {
+    match parse_scaled(text)? {
+        percent if (0..MAX_COST_PCT).contains(&percent) => Ok(percent),
+        _ => Err(format!(
+            "수수료와 세금은 0 이상 100 미만의 %여야 합니다: {text}"
+        )),
+    }
 }
 
 /// 결과를 표준 출력에 쓴다. JSON은 실패해도 표준 출력에 낸다. 화면이 에러도 같은 자리에서 읽게 하기 위해서다.
@@ -138,9 +163,9 @@ impl Writer {
         }
     }
 
-    fn set_market(&mut self, code: Option<String>, minutes: u16) {
+    fn set_interval(&mut self, minutes: u16) {
         if let Self::Json(report) | Self::Stream(report) = self {
-            report.set_market(code, minutes);
+            report.set_interval(minutes);
         }
     }
 
@@ -152,18 +177,18 @@ impl Writer {
         }
     }
 
-    /// `events`는 한 봉에서 나온 사건 전부여야 한다.
-    fn write_bar(&mut self, bar_number: usize, close_time: i64, events: Vec<Event>) -> Result<()> {
+    /// 탭 출력은 시험용이라 종목과 평가 금액을 적지 않는다.
+    fn write_bar(&mut self, bar: BarResult) -> Result<()> {
         match self {
             Self::Text => {
-                for event in events {
-                    println!("{bar_number}\t{close_time}\t{event}");
+                for event in bar.events {
+                    println!("{}\t{}\t{event}", bar.number, bar.close_time);
                 }
                 Ok(())
             }
-            Self::Json(report) => report.add_bar(close_time, events),
+            Self::Json(report) => bar.add_to(report),
             Self::Stream(report) => {
-                report.add_bar(close_time, events)?;
+                bar.add_to(report)?;
                 write_line(&report.take_json()?)
             }
         }
@@ -180,6 +205,27 @@ impl Writer {
             (Self::Json(_) | Self::Stream(_), Err(failure)) => {
                 write_line(&failure.into_report().to_json()?)
             }
+        }
+    }
+}
+
+struct BarResult {
+    number: usize,
+    close_time: i64,
+    stock: Option<String>,
+    /// 한 봉에서 나온 사건 전부여야 한다.
+    events: Vec<Event>,
+    /// 이 봉까지 넣은 뒤 계좌의 평가 금액. 처음 가진 돈을 정하지 않았으면 없다.
+    equity: Option<i128>,
+}
+
+impl BarResult {
+    fn add_to(self, report: &mut Report) -> Result<()> {
+        report.set_stock(self.stock);
+        report.add_bar(self.close_time, self.events)?;
+        match self.equity {
+            Some(value) => report.set_equity(self.close_time, value),
+            None => Ok(()),
         }
     }
 }
@@ -235,46 +281,114 @@ fn load_strategy(path: &Path) -> std::result::Result<Module, Failure> {
 fn replay(module: &Module, arguments: &Arguments, writer: &mut Writer) -> Result<()> {
     let mut relations = RelationReader::open(arguments, module)?;
     let input = open_bars(arguments.bars.as_deref())?;
-    let mut bars = BarReader::new(input, module, relations.is_some())?;
+    let mut bars = BarReader::new(input, module, relations.is_some(), arguments.cash.is_some())?;
     let halts = load_halts(arguments.halts.as_deref(), &bars)?;
-    writer.set_market(None, module.minutes);
+    writer.set_interval(module.minutes);
     writer.write_ready()?;
-    let mut engine = Engine::new(module);
-    let mut last_bar = None;
-    while let Some(InputBar { row, time, mut bar }) = bars.read_next()? {
+    let mut portfolio = Portfolio::new(module, halts, arguments.create_account());
+    while let Some(mut input) = bars.read_next()? {
         if let Some(relations) = &mut relations {
-            relations.fill(&mut bar, time)?;
+            relations.fill(&mut input.bar, input.time)?;
         }
-        if arguments.halts.is_some() {
-            check_stock_code(&bars)?;
+        if arguments.halts.is_some() || arguments.cash.is_some() {
+            check_stock_code(&input)?;
         }
-        let bar_number = row - 1;
+        writer.write_bar(portfolio.step(input)?)?;
+    }
+    for result in portfolio.finish() {
+        writer.write_bar(result)?;
+    }
+    Ok(())
+}
+
+/// 한 계좌로 여러 종목을 돌린다. 종목마다 지표와 보유 주식은 따로이고 돈만 함께 쓴다.
+struct Portfolio<'a> {
+    module: &'a Module,
+    halts: Halts,
+    bar_seconds: i64,
+    account: Rc<RefCell<Account>>,
+    traders: BTreeMap<Option<String>, Trader<'a>>,
+}
+
+/// 종목 하나를 맡는다.
+struct Trader<'a> {
+    engine: Engine<'a>,
+    /// 마지막 봉의 번호와 마감 시각.
+    last_bar: Option<(usize, i64)>,
+}
+
+impl<'a> Portfolio<'a> {
+    fn new(module: &'a Module, halts: Halts, account: Account) -> Self {
+        Self {
+            module,
+            halts,
+            bar_seconds: i64::from(module.minutes) * 60,
+            account: Rc::new(RefCell::new(account)),
+            traders: BTreeMap::new(),
+        }
+    }
+
+    fn step(&mut self, input: InputBar) -> Result<BarResult> {
+        let InputBar { row, time, bar } = input;
+        let stock = read_stock_code(&bar);
+        let trader = self.traders.entry(stock.clone()).or_insert_with(|| Trader {
+            engine: Engine::with_account(self.module, Rc::clone(&self.account)),
+            last_bar: None,
+        });
         let mut events = Vec::new();
-        if let Some((_, ordered_at)) = last_bar {
-            let next_open = Some(time - bars.bar_seconds);
-            if is_halted(&halts, &bars, ordered_at, next_open) {
-                events.extend(engine.cancel_order(HALTED));
+        if let Some((_, ordered_at)) = trader.last_bar {
+            let next_open = Some(time - self.bar_seconds);
+            if is_halted(&self.halts, &stock, ordered_at, self.bar_seconds, next_open) {
+                events.extend(trader.engine.cancel_order(HALTED));
             }
         }
-        let bar_events = engine
+        let bar_events = trader
+            .engine
             .step(&bar)
             .map_err(|error| format!("입력 {row}행, 마감 {time}: {error}"))?;
         events.extend(bar_events);
-        writer.set_market(bars.stock_code(), module.minutes);
-        writer.write_bar(bar_number, time, events)?;
-        last_bar = Some((bar_number, time));
+        let number = row - 1;
+        trader.last_bar = Some((number, time));
+        Ok(BarResult {
+            number,
+            close_time: time,
+            stock,
+            events,
+            equity: self.calculate_equity(),
+        })
     }
-    let Some((bar_number, time)) = last_bar else {
-        return Ok(());
-    };
-    let unfilled = if is_halted(&halts, &bars, time, None) {
-        engine.cancel_order(HALTED)
-    } else {
-        engine.finish()
-    };
-    match unfilled {
-        Some(event) => writer.write_bar(bar_number, time, vec![event]),
-        None => Ok(()),
+
+    /// 다음 봉이 없어 체결되지 못한 주문을 취소한다. 취소할 것이 없으면 비어 있다.
+    fn finish(self) -> Vec<BarResult> {
+        let mut results = Vec::new();
+        for (stock, mut trader) in self.traders {
+            let Some((number, close_time)) = trader.last_bar else {
+                continue;
+            };
+            let cancelled = if is_halted(&self.halts, &stock, close_time, self.bar_seconds, None) {
+                trader.engine.cancel_order(HALTED)
+            } else {
+                trader.engine.finish()
+            };
+            results.extend(cancelled.map(|event| BarResult {
+                number,
+                close_time,
+                stock,
+                events: vec![event],
+                equity: None,
+            }));
+        }
+        results
+    }
+
+    fn calculate_equity(&self) -> Option<i128> {
+        let cash = self.account.borrow().cash()?;
+        let traders = self.traders.values();
+        Some(
+            cash + traders
+                .map(|trader| trader.engine.market_value())
+                .sum::<i128>(),
+        )
     }
 }
 
@@ -290,29 +404,39 @@ fn load_halts(path: Option<&Path>, bars: &BarReader) -> Result<Halts> {
     let Some(path) = path else {
         return Ok(Halts::default());
     };
-    if !bars.columns.iter().any(|column| column == "stock.ticker") {
+    if !bars.columns.iter().any(|column| column == TICKER) {
         return Err("거래정지를 확인하려면 시세 파일에 stock.ticker 열이 필요합니다.".into());
     }
     Halts::parse(&fs::read_to_string(path).map_err(|error| error.to_string())?)
 }
 
-/// 종목 코드를 모르면 정지 기록을 찾을 수 없다. 그대로 두면 정지가 없던 것처럼 체결된다.
-fn check_stock_code(bars: &BarReader) -> Result<()> {
-    let has_code = bars
-        .stock_code()
-        .is_some_and(|code| !code.trim().is_empty());
-    if has_code {
+/// 종목 코드를 모르면 정지 기록을 찾거나 종목을 나눌 수 없다. 그대로 두면 틀린 결과가 맞는 것처럼 나온다.
+fn check_stock_code(input: &InputBar) -> Result<()> {
+    if read_stock_code(&input.bar).is_some_and(|code| !code.trim().is_empty()) {
         return Ok(());
     }
     Err(format!(
-        "입력 {}행: stock.ticker가 비어 있어 거래정지를 확인할 수 없습니다.",
-        bars.row
+        "입력 {}행: stock.ticker가 비어 있어 거래정지나 종목별 보유 주식을 확인할 수 없습니다.",
+        input.row
     ))
 }
 
-fn is_halted(halts: &Halts, bars: &BarReader, ordered_at: i64, next_open: Option<i64>) -> bool {
-    bars.stock_code().is_some_and(|stock_code| {
-        halts.has_blocked_order(&stock_code, ordered_at, bars.bar_seconds, next_open)
+fn read_stock_code(bar: &Bar) -> Option<String> {
+    match bar.get(TICKER) {
+        Some(Value::Text(code)) => Some(code.clone()),
+        _ => None,
+    }
+}
+
+fn is_halted(
+    halts: &Halts,
+    stock: &Option<String>,
+    ordered_at: i64,
+    bar_seconds: i64,
+    next_open: Option<i64>,
+) -> bool {
+    stock.as_ref().is_some_and(|stock_code| {
+        halts.has_blocked_order(stock_code, ordered_at, bar_seconds, next_open)
     })
 }
 
@@ -393,13 +517,22 @@ struct BarReader<'a> {
     required: HashSet<&'a str>,
     bar_seconds: i64,
     row: usize,
+    /// 여러 종목의 봉을 시간순으로 섞어 받는지.
+    allows_many_stocks: bool,
     identity: Option<[Option<Value>; IDENTITY_FIELDS.len()]>,
-    previous_time: Option<i64>,
+    /// 종목마다 마지막으로 읽은 마감 시각.
+    previous_times: HashMap<Option<String>, i64>,
+    latest_time: Option<i64>,
 }
 
 impl<'a> BarReader<'a> {
     /// `asks_graph`면 관계는 그래프 서버가 채우므로 시세의 열에서 읽지 않는다.
-    fn new(input: Box<dyn BufRead>, module: &'a Module, asks_graph: bool) -> Result<Self> {
+    fn new(
+        input: Box<dyn BufRead>,
+        module: &'a Module,
+        asks_graph: bool,
+        allows_many_stocks: bool,
+    ) -> Result<Self> {
         let mut lines = input.lines();
         let header = lines
             .next()
@@ -410,6 +543,9 @@ impl<'a> BarReader<'a> {
         if asks_graph {
             replace_relation_fields(&columns, &mut required)?;
         }
+        if allows_many_stocks {
+            required.insert(TICKER);
+        }
         check_required_columns(&columns, &required)?;
         Ok(Self {
             lines,
@@ -417,17 +553,11 @@ impl<'a> BarReader<'a> {
             required,
             bar_seconds: i64::from(module.minutes) * 60,
             row: 1,
+            allows_many_stocks,
             identity: None,
-            previous_time: None,
+            previous_times: HashMap::new(),
+            latest_time: None,
         })
-    }
-
-    fn stock_code(&self) -> Option<String> {
-        let [_, ticker, ..] = self.identity.as_ref()?;
-        match ticker {
-            Some(Value::Text(code)) => Some(code.clone()),
-            _ => None,
-        }
     }
 
     fn read_next(&mut self) -> Result<Option<InputBar>> {
@@ -465,11 +595,19 @@ impl<'a> BarReader<'a> {
     }
 
     fn check_identity(&mut self, bar: &Bar) -> Result<()> {
-        let identity = IDENTITY_FIELDS.map(|name| bar.get(name).cloned());
+        let identity = IDENTITY_FIELDS.map(|name| {
+            let can_change = self.allows_many_stocks && name == TICKER;
+            bar.get(name).filter(|_| !can_change).cloned()
+        });
         if *self.identity.get_or_insert_with(|| identity.clone()) != identity {
             return Err(format!(
-                "입력 {}행: 한 파일에는 같은 종목·시장의 봉을 사용하세요.",
-                self.row
+                "입력 {}행: 한 파일에는 같은 {}의 봉을 사용하세요.",
+                self.row,
+                if self.allows_many_stocks {
+                    "시장·기준 종목"
+                } else {
+                    "종목·시장"
+                }
             ));
         }
         Ok(())
@@ -480,9 +618,16 @@ impl<'a> BarReader<'a> {
         let Some(&Value::Number(time)) = bar.get("bar_close_time") else {
             return Err(format!("입력 {row}행: 마감 시각이 필요합니다."));
         };
-        if self.previous_time.is_some_and(|previous| time <= previous) {
+        let previous = self.previous_times.insert(read_stock_code(bar), time);
+        if previous.is_some_and(|previous| time <= previous) {
             return Err(format!(
                 "입력 {row}행: 마감 시각은 중복 없이 증가해야 합니다."
+            ));
+        }
+        // 뒤의 봉에서 번 돈으로 앞의 봉에서 사면 안 된다.
+        if self.latest_time.is_some_and(|latest| time < latest) {
+            return Err(format!(
+                "입력 {row}행: 여러 종목의 봉은 마감 시각 순서로 섞어 넣어야 합니다."
             ));
         }
         if let Some(&Value::Number(open_time)) = bar.get("bar_open_time") {
@@ -490,7 +635,7 @@ impl<'a> BarReader<'a> {
                 return Err(format!("입력 {row}행: 봉 길이가 전략 주기와 다릅니다."));
             }
         }
-        self.previous_time = Some(time);
+        self.latest_time = Some(time);
         Ok(time)
     }
 }

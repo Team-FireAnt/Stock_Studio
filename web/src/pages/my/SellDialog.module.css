@@ -1,0 +1,59 @@
+.form {
+  display: grid;
+  gap: 16px;
+}
+.stock {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.stock strong {
+  font-size: 15px;
+}
+.stock p {
+  color: var(--text-3);
+  font-size: 13px;
+}
+.now {
+  margin-left: auto;
+  padding: 0 4px;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.how {
+  color: var(--text-2);
+}
+.parts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.sums {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.sums > dt {
+  color: var(--text-2);
+}
+.sums > dd {
+  font-weight: 600;
+  text-align: right;
+}
+.sums > .total {
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.note {
+  color: var(--text-3);
+  font-size: 13px;
+}

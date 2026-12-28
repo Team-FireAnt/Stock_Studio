@@ -1,0 +1,8 @@
+.pick {
+  margin-bottom: 12px;
+}
+/* 무엇을 보든 창의 크기가 같다 */
+.code {
+  height: min(60vh, 560px);
+  overflow: auto;
+}

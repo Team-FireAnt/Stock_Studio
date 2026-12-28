@@ -1,0 +1,73 @@
+.guide {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px 6px 6px;
+  border-radius: var(--r-l);
+  background: var(--surface);
+}
+.guide > ol {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  min-width: 0;
+}
+.step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 2px 10px;
+  border-radius: var(--r-m);
+  transition: background-color 120ms;
+}
+a.step:hover {
+  background: var(--surface-2);
+}
+.step > i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--surface-3);
+  color: var(--text-2);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 700;
+}
+/* 지금 있는 단계 */
+.step[aria-current] > i {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+.step > span {
+  display: grid;
+  min-width: 0;
+  line-height: 1.4;
+}
+.step b {
+  font-weight: 600;
+}
+.step small {
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@container page (max-width: 699px) {
+  .guide > ol {
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+  }
+  .step {
+    min-height: 40px;
+  }
+  .step small {
+    display: none;
+  }
+}

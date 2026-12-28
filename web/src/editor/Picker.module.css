@@ -1,0 +1,52 @@
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(300px, calc(100vw - 48px));
+}
+
+.list {
+  max-height: 264px;
+  margin: 0 -8px -8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.list[hidden] {
+  display: none;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+  padding: 6px 8px;
+  border-radius: var(--r-s);
+  cursor: pointer;
+}
+.active {
+  background: var(--surface-3);
+}
+.option[aria-disabled='true'] {
+  background: none;
+  color: var(--text-3);
+  cursor: not-allowed;
+}
+.name {
+  font-weight: 600;
+}
+.option[aria-selected='true'] .name::after {
+  color: var(--text-3);
+  content: ' · 지금 값';
+  font-weight: 450;
+}
+.detail {
+  flex: none;
+  max-width: 60%;
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -1,0 +1,79 @@
+.panel > :last-child {
+  display: flex;
+  flex-direction: column;
+}
+.head {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  min-height: 44px;
+  padding: 6px 12px 6px 20px;
+}
+
+.state {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+}
+.state > div {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+.state dt {
+  color: var(--text-3);
+  font-size: 13px;
+}
+/* 봉을 넘길 때마다 옆 칸이 흔들리지 않게 가장 긴 값만큼 잡아 둔다 */
+.state dd {
+  min-width: 52px;
+  font-weight: 700;
+}
+.state > .held > dd {
+  min-width: 176px;
+}
+.state small {
+  margin-left: 6px;
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 450;
+}
+
+.charts {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.one {
+  flex: 1 1 0;
+  min-height: 100px;
+}
+.one ~ .one {
+  border-top: 1px solid var(--line);
+}
+.foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px 8px 20px;
+  border-top: 1px solid var(--line);
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.foot > :last-child {
+  flex: none;
+}
+
+@container page (max-width: 699px) {
+  .state > .held {
+    flex-basis: 100%;
+  }
+}

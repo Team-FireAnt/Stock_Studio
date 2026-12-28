@@ -1,0 +1,89 @@
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  align-items: start;
+  gap: 16px;
+}
+@container page (max-width: 1099px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.days {
+  padding-bottom: 12px;
+}
+.days h3 {
+  padding: 14px 20px 6px;
+  color: var(--text-3);
+  font-size: 13px;
+  font-weight: 600;
+}
+.row {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto 18px;
+  align-items: start;
+  gap: 0 12px;
+  margin: 0 8px;
+  padding: 10px 12px;
+  border-radius: var(--r-m);
+}
+a.row:hover {
+  background: var(--surface-2);
+}
+a.row:focus-visible {
+  outline-offset: -2px;
+}
+.text {
+  color: var(--text-2);
+}
+.text > strong {
+  display: block;
+  color: var(--text);
+  font-weight: 600;
+}
+.row > time {
+  color: var(--text-3);
+  font-size: 13px;
+}
+.go {
+  margin-top: 1px;
+  color: var(--text-3);
+}
+.dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--ink);
+  vertical-align: 2px;
+}
+
+.info {
+  color: var(--text-3);
+}
+.good {
+  color: var(--on);
+}
+.warn {
+  color: var(--warn);
+}
+.bad {
+  color: var(--bad);
+}
+
+.end {
+  padding: 12px 20px 8px;
+  color: var(--text-3);
+  font-size: 13px;
+  text-align: center;
+}
+.empty {
+  padding: 56px 20px;
+}
+.bones {
+  display: grid;
+  gap: 16px;
+  padding: 16px 20px 24px;
+}

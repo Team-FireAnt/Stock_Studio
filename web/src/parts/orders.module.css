@@ -1,0 +1,32 @@
+/* 매수는 빨강, 매도는 파랑. 오름과 내림에 쓰는 것과 같은 색이다 */
+
+/* 주문을 내는 버튼. 흰 글자가 두 테마에서 모두 4.5:1 을 넘게 밝기만 맞춘다 */
+.send[data-side] {
+  --side: var(--up);
+  background: oklch(from var(--side) 0.54 c h);
+  color: white;
+}
+.send[data-side='sell'] {
+  --side: var(--down);
+}
+.send[data-side]:hover {
+  background: oklch(from var(--side) 0.49 c h);
+}
+
+/* 목록에서 주문의 방향을 알리는 작은 표시 */
+.side {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: var(--up-soft);
+  color: var(--up);
+  font-size: 12px;
+  font-weight: 700;
+}
+.side[data-side='sell'] {
+  background: var(--down-soft);
+  color: var(--down);
+}

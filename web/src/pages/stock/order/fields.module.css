@@ -1,0 +1,147 @@
+.line {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 4px 8px;
+}
+.label {
+  padding-top: 6px;
+  color: var(--text-2);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.label small {
+  display: block;
+  color: var(--text-3);
+  font-size: 12px;
+}
+.controls {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* 숫자 칸과 −, + 상자 */
+.step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+}
+.number input {
+  font-size: 14px;
+  text-align: left;
+}
+.number input:placeholder-shown {
+  text-overflow: ellipsis;
+}
+.buttons {
+  display: flex;
+  height: 32px;
+  border-radius: var(--r-s);
+  background: var(--control);
+}
+.buttons > button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 100%;
+  border-radius: var(--r-s);
+  color: var(--text-2);
+}
+.buttons > button:hover {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--text);
+}
+.buttons > button:disabled {
+  opacity: 0.35;
+}
+
+.parts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+.parts > button {
+  height: 32px;
+  border-radius: var(--r-s);
+  background: var(--control);
+  font-size: 13px;
+  font-weight: 600;
+}
+.parts > button:hover {
+  background: color-mix(in srgb, var(--control) 94%, var(--text));
+}
+.parts > button:disabled {
+  opacity: 0.42;
+}
+
+/* 지정가의 가격 칸과 높이가 같아서, 시장가로 바꿔도 아래가 움직이지 않는다 */
+.market {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.aim {
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.late {
+  color: var(--warn);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.quiet {
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 8px;
+  font-size: 13px;
+}
+.facts dt {
+  color: var(--text-3);
+}
+.facts dd {
+  text-align: right;
+}
+
+@container order (max-width: 300px) {
+  .line {
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 4px 6px;
+  }
+  .label {
+    font-size: 12px;
+  }
+  .buttons > button {
+    width: 24px;
+  }
+}
+/* 이보다 좁으면 이름을 옆에 두고는 1,234,000원이 칸에 다 들어가지 않는다 */
+@container order (max-width: 269px) {
+  .line {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .label {
+    padding-top: 0;
+  }
+}
+
+/* 손가락으로 누르기 좋은 크기. 마우스를 쓰는 화면은 그대로다 */
+@media (pointer: coarse) {
+  .buttons,
+  .parts > button,
+  .market {
+    height: 40px;
+  }
+  .buttons > button {
+    width: 40px;
+  }
+}

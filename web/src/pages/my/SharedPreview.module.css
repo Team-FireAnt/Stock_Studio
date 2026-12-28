@@ -1,0 +1,32 @@
+.waiting {
+  min-height: 420px;
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 44px;
+}
+.head > strong {
+  font-size: 15px;
+}
+.head > span {
+  color: var(--text-3);
+  font-size: 13px;
+}
+.head > button {
+  margin-left: auto;
+}
+.tabs {
+  border-bottom: 0;
+}
+.chart {
+  height: 340px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+}
+.legend {
+  margin-top: 8px;
+}

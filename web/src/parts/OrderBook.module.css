@@ -1,0 +1,337 @@
+/*
+ * 줄의 높이(--row)는 표에 맡기지 않고 OrderBook 이 상자의 높이에서 계산해 준다. 표가 상자를 채우게 두면 남는 높이를 브라우저마다
+ * 다르게 나눈다. Safari 는 매도 쪽에만 더해서 매도 줄이 매수 줄의 두 배가 된다.
+ */
+.space {
+  container-type: size; /* 안에 든 것이 길어도 이 상자의 크기는 그대로다 */
+  height: 100%;
+  overflow: hidden;
+  border-radius: 0 0 var(--r-l) var(--r-l); /* 합계의 바탕이 패널의 둥근 모서리 밖으로 나가지 않는다 */
+}
+.board {
+  position: relative;
+}
+.scroll {
+  isolation: isolate;
+  max-height: 100cqh; /* 상자를 끌어서 줄일 때 새 높이를 재기 전에도 합계가 잘리지 않는다 */
+  overflow: hidden auto;
+  overflow-anchor: none; /* 위에서 줄이 늘고 줄 때의 자리는 OrderBook 이 맞춘다 */
+  scrollbar-width: none; /* 좁은 호가창에서는 스크롤 막대가 등락률의 자리를 뺏는다 */
+}
+.scroll:focus-visible {
+  outline-offset: -2px;
+}
+
+.book {
+  width: 100%;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.book :is(td, th) {
+  position: relative;
+  padding: 0;
+  text-align: center;
+}
+.book tbody td {
+  height: var(--row);
+  background-color: var(--surface);
+}
+.book :is(thead, tfoot) :is(td, th) {
+  height: var(--end);
+  background: var(--surface);
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 500;
+}
+/* 가격 열은 글자만큼만 차지하고, 나머지를 양옆의 두 열이 똑같이 나눈다 */
+.book tr > :first-child {
+  width: 50%;
+  padding: 0 5px 0 8px;
+  text-align: right;
+}
+.book tr > :last-child {
+  width: 50%;
+  padding: 0 8px 0 5px;
+  text-align: left;
+}
+.book tfoot tr > :first-child {
+  width: auto;
+  padding: 0;
+}
+.total {
+  contain: inline-size; /* 긴 합계가 열의 폭을 바꾸지 않게 한다 */
+  display: flex;
+  justify-content: space-between;
+  padding: 0 12px;
+  white-space: nowrap;
+}
+.unknown {
+  contain: inline-size;
+  overflow: hidden;
+  padding: 0 8px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.total > :not(:nth-child(2)) {
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+/* 머리와 상한가, 하한가와 합계는 스크롤해도 제자리에 있다 */
+.book :is(thead, tfoot) :is(td, th),
+.book :is(.upper, .lower) td {
+  position: sticky;
+  z-index: 1;
+}
+.book thead th {
+  top: 0;
+}
+.book thead th:nth-child(2) {
+  z-index: 2;
+}
+.book .upper td {
+  top: var(--end);
+}
+.book .lower td {
+  bottom: var(--end);
+}
+.book tfoot td {
+  bottom: 0;
+}
+/* 매도와 매수가 만나는 자리, 그리고 고정된 줄과 목록의 사이. 표의 테두리는 줄의 높이를 바꾸므로 그림자로 긋는다 */
+.book thead th {
+  box-shadow: none;
+}
+.book .upper td {
+  box-shadow: inset 0 -1px var(--line);
+}
+.book :is(.lower, tfoot) td,
+.book tr[data-side='ask'] + tr[data-side='bid'] > td {
+  box-shadow: inset 0 1px var(--line);
+}
+
+/* 매도는 왼쪽 위, 매수는 오른쪽 아래. 나머지 두 구석에는 고가와 저가를 적는다 */
+.book tr[data-side='ask'] {
+  --side: var(--down);
+}
+.book tr[data-side='bid'] {
+  --side: var(--up);
+}
+.book tr[data-side='ask'] > :not(:last-child),
+.book tr[data-side='bid'] > :not(:first-child) {
+  background-color: color-mix(in srgb, var(--side) 5%, var(--surface));
+}
+
+/* 잔량과 표시. 글자가 길어져도 열의 폭에는 넣지 않아서, 잔량이 바뀌는 동안 가격이 옆으로 움직이지 않는다 */
+.side {
+  position: relative;
+  display: flex;
+  contain: inline-size;
+  color: var(--text-2);
+  font-size: 12px;
+  white-space: nowrap;
+}
+td:first-child > .side {
+  justify-content: flex-end; /* 넘치면 가격 쪽이 아니라 바깥쪽으로 넘친다 */
+}
+.bar {
+  position: absolute;
+  inset: 3px 0;
+  background: color-mix(in srgb, var(--side) 20%, transparent);
+  transition: scale 160ms;
+}
+tr[data-side='ask'] .bar {
+  left: 6px;
+  border-radius: 3px 0 0 3px;
+  transform-origin: right;
+}
+tr[data-side='bid'] .bar {
+  right: 6px;
+  border-radius: 0 3px 3px 0;
+  transform-origin: left;
+}
+/* 고대비에서는 바탕색이 지워진다. 잔량 숫자가 위에 겹치므로 색을 지키지 않고 테두리로 길이만 보인다 */
+@media (forced-colors: active) {
+  .bar {
+    border: 1px solid GrayText;
+  }
+}
+
+.price > * {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  padding: 0 6px;
+  white-space: nowrap;
+}
+.price b {
+  font-weight: 600;
+}
+.price small {
+  font-size: 11px;
+}
+
+/* 현재가. 그 가격의 줄을 네모로 두르고, 보이는 줄에 없으면 표의 머리에 적는다 */
+.box {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--ink);
+  border-radius: 5px;
+  pointer-events: none;
+}
+/* 굵은 글꼴은 숫자가 넓어서, 이 줄이 스크롤되어 사라질 때 가격 열이 좁아진다. 폭은 그대로 두고 획만 굵힌다 */
+.box ~ b {
+  -webkit-text-stroke: 0.4px;
+}
+/* 머리에 적는 현재가. 열의 폭을 바꾸지 않게 띄워 두고, 가격 열보다 넓으면 옆 칸 위로 똑같이 넘친다 */
+.now,
+.back {
+  position: absolute;
+  inset: 0 -40px;
+  width: fit-content;
+  height: fit-content;
+  margin: auto;
+  padding: 1px 5px;
+  border: 1.5px solid var(--ink);
+  border-radius: 5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.now {
+  color: var(--text);
+}
+.box,
+.now {
+  animation: moved 700ms ease-out;
+}
+@keyframes moved {
+  from {
+    background: color-mix(in srgb, var(--ink) 26%, transparent);
+  }
+}
+/* 스크롤해 둔 호가창에서 현재가로 돌아가는 버튼 */
+.back {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  background: var(--ink);
+  color: var(--on-ink);
+}
+.back::before {
+  content: '';
+  position: absolute;
+  inset: -4px; /* 손가락으로 누르기에는 낮아서 머리의 높이만큼 받는다 */
+}
+.back:focus-visible {
+  outline-offset: 0;
+}
+
+/* 상한가와 하한가, 고가와 저가 */
+.side > em {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--surface-3);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 600;
+}
+.high,
+.low {
+  position: absolute;
+  color: var(--text-3);
+  font-size: 11px;
+  line-height: 1.4;
+  pointer-events: none;
+}
+.high > b,
+.low > b {
+  display: block;
+  font-size: 12px;
+}
+.high > svg,
+.low > svg {
+  display: inline-block;
+  margin-left: 2px;
+  vertical-align: -2px;
+}
+.high {
+  top: calc(var(--end) + var(--fixed) * var(--row) + 3px);
+}
+.low {
+  bottom: calc(var(--end) + var(--fixed) * var(--row) + 3px);
+}
+:is(.high, .low)[data-cell='ask'] {
+  left: 8px;
+}
+:is(.high, .low)[data-cell='bid'] {
+  right: 8px;
+  text-align: right;
+}
+/* 자리가 모자라면 상한가에 붙은 고가, 하한가에 붙은 저가는 소리로만 읽는다 */
+@container (max-width: 340px) {
+  .side span {
+    position: absolute;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+/* 좁으면 구석의 고가와 저가가 가격과 겹친다. 글자와 여백을 줄이고, 더 좁으면 등락률을 뺀다 */
+@container (max-width: 263px) {
+  .book tr > :first-child {
+    padding-left: 4px;
+  }
+  .book tr > :last-child {
+    padding-right: 4px;
+  }
+  .side > em {
+    padding-inline: 3px;
+  }
+  :is(.high, .low)[data-cell='ask'] {
+    left: 5px;
+  }
+  :is(.high, .low)[data-cell='bid'] {
+    right: 5px;
+  }
+  .high > b,
+  .low > b {
+    font-size: 11px;
+  }
+}
+@container (max-width: 243px) {
+  .price small {
+    display: none;
+  }
+  .word {
+    position: absolute;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .back {
+    gap: 0;
+    padding-inline: 3px;
+  }
+}
+
+/* 누를 수 있는 호가창 */
+.book[data-pick] tbody tr {
+  cursor: pointer;
+}
+.book[data-pick] tbody tr:hover > td {
+  background-image: linear-gradient(color-mix(in srgb, var(--text) 6%, transparent) 0 0);
+}
+.price > button {
+  color: inherit;
+}
+.price > button:focus-visible {
+  outline-offset: -2px;
+}
+/* 현재가의 네모가 초점의 테두리를 덮지 않게 안으로 들인다 */
+.price > button:focus-visible > .box {
+  inset: 2px;
+  border-width: 1px;
+}

@@ -1,0 +1,86 @@
+import type { BacktestRequest, StockDetail, Strategy } from '../../api/types';
+
+/** 설정 칸에 적힌 것. 빈칸은 null */
+export interface Settings {
+  strategy: number | null;
+  from: string;
+  to: string;
+  cash: number | null;
+  /** 퍼센트. 0.015 는 0.015% */
+  fee: number | null;
+  /** 종목을 정하지 않은 전략이 사고팔 종목 */
+  symbol: string | null;
+}
+
+/** 서버가 받는 범위 */
+export const CASH = { min: 100_000, max: 10_000_000_000 };
+export const FEE = { min: 0, max: 1 };
+
+const USUAL = { cash: 10_000_000, fee: 0.015, symbol: null };
+
+export const QUICK = [
+  { value: '5', label: '최근 5일' },
+  { value: '10', label: '최근 10일' },
+  { value: 'all', label: '전체' },
+] as const;
+export type Quick = (typeof QUICK)[number]['value'];
+
+/** 시세가 저장된 날(days, 오래된 것부터) 가운데 마지막 며칠 */
+export function quickRange(days: readonly string[], quick: Quick): Pick<Settings, 'from' | 'to'> {
+  const some = quick === 'all' ? days : days.slice(-Number(quick));
+  return { from: some[0] ?? '', to: some.at(-1) ?? '' };
+}
+
+/** 저장된 날이 많아서 전체와 다른 기간이 되는 빠른 버튼. 고를 것이 하나뿐이면 비어 있다 */
+export function quicksFor(days: readonly string[]): readonly (typeof QUICK)[number][] {
+  const some = QUICK.filter(({ value }) => value === 'all' || days.length > Number(value));
+  return some.length > 1 ? some : [];
+}
+
+/** 고른 기간과 똑같은 빠른 버튼. 저장된 날이 적어 여럿이 같으면 가장 긴 이름을 고른다 */
+export const quickOf = (days: readonly string[], { from, to }: Pick<Settings, 'from' | 'to'>): Quick | undefined =>
+  QUICK.findLast(({ value }) => {
+    const range = quickRange(days, value);
+    return range.from === from && range.to === to;
+  })?.value;
+
+/** 기간에 든 거래일의 수 */
+export const daysIn = (days: readonly string[], { from, to }: Pick<Settings, 'from' | 'to'>) =>
+  days.filter((day) => from <= day && day <= to).length;
+
+/** 처음 채워 둘 설정. asked 는 다른 화면에서 고르고 온 전략의 번호다 */
+export function firstSettings(list: readonly Strategy[], days: readonly string[], asked: number | null): Settings {
+  const usable = list.find((s) => !s.chart_only && s.ok) ?? list[0];
+  const chosen = list.find((s) => s.id === asked) ?? usable;
+  return { strategy: chosen?.id ?? null, ...quickRange(days, 'all'), ...USUAL };
+}
+
+/** 지난 백테스트의 설정을 다시 칸에 채운다 */
+export const settingsOf = (r: BacktestRequest): Settings => ({
+  strategy: r.strategy_id ?? null, from: r.from, to: r.to, cash: r.cash, fee: r.fee_pct, symbol: r.symbol ?? null,
+});
+
+/** 칸마다의 문제. 비어 있으면 돌릴 수 있다 */
+export type Trouble = Partial<Record<keyof Settings, string>>;
+
+/** stock 은 종목이 필요한 전략일 때만 준다. 아직 고르지 않았으면 null */
+export function troubleOf(
+  s: Settings, strategy: Strategy | undefined, stock?: Pick<StockDetail, 'has_data' | 'name'> | null,
+): Trouble {
+  const out: Trouble = {};
+  if (!strategy) out.strategy = '돌릴 전략을 골라 주세요.';
+  else if (!strategy.ok) out.strategy = `코드에 고칠 곳이 ${strategy.errors}곳 있어요.`;
+  else if (strategy.chart_only) out.strategy = '사고파는 규칙이 없는 전략이에요. 매수 규칙을 더한 뒤에 돌려 주세요.';
+  if (stock === null) out.symbol = '사고팔 종목을 골라 주세요.';
+  else if (stock && !stock.has_data) out.symbol = `${stock.name}의 시세가 없어요. 다른 종목을 골라 주세요.`;
+  if (!s.from || !s.to) out.from = '저장된 시세가 없어요.';
+  if (s.cash === null || s.cash < CASH.min || s.cash > CASH.max) out.cash = '10만 원부터 100억 원까지 적을 수 있어요.';
+  if (s.fee === null || s.fee < FEE.min || s.fee > FEE.max) out.fee = '0%부터 1%까지 적을 수 있어요.';
+  return out;
+}
+
+/** 문제가 없는 설정을 서버에 보낼 모양으로 바꾼다 */
+export const requestOf = (s: Settings, needsStock: boolean): BacktestRequest => ({
+  strategy_id: s.strategy!, from: s.from, to: s.to, cash: s.cash!, fee_pct: s.fee!,
+  ...(needsStock && s.symbol ? { symbol: s.symbol } : {}),
+});

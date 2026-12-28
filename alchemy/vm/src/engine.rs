@@ -339,6 +339,20 @@ impl<'a> Engine<'a> {
         let value = match self.module.nodes[index].clone() {
             Node::Const(value) => value,
             Node::Field(name) => self.field(&name, bar)?,
+            Node::ContainsStock(set, stock) => {
+                let set = self.eval(set, bar, depth + 1)?;
+                let stock = self.eval(stock, bar, depth + 1)?;
+                match (set, stock) {
+                    (Missing, _) | (_, Missing) => Missing,
+                    (Value::StockSet(codes), Value::Text(code)) => Bool(codes.contains(&code)),
+                    _ => return Err("E_TYPE: 종목 집합과 평가 대상 종목이 필요합니다.".into()),
+                }
+            }
+            Node::StockCount(set) => match self.eval(set, bar, depth + 1)? {
+                Missing => Missing,
+                Value::StockSet(codes) => Number(rounded(codes.len() as i128 * SCALE, 1)?),
+                _ => return Err("E_TYPE: 종목 집합이 필요합니다.".into()),
+            },
             Node::Unary(op, arg) => match (op, self.eval(arg, bar, depth + 1)?) {
                 (_, Missing) => Missing,
                 (Unary::Neg, Number(value)) => Number(rounded(-i128::from(value), 1)?),
@@ -401,6 +415,7 @@ impl<'a> Engine<'a> {
     fn field(&self, name: &str, bar: &Bar) -> Result<Value> {
         let close = bar.get("close").unwrap_or(&Missing);
         Ok(match name {
+            "stock" => bar.get("stock.ticker").cloned().unwrap_or(Missing),
             "position.shares" => Number(self.position.shares * SCALE as i64),
             "position.avg_entry_price" => self.position.entry.map_or(Missing, Number),
             "position.return_pct" => self.position.return_pct(close)?,

@@ -130,7 +130,7 @@ fn sell_quantity_matches_the_plotted_value_before_and_after_reload() {
     let original = compiler::compile(source).unwrap();
     let loaded = Module::load(&original.to_text().unwrap()).unwrap();
     for mut module in [original, loaded] {
-        // #40의 주문 처리를 흉내 내지 않고 동일한 수량 노드의 실제 값을 읽는다.
+        // 주문은 소수점을 버리므로, 선으로 그린 값에서 버리기 전 수량을 읽는다.
         let Some(Output::SellExpr { quantity, .. }) = module.outputs.pop() else {
             panic!("expected SELL_EXPR");
         };

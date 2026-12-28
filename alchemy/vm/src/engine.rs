@@ -1,7 +1,9 @@
 use std::collections::{HashMap, VecDeque};
 
 use crate::event::{format_value, Condition, Event, Side};
-use crate::module::{Binary, Module, Node, Output, Result, Unary, Unit, Value, Window};
+use crate::module::{
+    Binary, Level, Marker, Module, Node, Output, Result, Unary, Unit, Value, Window,
+};
 use Value::{Bool, Missing, Number};
 
 pub const SCALE: i128 = 1_000_000;
@@ -414,16 +416,6 @@ impl<'a> Engine<'a> {
     }
 
     pub fn step(&mut self, bar: &Bar) -> Result<Vec<Event>> {
-        // #40에서 수량식 실행을 연결하기 전까지 매수만 실행되는 것을 막는다.
-        if self.is_first_bar
-            && self
-                .module
-                .outputs
-                .iter()
-                .any(|output| matches!(output, Output::SellExpr { .. }))
-        {
-            return Err("이 VM은 매도 수량식(SELL_EXPR) 실행을 아직 지원하지 않습니다.".into());
-        }
         self.cache.fill(None);
         let mut events = Vec::new();
         if let Some(fill) = self.position.fill(bar.get("open").unwrap_or(&Missing))? {
@@ -439,59 +431,110 @@ impl<'a> Engine<'a> {
                 events.push(order.intent(vec![condition]));
             }
         }
-        for output in &self.module.outputs {
-            match output {
-                Output::Eval(index) => {
-                    self.eval(*index, bar, 0)?;
-                }
-                Output::Signal(name, index) if self.eval(*index, bar, 0)? == Bool(true) => {
-                    events.push(Event::Signal { name: name.clone() });
-                }
-                Output::Plot(plot) => {
-                    let value = self.eval(plot.node, bar, 0)?;
-                    events.push(Event::Plot {
-                        name: plot.name.clone(),
-                        value,
-                        color: plot.color.clone(),
-                        panel: plot.panel.clone(),
-                        unit: self.module.unit(plot.node),
-                    });
-                }
-                Output::Marker(marker) if self.eval(marker.when, bar, 0)? == Bool(true) => {
-                    let price = marker
-                        .price
-                        .map(|price| self.eval(price, bar, 0))
-                        .transpose()?;
-                    events.push(Event::Marker {
-                        label: marker.label.clone(),
-                        color: marker.color.clone(),
-                        shape: marker.shape.clone(),
-                        price,
-                    });
-                }
-                Output::Level(level) if self.is_first_bar => {
-                    let value = self.eval(level.node, bar, 0)?;
-                    events.push(Event::Hline {
-                        value,
-                        color: level.color.clone(),
-                        panel: level.panel.clone(),
-                        unit: self.module.unit(level.node),
-                    });
-                }
-                Output::Order(buy, test, shares)
-                    if !is_stopped && self.eval(*test, bar, 0)? == Bool(true) =>
-                {
-                    let side = if *buy { Side::Buy } else { Side::Sell };
-                    if let Some(order) = self.queue(side, *shares, "strategy") {
-                        events.push(order.intent(self.read_conditions(*test, bar)));
-                    }
-                }
-                _ => {}
-            }
+        let module = self.module;
+        for output in &module.outputs {
+            events.extend(self.run_output(output, bar, is_stopped)?);
         }
         self.is_first_bar = false;
+        self.save_history(bar)?;
+        Ok(events)
+    }
+
+    /// 손절이 걸린 봉에서는 다른 주문을 내지 않는다.
+    fn run_output(
+        &mut self,
+        output: &Output,
+        bar: &Bar,
+        is_stopped: bool,
+    ) -> Result<Option<Event>> {
+        match output {
+            Output::Eval(index) => {
+                self.eval(*index, bar, 0)?;
+                Ok(None)
+            }
+            Output::Signal(name, index) => {
+                let is_on = self.is_true(*index, bar)?;
+                Ok(is_on.then(|| Event::Signal { name: name.clone() }))
+            }
+            Output::Plot(plot) => Ok(Some(Event::Plot {
+                name: plot.name.clone(),
+                value: self.eval(plot.node, bar, 0)?,
+                color: plot.color.clone(),
+                panel: plot.panel.clone(),
+                unit: self.module.unit(plot.node),
+            })),
+            Output::Marker(marker) => self.create_marker(marker, bar),
+            Output::Level(level) => self.create_hline(level, bar),
+            Output::Order(..) | Output::SellExpr { .. } if is_stopped => Ok(None),
+            Output::Order(buy, test, shares) => {
+                let side = if *buy { Side::Buy } else { Side::Sell };
+                if !self.is_true(*test, bar)? {
+                    return Ok(None);
+                }
+                Ok(self.order(*test, side, *shares, bar))
+            }
+            Output::SellExpr { test, quantity } => self.sell_quantity(*test, *quantity, bar),
+        }
+    }
+
+    fn is_true(&mut self, index: usize, bar: &Bar) -> Result<bool> {
+        Ok(self.eval(index, bar, 0)? == Bool(true))
+    }
+
+    fn create_marker(&mut self, marker: &Marker, bar: &Bar) -> Result<Option<Event>> {
+        if !self.is_true(marker.when, bar)? {
+            return Ok(None);
+        }
+        let price = marker
+            .price
+            .map(|price| self.eval(price, bar, 0))
+            .transpose()?;
+        Ok(Some(Event::Marker {
+            label: marker.label.clone(),
+            color: marker.color.clone(),
+            shape: marker.shape.clone(),
+            price,
+        }))
+    }
+
+    fn create_hline(&mut self, level: &Level, bar: &Bar) -> Result<Option<Event>> {
+        if !self.is_first_bar {
+            return Ok(None);
+        }
+        Ok(Some(Event::Hline {
+            value: self.eval(level.node, bar, 0)?,
+            color: level.color.clone(),
+            panel: level.panel.clone(),
+            unit: self.module.unit(level.node),
+        }))
+    }
+
+    /// 수량은 주문을 판단한 봉의 보유량으로 정한다. 다음 봉에서 다시 계산하지 않는다.
+    fn sell_quantity(&mut self, test: usize, quantity: usize, bar: &Bar) -> Result<Option<Event>> {
+        if !self.is_true(test, bar)? {
+            return Ok(None);
+        }
+        let shares = match self.eval(quantity, bar, 0)? {
+            Number(value) => value / SCALE as i64,
+            Missing => return Ok(None),
+            _ => return Err("매도 수량식의 값은 수치여야 합니다.".into()),
+        };
+        // 1주가 안 되면 주문하지 않는다.
+        if shares < 1 {
+            return Ok(None);
+        }
+        Ok(self.order(test, Side::Sell, shares, bar))
+    }
+
+    fn order(&mut self, test: usize, side: Side, shares: i64, bar: &Bar) -> Option<Event> {
+        let order = self.queue(side, shares, "strategy")?;
+        Some(order.intent(self.read_conditions(test, bar)))
+    }
+
+    fn save_history(&mut self, bar: &Bar) -> Result<()> {
+        let module = self.module;
         let mut completed = Vec::new();
-        for (&index, &size) in &self.module.history {
+        for (&index, &size) in &module.history {
             completed.push((index, size, self.eval(index, bar, 0)?));
         }
         for (index, size, value) in completed {
@@ -501,7 +544,7 @@ impl<'a> Engine<'a> {
             }
             history.push_front(value);
         }
-        Ok(events)
+        Ok(())
     }
 
     /// 손절해야 하면 그 근거를 돌려준다.

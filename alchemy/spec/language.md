@@ -274,7 +274,9 @@ v0.2의 사용자 지표·차트 색상은 앞에서 선언한 변수나 신호�
 | v0.3 | `best_bid`, `best_ask` | 각각 `Price` | 현재 종목의 최우선 매수·매도 호가. 평가 시점에 관측한 유효 호가가 있는 쪽만 값을 제공 |
 | v0.3 | `upper_limit_price`, `lower_limit_price` | 각각 `Price` | 해당 거래일·종목의 상한가·하한가. 공식 데이터 또는 해당 일자의 규칙으로 확인 |
 | v0.4 | `leader.ticker`, `leader.close`, `leader.change_from_prev_close_pct` | `String`, `Price`, `Ratio` | 관계 전략이 지정한 기준 종목의 코드·확정 종가·전일 대비 등락률. `close`는 현재 평가 대상 종목이고 `leader.close`는 기준 종목의 같은 주기에서 평가 시점까지 공개된 최근 확정 종가 |
-| v0.4 | `leader.suppliers`, `leader.theme_peers` | 각각 `StockSet` | 평가 시점에 알려진 기준 종목의 공급사 집합, 같은 테마를 하나 이상 공유한 다른 종목 집합. 관계 스냅샷에 연결된 종목이 없으면 빈 집합, 스냅샷 자체가 없으면 값없음 |
+| v0.4 | `stock` | `Stock` | 현재 평가하고 주문할 종목. `stock.ticker`는 그 종목의 코드 문자열 |
+| v0.4 | `leader.suppliers`, `leader.customers` | 각각 `StockSet` | 기준 종목에 납품하는 회사와 기준 종목이 납품하는 회사. 평가 시점에 확인된 관계가 없으면 빈 집합, 관계를 모르면 값없음 |
+| v0.4 확장 예정 | `leader.theme_peers` | `StockSet` | 기준 종목과 같은 테마를 하나 이상 공유한 다른 종목 집합 |
 | v0.5 | `stock.vi.active` | `Bool` | 현재 종목이 VI 발동 중인지 나타내는 상태. 피드가 끊겨 상태를 확인할 수 없으면 값없음 |
 | v0.5 | `stock.vi.started`, `stock.vi.ended` | 각각 `Event<VI>` | 현재 종목의 VI 발동·해제 사건. `within(stock.vi.ended, 10m)`처럼 시간창으로 조회 |
 | v0.5 | `market.sidecar.started`, `market.sidecar.ended` | 각각 `Event<Sidecar>` | 현재 종목이 속한 시장의 사이드카 발동·해제 사건. KOSPI와 KOSDAQ의 기록을 구분 |
@@ -493,9 +495,11 @@ plot = "plot", "(", expr, [ ",", expr ], ")"
 | 함수명 | 인자 (순서대로) | 반환 타입 | 전략 예시와 의미 |
 | --- | --- | --- | --- |
 | `contains_stock` | `stocks: StockSet`, `member: Stock` | `Series<Bool>` | `signal supplier_rally = contains_stock(leader.suppliers, stock) and leader.change_from_prev_close_pct >= 3%` — 평가 대상이 기준 종목의 공급사이고 기준 종목이 전일 대비 3% 이상 오른 봉을 찾는다. |
-| `stock_count` | `stocks: StockSet` | `Series<Number>` (정수) | `narrow_theme = stock_count(leader.theme_peers) <= 5` — 같은 테마에 속한 다른 종목 수가 5개 이하인지 검사한다. |
+| `stock_count` | `stocks: StockSet` | `Series<Number>` (정수) | `has_customers = stock_count(leader.customers) > 0` — 기준 종목의 고객사가 확인됐는지 검사한다. |
 
 `Stock`은 거래소와 종목코드로 식별한 종목이고, `StockSet`은 그 키로 중복을 제거한 종목 집합이다. 두 함수는 각 봉 시점에 공개된 관계 스냅샷을 읽는다. 확인된 빈 집합이면 각각 거짓과 0이고, 그때 사용할 스냅샷이 없으면 둘 다 값없음이다. 기준 종목 시세는 `leader.close`처럼 같은 평가 시점까지 공개된 값만 읽는다.
+
+현재 구현에서는 한 시장의 종목코드 문자열 목록을 받는다. `stock`은 그 시장의 평가 종목이며 코드의 앞자리 0을 보존한다. 거래소가 다른 동일 코드를 한 집합에서 구분하는 형식은 지원하지 않는다. `Stock`과 `StockSet` 자체에는 산술·비교·이력 연산자를 쓸 수 없다. `member = contains_stock(leader.customers, stock)`으로 저장한 뒤 `member[1]`을 읽으면 직전 봉의 판정이다. [공급사와 고객사 예제](../examples/supplier/README.md)
 
 ### v0.5 · VI·공시·뉴스 이벤트
 

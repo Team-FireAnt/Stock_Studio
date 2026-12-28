@@ -14,7 +14,10 @@ on candle(1m) {
 }
 ";
 /// A는 사서 나눠 팔고, B는 10주에 500만 원이라 살 수 없다.
-const BARS: [&str; 8] = [
+/// 그날 첫 봉에서는 사지 않으므로 조건이 맞지 않는 봉으로 시작한다.
+const BARS: [&str; 10] = [
+    "0\tA\t9000\t9000",
+    "0\tB\t9000\t9000",
     "60\tA\t10000\t10000",
     "60\tB\t500000\t500000",
     "120\tA\t10000\t12000",
@@ -108,7 +111,7 @@ fn stocks_share_one_account_and_pay_costs() {
     let unfilled = pick(&result["unfilled"], &["code", "shares", "reason"]);
     assert_eq!(unfilled, json!([["B", 10, "no_cash"]]));
     // 다 팔면 평가 금액은 처음 가진 돈에 손익을 모두 더한 값이다.
-    let equity = [1_000_000, 1_019_985, 1_015_878, 979_878, 979_814];
+    let equity = [1_000_000, 1_000_000, 1_019_985, 1_015_878, 979_878, 979_814];
     assert_eq!(
         pick(&result["equity"], &["value"]),
         json!(equity.map(|value| [value]))
@@ -143,21 +146,23 @@ fn merged_stream_matches_the_file_run() {
 
 #[test]
 fn pending_order_belongs_to_the_stock_of_the_bar() {
-    let results = run_stream("pending", &COSTS, &BARS[..4]);
-    let codes = results[1..]
+    let results = run_stream("pending", &COSTS, &BARS[..6]);
+    let sides = results[3..]
         .iter()
         .map(|result| result["pending_order"]["side"].clone())
         .collect::<Vec<_>>();
     assert_eq!(
-        codes[..4],
+        sides[..4],
         [json!("buy"), json!("buy"), json!("sell"), Value::Null]
     );
-    assert_eq!(results[3]["fills"][0]["conditions"][0]["passed"], true);
+    assert_eq!(results[5]["fills"][0]["conditions"][0]["passed"], true);
 }
 
 #[test]
 fn money_from_one_stock_buys_another() {
     let bars = [
+        "0\tA\t9000\t9000",
+        "0\tB\t9000\t9000",
         "60\tA\t10000\t10000",
         "120\tA\t10000\t5000",
         "120\tB\t10000\t10000",
@@ -175,7 +180,11 @@ fn money_from_one_stock_buys_another() {
 
 #[test]
 fn exact_cash_is_enough_only_with_the_fee() {
-    let bars = ["60\tA\t10000\t10000", "120\tA\t10000\t10000"];
+    let bars = [
+        "0\tA\t9000\t9000",
+        "60\tA\t10000\t10000",
+        "120\tA\t10000\t10000",
+    ];
     let count_fills = |cash| {
         let result = run_file(cash, &["--cash", cash, "--fee", "0.015"], &bars);
         result["fills"].as_array().unwrap().len()

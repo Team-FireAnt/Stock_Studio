@@ -1,10 +1,11 @@
-1	60	intent	buy	10	strategy
 1	60	plot	position.shares	0
-2	120	fill	buy	10	102
-2	120	intent	sell	4	strategy
-2	120	plot	position.shares	10
-3	180	fill	sell	4	99	-12
-3	180	intent	sell	6	stop_loss
-3	180	plot	position.shares	6
-4	240	fill	sell	6	97	-30
-4	240	plot	position.shares	0
+2	120	intent	buy	10	strategy
+2	120	plot	position.shares	0
+3	180	fill	buy	10	102
+3	180	intent	sell	4	strategy
+3	180	plot	position.shares	10
+4	240	fill	sell	4	99	-12
+4	240	intent	sell	6	stop_loss
+4	240	plot	position.shares	6
+5	300	fill	sell	6	97	-30
+5	300	plot	position.shares	0

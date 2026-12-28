@@ -556,3 +556,58 @@ fn events_only_work_inside_within() {
         assert!(error.contains(code), "{line}: {error}");
     }
 }
+
+#[test]
+fn supplier_source_and_module_replay_the_same_known_relationships() {
+    use std::collections::BTreeMap;
+    use std::fmt::Write;
+
+    // 테스트에서만 두 시세와 관계 응답을 합친다. 미래의 봉이나 공시는 사용하지 않는다.
+    let mut prices = BTreeMap::new();
+    for row in include_str!("../../examples/supplier/000660.tsv")
+        .lines()
+        .skip(1)
+    {
+        let cells: Vec<_> = row.split('\t').collect();
+        prices.insert(cells[1].parse::<i64>().unwrap(), (cells[5], cells[7]));
+    }
+    let mut snapshots = BTreeMap::new();
+    for row in include_str!("../../examples/supplier/relations.jsonl").lines() {
+        let data: serde_json::Value = serde_json::from_str(row).unwrap();
+        if data["leader"] == "000660" {
+            snapshots.insert(
+                data["known_at"].as_i64().unwrap(),
+                data["suppliers"].to_string(),
+            );
+        }
+    }
+    let mut rows = include_str!("../../examples/supplier/042700.tsv").lines();
+    let mut input = format!(
+        "{}\tleader.ticker\tleader.close\tleader.prev_day_close\tleader.suppliers\n",
+        rows.next().unwrap()
+    );
+    for row in rows {
+        let time = row.split('\t').nth(1).unwrap().parse::<i64>().unwrap();
+        let (close, prev) = prices
+            .range(..=time)
+            .next_back()
+            .map_or(("", ""), |(_, pair)| *pair);
+        let suppliers = snapshots
+            .range(..=time)
+            .next_back()
+            .map_or("null", |(_, list)| list.as_str());
+        writeln!(input, "{row}\t000660\t{close}\t{prev}\t{suppliers}").unwrap();
+    }
+    let dir = Scratch::new();
+    let bars = dir.write("bars.tsv", &input);
+    let source = dir.write(
+        "supplier.alc",
+        include_str!("../../examples/supplier/supplier.alc"),
+    );
+    let module = dir.0.join("supplier.albc");
+    stdout(compile(&source, &module));
+    let expected =
+        include_str!("../../examples/supplier/042700.expected.tsv").replace("\r\n", "\n");
+    assert_eq!(replay(&source, &bars), expected);
+    assert_eq!(replay(&module, &bars), expected);
+}

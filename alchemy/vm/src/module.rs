@@ -1,5 +1,6 @@
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt::Write as _;
+use std::sync::Arc;
 
 pub type Result<T> = std::result::Result<T, String>;
 
@@ -13,7 +14,23 @@ pub enum Value {
     Number(i64),
     Bool(bool),
     Text(String),
+    /// 같은 봉에서 여러 조건이 참조해도 종목 목록을 복사하지 않는다.
+    StockSet(Arc<BTreeSet<String>>),
     Missing,
+}
+
+impl Value {
+    /// 관계 서버가 돌려준 종목 코드 목록. 모름(None)과 확인한 빈 집합을 구분한다.
+    pub fn stock_set(codes: Option<Vec<String>>) -> Self {
+        match codes {
+            Some(codes) => Self::StockSet(Arc::new(codes.into_iter().collect())),
+            None => Self::Missing,
+        }
+    }
+}
+
+pub fn is_stock_set_field(name: &str) -> bool {
+    matches!(name, "leader.suppliers" | "leader.customers")
 }
 
 /// 화면에 보여 줄 값의 단위. 계산에는 쓰지 않는다.
@@ -93,6 +110,9 @@ pub enum Window {
 pub enum Node {
     Const(Value),
     Field(String),
+    /// 집합 노드 번호와 평가 대상 종목 노드 번호
+    ContainsStock(usize, usize),
+    StockCount(usize),
     Unary(Unary, usize),
     Binary(Binary, usize, usize),
     Lag(usize, usize),
@@ -208,7 +228,12 @@ impl Module {
                 Node::Const(Value::Missing) => {
                     return Err("값없음은 상수 명령으로 저장할 수 없습니다.".into())
                 }
+                Node::Const(Value::StockSet(_)) => {
+                    return Err("관계 목록은 상수 명령으로 저장할 수 없습니다.".into())
+                }
                 Node::Field(name) => writeln!(text, "FIELD {name}"),
+                Node::ContainsStock(set, stock) => writeln!(text, "CONTAINS_STOCK {set} {stock}"),
+                Node::StockCount(set) => writeln!(text, "STOCK_COUNT {set}"),
                 Node::Unary(op, arg) => {
                     let opcode = match op {
                         Unary::Neg => "NEG",
@@ -399,6 +424,14 @@ impl Module {
         }
     }
 
+    fn stock_set_reference(&self, text: &str) -> Result<usize> {
+        let index = self.reference(text)?;
+        match &self.nodes[index] {
+            Node::Field(name) if is_stock_set_field(name) => Ok(index),
+            _ => Err("종목 집합 노드가 필요합니다.".into()),
+        }
+    }
+
     fn read_node(&mut self, fields: &[&str]) -> Result<()> {
         use Binary::*;
         let node = match fields {
@@ -406,6 +439,15 @@ impl Module {
             ["TEXT", value] => Node::Const(Value::Text(decode(value)?)),
             ["FLAG", flag] => Node::Const(Value::Bool(parse(flag)?)),
             ["FIELD", name] => Node::Field((*name).into()),
+            ["CONTAINS_STOCK", set, member] => {
+                let set = self.stock_set_reference(set)?;
+                let member = self.reference(member)?;
+                if !matches!(&self.nodes[member], Node::Field(name) if name == "stock") {
+                    return Err("평가 대상 종목 노드가 필요합니다.".into());
+                }
+                Node::ContainsStock(set, member)
+            }
+            ["STOCK_COUNT", set] => Node::StockCount(self.stock_set_reference(set)?),
             [op @ ("NEG" | "NOT"), arg] => Node::Unary(
                 if *op == "NEG" { Unary::Neg } else { Unary::Not },
                 self.reference(arg)?,

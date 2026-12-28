@@ -12,7 +12,7 @@ fn every_example_compiles() {
         .skip(1)
         .map(|rest| rest.split("```").next().unwrap())
         .collect();
-    assert_eq!(examples.len(), 7);
+    assert_eq!(examples.len(), 8);
     for example in examples {
         if let Err(error) = compile(example) {
             panic!("{error}\n{example}");

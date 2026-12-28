@@ -61,6 +61,22 @@ on candle(1m) {
 
 "직전 20봉 최고가"처럼 지금 봉을 빼려면 `highest(high[1], 20)`으로 쓴다.
 
+## 공급사와 고객사
+
+기준 종목과 관계 데이터를 제공하는 실행 환경에서만 사용한다. `leader.ticker`, `leader.close`, `leader.change_from_prev_close_pct`는 기준 종목의 코드, 종가, 전일 대비 등락률이다. `stock`은 평가하고 매매할 종목이다. 기준 종목과 매매 종목을 따로 확인한다.
+
+- `contains_stock(leader.suppliers, stock)`은 평가 종목이 기준 종목에 납품하면 참이다. 반대로 기준 종목이 평가 종목에 납품하는지는 `contains_stock(leader.customers, stock)`으로 확인한다. 두 번째 인자에는 문자열이나 `stock.ticker`를 쓸 수 없다.
+- `stock_count(leader.customers)`는 중복을 뺀 고객사 수다. 관계 미확인은 값없음이고, 확인된 빈 목록은 0이다. 과거 값은 집합을 직접 참조하지 말고 함수 결과를 변수에 담아 `count[1]`처럼 읽는다.
+
+```alchemy
+on candle(1m) {
+    supplier = contains_stock(leader.suppliers, stock)
+    signal rally = supplier and leader.change_from_prev_close_pct >= 3%
+    count = stock_count(leader.customers)
+    plot(count)
+}
+```
+
 ## 차트와 알림
 
 | 문법 | 뜻 |
@@ -169,4 +185,4 @@ on candle(1m) {
 
 ## 아직 안 되는 것
 
-`else`, 반복문, 금액으로 사기, 거래 시간 지정, 공급사 같은 회사 관계, 뉴스와 공시, 볼린저밴드, 틱 단위 실행
+`else`, 반복문, 금액으로 사기, 거래 시간 지정, 공급사·고객사 이외의 회사 관계, 뉴스와 공시, 볼린저밴드, 틱 단위 실행

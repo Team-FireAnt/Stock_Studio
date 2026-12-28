@@ -143,6 +143,7 @@ pub(crate) fn format_value(value: &Value) -> String {
         Value::Missing => return "null".into(),
         Value::Bool(value) => return value.to_string(),
         Value::Text(value) => return value.clone(),
+        Value::StockSet(codes) => return serde_json::json!(codes.as_ref()).to_string(),
         Value::Number(number) => *number,
     };
     let magnitude = i128::from(number).abs();

@@ -13,7 +13,7 @@ use alchemy_vm::compiler::{self, Diagnostic};
 use alchemy_vm::engine::{Bar, Engine, SCALE};
 use alchemy_vm::event::Event;
 use alchemy_vm::halts::Halts;
-use alchemy_vm::module::{Module, Node, Output, Result, Value};
+use alchemy_vm::module::{is_stock_set_field, Module, Node, Output, Result, Value};
 use alchemy_vm::report::Report;
 
 const USAGE: &str =
@@ -21,7 +21,12 @@ const USAGE: &str =
 /// 거래가 정지돼 체결되지 않은 주문의 이유.
 const HALTED: &str = "halted";
 const FRACTION_DIGITS: usize = 6;
-const IDENTITY_FIELDS: [&str; 3] = ["stock.exchange", "stock.ticker", "market.name"];
+const IDENTITY_FIELDS: [&str; 4] = [
+    "stock.exchange",
+    "stock.ticker",
+    "market.name",
+    "leader.ticker",
+];
 
 fn main() -> ExitCode {
     let arguments = match Arguments::parse(env::args_os().skip(1)) {
@@ -303,7 +308,7 @@ struct BarReader<'a> {
     required: HashSet<&'a str>,
     bar_seconds: i64,
     row: usize,
-    identity: Option<[Option<Value>; 3]>,
+    identity: Option<[Option<Value>; IDENTITY_FIELDS.len()]>,
     previous_time: Option<i64>,
 }
 
@@ -329,7 +334,7 @@ impl<'a> BarReader<'a> {
     }
 
     fn stock_code(&self) -> Option<String> {
-        let [_, ticker, _] = self.identity.as_ref()?;
+        let [_, ticker, ..] = self.identity.as_ref()?;
         match ticker {
             Some(Value::Text(code)) => Some(code.clone()),
             _ => None,
@@ -434,9 +439,11 @@ fn find_required_fields(module: &Module) -> HashSet<&str> {
 /// 전략이 쓰는 이름을 계산하는 데 필요한 시세 열. 보유 정보는 VM이 알고 있어 열이 없다.
 fn find_source_columns(name: &str) -> Vec<&str> {
     match name {
+        "stock" => vec!["stock.ticker"],
         "position.shares" | "position.avg_entry_price" => vec![],
         "position.return_pct" => vec!["close"],
         "change_from_prev_close_pct" => vec!["close", "prev_day_close"],
+        "leader.change_from_prev_close_pct" => vec!["leader.close", "leader.prev_day_close"],
         _ => vec![name],
     }
 }
@@ -461,6 +468,12 @@ fn parse_value(name: &str, input: &str) -> Result<Value> {
     if IDENTITY_FIELDS.contains(&name) || name == "market.sidecar.direction" {
         return Ok(Value::Text(input.into()));
     }
+    // 오프라인 재생용으로 봉 시각에 조회한 응답을 그대로 넣을 수 있다.
+    if is_stock_set_field(name) {
+        return serde_json::from_str(input)
+            .map(Value::stock_set)
+            .map_err(|_| format!("{name}에는 종목코드 문자열 배열 또는 null이 필요합니다."));
+    }
     if name.starts_with("stock.vi.") || name.starts_with("market.sidecar.") {
         return input
             .parse::<bool>()
@@ -483,7 +496,7 @@ fn parse_market_number(name: &str, input: &str) -> Result<i64> {
     if number < 0 || (is_count && has_fraction) {
         return Err(format!("{name}에 유효하지 않은 입력: {input}"));
     }
-    if matches!(name, "open" | "close" | "high" | "low") && number == 0 {
+    if matches!(name, "open" | "close" | "high" | "low" | "leader.close") && number == 0 {
         return Err(format!("{name}에는 양의 가격이 필요합니다."));
     }
     Ok(number)

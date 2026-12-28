@@ -1,11 +1,11 @@
-//! 전략 하나를 시세 파일로 끝까지 실행하고 결과를 탭 출력이나 JSON으로 낸다.
+//! 전략 하나를 시세로 실행하고 결과를 탭 출력이나 JSON으로 낸다. 시세는 파일이나 표준 입력에서 읽는다.
 
 use std::collections::HashSet;
 use std::env;
 use std::ffi::OsString;
 use std::fmt::{self, Display, Formatter};
 use std::fs::{self, File};
-use std::io::{BufRead, BufReader, Lines};
+use std::io::{self, BufRead, BufReader, Lines, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -17,31 +17,47 @@ use alchemy_vm::module::{Module, Node, Output, Result, Value};
 use alchemy_vm::report::Report;
 
 const USAGE: &str =
-    "사용법: alchemy-vm <strategy.alc|module.albc> <bars.tsv> [--halts <halts.tsv>] [--json]";
+    "사용법: alchemy-vm <strategy.alc|module.albc> <bars.tsv> [--halts <halts.tsv>] [--json]\n        alchemy-vm <strategy.alc|module.albc> --stream";
 /// 거래가 정지돼 체결되지 않은 주문의 이유.
 const HALTED: &str = "halted";
 const FRACTION_DIGITS: usize = 6;
 const IDENTITY_FIELDS: [&str; 3] = ["stock.exchange", "stock.ticker", "market.name"];
 
 fn main() -> ExitCode {
-    let result = Arguments::parse(env::args_os().skip(1)).and_then(|arguments| {
-        if arguments.is_json {
-            print_json(&arguments)
-        } else {
-            print_text(&arguments)
+    let arguments = match Arguments::parse(env::args_os().skip(1)) {
+        Ok(arguments) => arguments,
+        Err(error) => {
+            eprintln!("{error}");
+            return ExitCode::FAILURE;
         }
-    });
-    result.unwrap_or_else(|error| {
+    };
+    let mut writer = Writer::new(arguments.format);
+    let result = run(&arguments, &mut writer);
+    let exit_code = match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(_) => ExitCode::FAILURE,
+    };
+    if let Err(error) = writer.close(result) {
         eprintln!("{error}");
-        ExitCode::FAILURE
-    })
+        return ExitCode::FAILURE;
+    }
+    exit_code
 }
 
 struct Arguments {
     strategy: PathBuf,
-    bars: PathBuf,
+    /// 없으면 표준 입력에서 읽는다.
+    bars: Option<PathBuf>,
     halts: Option<PathBuf>,
-    is_json: bool,
+    format: Format,
+}
+
+#[derive(Clone, Copy)]
+enum Format {
+    Text,
+    Json,
+    /// 봉을 하나 받을 때마다 JSON 한 줄을 바로 낸다.
+    Stream,
 }
 
 impl Arguments {
@@ -49,15 +65,18 @@ impl Arguments {
         let (Some(strategy), Some(bars)) = (inputs.next(), inputs.next()) else {
             return Err(USAGE.into());
         };
+        if bars == "--stream" {
+            return Self::create_stream(strategy.into(), inputs);
+        }
         let mut arguments = Self {
             strategy: strategy.into(),
-            bars: bars.into(),
+            bars: Some(bars.into()),
             halts: None,
-            is_json: false,
+            format: Format::Text,
         };
         while let Some(option) = inputs.next() {
             match option.to_str() {
-                Some("--json") => arguments.is_json = true,
+                Some("--json") => arguments.format = Format::Json,
                 Some("--halts") => {
                     arguments.halts = Some(inputs.next().ok_or(USAGE)?.into());
                 }
@@ -66,26 +85,89 @@ impl Arguments {
         }
         Ok(arguments)
     }
-}
 
-fn print_text(arguments: &Arguments) -> Result<ExitCode> {
-    run(arguments, None).map_err(|failure| failure.to_string())?;
-    Ok(ExitCode::SUCCESS)
-}
-
-/// JSON은 성공해도 실패해도 표준 출력에 한 줄로 낸다. 화면이 에러도 같은 자리에서 읽게 하기 위해서다.
-fn print_json(arguments: &Arguments) -> Result<ExitCode> {
-    let mut report = Report::new();
-    let result = run(arguments, Some(&mut report));
-    let exit_code = match result {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(failure) => {
-            report = failure.into_report();
-            ExitCode::FAILURE
+    /// 정지 파일은 켤 때 한 번만 읽어서 장중에 생긴 정지를 알 수 없으므로 함께 받지 않는다.
+    fn create_stream(strategy: PathBuf, mut rest: impl Iterator<Item = OsString>) -> Result<Self> {
+        if rest.next().is_some() {
+            return Err(USAGE.into());
         }
-    };
-    println!("{}", report.to_json()?);
-    Ok(exit_code)
+        Ok(Self {
+            strategy,
+            bars: None,
+            halts: None,
+            format: Format::Stream,
+        })
+    }
+}
+
+/// 결과를 표준 출력에 쓴다. JSON은 실패해도 표준 출력에 낸다. 화면이 에러도 같은 자리에서 읽게 하기 위해서다.
+enum Writer {
+    Text,
+    Json(Report),
+    Stream(Report),
+}
+
+impl Writer {
+    fn new(format: Format) -> Self {
+        match format {
+            Format::Text => Self::Text,
+            Format::Json => Self::Json(Report::new()),
+            Format::Stream => Self::Stream(Report::new()),
+        }
+    }
+
+    fn set_market(&mut self, code: Option<String>, minutes: u16) {
+        if let Self::Json(report) | Self::Stream(report) = self {
+            report.set_market(code, minutes);
+        }
+    }
+
+    /// 봉을 받기 전에 전략과 열 이름이 맞았다고 알린다.
+    fn write_ready(&mut self) -> Result<()> {
+        match self {
+            Self::Stream(report) => write_line(&report.take_json()?),
+            Self::Text | Self::Json(_) => Ok(()),
+        }
+    }
+
+    /// `events`는 한 봉에서 나온 사건 전부여야 한다.
+    fn write_bar(&mut self, bar_number: usize, close_time: i64, events: Vec<Event>) -> Result<()> {
+        match self {
+            Self::Text => {
+                for event in events {
+                    println!("{bar_number}\t{close_time}\t{event}");
+                }
+                Ok(())
+            }
+            Self::Json(report) => report.add_bar(close_time, events),
+            Self::Stream(report) => {
+                report.add_bar(close_time, events)?;
+                write_line(&report.take_json()?)
+            }
+        }
+    }
+
+    fn close(self, result: std::result::Result<(), Failure>) -> Result<()> {
+        match (self, result) {
+            (Self::Json(report), Ok(())) => write_line(&report.to_json()?),
+            (Self::Text | Self::Stream(_), Ok(())) => Ok(()),
+            (Self::Text, Err(failure)) => {
+                eprintln!("{failure}");
+                Ok(())
+            }
+            (Self::Json(_) | Self::Stream(_), Err(failure)) => {
+                write_line(&failure.into_report().to_json()?)
+            }
+        }
+    }
+}
+
+/// 받는 프로그램이 기다리지 않게 바로 내보낸다.
+fn write_line(text: &str) -> Result<()> {
+    let mut output = io::stdout().lock();
+    writeln!(output, "{text}")
+        .and_then(|()| output.flush())
+        .map_err(|error| error.to_string())
 }
 
 enum Failure {
@@ -111,10 +193,9 @@ impl Display for Failure {
     }
 }
 
-/// `report`가 있으면 결과를 거기에 모으고, 없으면 탭 출력으로 바로 내보낸다.
-fn run(arguments: &Arguments, report: Option<&mut Report>) -> std::result::Result<(), Failure> {
+fn run(arguments: &Arguments, writer: &mut Writer) -> std::result::Result<(), Failure> {
     let module = load_strategy(&arguments.strategy)?;
-    replay(&module, arguments, report).map_err(Failure::Run)
+    replay(&module, arguments, writer).map_err(Failure::Run)
 }
 
 fn load_strategy(path: &Path) -> std::result::Result<Module, Failure> {
@@ -129,9 +210,11 @@ fn load_strategy(path: &Path) -> std::result::Result<Module, Failure> {
     }
 }
 
-fn replay(module: &Module, arguments: &Arguments, mut report: Option<&mut Report>) -> Result<()> {
-    let mut bars = BarReader::open(&arguments.bars, module)?;
+fn replay(module: &Module, arguments: &Arguments, writer: &mut Writer) -> Result<()> {
+    let mut bars = BarReader::new(open_bars(arguments.bars.as_deref())?, module)?;
     let halts = load_halts(arguments.halts.as_deref(), &bars)?;
+    writer.set_market(None, module.minutes);
+    writer.write_ready()?;
     let mut engine = Engine::new(module);
     let mut last_bar = None;
     while let Some(InputBar { row, time, bar }) = bars.read_next()? {
@@ -147,11 +230,9 @@ fn replay(module: &Module, arguments: &Arguments, mut report: Option<&mut Report
             .step(&bar)
             .map_err(|error| format!("입력 {row}행, 마감 {time}: {error}"))?;
         events.extend(bar_events);
-        write_events(report.as_deref_mut(), bar_number, time, events)?;
+        writer.set_market(bars.stock_code(), module.minutes);
+        writer.write_bar(bar_number, time, events)?;
         last_bar = Some((bar_number, time));
-    }
-    if let Some(report) = report.as_deref_mut() {
-        report.set_market(bars.stock_code(), module.minutes);
     }
     let Some((bar_number, time)) = last_bar else {
         return Ok(());
@@ -162,9 +243,17 @@ fn replay(module: &Module, arguments: &Arguments, mut report: Option<&mut Report
         engine.finish()
     };
     match unfilled {
-        Some(event) => write_events(report, bar_number, time, vec![event]),
+        Some(event) => writer.write_bar(bar_number, time, vec![event]),
         None => Ok(()),
     }
+}
+
+fn open_bars(path: Option<&Path>) -> Result<Box<dyn BufRead>> {
+    let Some(path) = path else {
+        return Ok(Box::new(BufReader::new(io::stdin())));
+    };
+    let file = File::open(path).map_err(|error| error.to_string())?;
+    Ok(Box::new(BufReader::new(file)))
 }
 
 fn load_halts(path: Option<&Path>, bars: &BarReader) -> Result<Halts> {
@@ -183,22 +272,6 @@ fn is_halted(halts: &Halts, bars: &BarReader, ordered_at: i64, next_open: Option
     })
 }
 
-/// JSON은 끝까지 모아 한 번에 내보내고, 탭 출력은 봉마다 바로 내보낸다.
-fn write_events(
-    report: Option<&mut Report>,
-    bar_number: usize,
-    close_time: i64,
-    events: Vec<Event>,
-) -> Result<()> {
-    if let Some(report) = report {
-        return report.add_bar(close_time, events);
-    }
-    for event in events {
-        println!("{bar_number}\t{close_time}\t{event}");
-    }
-    Ok(())
-}
-
 struct InputBar {
     /// 시세 파일의 줄 번호. 첫 줄은 열 이름이라 첫 봉이 2다.
     row: usize,
@@ -208,7 +281,7 @@ struct InputBar {
 
 /// 시세 파일을 한 봉씩 읽으면서 순서와 종목이 맞는지 확인한다.
 struct BarReader<'a> {
-    lines: Lines<BufReader<File>>,
+    lines: Lines<Box<dyn BufRead>>,
     columns: Vec<String>,
     required: HashSet<&'a str>,
     bar_seconds: i64,
@@ -218,9 +291,8 @@ struct BarReader<'a> {
 }
 
 impl<'a> BarReader<'a> {
-    fn open(path: &Path, module: &'a Module) -> Result<Self> {
-        let file = File::open(path).map_err(|error| error.to_string())?;
-        let mut lines = BufReader::new(file).lines();
+    fn new(input: Box<dyn BufRead>, module: &'a Module) -> Result<Self> {
+        let mut lines = input.lines();
         let header = lines
             .next()
             .ok_or("입력 헤더가 없습니다.")?

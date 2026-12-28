@@ -1,4 +1,4 @@
-//! 전략 하나를 끝까지 실행한 결과를 화면에 줄 JSON으로 만든다. 모양은 이슈 #72에 있다.
+//! 전략을 실행한 결과를 화면에 줄 JSON으로 만든다. 모양은 이슈 #72에 있다.
 
 use chrono::{DateTime, FixedOffset, SecondsFormat};
 use serde::Serialize;
@@ -27,11 +27,11 @@ pub struct Report {
     fills: Vec<Fill>,
     unfilled: Vec<Unfilled>,
     errors: Vec<ReportError>,
+    /// 다음 봉을 기다리는 주문. 한 번에 하나뿐이고, 끝까지 돌린 결과에는 남지 않는다.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pending_order: Option<PendingOrder>,
     #[serde(skip)]
     sales: Sales,
-    /// 체결을 기다리는 주문의 근거. VM은 주문을 한 번에 하나만 낸다.
-    #[serde(skip)]
-    pending: Option<Decision>,
 }
 
 impl Report {
@@ -50,7 +50,7 @@ impl Report {
             unfilled: Vec::new(),
             errors: Vec::new(),
             sales: Sales::default(),
-            pending: None,
+            pending_order: None,
         }
     }
 
@@ -108,6 +108,18 @@ impl Report {
         serde_json::to_string(self).map_err(|error| error.to_string())
     }
 
+    /// 지금까지 모은 것을 내보내고 비운다. 수익률과 거래 횟수는 이어서 계산한다.
+    pub fn take_json(&mut self) -> Result<String> {
+        let text = self.to_json()?;
+        self.plots.clear();
+        self.markers.clear();
+        self.hlines.clear();
+        self.signals.clear();
+        self.fills.clear();
+        self.unfilled.clear();
+        Ok(text)
+    }
+
     fn from_error(error: ReportError) -> Self {
         Self {
             ok: false,
@@ -155,8 +167,18 @@ impl Report {
                 panel,
                 unit: name_unit(unit),
             }),
-            Event::Intent { conditions, .. } => {
-                self.pending = Some(Decision::new(bar_close_time, conditions)?);
+            Event::Intent {
+                side,
+                shares,
+                reason,
+                conditions,
+            } => {
+                self.pending_order = Some(PendingOrder {
+                    side: side.name(),
+                    shares,
+                    reason,
+                    decision: Decision::new(bar_close_time, conditions)?,
+                });
             }
             Event::Fill {
                 side,
@@ -175,7 +197,7 @@ impl Report {
                     price: to_json_number(price),
                     reason,
                     profit: profit.and_then(to_json_number),
-                    decision: self.pending.take(),
+                    decision: self.pending_order.take().map(|order| order.decision),
                 });
             }
             Event::Unfilled {
@@ -187,7 +209,7 @@ impl Report {
                 side: side.name(),
                 shares,
                 reason,
-                decision: self.pending.take(),
+                decision: self.pending_order.take().map(|order| order.decision),
             }),
             // 선은 add_bar가 따로 넣는다.
             Event::Plot { .. } => {}
@@ -287,6 +309,15 @@ struct Unfilled {
     reason: &'static str,
     #[serde(flatten)]
     decision: Option<Decision>,
+}
+
+#[derive(Serialize)]
+struct PendingOrder {
+    side: &'static str,
+    shares: i64,
+    reason: &'static str,
+    #[serde(flatten)]
+    decision: Decision,
 }
 
 /// 주문을 낸 시각과 그때의 조건. 체결은 다음 봉에서 되므로 체결 시각과 다르다.

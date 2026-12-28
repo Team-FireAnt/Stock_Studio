@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useSearchParams } from 'react-router';
-import { useApi } from '../../api/client';
 import type { Graph } from '../../api/types';
 import { hm } from '../../format';
+import { useRelations } from '../../state/relations';
 import { useStock } from '../../state/stock';
 import { IconButton, Loaded, Panel, Segmented, Skeleton } from '../../ui';
 import { Ask } from './analysis/Ask';
@@ -20,7 +20,7 @@ import styles from './Analysis.module.css';
 
 /** 분석 탭: 이 종목과 이어진 것들의 그림, 고른 관계의 과거 기록, 오늘의 사실과 물어보기 */
 export default function Analysis({ symbol }: { symbol: string }) {
-  const graph = useApi<Graph>(`/graph/${symbol}`);
+  const graph = useRelations(symbol);
   const stock = useStock(symbol).data;
   const [params, setParams] = useSearchParams();
   const view = readView(params);

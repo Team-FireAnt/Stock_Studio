@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from knowledge_graph.supply import alias_file
 from knowledge_graph.supply.company_lookup import (
     Company,
     CompanyIndex,
@@ -17,6 +18,13 @@ from knowledge_graph.supply.disclosure import Disclosure, DisclosureKind
 from knowledge_graph.supply.relation_builder import RelationBuilder
 
 DATA_DIRECTORY = Path(__file__).parent / "data"
+
+
+@pytest.fixture(autouse=True)
+def use_test_aliases(monkeypatch: pytest.MonkeyPatch) -> None:
+    """진짜 별명의 종목은 가짜 회사 목록에 없어서 시험용 파일을 쓴다."""
+    path = DATA_DIRECTORY / "aliases.tsv"
+    monkeypatch.setattr(alias_file, "ALIAS_PATH", path)
 
 
 @pytest.fixture

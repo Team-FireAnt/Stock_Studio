@@ -9,7 +9,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from knowledge_graph.supply.alias_file import read_aliases
+from knowledge_graph.supply import alias_file
 from knowledge_graph.supply.contract_period import KOREA_TIME
 from knowledge_graph.supply.errors import SupplyError
 from knowledge_graph.supply.input_files import (
@@ -34,7 +34,7 @@ def main(arguments: list[str] | None = None) -> int:
         graph = create_supply_graph(
             file.disclosures,
             read_companies(options.companies),
-            read_aliases(_ALIAS_PATH),
+            alias_file.read_aliases(alias_file.ALIAS_PATH),
         )
         if not options.dry_run:
             _save_graph(graph)
@@ -53,7 +53,6 @@ def main(arguments: list[str] | None = None) -> int:
 # 도우미: 이 파일 안에서만 쓴다. 이름 앞에 _를 붙인다.
 # ---------------------------------------------------------------------------
 
-_ALIAS_PATH = Path(__file__).with_name("company_aliases.tsv")
 _DATABASE_VARIABLE = "GRAPH_DATABASE_URL"
 
 

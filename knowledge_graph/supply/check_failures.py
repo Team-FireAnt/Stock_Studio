@@ -8,7 +8,7 @@ from collections import Counter, defaultdict
 from collections.abc import Iterable
 from pathlib import Path
 
-from knowledge_graph.supply.alias_file import read_aliases
+from knowledge_graph.supply import alias_file
 from knowledge_graph.supply.build_result import BuildResult, IssueReason
 from knowledge_graph.supply.company_lookup import Company, UnmatchedReason
 from knowledge_graph.supply.contract_comparison import MatchFailure
@@ -182,7 +182,7 @@ def main(arguments: list[str]) -> None:
     graph = create_supply_graph(
         read_disclosures(Path(arguments[0])).disclosures,
         companies,
-        read_aliases(Path(__file__).with_name("company_aliases.tsv")),
+        alias_file.read_aliases(alias_file.ALIAS_PATH),
     )
     print("\n".join(create_failure_report(graph, companies)))
 

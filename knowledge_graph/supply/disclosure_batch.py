@@ -14,10 +14,10 @@ from knowledge_graph.supply.relation_builder import RelationBuilder
 
 def process_disclosures(
     builder: RelationBuilder, disclosures: Iterable[Disclosure]
-) -> list[BuildResult]:
+) -> list[tuple[Disclosure, BuildResult]]:
     """넣은 순서와 상관없이 공시한 날짜 순서로 처리한다."""
     return [
-        builder.process_disclosure(disclosure)
+        (disclosure, builder.process_disclosure(disclosure))
         for disclosure in sorted(disclosures, key=_get_order)
     ]
 

@@ -72,7 +72,9 @@ class RelationBuilder:
         else:
             result = self._sign_contract(disclosure, found, known_at)
         self._history.add_relations(result.relations)
-        return replace(result, unmatched=found.unmatched)
+        return replace(
+            result, buyers=found.buyers, unmatched=found.unmatched
+        )
 
     def _sign_contract(
         self,
@@ -95,6 +97,7 @@ class RelationBuilder:
         result = _create_active_result(
             disclosure, found, contract_id, known_at
         )
+        result = replace(result, contract_id=contract_id)
         return self._remove_old_buyers(result, disclosure, entry, known_at)
 
     def _find_contract_id(
@@ -153,7 +156,7 @@ class RelationBuilder:
         old_relations = self._history.find_active_relations(contract_id)
         return BuildResult(create_cancelled_relations(
             disclosure, old_relations, known_at, "계약 해지"
-        ))
+        ), contract_id=contract_id)
 
 
 # ---------------------------------------------------------------------------
@@ -194,4 +197,4 @@ def _create_active_result(
     if len(others) == len(found.buyers):
         return BuildResult(relations)
     issue = DisclosureIssue(disclosure, IssueReason.SAME_COMPANY)
-    return BuildResult(relations, (issue,))
+    return BuildResult(relations, issues=(issue,))

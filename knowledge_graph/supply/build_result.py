@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from enum import Enum
 
-from knowledge_graph.supply.counterparty import UnmatchedName
+from knowledge_graph.supply.counterparty import Buyer, UnmatchedName
 from knowledge_graph.supply.disclosure import Disclosure
 from knowledge_graph.supply.relation import Relation
 
@@ -31,9 +31,14 @@ class DisclosureIssue:
 
 @dataclass(frozen=True)
 class BuildResult:
-    """relations는 새로 더할 줄이다. 순서대로 저장해야 한다."""
+    """relations는 새로 더할 줄이다. 순서대로 저장해야 한다.
+
+    contract_id는 이 공시가 말하는 계약이다. 못 찾았으면 None이다.
+    """
 
     relations: tuple[Relation, ...] = ()
+    contract_id: str | None = None
+    buyers: tuple[Buyer, ...] = ()
     issues: tuple[DisclosureIssue, ...] = ()
     unmatched: tuple[UnmatchedName, ...] = ()
 

@@ -1,0 +1,46 @@
+# 지식 그래프. 수집기와 따로 켜고 끈다.
+# 비밀번호는 서버의 .env에만 둔다. 포트를 열지 않아서 같은 Docker 네트워크의
+# 프로그램만 붙을 수 있다.
+name: knowledge-graph
+services:
+  postgres:
+    image: postgres:18
+    container_name: graph-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: graph
+      POSTGRES_DB: graph
+      POSTGRES_PASSWORD: ${GRAPH_DB_PASSWORD:?.env 에 GRAPH_DB_PASSWORD 를 넣으세요}
+    volumes:
+      - postgres:/var/lib/postgresql
+    networks: [graph]
+    # 이 서버에는 스왑이 없다. 한도를 넘으면 수집기 대신 우리 것이 꺼진다.
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U graph -d graph"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    logging:
+      options: { max-size: 10m, max-file: "3" }
+
+  # docker compose run --rm extract 로 한 번씩 돌린다.
+  extract:
+    build: .
+    image: graph-extract
+    profiles: [tools]
+    environment:
+      GRAPH_DATABASE_URL: postgresql://graph:${GRAPH_DB_PASSWORD}@postgres/graph
+    volumes:
+      - ./data:/data:ro
+    networks: [graph]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: 512m
+    cpus: 1
+
+volumes:
+  postgres:
+networks:
+  graph:

@@ -3,7 +3,8 @@
 SK하이닉스를 고르면 관련 회사와 그 근거 공시가 나온다. 지금은 공급 관계를 뽑는 프로그램을 만드는 중이다.
 
 - 시험: 저장소 맨 위 폴더에서 `python -m pytest` (pytest가 없으면 `python -m pip install pytest`)
-- 실행: 아직 없다. 서버에서 돌리는 단계에서 만든다.
+- PostgreSQL까지 시험하려면 `TEST_DATABASE_URL`을 넣고 돌린다. 없으면 그 시험 4건은 건너뛴다. `python -m pip install -r knowledge_graph/requirements.txt`도 필요하다.
+- 실행: 서버에서 `sh export.sh`로 공시를 꺼내고 `sudo docker compose run --rm extract`로 뽑아 저장한다. 저장하지 않고 보려면 뒤에 `/data/disclosures.jsonl /data/companies.jsonl --dry-run`을 붙인다.
 
 ## 고칠 때 볼 파일
 
@@ -26,9 +27,12 @@ SK하이닉스를 고르면 관련 회사와 그 근거 공시가 나온다. 지
 | 관계로 못 만든 이유 | `build_result.py` |
 | 여러 공시를 날짜 순서로 처리하기 | `disclosure_batch.py` |
 | 어느 시각에 보이는 관계 고르기 | `relation_view.py` |
+| 서버에서 꺼낸 파일 읽기 | `input_files.py` (꺼내는 명령은 `export.sh`) |
+| 공시 전체를 처리하기 | `supply_graph.py` |
+| PostgreSQL 표와 저장 | `schema.sql`, `postgres_store.py` |
+| 화면에 보여 주는 요약 | `summary.py` |
 | 종목마다 공급사 목록이 바뀌는 시각 | `supplier_timeline.py` |
-| 언어 팀에 주는 파일 쓰기 | `leader_file.py` |
-| 관계 줄 저장하고 읽기 (나중에 PostgreSQL) | `relation_store.py` |
+| 그래프 서버의 답과 비교할 파일 | `leader_file.py`, `relation_store.py` |
 | 헷갈리는 이름 시험 더하기 | `tests/data/confusing_names.tsv` |
 
 파이썬 코드나 테스트를 쓰거나 고칠 때는 첫 줄을 쓰기 전에 `docs/clean-code.md`를 읽는다.
@@ -46,7 +50,7 @@ SK하이닉스를 고르면 관련 회사와 그 근거 공시가 나온다. 지
 공급 관계로 종목을 고르고, 가격 조건으로 사고파는 전략을 끝까지 돌린다.
 예: SK하이닉스가 3% 오르면, 그 공급사 중 거래량이 평소의 3배를 넘은 종목을 산다.
 
-나머지 관계와 주가 사건은 1차에서 만들지 않는다. 장중 공시는 수요일 발표 뒤에 PostgreSQL 신호로 잇는다. 그때까지 VM에는 관계를 파일로 준다.
+나머지 관계와 주가 사건은 1차에서 만들지 않는다. 관계는 PostgreSQL에 저장하고, 메모리에 올린 그래프 서버가 VM의 질문에 답한다. 장중 공시는 수요일 발표 뒤에 PostgreSQL 신호로 잇는다.
 
 ## 관계 종류
 
@@ -66,7 +70,7 @@ SK하이닉스를 고르면 관련 회사와 그 근거 공시가 나온다. 지
 
 - `contract_id`는 같은 계약의 줄을 묶고, `status`는 유효(`active`)인지 해지(`cancelled`)인지 적는다. 두 칸의 이름은 제안이다.
 - 고객은 따로 저장하지 않는다. 공급 선을 거꾸로 찾는다.
-- 저장: 원본은 PostgreSQL에 둔다(#60). 설치 전에 다시 확인한다(#68).
+- 저장: 원본은 PostgreSQL에 둔다(#60).
 
 ## 언어 팀에 주는 파일
 

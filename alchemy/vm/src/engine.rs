@@ -366,7 +366,7 @@ impl<'a> Engine<'a> {
                 let Some(&Number(time)) = bar.get("bar_close_time") else {
                     return Err("사건을 찾으려면 봉의 마감 시각이 필요합니다.".into());
                 };
-                let bar_start = time - self.module.period.seconds();
+                let bar_start = time - i64::from(self.module.minutes) * 60;
                 self.occurrences.entry(index).or_default().push(
                     event,
                     time,

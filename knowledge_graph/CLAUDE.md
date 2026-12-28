@@ -16,6 +16,8 @@ SK하이닉스를 고르면 관련 회사와 그 근거 공시가 나온다. 지
 | 계약상대가 여러 곳일 때 나누기 | `counterparty.py` |
 | 별명 더하기 | `company_aliases.tsv` (읽는 코드는 `alias_file.py`) |
 | 못 바꾼 이름을 파일로 남기기 | `unmatched_file.py` |
+| 언제부터 언제까지 보여 줄지 | `contract_period.py` |
+| 관계 한 줄의 칸 | `relation.py` |
 | 헷갈리는 이름 시험 더하기 | `tests/data/confusing_names.tsv` |
 
 파이썬 코드나 테스트를 쓰거나 고칠 때는 첫 줄을 쓰기 전에 `docs/clean-code.md`를 읽는다.

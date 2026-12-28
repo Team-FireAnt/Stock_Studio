@@ -13,7 +13,7 @@ use alchemy_vm::compiler::{self, Diagnostic};
 use alchemy_vm::engine::{Bar, Engine, SCALE};
 use alchemy_vm::event::Event;
 use alchemy_vm::halts::Halts;
-use alchemy_vm::module::{is_stock_set_field, Module, Node, Output, Period, Result, Value};
+use alchemy_vm::module::{is_stock_set_field, Module, Node, Output, Result, Value};
 use alchemy_vm::report::Report;
 
 const USAGE: &str =
@@ -121,9 +121,9 @@ impl Writer {
         }
     }
 
-    fn set_market(&mut self, code: Option<String>, period: Period) {
+    fn set_market(&mut self, code: Option<String>, minutes: u16) {
         if let Self::Json(report) | Self::Stream(report) = self {
-            report.set_market(code, period);
+            report.set_market(code, minutes);
         }
     }
 
@@ -218,7 +218,7 @@ fn load_strategy(path: &Path) -> std::result::Result<Module, Failure> {
 fn replay(module: &Module, arguments: &Arguments, writer: &mut Writer) -> Result<()> {
     let mut bars = BarReader::new(open_bars(arguments.bars.as_deref())?, module)?;
     let halts = load_halts(arguments.halts.as_deref(), &bars)?;
-    writer.set_market(None, module.period);
+    writer.set_market(None, module.minutes);
     writer.write_ready()?;
     let mut engine = Engine::new(module);
     let mut last_bar = None;
@@ -238,7 +238,7 @@ fn replay(module: &Module, arguments: &Arguments, writer: &mut Writer) -> Result
             .step(&bar)
             .map_err(|error| format!("입력 {row}행, 마감 {time}: {error}"))?;
         events.extend(bar_events);
-        writer.set_market(bars.stock_code(), module.period);
+        writer.set_market(bars.stock_code(), module.minutes);
         writer.write_bar(bar_number, time, events)?;
         last_bar = Some((bar_number, time));
     }
@@ -326,7 +326,7 @@ impl<'a> BarReader<'a> {
             lines,
             columns,
             required,
-            bar_seconds: module.period.seconds(),
+            bar_seconds: i64::from(module.minutes) * 60,
             row: 1,
             identity: None,
             previous_time: None,

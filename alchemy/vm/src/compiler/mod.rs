@@ -10,8 +10,8 @@ use std::fmt;
 
 use crate::engine::{rounded, SCALE};
 use crate::module::{
-    is_stock_set_field, Binary, Label, Level, Marker, Module, Node, Output, Period, Plot, Unary,
-    Unit, Value, Window, MAX_INDICATORS, MAX_ORDER_SHARES, MAX_STOP_LOSS,
+    is_stock_set_field, Binary, Label, Level, Marker, Module, Node, Output, Plot, Unary, Unit,
+    Value, Window, MAX_INDICATORS, MAX_ORDER_SHARES, MAX_STOP_LOSS,
 };
 
 use lexer::{is_keyword, korean_unit, Token};
@@ -178,7 +178,6 @@ fn is_reserved(name: &str) -> bool {
         )
 }
 
-const SECONDS_PER_MINUTE: i64 = 60;
 const PANEL_CONTENT: &str = "panel 안에는 plot과 hline만 쓸 수 있습니다.";
 
 fn named_color(name: &str) -> Option<&'static str> {
@@ -265,14 +264,14 @@ fn literal(token: &Token<'_>) -> Result<(Kind, Value)> {
         .find(|ch: char| !ch.is_ascii_digit() && ch != '.')
         .unwrap_or(token.text.len());
     let (raw, suffix) = token.text.split_at(split);
-    if matches!(suffix, "shares" | "m" | "s") && raw.contains('.') {
-        return Err(token.error("E_LITERAL", "시간과 주 수량은 정수여야 합니다."));
+    if matches!(suffix, "shares" | "m") && raw.contains('.') {
+        return Err(token.error("E_LITERAL", "분과 주 수량은 정수여야 합니다."));
     }
     let (kind, multiplier) = match suffix {
         "" => (Number, SCALE),
         "shares" => (Quantity, SCALE),
         "KRW" => (Krw, SCALE),
-        "m" | "s" => (Duration, SCALE),
+        "m" => (Duration, SCALE),
         "%" => (Ratio, SCALE / 100),
         _ => {
             let (shares, factor) = korean_unit(suffix);
@@ -290,15 +289,8 @@ fn literal(token: &Token<'_>) -> Result<(Kind, Value)> {
             )
         }
     };
-    let create_range_error =
-        || token.error("E_LITERAL", "소수 6자리 또는 수치 범위를 초과했습니다.");
-    let value = decimal_integer(raw, multiplier).ok_or_else(create_range_error)?;
-    // 시간은 초로 센다. decimal_integer는 10의 거듭제곱만 곱할 수 있어 여기서 바꾼다.
-    let value = match suffix {
-        "m" => value.checked_mul(SECONDS_PER_MINUTE),
-        _ => Some(value),
-    }
-    .ok_or_else(create_range_error)?;
+    let value = decimal_integer(raw, multiplier)
+        .ok_or_else(|| token.error("E_LITERAL", "소수 6자리 또는 수치 범위를 초과했습니다."))?;
     Ok((kind, Value::Number(value)))
 }
 
@@ -589,11 +581,10 @@ impl<'p, 'a> Compiler<'p, 'a> {
                 "within의 첫 인자에는 stock.vi.started 같은 사건이 필요합니다.",
             ));
         }
-        let scale = SCALE * i128::from(SECONDS_PER_MINUTE);
         let minutes = lookback
             .fixed
-            .filter(|value| lookback.kind == Duration && *value > 0 && value % scale == 0)
-            .and_then(|value| u16::try_from(value / scale).ok())
+            .filter(|value| lookback.kind == Duration && *value >= SCALE)
+            .and_then(|value| u16::try_from(value / SCALE).ok())
             .ok_or_else(|| {
                 token.error("E_UNIT", "돌아볼 시간은 10m처럼 1~65535분으로 적으세요.")
             })?;
@@ -917,15 +908,13 @@ pub fn compile(source: &str) -> Result<Module> {
     let (kind, Value::Number(period)) = literal(&program.period)? else {
         unreachable!()
     };
-    let period = u32::try_from(i128::from(period) / SCALE)
+    let minutes = u16::try_from(i128::from(period) / SCALE)
         .ok()
-        .filter(|_| kind == Duration)
-        .and_then(Period::from_seconds)
+        .filter(|&minutes| kind == Duration && minutes != 0)
         .ok_or_else(|| {
-            program.period.error(
-                "E_TYPE",
-                "주기는 1m이나 10s처럼 양의 정수 분 또는 초로 적으세요.",
-            )
+            program
+                .period
+                .error("E_TYPE", "양의 정수 분 주기가 필요합니다.")
         })?;
     let mut compiler = Compiler {
         expressions: &program.expressions,
@@ -934,7 +923,7 @@ pub fn compile(source: &str) -> Result<Module> {
         kinds: Vec::new(),
         sources: HashMap::new(),
         module: Module {
-            period,
+            minutes,
             stop_loss: None,
             nodes: Vec::new(),
             outputs: Vec::new(),

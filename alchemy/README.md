@@ -4,6 +4,8 @@
 
 `.alc` 소스가 컴파일되고 VM에서 봉 단위로 실행되는 과정은 [Alchemy 구현 내부 구조](ARCHITECTURE.md)에 정리했다.
 
+전략을 바꾼 뒤 저장 전후의 결과를 확인하려면 [거래량 전략 두 개를 같은 8개 봉으로 재생하기](spec/strategy-replay.md)를 따라 한다.
+
 컴파일러, VM과 회귀 테스트는 **Rust와 Cargo**로 실행한다. [9가지 조합의 성능·메모리 비교와 Rust 선택 근거](benchmarks/README.md)
 
 ## 소스에서 바로 실행하기

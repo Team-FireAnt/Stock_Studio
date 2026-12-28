@@ -1,0 +1,13 @@
+guard { stop_loss = 5% }
+
+on candle(1m) {
+    typical = sma(volume, 3)
+    trend = sma(close, 3)
+    active = volume >= typical * 1.5 and close > open
+    weak = close < trend and position.shares >= 2주
+
+    plot(trend)
+    signal entry = active
+    if active { buy(5주) }
+    if weak { sell(position.shares / 2) }
+}

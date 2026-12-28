@@ -81,7 +81,7 @@ fn leader_fields_keep_their_units() {
 #[test]
 fn both_directions_accept_aliases_and_preserve_node_references() {
     let module = round_trip(
-        "on candle(10s) {
+        "on candle(1m) {
         buyers = leader.customers
         target = stock
         member = contains_stock(buyers, target)

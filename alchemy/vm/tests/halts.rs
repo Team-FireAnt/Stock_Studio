@@ -21,7 +21,9 @@ fn run(name: &str, bars: &[(i64, i64, i64)], halts: &str) -> Vec<String> {
 fn run_stock(name: &str, stock_code: &str, bars: &[(i64, i64, i64)], halts: &str) -> Output {
     let folder = std::env::temp_dir().join(format!("alchemy-halts-{}-{name}", std::process::id()));
     fs::create_dir_all(&folder).unwrap();
-    let mut text = String::from("stock.ticker\tbar_close_time\topen\tclose\n");
+    // 그날 첫 봉에서는 사지 않으므로 조건이 맞지 않는 봉을 앞에 둔다.
+    let mut text =
+        format!("stock.ticker\tbar_close_time\topen\tclose\n{stock_code}\t540\t100\t100\n");
     for (time, open, close) in bars {
         text += &format!("{stock_code}\t{time}\t{open}\t{close}\n");
     }
@@ -57,8 +59,8 @@ fn halt_before_the_next_bar_cancels_the_order() {
     assert_eq!(
         events,
         [
-            "1 600 intent buy 5 strategy",
-            "2 4200 unfilled buy 5 halted"
+            "2 600 intent buy 5 strategy",
+            "3 4200 unfilled buy 5 halted"
         ]
     );
 }
@@ -78,11 +80,11 @@ fn stop_loss_is_ordered_again_after_the_halt() {
     assert_eq!(
         events[1..],
         [
-            "2 660 fill buy 5 100",
-            "2 660 intent sell 5 stop_loss",
-            "3 4200 unfilled sell 5 halted",
-            "3 4200 intent sell 5 stop_loss",
-            "4 4260 fill sell 5 89 -55",
+            "3 660 fill buy 5 100",
+            "3 660 intent sell 5 stop_loss",
+            "4 4200 unfilled sell 5 halted",
+            "4 4200 intent sell 5 stop_loss",
+            "5 4260 fill sell 5 89 -55",
         ]
     );
 }
@@ -91,9 +93,9 @@ fn stop_loss_is_ordered_again_after_the_halt() {
 fn halt_at_the_end_is_not_reported_as_end_of_data() {
     let bars = [(600, 100, 101)];
     let halted = run("end", &bars, "042700\t890\ton\n");
-    assert_eq!(halted[1], "1 600 unfilled buy 5 halted");
+    assert_eq!(halted[1], "2 600 unfilled buy 5 halted");
     let halted_later = run("later", &bars, "042700\t90000\ton\n");
-    assert_eq!(halted_later[1], "1 600 unfilled buy 5 end_of_data");
+    assert_eq!(halted_later[1], "2 600 unfilled buy 5 end_of_data");
 }
 
 #[test]
@@ -104,7 +106,7 @@ fn quiet_minutes_without_a_halt_still_fill() {
         &[(600, 100, 101), (4200, 90, 90)],
         "000660\t780\ton\n",
     );
-    assert_eq!(events[1], "2 4200 fill buy 5 90");
+    assert_eq!(events[1], "3 4200 fill buy 5 90");
 }
 
 #[test]
@@ -114,7 +116,7 @@ fn consecutive_bars_mean_trading_did_not_stop() {
         &[(600, 100, 101), (660, 100, 100)],
         "042700\t590\ton\n",
     );
-    assert_eq!(events[1], "2 660 fill buy 5 100");
+    assert_eq!(events[1], "3 660 fill buy 5 100");
 }
 
 #[test]
@@ -154,7 +156,7 @@ fn order_after_the_halt_is_lifted_fills_at_the_next_bar() {
         &[(600, 100, 101), (4200, 90, 90)],
         "042700\t560\ton\n042700\t590\toff\n",
     );
-    assert_eq!(events[1], "2 4200 fill buy 5 90");
+    assert_eq!(events[1], "3 4200 fill buy 5 90");
 }
 
 #[test]

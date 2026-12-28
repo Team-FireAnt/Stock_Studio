@@ -12,6 +12,11 @@ use Value::{Bool, Missing, Number};
 pub const SCALE: i128 = 1_000_000;
 pub type Bar = HashMap<String, Value>;
 
+/// 그날 첫 봉이라서 사지 않은 주문의 이유. 밤사이 벌어진 가격 때문에 사는 것을 막는다.
+const FIRST_BAR: &str = "first_bar";
+const SEOUL_OFFSET_SECONDS: i64 = 9 * 60 * 60;
+const DAY_SECONDS: i64 = 24 * 60 * 60;
+
 pub fn rounded(numerator: i128, denominator: i128) -> Result<i64> {
     if denominator == 0 {
         return Err("E_ZERO: 0으로 나눌 수 없습니다.".into());
@@ -205,6 +210,8 @@ struct Order {
     side: Side,
     shares: i64,
     reason: &'static str,
+    /// 주문을 낸 봉의 종가. 체결 가격과의 차이가 슬리피지다.
+    signal_price: Option<i64>,
 }
 
 impl Order {
@@ -213,6 +220,7 @@ impl Order {
             side: self.side,
             shares: self.shares,
             reason: self.reason,
+            signal_price: self.signal_price,
             conditions,
         }
     }
@@ -238,10 +246,18 @@ struct Position {
 }
 
 impl Position {
-    fn fill(&mut self, open: &Value, account: &mut Account) -> Result<Option<Event>> {
+    fn fill(
+        &mut self,
+        open: &Value,
+        is_first_of_day: bool,
+        account: &mut Account,
+    ) -> Result<Option<Event>> {
         let Some(order) = self.pending.take() else {
             return Ok(None);
         };
+        if is_first_of_day && matches!(order.side, Side::Buy) {
+            return Ok(Some(order.unfilled(FIRST_BAR)));
+        }
         let &Number(price) = open else {
             return Ok(Some(order.unfilled("no_price")));
         };
@@ -334,6 +350,9 @@ pub struct Engine<'a> {
     position: Position,
     account: Rc<RefCell<Account>>,
     is_first_bar: bool,
+    /// 마지막 봉의 날짜. 1970년부터 센 한국 날짜다.
+    last_day: Option<i64>,
+    is_first_of_day: bool,
 }
 
 impl<'a> Engine<'a> {
@@ -361,6 +380,8 @@ impl<'a> Engine<'a> {
             position: Position::default(),
             account,
             is_first_bar: true,
+            last_day: None,
+            is_first_of_day: false,
         }
     }
 
@@ -482,9 +503,13 @@ impl<'a> Engine<'a> {
 
     pub fn step(&mut self, bar: &Bar) -> Result<Vec<Event>> {
         self.cache.fill(None);
+        self.check_day(bar);
         let mut events = Vec::new();
         let open = bar.get("open").unwrap_or(&Missing);
-        if let Some(fill) = self.position.fill(open, &mut self.account.borrow_mut())? {
+        let fill =
+            self.position
+                .fill(open, self.is_first_of_day, &mut self.account.borrow_mut())?;
+        if let Some(fill) = fill {
             events.push(fill);
         }
         if let Some(&Number(close)) = bar.get("close") {
@@ -504,9 +529,29 @@ impl<'a> Engine<'a> {
         for output in &module.outputs {
             events.extend(self.run_output(output, bar, is_stopped)?);
         }
+        if self.is_first_of_day && self.has_pending_buy() {
+            events.extend(self.cancel_order(FIRST_BAR));
+        }
         self.is_first_bar = false;
         self.save_history(bar)?;
         Ok(events)
+    }
+
+    /// 봉의 시각을 모르거나 하루에 봉이 하나뿐이면 막지 않는다. 막으면 한 번도 살 수 없다.
+    fn check_day(&mut self, bar: &Bar) {
+        let bar_seconds = i64::from(self.module.minutes) * 60;
+        let close_time = match bar.get("bar_close_time") {
+            Some(&Number(time)) if bar_seconds < DAY_SECONDS => time,
+            _ => return,
+        };
+        let open_time = close_time - bar_seconds;
+        let day = (open_time + SEOUL_OFFSET_SECONDS).div_euclid(DAY_SECONDS);
+        self.is_first_of_day = self.last_day.replace(day) != Some(day);
+    }
+
+    fn has_pending_buy(&self) -> bool {
+        let pending = self.position.pending;
+        pending.is_some_and(|order| matches!(order.side, Side::Buy))
     }
 
     /// 손절이 걸린 봉에서는 다른 주문을 내지 않는다.
@@ -676,6 +721,7 @@ impl<'a> Engine<'a> {
             side,
             shares,
             reason,
+            signal_price: self.position.last_close,
         };
         self.position.pending = Some(order);
         Some(order)

@@ -59,7 +59,10 @@ pub enum Event {
         side: Side,
         shares: i64,
         price: i64,
-        /// 매도에만 있다.
+        /// 수수료와 세금(원). 탭 출력에는 나오지 않는다.
+        fee: i64,
+        tax: i64,
+        /// 매도에만 있다. 수수료와 세금을 뺀 값이다.
         profit: Option<i64>,
         /// 주문을 낸 이유. 탭 출력에서는 같은 주문의 `intent` 줄에 있다.
         reason: &'static str,

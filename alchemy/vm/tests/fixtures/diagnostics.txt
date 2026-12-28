@@ -202,7 +202,7 @@ on candle(1m) {
 }
 
 === 34
-2:11 E_LITERAL 분과 주 수량은 정수여야 합니다.
+2:11 E_LITERAL 시간과 주 수량은 정수여야 합니다.
 on candle(1m) {
     bad = 1.2shares
 }
@@ -226,13 +226,13 @@ on candle(1m) {
 }
 
 === 38
-2:11 E_LITERAL 분과 주 수량은 정수여야 합니다.
+2:11 E_LITERAL 시간과 주 수량은 정수여야 합니다.
 on candle(1m) {
     bad = 1.2m
 }
 
 === 39
-1:11 E_TYPE 양의 정수 분 주기가 필요합니다.
+1:11 E_TYPE 주기는 1m이나 10s처럼 양의 정수 분 또는 초로 적으세요.
 on candle(0m) {
 }
 

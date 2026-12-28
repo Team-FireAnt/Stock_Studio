@@ -1,5 +1,5 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::fmt::Write as _;
+use std::fmt::{self, Display, Formatter, Write as _};
 
 pub type Result<T> = std::result::Result<T, String>;
 
@@ -14,6 +14,51 @@ pub enum Value {
     Bool(bool),
     Text(String),
     Missing,
+}
+
+/// 봉 하나의 길이. 0초이거나 65535분보다 긴 봉은 만들 수 없다.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Period {
+    seconds: u32,
+}
+
+impl Period {
+    const MAX_SECONDS: u32 = u16::MAX as u32 * 60;
+
+    pub fn from_seconds(seconds: u32) -> Option<Self> {
+        (1..=Self::MAX_SECONDS)
+            .contains(&seconds)
+            .then_some(Self { seconds })
+    }
+
+    pub fn seconds(self) -> i64 {
+        i64::from(self.seconds)
+    }
+
+    /// 예전 `.albc`는 분을 단위 없이 적었다. 그 파일도 읽도록 분은 그대로 두고 초에만 `s`를 붙인다.
+    fn to_operand(self) -> String {
+        self.to_string().trim_end_matches('m').into()
+    }
+
+    fn from_operand(text: &str) -> Result<Self> {
+        let seconds = match text.strip_suffix('s') {
+            Some(seconds) => Some(parse::<u32>(seconds)?),
+            None => parse::<u32>(text)?.checked_mul(60),
+        };
+        seconds
+            .and_then(Self::from_seconds)
+            .ok_or_else(|| "유효하지 않은 주기".into())
+    }
+}
+
+/// 분으로 나누어떨어지면 `1m`, 아니면 `10s`처럼 적는다.
+impl Display for Period {
+    fn fmt(&self, output: &mut Formatter<'_>) -> fmt::Result {
+        match (self.seconds / 60, self.seconds % 60) {
+            (minutes, 0) => write!(output, "{minutes}m"),
+            _ => write!(output, "{}s", self.seconds),
+        }
+    }
 }
 
 /// 화면에 보여 줄 값의 단위. 계산에는 쓰지 않는다.
@@ -159,7 +204,7 @@ pub enum Output {
 }
 
 pub struct Module {
-    pub minutes: u16,
+    pub period: Period,
     pub stop_loss: Option<i64>,
     pub nodes: Vec<Node>,
     pub outputs: Vec<Output>,
@@ -197,7 +242,7 @@ impl Module {
         use Binary::*;
         let mut text = format!(
             "ALCHEMY 1 {} {}\n",
-            self.minutes,
+            self.period.to_operand(),
             self.stop_loss.unwrap_or(0)
         );
         for node in &self.nodes {
@@ -346,13 +391,13 @@ impl Module {
         let ["ALCHEMY", "1", period, guard] = header.as_slice() else {
             return Err("지원하지 않는 Alchemy 모듈".into());
         };
-        let minutes = parse::<u16>(period)?;
+        let period = Period::from_operand(period)?;
         let guard = parse::<i64>(guard)?;
-        if minutes == 0 || !(0..=MAX_STOP_LOSS).contains(&guard) {
-            return Err("유효하지 않은 주기 또는 손절 규칙".into());
+        if !(0..=MAX_STOP_LOSS).contains(&guard) {
+            return Err("유효하지 않은 손절 규칙".into());
         }
         let mut module = Self {
-            minutes,
+            period,
             stop_loss: (guard > 0).then_some(guard),
             nodes: Vec::new(),
             outputs: Vec::new(),

@@ -122,7 +122,7 @@ fn number_end(source: &str) -> usize {
         }
     }
     let tail = &source[end..];
-    for suffix in ["KRW", "shares", "%", "m"] {
+    for suffix in ["KRW", "shares", "%", "m", "s"] {
         if tail.starts_with(suffix) {
             return end + suffix.len();
         }

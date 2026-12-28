@@ -9,6 +9,7 @@ services:
     env_file: .env
     environment:
       CLICKHOUSE_URL: http://stock-clickhouse:8123
+      GRAPH_SERVER: graph-server:6379
     ports:
       - "${REPLAY_BIND:-127.0.0.1}:8100:8100"
     networks: [collector]

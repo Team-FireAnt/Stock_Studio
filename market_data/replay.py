@@ -2,7 +2,7 @@
 
 실행: python replay.py                    samples 폴더의 봉으로 튼다
       python replay.py --source server   서버에 쌓인 체결로 봉을 만들어 튼다. 장중 봉과 호가(live.py),
-                                         지난 봉과 종목 정보(history.py)도 함께 나간다
+                                         지난 봉과 종목 정보(history.py), 공급 관계(relations.py)도 함께 나간다
 시험 화면: http://127.0.0.1:8100
 환경 변수 REPLAY_KEY를 두면 주소 뒤에 ?key=열쇠 를 붙인 연결만 받는다.
 주고받는 말의 모양은 market-data.md의 "재생기"와 "장중 1분봉"에 있다.
@@ -33,6 +33,7 @@ from history import router as history
 from live import Live, show
 from messages import Codes, to_error_message
 from orderbook import read_orderbooks
+from relations import router as relations
 
 logger = logging.getLogger("uvicorn.error")
 WRONG_KEY = "열쇠가 없거나 맞지 않습니다. 주소 뒤에 ?key=열쇠 를 붙이세요."
@@ -247,6 +248,7 @@ def create_app(load: CandleLoader, live: Live | None = None, key: str | None = N
     app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"])
     if live:
         app.include_router(history, dependencies=[Depends(check_key)])
+        app.include_router(relations, dependencies=[Depends(check_key)])
 
     @app.get("/")
     def test_page() -> FileResponse:

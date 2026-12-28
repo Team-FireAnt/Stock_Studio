@@ -111,12 +111,14 @@
 | 속도 | 시세 도착부터 주문 판단까지 걸린 시간 |
 | 갱신 | 문서가 나온 때부터 그래프에 들어갈 때까지 걸린 시간 |
 
-## 1분 가격 모양 (제안, 값은 예시)
+## 1분 가격 모양 (값은 예시)
 
 ```json
-{ "code": "000660", "time": "2026-12-24T09:01:00+09:00", "open": 100, "high": 103, "low": 99, "close": 102, "volume": 5000, "prev_close": 98 }
+{"code": "000660", "time": "2026-12-19T09:30:00+09:00", "bar_close_time": "2026-12-19T09:31:00+09:00", "session": "regular", "open": 101100, "high": 101100, "low": 100900, "close": 101100, "volume": 3297, "traded_value": 333106900, "prev_close": 100000}
 ```
 
-연습용 가짜 가격과 자세한 규칙은 `Backend` 브랜치의 `samples/README.md`에 있다. 실제 시세가 아니다.
+화면에는 이 JSON으로, 언어 팀의 VM에는 TSV로 준다. 칸의 뜻과 TSV 모양은 `Backend` 브랜치의 `market_data/market-data.md`에 있다.
+
+실제 하루 치 샘플은 공개 저장소에 올리지 않고 따로 나눈다. 받는 방법과 설명은 `Backend` 브랜치의 `samples/README.md`에 있다.
 
 회사 관계 모양은 시세·그래프팀과 언어 팀이 정하는 중이다. Alchemy 문법은 기획서의 예시가 아니라 `Alchemy` 브랜치의 `alchemy/spec/language.md`를 따른다.

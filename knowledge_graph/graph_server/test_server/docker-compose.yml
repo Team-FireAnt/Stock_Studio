@@ -1,0 +1,29 @@
+# 개인 PC에서 켜는 테스트 서버. 지어낸 관계가 들어 있다. AWS에서는 쓰지 않는다.
+name: graph-test-server
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: graph
+      # 지어낸 데이터만 있고 포트도 열지 않아서 비밀번호를 두지 않는다.
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - ../../supply/schema.sql:/docker-entrypoint-initdb.d/1-schema.sql:ro
+      - ./test_data.sql:/docker-entrypoint-initdb.d/2-test-data.sql:ro
+    tmpfs: [/var/lib/postgresql]
+    healthcheck:
+      # 처음 채우는 동안에는 이 주소로 받지 않는다. 다 채운 뒤에 통과한다.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d graph"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+  graph-server:
+    build: ..
+    command: ["--serve", "0.0.0.0:6379"]
+    environment:
+      GRAPH_DATABASE_URL: postgresql://postgres@postgres/graph
+    ports: ["127.0.0.1:${GRAPH_PORT:-6379}:6379"]
+    depends_on:
+      postgres:
+        condition: service_healthy

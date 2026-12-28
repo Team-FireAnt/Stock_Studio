@@ -28,7 +28,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
-from candles import read_candles, read_forming_candles
+from candles import read_candles, read_finished_candles, read_forming_candles
 from history import router as history
 from live import Live, show
 from messages import Codes, to_error_message
@@ -146,6 +146,10 @@ def load_from_samples(day: date, codes: list[str]) -> list[dict]:
 
 def load_from_server(day: date, codes: list[str]) -> list[dict]:
     return list(read_candles(day, 1, codes))
+
+
+def load_finished_from_server(opened: datetime, codes: list[str]) -> list[dict]:
+    return list(read_finished_candles(opened, codes))
 
 
 def load_forming_from_server(since: datetime, codes: list[str]) -> list[dict]:
@@ -284,7 +288,7 @@ def main() -> None:
     if arguments.source == "samples":
         app = create_app(load_from_samples, key=key)
     else:
-        live = Live(load_from_server, load_forming_from_server, load_orderbooks_from_server)
+        live = Live(load_from_server, load_finished_from_server, load_forming_from_server, load_orderbooks_from_server)
         app = create_app(load_from_server, live, key)
     print(f"재생기를 켰습니다: http://127.0.0.1:{arguments.port}", flush=True)
     # info 기록에는 열쇠가 든 주소가 남으므로 warning부터 남긴다

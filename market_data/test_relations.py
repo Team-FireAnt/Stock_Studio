@@ -16,7 +16,7 @@ ANSWER = '{"center": "000660","nodes":[{"code":"000660","name":"SK하이닉스"}
 
 @pytest.fixture
 def client():
-    live = Live(lambda *_: [], lambda *_: [], lambda *_: [])
+    live = Live(*[lambda *_: []] * 4)
     return TestClient(create_app(lambda *_: [], live, key="right"))
 
 

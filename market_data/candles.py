@@ -14,7 +14,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Iterator
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 ALLOWED_MINUTES = (1, 5, 15, 30, 60)
 TSV_COLUMNS = ("bar_open_time", "bar_close_time", "open", "high", "low", "close", "volume",
@@ -164,9 +164,18 @@ SETTINGS join_use_nulls = 1, output_format_json_quote_64bit_integers = 0
 FORMAT JSONEachRow
 """
 
-# 아직 끝나지 않은 1분봉. 1초마다 읽어도 가볍게, since 뒤의 체결만 읽고 전날 종가는 주지 않는다.
+# 방금 만들어진 1분봉. 자주 읽어도 가볍게, since부터 until 앞까지의 체결만 읽고 전날 종가는 주지 않는다.
 # 못 받은 체결까지 세려고 거래량은 여기서도 cum_volume의 차이로 구한다.
-FORMING_QUERY = """
+# total_before는 since 앞까지의 누적 거래량이다. 이것을 빼야 봉 사이에 못 받은 체결까지 들어가 CANDLE_QUERY와 값이 같다.
+# 누적 거래량은 total_from부터 찾는다. 찾지 못하면(0) 봉 안의 체결만으로 구한다.
+RECENT_QUERY = """
+WITH totals AS (
+    SELECT symbol, max(cum_volume) AS total_before
+    FROM ticks_trade
+    WHERE symbol IN {codes:Array(String)}
+      AND ts >= toDateTime({total_from:Int64}) AND ts < toDateTime({since:Int64})
+    GROUP BY symbol
+)
 SELECT
     symbol AS code,
     formatDateTime(bar_open, '%Y-%m-%dT%H:%i:%S+09:00', 'Asia/Seoul') AS time,
@@ -187,12 +196,15 @@ FROM (
         max(price) AS high,
         min(price) AS low,
         argMax(price, cum_volume) AS close,
-        max(cum_volume) - min(cum_volume) + argMin(ticks_trade.volume, cum_volume) AS volume,
+        if(any(total_before) = 0,
+           max(cum_volume) - min(cum_volume) + argMin(ticks_trade.volume, cum_volume),
+           greatest(max(cum_volume), any(total_before)) - any(total_before)) AS volume,
         sum(ticks_trade.volume) AS received_volume,
         sum(toUInt64(price) * ticks_trade.volume) AS received_value
     FROM ticks_trade
+    LEFT JOIN totals USING (symbol)
     WHERE symbol IN {codes:Array(String)}
-      AND ts >= toDateTime({since:Int64}) AND cum_volume > 0
+      AND ts >= toDateTime({since:Int64}) AND ts < toDateTime({until:Int64}) AND cum_volume > 0
     GROUP BY symbol, bar_open
 )
 ORDER BY bar_open, symbol
@@ -211,7 +223,18 @@ def read_candles(day: date, minutes: int, codes: list[str]) -> Iterator[dict]:
 
 def read_forming_candles(since: datetime, codes: list[str]) -> Iterator[dict]:
     """since부터 지금까지 온 체결로 만든 1분봉. 아직 끝나지 않은 봉도 준다."""
-    return query(FORMING_QUERY, codes, param_since=int(since.timestamp()))
+    return read_recent_candles(since, since + timedelta(days=1), since, codes)
+
+
+def read_finished_candles(opened: datetime, codes: list[str]) -> Iterator[dict]:
+    """opened에 시작해 막 끝난 1분봉 하나씩. 그날 첫 봉이 아니면 전날 종가만 빼고 read_candles와 값이 같다."""
+    midnight = opened.replace(hour=0, minute=0, second=0, microsecond=0)
+    return read_recent_candles(opened, opened + timedelta(minutes=1), midnight, codes)
+
+
+def read_recent_candles(since: datetime, until: datetime, total_from: datetime, codes: list[str]) -> Iterator[dict]:
+    return query(RECENT_QUERY, codes, param_since=int(since.timestamp()), param_until=int(until.timestamp()),
+                 param_total_from=int(total_from.timestamp()))
 
 
 def query(sql: str, codes: list[str], **parameters: str | int) -> Iterator[dict]:

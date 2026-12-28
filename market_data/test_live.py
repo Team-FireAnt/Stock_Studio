@@ -6,7 +6,7 @@ import pytest
 from fastapi import WebSocketDisconnect
 from fastapi.testclient import TestClient
 
-from live import SEOUL, Live, next_read_time
+from live import QUICK_READ_DELAY, READ_DELAY, SEOUL, Live, next_read_time
 from replay import create_app
 
 
@@ -17,6 +17,7 @@ class Market:
         self.time = datetime(2026, 12, 28, 9, 0, 5, 500000, SEOUL)
         self.volumes = {"000660": {}, "042700": {}}  # 종목 -> 봉이 시작한 시각 -> 거래량
         self.reads = []
+        self.finished_reads = []
         self.forming_reads = []
         self.quotes = []  # (저장된 시각, 종목, 매도 1호가 잔량)
         self.is_broken = False
@@ -34,6 +35,11 @@ class Market:
         return [{"code": code, "time": opened.isoformat(), "volume": volume, "prev_close": 100}
                 for code in codes for opened, volume in sorted(self.volumes[code].items())
                 if opened.date() == day and opened + timedelta(minutes=1, seconds=5) <= self.time]
+
+    def load_finished(self, opened, codes):
+        self.finished_reads.append((opened.strftime("%H:%M"), codes))
+        return [{"code": code, "time": opened.isoformat(), "volume": self.volumes[code][opened]}
+                for code in codes if opened in self.volumes[code]]
 
     def load_forming(self, since, codes):
         self.forming_reads.append((since.strftime("%H:%M"), codes))
@@ -66,14 +72,16 @@ def market():
 
 @pytest.fixture
 def live(market):
-    return Live(market.load, market.load_forming, market.load_orderbooks, market.now)
+    return Live(market.load, market.load_finished, market.load_forming, market.load_orderbooks, market.now)
 
 
-@pytest.mark.parametrize("now, expected", [
-    ("09:00:00.0", "09:00:05.5"), ("09:00:05.5", "09:01:05.5"), ("09:00:59.9", "09:01:05.5"), ("23:59:30.0", "00:00:05.5")])
-def test_reads_once_a_minute_after_late_trades_arrive(now, expected):
+@pytest.mark.parametrize("now, delay, expected", [
+    ("09:00:00.0", READ_DELAY, "09:00:05.5"), ("09:00:05.5", READ_DELAY, "09:01:05.5"),
+    ("09:00:59.9", READ_DELAY, "09:01:05.5"), ("23:59:30.0", READ_DELAY, "00:00:05.5"),
+    ("09:00:01.9", QUICK_READ_DELAY, "09:00:02.0"), ("09:00:02.0", QUICK_READ_DELAY, "09:01:02.0")])
+def test_reads_once_a_minute_after_late_trades_arrive(now, delay, expected):
     moment = datetime.fromisoformat(f"2026-12-28T{now}+09:00")
-    assert next_read_time(moment).strftime("%H:%M:%S.%f")[:10] == expected
+    assert next_read_time(moment, delay).strftime("%H:%M:%S.%f")[:10] == expected
 
 
 def test_earlier_candles_first_then_each_new_one(market, live):
@@ -102,6 +110,62 @@ def test_late_trade_sends_only_the_corrected_candle(market, live):
         market.trade("08:58", 15)
         await live.update()
         assert take_all(mailbox) == [("candle", [("08:58", 15)])]
+    asyncio.run(scenario())
+
+
+def test_just_finished_candle_comes_first_and_is_corrected_later(market, live):
+    async def scenario():
+        mailbox = asyncio.Queue()
+        market.trade("08:59", 10)
+        await live.watch(mailbox, {"000660", "042700"})
+        take_all(mailbox)
+        market.trade("09:00", 20)
+        market.trade("09:00", 1, "042700")
+        market.time = datetime(2026, 12, 28, 9, 1, 2, tzinfo=SEOUL)
+        market.trade("09:01", 3)
+        await live.update_just_finished()
+        assert market.finished_reads == [("09:00", ["000660"])]
+        message = mailbox.get_nowait()
+        assert (message["type"], message["candle"]["volume"], message["candle"]["prev_close"]) == ("candle", 20, 100)
+        assert take_all(mailbox) == []
+        market.time += timedelta(seconds=3.5)
+        await live.update()  # 값이 같으면 다시 보내지 않는다. 전날 종가를 모르던 042700은 이때 처음 나간다
+        assert take_all(mailbox) == [("candle", [("09:00", 1)])]
+        market.trade("09:00", 25)
+        await live.update()
+        assert take_all(mailbox) == [("candle", [("09:00", 25)])]
+        live.leave(mailbox)
+        await live.update_just_finished()
+        assert len(market.finished_reads) == 1
+    asyncio.run(scenario())
+
+
+def test_slow_quick_read_does_not_undo_the_full_read(market, live):
+    async def scenario():
+        mailbox = asyncio.Queue()
+        market.trade("08:59", 10)
+        await live.watch(mailbox, {"000660"})
+        take_all(mailbox)
+        market.trade("09:00", 1)
+        started, may_finish = asyncio.Event(), threading.Event()
+        loop, load_finished = asyncio.get_running_loop(), market.load_finished
+
+        def load_slowly(opened, codes):
+            candles = load_finished(opened, codes)
+            loop.call_soon_threadsafe(started.set)
+            may_finish.wait(5)
+            return candles
+
+        live.load_finished = load_slowly
+        market.time = datetime(2026, 12, 28, 9, 1, 2, tzinfo=SEOUL)
+        reading = asyncio.create_task(live.update_just_finished())
+        await started.wait()
+        market.trade("09:00", 2)
+        market.time += timedelta(seconds=3.5)
+        await live.update()
+        may_finish.set()
+        await reading
+        assert take_all(mailbox) == [("candle", [("09:00", 2)])]
     asyncio.run(scenario())
 
 

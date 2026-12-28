@@ -437,6 +437,7 @@ fn find_source_columns(name: &str) -> Vec<&str> {
         "position.shares" | "position.avg_entry_price" => vec![],
         "position.return_pct" => vec!["close"],
         "change_from_prev_close_pct" => vec!["close", "prev_day_close"],
+        "leader.change_from_prev_close_pct" => vec!["leader.close", "leader.prev_day_close"],
         _ => vec![name],
     }
 }
@@ -458,7 +459,9 @@ fn parse_value(name: &str, input: &str) -> Result<Value> {
     if input.is_empty() {
         return Ok(Value::Missing);
     }
-    if IDENTITY_FIELDS.contains(&name) || name == "market.sidecar.direction" {
+    if IDENTITY_FIELDS.contains(&name)
+        || matches!(name, "market.sidecar.direction" | "leader.ticker")
+    {
         return Ok(Value::Text(input.into()));
     }
     if name.starts_with("stock.vi.") || name.starts_with("market.sidecar.") {
@@ -483,7 +486,7 @@ fn parse_market_number(name: &str, input: &str) -> Result<i64> {
     if number < 0 || (is_count && has_fraction) {
         return Err(format!("{name}에 유효하지 않은 입력: {input}"));
     }
-    if matches!(name, "open" | "close" | "high" | "low") && number == 0 {
+    if matches!(name, "open" | "close" | "high" | "low" | "leader.close") && number == 0 {
         return Err(format!("{name}에는 양의 가격이 필요합니다."));
     }
     Ok(number)

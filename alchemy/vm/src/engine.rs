@@ -404,13 +404,20 @@ impl<'a> Engine<'a> {
             "position.shares" => Number(self.position.shares * SCALE as i64),
             "position.avg_entry_price" => self.position.entry.map_or(Missing, Number),
             "position.return_pct" => self.position.return_pct(close)?,
-            "change_from_prev_close_pct" => match (close, bar.get("prev_day_close")) {
-                (&Number(close), Some(&Number(prev))) if prev > 0 => Number(rounded(
-                    (i128::from(close) - i128::from(prev)) * SCALE,
-                    i128::from(prev),
-                )?),
-                _ => Missing,
-            },
+            "change_from_prev_close_pct" | "leader.change_from_prev_close_pct" => {
+                let prices = if name.starts_with("leader.") {
+                    (bar.get("leader.close"), bar.get("leader.prev_day_close"))
+                } else {
+                    (Some(close), bar.get("prev_day_close"))
+                };
+                match prices {
+                    (Some(&Number(close)), Some(&Number(prev))) if prev > 0 => Number(rounded(
+                        (i128::from(close) - i128::from(prev)) * SCALE,
+                        i128::from(prev),
+                    )?),
+                    _ => Missing,
+                }
+            }
             _ => bar.get(name).cloned().unwrap_or(Missing),
         })
     }

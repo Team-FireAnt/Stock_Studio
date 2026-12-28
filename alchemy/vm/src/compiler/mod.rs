@@ -110,17 +110,24 @@ fn field(name: &str) -> Option<Kind> {
         | "day_open"
         | "day_high"
         | "day_low"
-        | "position.avg_entry_price" => Price,
+        | "position.avg_entry_price"
+        | "leader.close" => Price,
         "volume" | "day_volume" | "position.shares" => Quantity,
         "traded_value" | "day_traded_value" => Money,
-        "stock.ticker" | "stock.exchange" | "market.name" | "market.sidecar.direction" => Text,
+        "stock.ticker"
+        | "stock.exchange"
+        | "leader.ticker"
+        | "market.name"
+        | "market.sidecar.direction" => Text,
         "stock.vi.active" => Bool,
         "stock.vi.started"
         | "stock.vi.ended"
         | "market.sidecar.started"
         | "market.sidecar.ended" => Event,
         "bar_open_time" | "bar_close_time" => Timestamp,
-        "change_from_prev_close_pct" | "position.return_pct" => Ratio,
+        "change_from_prev_close_pct"
+        | "leader.change_from_prev_close_pct"
+        | "position.return_pct" => Ratio,
         _ => return None,
     })
 }
@@ -148,6 +155,7 @@ fn is_reserved(name: &str) -> bool {
         || matches!(
             name,
             "stock"
+                | "leader"
                 | "market"
                 | "position"
                 | "bar_close"

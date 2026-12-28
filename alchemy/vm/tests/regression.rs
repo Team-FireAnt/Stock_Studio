@@ -181,6 +181,66 @@ fn error_location_code_and_message_match_all_42_cases() {
     }
 }
 
+/// 같은 8개 봉에서 각 전략의 소스와 저장본을 해당 전략의 기대 출력에 대조한다.
+fn check_volume_replay(strategy: &str, expected: &str) -> serde_json::Value {
+    let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples");
+    let source = examples.join(strategy);
+    let bars = examples.join("expected/volume-bars.tsv");
+    let directory = Scratch::new();
+    let module = directory.0.join("strategy.albc");
+    let check = Command::new(COMPILER)
+        .arg("check")
+        .arg(&source)
+        .output()
+        .unwrap();
+    assert_eq!(stdout(check), "OK\n");
+    stdout(compile(&source, &module));
+
+    let expected = expected.replace("\r\n", "\n");
+    assert_eq!(replay(&source, &bars), expected, "{strategy} source");
+    assert_eq!(replay(&module, &bars), expected, "{strategy} saved");
+
+    // TSV에 없는 주문 시각, 조건 설명과 단위도 저장 전후에 같아야 한다.
+    let report = |path: &Path| -> serde_json::Value {
+        let result = Command::new(VM)
+            .arg(path)
+            .arg(&bars)
+            .arg("--json")
+            .output()
+            .unwrap();
+        serde_json::from_str(&stdout(result)).unwrap()
+    };
+    let direct = report(&source);
+    assert_eq!(direct["ok"], true);
+    assert_eq!(report(&module), direct, "{strategy} JSON");
+    direct
+}
+
+#[test]
+fn volume_original_replays_fixed_orders() {
+    check_volume_replay(
+        "expected/volume.alc",
+        include_str!("../../examples/expected/volume.expected.tsv"),
+    );
+}
+
+#[test]
+fn volume_trend_replays_signals_plots_and_partial_sales() {
+    let report = check_volume_replay(
+        "composition/volume_trend.alc",
+        include_str!("../../examples/expected/volume_trend.expected.tsv"),
+    );
+    assert_eq!(report["plots"][0]["unit"], "원");
+    assert_eq!(report["signals"][0]["name"], "entry");
+    let first_sale = &report["fills"][1];
+    assert_eq!(first_sale["ordered_at"], "1970-01-01T09:06:00+09:00");
+    assert_eq!(first_sale["bar_close_time"], "1970-01-01T09:07:00+09:00");
+    assert_eq!(first_sale["conditions"][1]["unit"], "주");
+    assert_eq!(first_sale["conditions"][1]["left"], 5);
+    assert_eq!(report["fills"][2]["conditions"][1]["left"], 3);
+    assert_eq!(report["unfilled"][0]["reason"], "end_of_data");
+}
+
 #[test]
 fn volume_strategy_compiles_after_fixing_the_reported_quantity_unit() {
     let source = include_str!("../../examples/composition/volume_trend.alc");

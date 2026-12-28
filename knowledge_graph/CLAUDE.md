@@ -46,10 +46,10 @@ SK하이닉스를 고르면 관련 회사와 그 근거 공시가 나온다. 지
 
 ## 결정을 적는 곳
 
-왜 이렇게 정했는지는 `knowledge_graph/decisions.md`에 있다. 규칙을 바꾸거나 이유가 궁금할 때 읽는다.
+왜 이렇게 정했는지는 `knowledge_graph/decisions/`에 주제별로 있다. 규칙을 바꾸거나 이유가 궁금할 때 목차인 `knowledge_graph/decisions.md`를 보고 필요한 파일만 읽는다.
 
-- 지식 그래프 코드 안에서만 쓰는 결정은 이슈를 올리지 않고 `decisions.md`에 적는다. 루트 `CLAUDE.md`의 결정 기록 규칙보다 이 줄을 먼저 따른다.
-- 다른 팀이 확인해야 하는 결정(파일 모양, `known_at`, DB 등)은 `docs/decisions.md`대로 이슈를 올리고, `decisions.md`에는 한 줄 요약과 번호를 적는다.
+- 지식 그래프 코드 안에서만 쓰는 결정은 이슈를 올리지 않고 `decisions/`의 알맞은 파일에 적는다. 루트 `CLAUDE.md`의 결정 기록 규칙보다 이 줄을 먼저 따른다.
+- 다른 팀이 확인해야 하는 결정(파일 모양, `known_at`, DB 등)은 `docs/decisions.md`대로 이슈를 올리고, `decisions/`에는 한 줄 요약과 번호를 적는다.
 - 결정이 바뀌면 이 파일의 규칙도 함께 고친다.
 
 ## 1차 목표 (12/30)

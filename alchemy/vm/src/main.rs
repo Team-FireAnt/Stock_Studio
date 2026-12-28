@@ -135,6 +135,9 @@ fn replay(module: &Module, arguments: &Arguments, mut report: Option<&mut Report
     let mut engine = Engine::new(module);
     let mut last_bar = None;
     while let Some(InputBar { row, time, bar }) = bars.read_next()? {
+        if arguments.halts.is_some() {
+            check_stock_code(&bars)?;
+        }
         let bar_number = row - 1;
         let mut events = Vec::new();
         if let Some((_, ordered_at)) = last_bar {
@@ -175,6 +178,20 @@ fn load_halts(path: Option<&Path>, bars: &BarReader) -> Result<Halts> {
         return Err("거래정지를 확인하려면 시세 파일에 stock.ticker 열이 필요합니다.".into());
     }
     Halts::parse(&fs::read_to_string(path).map_err(|error| error.to_string())?)
+}
+
+/// 종목 코드를 모르면 정지 기록을 찾을 수 없다. 그대로 두면 정지가 없던 것처럼 체결된다.
+fn check_stock_code(bars: &BarReader) -> Result<()> {
+    let has_code = bars
+        .stock_code()
+        .is_some_and(|code| !code.trim().is_empty());
+    if has_code {
+        return Ok(());
+    }
+    Err(format!(
+        "입력 {}행: stock.ticker가 비어 있어 거래정지를 확인할 수 없습니다.",
+        bars.row
+    ))
 }
 
 fn is_halted(halts: &Halts, bars: &BarReader, ordered_at: i64, next_open: Option<i64>) -> bool {

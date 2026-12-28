@@ -12,10 +12,17 @@ const RECORD_DELAY_SECONDS: i64 = 5 * 60;
 // 공개: 다른 모듈이 가져다 쓴다. 모양을 바꾸려면 팀과 먼저 정한다.
 // ---------------------------------------------------------------------------
 
-/// 종목마다 거래정지가 기록된 시각(Unix 초). 기록이 없는 종목은 정지된 적이 없는 것으로 본다.
+/// 종목마다 거래가 정지되고 풀린 기록. 기록이 없는 종목은 정지된 적이 없는 것으로 본다.
 #[derive(Default)]
 pub struct Halts {
-    started_at: HashMap<String, Vec<i64>>,
+    records: HashMap<String, Records>,
+}
+
+/// 정지되고 풀린 것이 기록된 시각(Unix 초).
+#[derive(Default)]
+struct Records {
+    started_at: Vec<i64>,
+    lifted_at: Vec<i64>,
 }
 
 impl Halts {
@@ -54,9 +61,11 @@ impl Halts {
         // 주문을 낸 봉의 중간에 정지됐을 수도 있어 그 봉이 시작한 때부터 본다.
         let from = ordered_at - bar_seconds;
         let until = next_open.unwrap_or(ordered_at + RECORD_DELAY_SECONDS);
-        self.started_at
-            .get(stock_code)
-            .is_some_and(|times| times.iter().any(|&time| from < time && time <= until))
+        self.records.get(stock_code).is_some_and(|records| {
+            records.started_at.iter().any(|&start| {
+                from < start && start <= until && !records.is_lifted(start, ordered_at)
+            })
+        })
     }
 
     fn add(&mut self, line: &str) -> Result<()> {
@@ -64,19 +73,27 @@ impl Halts {
         let [stock_code, time, state] = cells[..] else {
             return Err("열 개수가 다릅니다.".into());
         };
+        if stock_code.trim().is_empty() {
+            return Err("stock.ticker가 비어 있습니다.".into());
+        }
         let time = time
             .parse()
             .map_err(|_| format!("잘못된 Unix 초: {time}"))?;
+        let records = self.records.entry(stock_code.into()).or_default();
         match state {
-            "on" => self
-                .started_at
-                .entry(stock_code.into())
-                .or_default()
-                .push(time),
-            // 풀린 뒤에는 봉이 다시 오므로 따로 기억하지 않는다.
-            "off" => {}
+            "on" => records.started_at.push(time),
+            "off" => records.lifted_at.push(time),
             _ => return Err(format!("state에는 on 또는 off가 필요합니다: {state}")),
         }
         Ok(())
+    }
+}
+
+impl Records {
+    /// `start`에 시작한 정지가 `time`까지 풀렸는지 본다.
+    fn is_lifted(&self, start: i64, time: i64) -> bool {
+        self.lifted_at
+            .iter()
+            .any(|&lifted| start <= lifted && lifted <= time)
     }
 }

@@ -6,7 +6,7 @@ import { duration, md, hm, pct } from '../../../format';
 import { Unopened } from '../../../parts/Missing';
 import { useUnopened } from '../../../state/status';
 import {
-  Button, Change, Empty, ErrorBox, Help, IconButton, NumberField, SkeletonRows, Stat, Table, Td, Th,
+  Button, Change, ErrorBox, Help, IconButton, NumberField, SkeletonRows, Stat, Table, Td, Th,
 } from '../../../ui';
 import { makeStrategy } from './make';
 import styles from './Record.module.css';
@@ -26,11 +26,6 @@ export interface RecordProps {
 export function Record({ leader, follower, rule, onRule, onSwap }: RecordProps) {
   const unopened = useUnopened();
   if (unopened) return <Unopened />;
-  const silent = [leader, follower].find((n) => n.change_pct === null);
-  if (silent)
-    return (
-      <Empty title={`${silent.name}의 시세가 없어요`} text="두 종목의 시세가 모두 있어야 함께 움직인 기록을 셀 수 있어요." />
-    );
   return (
     <>
       <header className={styles.head}>

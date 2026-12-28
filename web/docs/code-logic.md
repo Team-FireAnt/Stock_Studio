@@ -424,7 +424,7 @@ React에서는 "값이 이러면 화면은 이렇다"를 함수로 적는다. �
 
 **한마디로:** 화면이 서버에 무엇을 묻거나 시킬 때 쓰는 창구다. 요청을 보내는 `api`와, 읽은 값을 화면에 이어 주는 `useApi`가 있다. 다만 **지금은 이 창구 뒤에 받아 줄 서버가 없다.** 그래서 어떤 요청이든 보내지 않고 곧바로 "아직 연결되지 않았어요"라는 오류로 답한다.
 
-**흐름:** 화면이 `useApi('/graph/000660')`을 부른다 → 기억해 둔 값이 있으면 먼저 보여 준다 → `api.get`으로 묻는다 → 지금은 곧바로 "아직 연결되지 않았어요"라는 실패가 돌아와, 화면이 그 문장을 보여 준다. 받을 곳이 생겨 답이 오게 되면, 답을 기억해 두고 그 값을 쓰는 화면을 다시 그리는 뒷부분이 그대로 움직인다.
+**흐름:** 화면이 `useApi('/graph/000660/history/042700')`을 부른다 → 기억해 둔 값이 있으면 먼저 보여 준다 → `api.get`으로 묻는다 → 지금은 곧바로 "아직 연결되지 않았어요"라는 실패가 돌아와, 화면이 그 문장을 보여 준다. 받을 곳이 생겨 답이 오게 되면, 답을 기억해 두고 그 값을 쓰는 화면을 다시 그리는 뒷부분이 그대로 움직인다.
 
 **여기를 지나지 않는 것:** 봉, 종목 정보, 호가는 시세 서버에 묻는다. 그 요청은 이 파일이 아니라 [`api/market.ts`](../src/api/market.ts)의 `marketGet`이 보내고, 부르는 곳은 `api/candles.ts`, `api/stocks.ts`, `api/orderbook.ts`다. 봉을 읽는 길은 [파일 5](#f05)에서 따라가 본다.
 
@@ -5898,7 +5898,9 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
 
 **한마디로:** 종목 화면의 분석 탭이다. 관계를 읽어 그림과 목록에 주고, 하나를 고르면 그 관계가 무엇인지 보여 준다. 고른 것이 종목이면 과거에 함께 움직인 기록도 나온다.
 
-**팀 API를 붙일 때:** 지식 그래프 팀의 답을 `Graph`의 모양으로 맞춰야 한다. 지금은 **가운데 종목과 바로 이어졌거나 같은 테마에 든 종목만** 온다고 보고 만들었다. 납품사의 납품사처럼 두 단계 떨어진 종목이 오면, 그림을 보고 있을 때는 놓을 자리가 없어서 화면이 오류로 바뀌고 목록을 보고 있을 때는 그 종목이 말없이 빠진다. 그런 종목까지 보여 주기로 하면 자리를 정하는 코드부터 고쳐야 한다.
+**팀 API에 붙인 것:** 관계는 시세 서버의 `/relations`(#88의 5번)에서 읽는다. `state/relations.ts`의 `graphOf`가 그 답을 `Graph`의 모양으로 바꾼다. 서버는 납품 관계만 주므로 테마, 시장, 공시와 뉴스의 점은 없다. 등락률도 답에 없어서 `useChanges`가 종목 정보(`/stocks`)를 한 번 더 읽고, 한 번에 20종목까지만 읽으므로 그보다 뒤의 회사는 "시세 없음"으로 나온다. 서버가 주는 `since`(알려진 날)는 화면이 쓰지 않는다. 그림에는 서버가 준 순서대로 9곳을 그리고 나머지는 목록에서 보여 준다. 해지된 계약은 지식 그래프에 아직 반영되지 않아서, 그림 아래에 그 안내를 적는다. 과거에 함께 움직인 기록은 받을 곳이 없어 "아직 연결되지 않았어요"가 나온다.
+
+**모양이 바뀔 때:** 지금은 **가운데 종목과 바로 이어진 종목만** 온다고 보고 만들었다. 납품사의 납품사처럼 두 단계 떨어진 종목이 오면, 그림을 보고 있을 때는 놓을 자리가 없어서 화면이 오류로 바뀌고 목록을 보고 있을 때는 그 종목이 말없이 빠진다. 그런 종목까지 보여 주기로 하면 자리를 정하는 코드부터 고쳐야 한다.
 
 #### 가져오기 (1–19줄)
 
@@ -5906,9 +5908,9 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
   1  import { useEffect, useMemo, useRef, useState } from 'react';
   2  import { flushSync } from 'react-dom';
   3  import { useSearchParams } from 'react-router';
-  4  import { useApi } from '../../api/client';
-  5  import type { Graph } from '../../api/types';
-  6  import { hm } from '../../format';
+  4  import type { Graph } from '../../api/types';
+  5  import { hm } from '../../format';
+  6  import { useRelations } from '../../state/relations';
   7  import { useStock } from '../../state/stock';
   8  import { IconButton, Loaded, Panel, Segmented, Skeleton } from '../../ui';
   9  import { Ask } from './analysis/Ask';
@@ -5924,7 +5926,7 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
  19  import styles from './Analysis.module.css';
 ```
 
-- **1–8줄** 훅, 주소의 물음표 뒤를 다루는 도구, 서버에서 읽기, 그래프의 모양, 시각, 종목의 시세, 화면 부품이다.
+- **1–8줄** 훅, 주소의 물음표 뒤를 다루는 도구, 그래프의 모양, 시각, 관계 읽기, 종목의 시세, 화면 부품이다.
 - **9–19줄** 이 탭의 부품이다. 물어보기, 오늘의 사실, 그림을 그릴 수 있는 가장 좁은 너비, 목록, 그림, 나누는 함수들([파일 26](#f26)), 고른 관계, 등락률, 주소 읽고 쓰기다.
 
 #### 읽어 오기 (21–29줄)
@@ -5932,7 +5934,7 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
 ```tsx
  21  /** 분석 탭: 이 종목과 이어진 것들의 그림, 고른 관계의 과거 기록, 오늘의 사실과 물어보기 */
  22  export default function Analysis({ symbol }: { symbol: string }) {
- 23    const graph = useApi<Graph>(`/graph/${symbol}`);
+ 23    const graph = useRelations(symbol);
  24    const stock = useStock(symbol).data;
  25    const [params, setParams] = useSearchParams();
  26    const view = readView(params);
@@ -5941,7 +5943,7 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
  29    const changeOf = useChanges(graph.data, stock);
 ```
 
-- **22–24줄** 종목 번호를 받아 관계를 읽고, 그 종목의 시세도 읽는다.
+- **22–24줄** 종목 번호를 받아 관계를 읽고, 그 종목의 시세도 읽는다. 관계는 `state/relations.ts`의 `useRelations`가 시세 서버의 `/relations`에서 읽어 `Graph`의 모양으로 바꿔 준다.
 - **25–28줄** 무엇을 골랐는지를 주소에 적는다. 그래서 새로 고쳐도 고른 것이 남는다. `replace: true`는 뒤로 가기 기록을 늘리지 않겠다는 뜻이다.
 - **29줄** 점마다(종목, 테마, 시장) 지금 등락률을 알려 주는 함수다. 공시와 뉴스에는 등락률이 없다.
 

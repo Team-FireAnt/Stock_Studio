@@ -117,7 +117,8 @@ sudo docker compose --env-file ../.env run --rm --no-deps tick python -m tick_ba
 | 할 일 | 참고 |
 |---|---|
 | 저녁 채우기를 저절로 돌게 하기 | 위의 "매일 저녁에 할 일" |
-| 코스피·코스닥 지수 받기와 화면에 주는 주소 | [#97](https://github.com/Team-FireAnt/Stock_Studio/issues/97) |
+| 코스피·코스닥 지수를 화면에 주는 주소. 수집은 12월 28일 밤에 넣었고(`market_index` 표), 장중에 값이 들어오는지 확인해야 한다. 수집 코드는 Collector 저장소의 `feat/kr-index` 브랜치에 있다 | [#97](https://github.com/Team-FireAnt/Stock_Studio/issues/97) |
+| LS증권 뉴스를 받을지 정하기. 12월 28일 밤 8분 동안 받은 19건에는 종목 코드가 없었다. 아침 뉴스를 보고 정한다 | [#97](https://github.com/Team-FireAnt/Stock_Studio/issues/97) |
 | 화면에서 장중 실행을 요청하는 주소 | [#89](https://github.com/Team-FireAnt/Stock_Studio/issues/89) |
 | 체결마다 바로 보내기(틱 단위) | 큐를 두고 화면, VM, 데이터베이스가 함께 받는 구조를 생각하고 있다. 정한 것은 아니다 |
 | 다른 팀과 정할 것 | [market-data.md](market-data.md)의 "안 정한 것" |

@@ -1,0 +1,67 @@
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+  gap: 14px 40px;
+}
+.list > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+}
+.cash {
+  display: grid;
+  align-items: center;
+  min-height: 32px;
+  font-weight: 600;
+}
+.amount {
+  color: var(--text-3);
+  font-size: 13px;
+}
+.amount > b {
+  margin-right: 4px;
+  color: var(--text);
+  font-size: 14px;
+}
+
+.track {
+  position: relative;
+  grid-column: 1 / -1;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--surface-3);
+}
+.track > i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--ink);
+  transition: width 180ms;
+}
+.cash ~ .track > i {
+  background: var(--c-gray);
+}
+/* 한 종목의 최대 비중 */
+.track[data-limited]::after,
+.note > i {
+  border-left: 1.5px dashed var(--text-2);
+  content: '';
+}
+.track[data-limited]::after {
+  position: absolute;
+  inset: -5px auto -5px var(--limit);
+}
+
+.note {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+  color: var(--text-3);
+  font-size: 13px;
+}
+.note > i {
+  flex: none;
+  height: 14px;
+  margin-top: 3px;
+}

@@ -1,0 +1,66 @@
+.item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  padding: 14px 0 8px;
+}
+.item + .item {
+  border-top: 1px solid var(--line);
+}
+.body {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.by {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  color: var(--text-3);
+  font-size: 13px;
+}
+.name {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: -8px;
+}
+.acts > .act {
+  gap: 5px;
+  padding: 0 8px;
+  color: var(--text-3);
+}
+.acts > .act > svg {
+  width: 16px;
+  height: 16px;
+}
+.acts > .act:hover {
+  color: var(--text);
+}
+.acts > .liked,
+.acts > .liked:hover {
+  color: var(--on);
+}
+
+@container board (max-width: 480px) {
+  .item {
+    gap: 8px;
+    padding: 10px 0 4px;
+  }
+}
+/* 호가 아래의 가장 좁은 창에서도 단추 셋이 한 줄에 놓이게 한다 */
+@container board (max-width: 280px) {
+  .acts {
+    margin-left: -4px;
+  }
+  .acts > .act {
+    gap: 4px;
+    padding: 0 4px;
+  }
+}

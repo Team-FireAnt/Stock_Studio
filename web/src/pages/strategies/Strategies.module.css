@@ -1,0 +1,98 @@
+/* 넓은 화면에서는 화면 높이를 꽉 채우고 칸마다 안에서 스크롤한다 */
+.board {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+/* 열어 둔 전략. 머리는 만들기와 실행 상황을 바꿔도 그대로 있다 */
+.opened {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+}
+.views {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.middle {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.opened[hidden],
+.middle[hidden],
+.panel[hidden] {
+  display: none;
+}
+
+.panel {
+  --control: var(--surface-3);
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--r-l);
+  background: var(--surface);
+}
+.top {
+  flex: none;
+}
+.gone {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 52px;
+  padding: 0 14px;
+}
+.gone > h2 {
+  font-size: 16px;
+}
+.gap {
+  flex: none;
+  height: 8px;
+}
+.center {
+  display: grid;
+  justify-items: center;
+  margin: auto;
+}
+
+/* 버튼 뒤로 들어간 목록 */
+.popover {
+  width: 300px;
+}
+.popover > div {
+  padding: 0;
+}
+
+/* 한 번에 한 칸. 화면 전체가 스크롤된다 */
+.board[data-mode='narrow'],
+.board[data-mode='narrow'] .views {
+  flex-direction: column;
+}
+.board[data-mode='narrow'] {
+  gap: 8px;
+}
+/* hidden 이면 칸이 스크롤하는 상자가 되어, 안에서 화면 아래에 붙이려는 것이 붙지 않는다 */
+.board[data-mode='narrow'] .panel {
+  overflow: clip;
+}
+.tabs {
+  flex: none;
+}
+/* 대화는 화면 높이 안에서 스크롤해야 적는 칸이 늘 보인다. 탭과 여백의 높이를 뺀다 */
+.board[data-mode='narrow'] .chat {
+  flex: none;
+  height: calc(var(--page-h) - 64px);
+  min-height: 420px;
+}

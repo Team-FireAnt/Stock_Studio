@@ -1,0 +1,63 @@
+.layout {
+  display: grid;
+  grid-template-columns: 304px minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+/* 결과를 내려 보는 동안에도 설정을 바꾸고 다른 백테스트를 고를 수 있게 붙여 둔다 */
+.side {
+  position: sticky;
+  top: calc(var(--top-h) + 16px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-height: calc(var(--page-h) - 32px);
+}
+.side > :last-child {
+  flex: 1;
+}
+.main {
+  display: grid;
+  container: result / inline-size;
+  gap: 16px;
+}
+
+@container page (max-width: 1099px) {
+  .layout {
+    grid-template-columns: 272px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .side,
+  .main {
+    gap: 12px;
+  }
+}
+/* 창이 낮으면 지난 백테스트가 한두 줄밖에 안 보이므로 붙여 두지 않는다 */
+@media (max-height: 840px) {
+  .side {
+    position: static;
+    max-height: none;
+  }
+}
+/* 한 줄로 쌓을 때는 열어 둔 결과가 먼저 온다 */
+@container page (max-width: 859px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .side {
+    position: static;
+    max-height: none;
+  }
+  .opened {
+    order: -1;
+  }
+}
+
+.middle {
+  text-align: center;
+}
+.failed {
+  margin-top: 8px;
+  color: var(--bad);
+}

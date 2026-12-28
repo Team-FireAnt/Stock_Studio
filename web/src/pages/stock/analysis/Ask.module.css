@@ -1,0 +1,152 @@
+.panel {
+  min-height: 0;
+}
+.panel > div {
+  display: flex;
+  flex-direction: column;
+}
+.log {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 2px 20px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.about {
+  color: var(--text-2);
+  font-size: 13px;
+}
+.ideas {
+  display: grid;
+  gap: 6px;
+}
+.ideas > button {
+  min-height: 36px;
+  padding: 7px 12px;
+  border-radius: var(--r-m);
+  background: var(--surface-2);
+  font-size: 13px;
+  text-align: left;
+  transition: background-color 140ms;
+}
+@media (pointer: coarse) {
+  .ideas > button {
+    min-height: 40px;
+  }
+}
+.ideas > button:hover:enabled {
+  background: var(--surface-3);
+}
+.ideas > button:disabled {
+  opacity: 0.5;
+}
+
+.mine {
+  align-self: flex-end;
+  max-width: 88%;
+  padding: 7px 12px;
+  border-radius: var(--r-l) var(--r-l) var(--r-s) var(--r-l);
+  background: var(--surface-3);
+}
+.answer {
+  display: grid;
+  gap: 12px;
+}
+.answer h3 {
+  margin-bottom: 4px;
+  font-size: 13px;
+}
+.answer ul {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+.answer li {
+  padding-left: 10px;
+  text-indent: -10px;
+}
+.answer li::before {
+  color: var(--text-3);
+  content: '· ';
+}
+.answer > small {
+  color: var(--text-3);
+  font-size: 12px;
+}
+.go {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 6px;
+  padding: 2px 0;
+  color: var(--text-2);
+  font-weight: 600;
+  text-decoration: underline;
+  text-indent: 0;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+
+.waiting {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-3);
+  font-size: 13px;
+}
+.waiting > span {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--line-strong);
+  border-top-color: var(--text-2);
+  border-radius: 50%;
+  animation: spin 700ms linear infinite;
+}
+@keyframes spin {
+  to {
+    rotate: 360deg;
+  }
+}
+.failed {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  color: var(--bad);
+  font-size: 13px;
+}
+.failed button {
+  color: var(--text);
+}
+
+.ask {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  margin: 0 12px 12px;
+  padding: 4px 4px 4px 14px;
+  border-radius: var(--r-m);
+  background: var(--surface-3);
+}
+.ask:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+}
+.ask > input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+}
+.ready,
+.ready:hover {
+  background: var(--ink);
+  color: var(--on-ink);
+}

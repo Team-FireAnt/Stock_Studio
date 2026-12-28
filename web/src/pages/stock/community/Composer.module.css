@@ -1,0 +1,71 @@
+.form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+.who {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 8px;
+}
+.name {
+  width: 170px;
+}
+
+/* 한 줄로 시작해서 쓰는 만큼 늘어난다 */
+.form .text {
+  display: block;
+  height: auto;
+  min-height: 40px;
+  max-height: 260px;
+  padding: 8px 12px;
+  field-sizing: content;
+  resize: none;
+  scrollbar-width: thin;
+}
+/* 댓글과 작은 창에서 쓰는 낮은 칸 */
+.form .low {
+  min-height: 32px;
+  max-height: 140px;
+  padding: 5px 8px;
+}
+@supports not (field-sizing: content) {
+  .form .text {
+    min-height: 72px;
+    resize: vertical;
+  }
+}
+.send {
+  align-self: end;
+}
+
+.note,
+.failed {
+  grid-column: 1 / -1;
+  font-size: 13px;
+}
+.note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  color: var(--text-3);
+}
+.count {
+  margin-left: auto;
+}
+.over,
+.failed {
+  color: var(--bad);
+}
+
+@media (pointer: coarse) {
+  .form .text {
+    min-height: 44px;
+    padding-block: 10px;
+  }
+  .form .low {
+    min-height: 40px;
+    padding-block: 9px;
+  }
+}

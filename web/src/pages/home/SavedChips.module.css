@@ -1,0 +1,23 @@
+.saved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+/* 거르는 조건과 저장한 조건 사이를 가른다 */
+.saved::before {
+  width: 1px;
+  height: 18px;
+  margin: 0 6px;
+  background: var(--line-strong);
+  content: '';
+}
+.actions {
+  display: flex;
+  gap: 2px;
+}
+.form {
+  display: grid;
+  gap: 12px;
+  width: 240px;
+}

@@ -1,0 +1,59 @@
+@layer ui {
+  .box {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    cursor: text;
+  }
+  .box > input {
+    flex: 1;
+    width: 0;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    outline: none;
+    background: none;
+    text-align: right;
+  }
+  .disabled {
+    opacity: 0.5;
+  }
+
+  .unit {
+    color: var(--text-2);
+  }
+
+  .steps {
+    display: flex;
+    align-self: stretch;
+    margin: -1px -8px -1px 0;
+  }
+  .steps > button {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 100%;
+    border-radius: var(--r-s);
+    color: var(--text-2);
+  }
+  .steps > button:hover {
+    color: var(--text);
+  }
+  .steps > button:disabled {
+    opacity: 0.35;
+  }
+
+  .quick {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  /* 손가락으로 누르기 좋은 크기. 마우스를 쓰는 화면은 그대로다 */
+  @media (pointer: coarse) {
+    .steps > button {
+      width: 36px;
+    }
+  }
+}

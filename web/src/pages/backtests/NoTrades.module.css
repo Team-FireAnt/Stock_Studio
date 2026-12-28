@@ -1,0 +1,44 @@
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px 32px;
+}
+.watches {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+.watches li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+.watches li > :last-child {
+  flex: none;
+  font-weight: 700;
+}
+.watches b {
+  color: var(--bad);
+}
+.watches small {
+  white-space: nowrap;
+  color: var(--text-3);
+  font-size: 12px;
+}
+.next {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  color: var(--text-2);
+}
+.next > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+@container result (max-width: 680px) {
+  .body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

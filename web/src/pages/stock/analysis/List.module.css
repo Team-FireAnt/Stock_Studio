@@ -1,0 +1,46 @@
+.list {
+  display: grid;
+  gap: 16px;
+}
+.list h3 {
+  margin-bottom: 4px;
+  color: var(--text-3);
+  font-size: 13px;
+  font-weight: 600;
+}
+.list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 12px;
+  border-radius: var(--r-m);
+  text-align: left;
+  transition: background-color 140ms;
+}
+.list button:hover {
+  background: var(--surface-2);
+}
+.list button[aria-pressed='true'] {
+  background: var(--surface-3);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.list button > :last-child {
+  flex: none;
+}
+.list button > :last-child:not(small) {
+  font-weight: 600;
+}
+.name {
+  display: grid;
+  min-width: 0;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.list small {
+  color: var(--text-3);
+  font-size: 13px;
+  font-weight: 450;
+}

@@ -1,0 +1,32 @@
+.themes {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.theme {
+  flex: none;
+  font-size: 13px;
+}
+
+.panel {
+  width: 300px;
+}
+.title {
+  font-size: 16px;
+}
+.note {
+  margin: 2px 0 10px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.members td:first-child {
+  padding-left: 0;
+}
+.members td:last-child {
+  padding-right: 0;
+}
+.members tr[data-here] {
+  font-weight: 700;
+}

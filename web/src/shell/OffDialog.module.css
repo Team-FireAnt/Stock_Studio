@@ -1,0 +1,35 @@
+.name {
+  font-weight: 700;
+}
+
+.held {
+  margin-top: 12px;
+  padding: 10px 14px 12px;
+  border-radius: var(--r-m);
+  background: var(--surface-2);
+}
+.held > h3 {
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 500;
+}
+.held li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 4px;
+  font-weight: 600;
+}
+
+.choices {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+.choices dt {
+  font-weight: 600;
+}
+.choices dd {
+  color: var(--text-2);
+  font-size: 13px;
+}

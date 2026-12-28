@@ -1,0 +1,7 @@
+guard { stop_loss = 5% }
+
+on candle(1m) {
+    burst = volume >= sma(volume[1], 2) * 2
+    if burst and close > close[1] { buy(3주) }
+    if close < lowest(low[1], 3) { sell(3주) }
+}

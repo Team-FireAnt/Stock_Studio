@@ -1,0 +1,647 @@
+use std::collections::{HashMap, VecDeque};
+
+use crate::event::{format_value, Condition, Event, Side};
+use crate::module::{
+    Binary, Level, Marker, Module, Node, Output, Result, Unary, Unit, Value, Window,
+};
+use Value::{Bool, Missing, Number};
+
+pub const SCALE: i128 = 1_000_000;
+pub type Bar = HashMap<String, Value>;
+
+pub fn rounded(numerator: i128, denominator: i128) -> Result<i64> {
+    if denominator == 0 {
+        return Err("E_ZERO: 0으로 나눌 수 없습니다.".into());
+    }
+    let n = numerator.abs();
+    let d = denominator.abs();
+    let (quotient, remainder) = (n / d, n % d);
+    let increment = remainder * 2 > d || (remainder * 2 == d && quotient % 2 == 1);
+    let sign = if (numerator < 0) != (denominator < 0) {
+        -1
+    } else {
+        1
+    };
+    i64::try_from(sign * (quotient + i128::from(increment)))
+        .map_err(|_| "E_RANGE: 수치 범위를 초과했습니다.".into())
+}
+
+fn binary(op: Binary, a: Value, b: Value) -> Result<Value> {
+    use Binary::*;
+    match (op, &a, &b) {
+        (And, Bool(false), _) | (And, _, Bool(false)) => return Ok(Bool(false)),
+        (Or, Bool(true), _) | (Or, _, Bool(true)) => return Ok(Bool(true)),
+        (_, Missing, _) | (_, _, Missing) => return Ok(Missing),
+        (And, Bool(a), Bool(b)) => return Ok(Bool(*a && *b)),
+        (Or, Bool(a), Bool(b)) => return Ok(Bool(*a || *b)),
+        (Eq | Ne, _, _) if std::mem::discriminant(&a) == std::mem::discriminant(&b) => {
+            return Ok(Bool((a == b) == matches!(op, Eq)));
+        }
+        _ => {}
+    }
+    let (Number(a), Number(b)) = (a, b) else {
+        return Err("E_TYPE: 수치 피연산자가 필요합니다.".into());
+    };
+    let (a, b) = (i128::from(a), i128::from(b));
+    Ok(match op {
+        Add => Number(rounded(a + b, 1)?),
+        Sub => Number(rounded(a - b, 1)?),
+        Mul => Number(rounded(a * b, SCALE)?),
+        Div => Number(rounded(a * SCALE, b)?),
+        Lt => Bool(a < b),
+        Le => Bool(a <= b),
+        Gt => Bool(a > b),
+        Ge => Bool(a >= b),
+        _ => return Err("E_TYPE: 연산자와 값이 맞지 않습니다.".into()),
+    })
+}
+
+#[derive(Default)]
+struct Rolling {
+    items: VecDeque<Option<i64>>,
+    sum: i128,
+    missing: usize,
+}
+
+impl Rolling {
+    fn push(&mut self, value: Value, size: usize, op: Window) -> Result<Value> {
+        if self.items.len() == size {
+            match self.items.pop_front().unwrap() {
+                Some(number) => self.sum -= i128::from(number),
+                None => self.missing -= 1,
+            }
+        }
+        match value {
+            Number(number) => {
+                self.items.push_back(Some(number));
+                self.sum += i128::from(number);
+            }
+            Missing => {
+                self.items.push_back(None);
+                self.missing += 1;
+            }
+            _ => return Err("지표에 수치 입력이 필요합니다.".into()),
+        }
+        if self.items.len() < size || self.missing != 0 {
+            return Ok(Missing);
+        }
+        Ok(Number(match op {
+            Window::Average => rounded(self.sum, size as i128)?,
+            Window::Highest => self.items.iter().flatten().copied().max().unwrap(),
+            Window::Lowest => self.items.iter().flatten().copied().min().unwrap(),
+            Window::Exponential | Window::Strength => {
+                return Err("EMA와 RSI는 이동창으로 계산하지 않습니다.".into())
+            }
+        }))
+    }
+}
+
+/// 직전 값을 이어받아 계산하는 지표. 값이 빠지면 처음부터 다시 준비한다.
+#[derive(Default)]
+struct Smoothed {
+    previous: Option<i64>,
+    samples: usize,
+    up: i128,
+    down: i128,
+}
+
+impl Smoothed {
+    fn push(&mut self, value: Value, size: usize, op: Window) -> Result<Value> {
+        let price = match value {
+            Number(price) => price,
+            Missing => {
+                *self = Self::default();
+                return Ok(Missing);
+            }
+            _ => return Err("지표에 수치 입력이 필요합니다.".into()),
+        };
+        match op {
+            Window::Exponential => self.exponential(price, size),
+            _ => self.strength(price, size),
+        }
+    }
+
+    /// 첫 값은 `size`개의 산술평균이다. 준비되기 전에는 `up`에 합을 모은다.
+    fn exponential(&mut self, price: i64, size: usize) -> Result<Value> {
+        let count = size as i128;
+        if let Some(average) = self.previous {
+            let weighted = i128::from(average) * (count - 1) + i128::from(price) * 2;
+            self.previous = Some(rounded(weighted, count + 1)?);
+        } else {
+            self.up += i128::from(price);
+            self.samples += 1;
+            if self.samples == size {
+                self.previous = Some(rounded(self.up, count)?);
+            }
+        }
+        Ok(self.previous.map_or(Missing, Number))
+    }
+
+    /// `up`과 `down`은 준비 중에는 합, 준비된 뒤에는 평균 상승분과 평균 하락분이다.
+    fn strength(&mut self, price: i64, size: usize) -> Result<Value> {
+        let Some(previous) = self.previous.replace(price) else {
+            return Ok(Missing);
+        };
+        let change = i128::from(price) - i128::from(previous);
+        let (gain, loss) = (change.max(0), (-change).max(0));
+        let count = size as i128;
+        if self.samples < size {
+            self.samples += 1;
+            self.up += gain;
+            self.down += loss;
+            if self.samples < size {
+                return Ok(Missing);
+            }
+            self.up = i128::from(rounded(self.up, count)?);
+            self.down = i128::from(rounded(self.down, count)?);
+        } else {
+            self.up = i128::from(rounded(self.up * (count - 1) + gain, count)?);
+            self.down = i128::from(rounded(self.down * (count - 1) + loss, count)?);
+        }
+        let total = self.up + self.down;
+        if total == 0 {
+            return Ok(Number(rounded(50 * SCALE, 1)?));
+        }
+        Ok(Number(rounded(100 * SCALE * self.up, total)?))
+    }
+}
+
+/// 최근 사건을 찾는다. 확인하지 못한 시간이 있으면 "없었다"고 단정하지 않는다.
+#[derive(Default)]
+struct Occurrence {
+    last_event: Option<i64>,
+    unknown_until: Option<i64>,
+}
+
+impl Occurrence {
+    fn push(&mut self, event: Value, time: i64, bar_start: i64, lookback: i64) -> Result<Value> {
+        // 첫 봉보다 앞은 관측하지 않은 시간이다.
+        self.unknown_until.get_or_insert(bar_start);
+        match event {
+            Bool(true) => self.last_event = Some(time),
+            Bool(false) => {}
+            Missing => self.unknown_until = Some(time),
+            _ => return Err("사건 입력에는 true 또는 false가 필요합니다.".into()),
+        }
+        let window_start = time - lookback;
+        if self.last_event.is_some_and(|event| event > window_start) {
+            return Ok(Bool(true));
+        }
+        if self
+            .unknown_until
+            .is_some_and(|unknown| unknown > window_start)
+        {
+            return Ok(Missing);
+        }
+        Ok(Bool(false))
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Order {
+    side: Side,
+    shares: i64,
+    reason: &'static str,
+}
+
+impl Order {
+    fn intent(self, conditions: Vec<Condition>) -> Event {
+        Event::Intent {
+            side: self.side,
+            shares: self.shares,
+            reason: self.reason,
+            conditions,
+        }
+    }
+
+    fn unfilled(self, reason: &'static str) -> Event {
+        Event::Unfilled {
+            side: self.side,
+            shares: self.shares,
+            reason,
+        }
+    }
+}
+
+#[derive(Default)]
+struct Position {
+    shares: i64,
+    entry: Option<i64>,
+    pending: Option<Order>,
+}
+
+impl Position {
+    fn fill(&mut self, open: &Value) -> Result<Option<Event>> {
+        let Some(order) = self.pending.take() else {
+            return Ok(None);
+        };
+        let &Number(price) = open else {
+            return Ok(Some(order.unfilled("no_price")));
+        };
+        match order.side {
+            Side::Buy if self.shares == 0 => Ok(Some(self.buy(order, price))),
+            Side::Sell if self.shares > 0 => self.sell(order, price).map(Some),
+            _ => Ok(None),
+        }
+    }
+
+    fn buy(&mut self, order: Order, price: i64) -> Event {
+        self.entry = Some(price);
+        self.shares = order.shares;
+        Event::Fill {
+            side: Side::Buy,
+            shares: order.shares,
+            price,
+            profit: None,
+            reason: order.reason,
+        }
+    }
+
+    fn sell(&mut self, order: Order, price: i64) -> Result<Event> {
+        let shares = self.shares.min(order.shares);
+        let entry = self.entry.ok_or("보유분 매입가가 없습니다.")?;
+        let profit = rounded(
+            (i128::from(price) - i128::from(entry)) * i128::from(shares),
+            1,
+        )?;
+        self.shares -= shares;
+        if self.shares == 0 {
+            self.entry = None;
+        }
+        Ok(Event::Fill {
+            side: Side::Sell,
+            shares,
+            price,
+            profit: Some(profit),
+            reason: order.reason,
+        })
+    }
+
+    fn return_pct(&self, close: &Value) -> Result<Value> {
+        match (self.entry, close) {
+            (Some(entry), &Number(close)) if entry > 0 => Ok(Number(rounded(
+                (i128::from(close) - i128::from(entry)) * SCALE,
+                i128::from(entry),
+            )?)),
+            _ => Ok(Missing),
+        }
+    }
+}
+
+pub struct Engine<'a> {
+    module: &'a Module,
+    cache: Vec<Option<Value>>,
+    history: HashMap<usize, VecDeque<Value>>,
+    windows: HashMap<usize, Rolling>,
+    smoothed: HashMap<usize, Smoothed>,
+    occurrences: HashMap<usize, Occurrence>,
+    state_nodes: Vec<usize>,
+    position: Position,
+    is_first_bar: bool,
+}
+
+impl<'a> Engine<'a> {
+    pub fn new(module: &'a Module) -> Self {
+        let state_nodes = module
+            .nodes
+            .iter()
+            .enumerate()
+            .filter_map(|(index, node)| node.is_indicator().then_some(index))
+            .collect();
+        Self {
+            module,
+            cache: vec![None; module.nodes.len()],
+            history: HashMap::new(),
+            windows: HashMap::new(),
+            smoothed: HashMap::new(),
+            occurrences: HashMap::new(),
+            state_nodes,
+            position: Position::default(),
+            is_first_bar: true,
+        }
+    }
+
+    fn prior(&self, index: usize, lag: usize) -> Value {
+        self.history
+            .get(&index)
+            .and_then(|values| values.get(lag - 1))
+            .cloned()
+            .unwrap_or(Missing)
+    }
+
+    fn eval(&mut self, index: usize, bar: &Bar, depth: usize) -> Result<Value> {
+        if let Some(value) = &self.cache[index] {
+            return Ok(value.clone());
+        }
+        if depth > 256 {
+            return Err("평가 깊이 제한을 초과했습니다.".into());
+        }
+        let value = match self.module.nodes[index].clone() {
+            Node::Const(value) => value,
+            Node::Field(name) => self.field(&name, bar)?,
+            Node::ContainsStock(set, stock) => {
+                let set = self.eval(set, bar, depth + 1)?;
+                let stock = self.eval(stock, bar, depth + 1)?;
+                match (set, stock) {
+                    (Missing, _) | (_, Missing) => Missing,
+                    (Value::StockSet(codes), Value::Text(code)) => Bool(codes.contains(&code)),
+                    _ => return Err("E_TYPE: 종목 집합과 평가 대상 종목이 필요합니다.".into()),
+                }
+            }
+            Node::StockCount(set) => match self.eval(set, bar, depth + 1)? {
+                Missing => Missing,
+                Value::StockSet(codes) => Number(rounded(codes.len() as i128 * SCALE, 1)?),
+                _ => return Err("E_TYPE: 종목 집합이 필요합니다.".into()),
+            },
+            Node::Unary(op, arg) => match (op, self.eval(arg, bar, depth + 1)?) {
+                (_, Missing) => Missing,
+                (Unary::Neg, Number(value)) => Number(rounded(-i128::from(value), 1)?),
+                (Unary::Not, Bool(value)) => Bool(!value),
+                _ => return Err("단항 연산 타입이 맞지 않습니다.".into()),
+            },
+            Node::Binary(op, a, b) => {
+                let left = self.eval(a, bar, depth + 1)?;
+                match (op, &left) {
+                    (Binary::And, Bool(false)) | (Binary::Or, Bool(true)) => left,
+                    _ => binary(op, left, self.eval(b, bar, depth + 1)?)?,
+                }
+            }
+            Node::Lag(arg, 0) => self.eval(arg, bar, depth + 1)?,
+            Node::Lag(arg, lag) => self.prior(arg, lag),
+            Node::Window(op @ (Window::Exponential | Window::Strength), arg, size) => {
+                let value = self.eval(arg, bar, depth + 1)?;
+                self.smoothed
+                    .entry(index)
+                    .or_default()
+                    .push(value, size, op)?
+            }
+            Node::Within(arg, minutes) => {
+                let event = self.eval(arg, bar, depth + 1)?;
+                let Some(&Number(time)) = bar.get("bar_close_time") else {
+                    return Err("사건을 찾으려면 봉의 마감 시각이 필요합니다.".into());
+                };
+                let bar_start = time - i64::from(self.module.minutes) * 60;
+                self.occurrences.entry(index).or_default().push(
+                    event,
+                    time,
+                    bar_start,
+                    minutes as i64 * 60,
+                )?
+            }
+            Node::Window(op, arg, size) => {
+                let value = self.eval(arg, bar, depth + 1)?;
+                self.windows
+                    .entry(index)
+                    .or_default()
+                    .push(value, size, op)?
+            }
+            Node::Cross(up, a, b) => {
+                let (latest_a, latest_b) =
+                    (self.eval(a, bar, depth + 1)?, self.eval(b, bar, depth + 1)?);
+                match (self.prior(a, 1), self.prior(b, 1), latest_a, latest_b) {
+                    (Number(old_a), Number(old_b), Number(a), Number(b)) => Bool(if up {
+                        old_a <= old_b && a > b
+                    } else {
+                        old_a >= old_b && a < b
+                    }),
+                    _ => Missing,
+                }
+            }
+        };
+        self.cache[index] = Some(value.clone());
+        Ok(value)
+    }
+
+    fn field(&self, name: &str, bar: &Bar) -> Result<Value> {
+        let close = bar.get("close").unwrap_or(&Missing);
+        Ok(match name {
+            "stock" => bar.get("stock.ticker").cloned().unwrap_or(Missing),
+            "position.shares" => Number(self.position.shares * SCALE as i64),
+            "position.avg_entry_price" => self.position.entry.map_or(Missing, Number),
+            "position.return_pct" => self.position.return_pct(close)?,
+            "change_from_prev_close_pct" | "leader.change_from_prev_close_pct" => {
+                let prices = if name.starts_with("leader.") {
+                    (bar.get("leader.close"), bar.get("leader.prev_day_close"))
+                } else {
+                    (Some(close), bar.get("prev_day_close"))
+                };
+                match prices {
+                    (Some(&Number(close)), Some(&Number(prev))) if prev > 0 => Number(rounded(
+                        (i128::from(close) - i128::from(prev)) * SCALE,
+                        i128::from(prev),
+                    )?),
+                    _ => Missing,
+                }
+            }
+            _ => bar.get(name).cloned().unwrap_or(Missing),
+        })
+    }
+
+    pub fn step(&mut self, bar: &Bar) -> Result<Vec<Event>> {
+        self.cache.fill(None);
+        let mut events = Vec::new();
+        if let Some(fill) = self.position.fill(bar.get("open").unwrap_or(&Missing))? {
+            events.push(fill);
+        }
+        for i in 0..self.state_nodes.len() {
+            self.eval(self.state_nodes[i], bar, 0)?;
+        }
+        let stop = self.check_stop_loss(bar)?;
+        let is_stopped = stop.is_some();
+        if let Some(condition) = stop {
+            if let Some(order) = self.queue(Side::Sell, self.position.shares, "stop_loss") {
+                events.push(order.intent(vec![condition]));
+            }
+        }
+        let module = self.module;
+        for output in &module.outputs {
+            events.extend(self.run_output(output, bar, is_stopped)?);
+        }
+        self.is_first_bar = false;
+        self.save_history(bar)?;
+        Ok(events)
+    }
+
+    /// 손절이 걸린 봉에서는 다른 주문을 내지 않는다.
+    fn run_output(
+        &mut self,
+        output: &Output,
+        bar: &Bar,
+        is_stopped: bool,
+    ) -> Result<Option<Event>> {
+        match output {
+            Output::Eval(index) => {
+                self.eval(*index, bar, 0)?;
+                Ok(None)
+            }
+            Output::Signal(name, index) => {
+                let is_on = self.is_true(*index, bar)?;
+                Ok(is_on.then(|| Event::Signal { name: name.clone() }))
+            }
+            Output::Plot(plot) => Ok(Some(Event::Plot {
+                name: plot.name.clone(),
+                value: self.eval(plot.node, bar, 0)?,
+                color: plot.color.clone(),
+                panel: plot.panel.clone(),
+                unit: self.module.unit(plot.node),
+            })),
+            Output::Marker(marker) => self.create_marker(marker, bar),
+            Output::Level(level) => self.create_hline(level, bar),
+            Output::Order(..) | Output::SellExpr { .. } if is_stopped => Ok(None),
+            Output::Order(buy, test, shares) => {
+                let side = if *buy { Side::Buy } else { Side::Sell };
+                if !self.is_true(*test, bar)? {
+                    return Ok(None);
+                }
+                Ok(self.order(*test, side, *shares, bar))
+            }
+            Output::SellExpr { test, quantity } => self.sell_quantity(*test, *quantity, bar),
+        }
+    }
+
+    fn is_true(&mut self, index: usize, bar: &Bar) -> Result<bool> {
+        Ok(self.eval(index, bar, 0)? == Bool(true))
+    }
+
+    fn create_marker(&mut self, marker: &Marker, bar: &Bar) -> Result<Option<Event>> {
+        if !self.is_true(marker.when, bar)? {
+            return Ok(None);
+        }
+        let price = marker
+            .price
+            .map(|price| self.eval(price, bar, 0))
+            .transpose()?;
+        Ok(Some(Event::Marker {
+            label: marker.label.clone(),
+            color: marker.color.clone(),
+            shape: marker.shape.clone(),
+            price,
+        }))
+    }
+
+    fn create_hline(&mut self, level: &Level, bar: &Bar) -> Result<Option<Event>> {
+        if !self.is_first_bar {
+            return Ok(None);
+        }
+        Ok(Some(Event::Hline {
+            value: self.eval(level.node, bar, 0)?,
+            color: level.color.clone(),
+            panel: level.panel.clone(),
+            unit: self.module.unit(level.node),
+        }))
+    }
+
+    /// 수량은 주문을 판단한 봉의 보유량으로 정한다. 다음 봉에서 다시 계산하지 않는다.
+    fn sell_quantity(&mut self, test: usize, quantity: usize, bar: &Bar) -> Result<Option<Event>> {
+        if !self.is_true(test, bar)? {
+            return Ok(None);
+        }
+        let shares = match self.eval(quantity, bar, 0)? {
+            Number(value) => value / SCALE as i64,
+            Missing => return Ok(None),
+            _ => return Err("매도 수량식의 값은 수치여야 합니다.".into()),
+        };
+        // 1주가 안 되면 주문하지 않는다.
+        if shares < 1 {
+            return Ok(None);
+        }
+        Ok(self.order(test, Side::Sell, shares, bar))
+    }
+
+    fn order(&mut self, test: usize, side: Side, shares: i64, bar: &Bar) -> Option<Event> {
+        let order = self.queue(side, shares, "strategy")?;
+        Some(order.intent(self.read_conditions(test, bar)))
+    }
+
+    fn save_history(&mut self, bar: &Bar) -> Result<()> {
+        let module = self.module;
+        let mut completed = Vec::new();
+        for (&index, &size) in &module.history {
+            completed.push((index, size, self.eval(index, bar, 0)?));
+        }
+        for (index, size, value) in completed {
+            let history = self.history.entry(index).or_default();
+            if history.len() == size {
+                history.pop_back();
+            }
+            history.push_front(value);
+        }
+        Ok(())
+    }
+
+    /// 손절해야 하면 그 근거를 돌려준다.
+    fn check_stop_loss(&self, bar: &Bar) -> Result<Option<Condition>> {
+        let Some(limit) = self.module.stop_loss else {
+            return Ok(None);
+        };
+        let close = bar.get("close").unwrap_or(&Missing);
+        let return_pct = self.position.return_pct(close)?;
+        if !matches!(return_pct, Number(value) if value <= -limit) {
+            return Ok(None);
+        }
+        let limit_pct = format_value(&Number(-limit * 100));
+        Ok(Some(Condition {
+            text: format!("position.return_pct <= {limit_pct}%"),
+            unit: Unit::Percent,
+            compared: Some((return_pct, Number(-limit))),
+            passed: Bool(true),
+        }))
+    }
+
+    fn read_conditions(&mut self, test: usize, bar: &Bar) -> Vec<Condition> {
+        let nodes = self.module.split_conditions(test);
+        nodes
+            .into_iter()
+            .map(|node| self.read_condition(node, bar))
+            .collect()
+    }
+
+    fn read_condition(&mut self, node: usize, bar: &Bar) -> Condition {
+        let label = self.module.labels.get(&node).cloned().unwrap_or_default();
+        let compared = self.module.nodes[node].compared();
+        Condition {
+            text: label.text,
+            unit: label.unit,
+            compared: compared
+                .map(|(left, right)| (self.explain(left, bar), self.explain(right, bar))),
+            passed: self.explain(node, bar),
+        }
+    }
+
+    /// 앞 조건에서 이미 결정돼 계산하지 않은 값도 읽는다. 설명 때문에 실행이 멈추면 안 되므로
+    /// 0으로 나누는 것처럼 계산할 수 없는 값은 모르는 값으로 둔다.
+    fn explain(&mut self, node: usize, bar: &Bar) -> Value {
+        self.eval(node, bar, 0).unwrap_or(Missing)
+    }
+
+    /// 주문을 낼 수 있으면 다음 봉에 체결하도록 예약한다.
+    fn queue(&mut self, side: Side, ordered_shares: i64, reason: &'static str) -> Option<Order> {
+        let held_shares = self.position.shares;
+        let shares = match side {
+            Side::Buy if held_shares == 0 => ordered_shares,
+            Side::Sell if held_shares > 0 => ordered_shares.min(held_shares),
+            _ => return None,
+        };
+        if self.position.pending.is_some() {
+            return None;
+        }
+        let order = Order {
+            side,
+            shares,
+            reason,
+        };
+        self.position.pending = Some(order);
+        Some(order)
+    }
+
+    /// 더 처리할 봉이 없을 때 부른다. 체결할 다음 봉이 없는 주문을 취소하고 이유를 돌려준다.
+    pub fn finish(&mut self) -> Option<Event> {
+        self.cancel_order("end_of_data")
+    }
+
+    /// 체결을 기다리는 주문이 있으면 취소하고 이유를 돌려준다.
+    pub fn cancel_order(&mut self, reason: &'static str) -> Option<Event> {
+        let order = self.position.pending.take()?;
+        Some(order.unfilled(reason))
+    }
+}

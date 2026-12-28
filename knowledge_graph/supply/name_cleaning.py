@@ -28,7 +28,13 @@ def split_bracketed_name(name: str) -> tuple[str, str] | None:
 
 
 def has_company_word(name: str) -> bool:
-    """(주), 유한회사, Co., Ltd.처럼 회사라는 표시가 있는지 본다."""
+    """(주), 유한회사, Co., Ltd.처럼 회사라는 표시가 있는지 본다.
+
+    "ABC Ltd.(ABC)"처럼 뒤에 약칭이 붙으면 괄호 앞도 본다.
+    """
+    bracketed = split_bracketed_name(name)
+    if bracketed is not None and has_company_word(bracketed[0]):
+        return True
     text = _unify_characters(name)
     patterns = (
         _KOREAN_COMPANY_WORD, _ENGLISH_COMPANY_WORD, _OTHER_COMPANY_WORD

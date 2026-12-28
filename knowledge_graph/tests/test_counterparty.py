@@ -38,6 +38,21 @@ def test_v5_same_company_written_twice_is_one_buyer(index):
     assert len(result.buyers) == 1
 
 
+def test_v5_short_name_after_company_word_can_split(index):
+    # SK하이닉스에 장비를 파는 회사들의 실제 공시에 22번 나온 표기다.
+    result = find_buyers(
+        index, "SK하이닉스, SK hynix Semiconductor (China) Ltd.(SKHYCL)"
+    )
+    assert [buyer.company.stock_code for buyer in result.buyers] == ["000660"]
+
+
+@pytest.mark.parametrize("counterparty", [
+    "삼성전자, Vietnam(SEV)", "삼성전자, 베트남 법인(ABC Co., Ltd.)",
+])
+def test_v5_short_name_alone_is_not_a_company(index, counterparty):
+    assert find_buyers(index, counterparty).buyers == ()
+
+
 def test_v5_untrusted_split_keeps_whole_text(index):
     result = find_buyers(index, "삼성전자, Vietnam")
     assert result.unmatched[0].written_name == "삼성전자, Vietnam"

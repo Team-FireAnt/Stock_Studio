@@ -1,0 +1,90 @@
+//! PostgreSQL에 저장된 관계를 읽어 메모리에 올린다. 읽기만 한다.
+//!
+//! 표의 모양은 `knowledge_graph/supply/schema.sql`에 있다.
+
+use std::error::Error;
+
+use postgres::{Client, IsolationLevel, NoTls, Row, Transaction};
+
+use crate::graph::Graph;
+use crate::relation::Relation;
+
+// ---------------------------------------------------------------------------
+// 공개: 다른 모듈이 가져다 쓴다. 모양을 바꾸려면 팀과 먼저 정한다.
+// ---------------------------------------------------------------------------
+
+/// `url`에는 비밀번호가 있어서 오류 글자에 넣지 않는다.
+pub fn load_graph(url: &str) -> Result<Graph, String> {
+    let mut client = Client::connect(url, NoTls).map_err(describe)?;
+    read_graph(&mut client)
+}
+
+pub fn read_graph(client: &mut Client) -> Result<Graph, String> {
+    // 읽는 사이에 관계가 통째로 바뀌어도 한 시점의 내용만 읽는다.
+    let mut transaction = client
+        .build_transaction()
+        .isolation_level(IsolationLevel::RepeatableRead)
+        .read_only(true)
+        .start()
+        .map_err(describe)?;
+    let data_start = read_data_start(&mut transaction)?;
+    let stocks = transaction
+        .query("SELECT stock_code FROM stocks", &[])
+        .map_err(describe)?;
+    let relations = transaction.query(RELATION_QUERY, &[]).map_err(describe)?;
+    Ok(Graph::new(
+        data_start,
+        stocks.iter().map(|row| row.get(0)),
+        relations.iter().map(create_relation),
+    ))
+}
+
+// ---------------------------------------------------------------------------
+// 도우미: 이 파일 안에서만 쓴다.
+// ---------------------------------------------------------------------------
+
+/// 날짜는 한국 시간 0시로 바꾼다. 종료일은 그날까지 보이므로 다음 날 0시다.
+/// `known_at`은 올림한다. 내리면 저장되기 전에 보이게 된다.
+const RELATION_QUERY: &str = "
+    SELECT from_id, to_id, contract_id, status = 'active',
+           ceil(extract(epoch FROM known_at))::bigint,
+           extract(epoch FROM
+               (valid_until + 1)::timestamp AT TIME ZONE 'Asia/Seoul')::bigint,
+           evidence, source_url
+    FROM relations
+    WHERE relation_type = 'supply'
+    ORDER BY line_no";
+
+const DATA_START_QUERY: &str = "
+    SELECT extract(epoch FROM
+        data_start::timestamp AT TIME ZONE 'Asia/Seoul')::bigint
+    FROM graph_info";
+
+fn read_data_start(transaction: &mut Transaction) -> Result<i64, String> {
+    transaction
+        .query_opt(DATA_START_QUERY, &[])
+        .map_err(describe)?
+        .map(|row| row.get(0))
+        .ok_or_else(|| "expected a saved graph but graph_info is empty".into())
+}
+
+fn create_relation(row: &Row) -> Relation {
+    Relation {
+        seller: row.get(0),
+        buyer: row.get(1),
+        contract_id: row.get(2),
+        is_active: row.get(3),
+        known_at: row.get(4),
+        hidden_at: row.get(5),
+        evidence: row.get(6),
+        source_url: row.get(7),
+    }
+}
+
+/// 자세한 이유는 안쪽 오류에 있어서 함께 적는다.
+fn describe(error: postgres::Error) -> String {
+    match error.source() {
+        Some(source) => format!("postgres: {error}: {source}"),
+        None => format!("postgres: {error}"),
+    }
+}

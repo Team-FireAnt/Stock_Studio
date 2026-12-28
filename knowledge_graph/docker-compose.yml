@@ -40,6 +40,20 @@ services:
     mem_limit: 512m
     cpus: 1
 
+  # 아직 묻고 답하는 통신이 없다. 한 번 읽고, 물어본 종목의 답을 보여 준다.
+  graph-server:
+    build: ./graph_server
+    image: graph-server
+    profiles: [tools]
+    environment:
+      GRAPH_DATABASE_URL: postgresql://graph:${GRAPH_DB_PASSWORD}@postgres/graph
+    networks: [graph]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: 256m
+    cpus: 1
+
 volumes:
   postgres:
 networks:

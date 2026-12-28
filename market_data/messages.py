@@ -4,7 +4,9 @@ from typing import Annotated
 
 from pydantic import Field, ValidationError
 
-Codes = Annotated[list[Annotated[str, Field(pattern=r"^[0-9A-Z]{6}$")]], Field(min_length=1, max_length=20)]
+MAX_CODES = 20
+Code = Annotated[str, Field(pattern=r"^[0-9A-Z]{6}$")]
+Codes = Annotated[list[Code], Field(min_length=1, max_length=MAX_CODES)]
 
 
 def to_error_message(error: ValidationError) -> dict:

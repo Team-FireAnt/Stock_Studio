@@ -1,14 +1,14 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
-import { api, ApiError, useApi } from '../../api/client';
-import type { Backtest, CompileOut, StockDetail, Strategy } from '../../api/types';
-import { useCompile } from '../../editor/useCompile';
+import { api, ApiError } from '../../api/client';
+import { stocksOf, usesLeader } from '../../api/compile';
+import type { Backtest, Strategy } from '../../api/types';
 import { longDay } from '../../format';
 import { pickStock } from '../../state/search';
 import type { useStrategyList } from '../../state/strategies';
 import { Button, ButtonLink, ChipButton, Empty, Field, Loaded, NumberField, Panel, Select, Skeleton } from '../../ui';
 import { readable } from '../../ui/number';
-import { CASH, daysIn, FEE, TAX, quickOf, quickRange, quicksFor, requestOf, troubleOf, type Settings } from './settings';
+import { CASH, daysIn, FEE, MOST_STOCKS, TAX, quickOf, quickRange, quicksFor, requestOf, troubleOf, type Settings } from './settings';
 import s from './SettingsPanel.module.css';
 
 export interface SettingsPanelProps {
@@ -65,13 +65,10 @@ function Form({ strategies, days, settings, onChange, running, onStarted }: Form
   };
 
   const strategy = strategies.find((x) => x.id === settings.strategy);
-  const { result } = useCompile(strategy?.source ?? '');
-  // 종목을 주지 않고 컴파일했을 때만 나는 오류다. 차트에 띄운 종목을 쓰는 전략이라는 뜻이다
-  const needsStock = strategy?.ok === true && result?.source === strategy.source
-    && result.diagnostics.some((d) => d.code === 'E_STOCK');
-  const stock = useApi<StockDetail>(needsStock && settings.symbol ? `/stocks/${settings.symbol}` : null);
+  const needsLeader = strategy ? usesLeader(strategy.source) : false;
+  const names = useNames([...settings.symbols, ...(settings.leader ? [settings.leader] : [])]);
 
-  const trouble = troubleOf(settings, strategy, needsStock ? (settings.symbol ? stock.data : null) : undefined);
+  const trouble = troubleOf(settings, strategy, needsLeader);
   const shown = (key: keyof Settings) => (tried ? trouble[key] : undefined);
   const quick = quickOf(days, settings);
   const quicks = quicksFor(days);
@@ -84,7 +81,7 @@ function Form({ strategies, days, settings, onChange, running, onStarted }: Form
     setBusy(true);
     setFailed('');
     try {
-      onStarted(await api.post<Backtest>('/backtests', requestOf(settings, needsStock)));
+      onStarted(await api.post<Backtest>('/backtests', requestOf(settings, needsLeader)));
       setTried(false);
     } catch (error) {
       setFailed(error instanceof ApiError ? error.message : String(error));
@@ -93,9 +90,13 @@ function Form({ strategies, days, settings, onChange, running, onStarted }: Form
     }
   }
 
-  async function choose() {
+  async function add() {
     const picked = await pickStock('사고팔 종목');
-    if (picked) set({ symbol: picked.symbol });
+    if (picked && !settings.symbols.includes(picked.symbol)) set({ symbols: [...settings.symbols, picked.symbol] });
+  }
+  async function lead() {
+    const picked = await pickStock('기준 종목');
+    if (picked) set({ leader: picked.symbol });
   }
 
   return (
@@ -103,21 +104,39 @@ function Form({ strategies, days, settings, onChange, running, onStarted }: Form
       <div className={s.strategy}>
         <Select
           label="전략" value={strategy ? String(strategy.id) : ''} error={trouble.strategy}
-          onChange={(id) => set({ strategy: Number(id), symbol: null })}
+          onChange={(id) => set({ strategy: Number(id) })}
           options={[
             ...(strategy ? [] : [{ value: '', label: '전략 고르기' }]), // 지난 백테스트의 전략을 그 뒤에 지웠을 때
             ...strategies.map((x) => ({ value: String(x.id), label: `${x.name}${limitOf(x)}` })),
           ]}
         />
         {strategy && <Link to={`/strategies/${strategy.id}`} className={s.open}>전략 열기</Link>}
-        {strategy && !needsStock && result && <Stocks result={result} />}
       </div>
 
-      {needsStock && (
-        <Field label="사고팔 종목" error={shown('symbol')} hint="이 전략은 종목을 정해 두지 않아서 여기서 골라요.">
+      <Field
+        label="사고팔 종목" error={shown('symbols')}
+        hint={`코드에는 종목이 적혀 있지 않아서 여기서 골라요. ${MOST_STOCKS}개까지 한 계좌의 돈으로 사고팔아요.`}
+      >
+        {({ className: _, ...control }) => (
+          <div className={s.picked}>
+            {settings.symbols.map((symbol) => (
+              <ChipButton
+                key={symbol} removeLabel={`${names.get(symbol) ?? symbol} 빼기`}
+                onRemove={() => set({ symbols: settings.symbols.filter((x) => x !== symbol) })}
+              >
+                {names.get(symbol) ?? symbol}
+              </ChipButton>
+            ))}
+            {settings.symbols.length < MOST_STOCKS && <Button size="s" icon="plus" {...control} onClick={add}>종목 더하기</Button>}
+          </div>
+        )}
+      </Field>
+
+      {needsLeader && (
+        <Field label="기준 종목" error={shown('leader')} hint="코드의 leader 가 가리키는 회사예요. 이 종목의 값으로 조건을 봐요.">
           {({ className: _, ...control }) => (
-            <Button wide {...control} onClick={choose}>
-              {settings.symbol ? (stock.data?.name ?? settings.symbol) : '종목 고르기'}
+            <Button wide {...control} onClick={lead}>
+              {settings.leader ? (names.get(settings.leader) ?? settings.leader) : '종목 고르기'}
             </Button>
           )}
         </Field>
@@ -183,20 +202,14 @@ const limitOf = ({ chart_only, ok }: Strategy) => (chart_only ? ' (매매 없음
 /** "11-25 (수)" */
 const dayLabel = (day: string) => `${day.slice(5)} ${longDay(day).split(' ').at(-1)}`;
 
-/** 많은 종목을 사고파는 전략이면 이만큼만 이름을 적는다 */
-const NAMES = 3;
-
-/** 코드에서 읽은 종목들 */
-function Stocks({ result }: { result: CompileOut }) {
-  const names = (role: 'trade' | 'watch') => {
-    const found = (result.ok ? result.symbols : []).filter((x) => x.role === role).map((x) => x.name);
-    return found.length > NAMES ? `${found.slice(0, NAMES).join(', ')} 외 ${found.length - NAMES}종목` : found.join(', ');
-  };
-  const [trade, watch] = [names('trade'), names('watch')];
-  return (
-    <div className={s.stocks}>
-      {trade && <p>사고파는 종목 <b>{trade}</b></p>}
-      {watch && <p>조건만 보는 종목 <b>{watch}</b></p>}
-    </div>
-  );
+/** 종목 코드의 이름. 읽는 동안에는 비어 있다 */
+function useNames(codes: readonly string[]): Map<string, string> {
+  const key = codes.join(',');
+  const [names, setNames] = useState(new Map<string, string>());
+  useEffect(() => {
+    let left = false;
+    void stocksOf(key ? key.split(',') : []).then((list) => !left && setNames(new Map(list.map((x) => [x.symbol, x.name]))));
+    return () => void (left = true);
+  }, [key]);
+  return names;
 }

@@ -44,13 +44,15 @@ export interface Change {
 export function changedSettings(
   now: BacktestRequest, before: BacktestRequest, nameOf: (symbol: string) => string,
 ): Change[] {
+  const stocks = (symbols: string[] = []) => symbols.map(nameOf).join(', ') || NONE;
   const period = (r: BacktestRequest) => (r.from === r.to ? longDay(r.from) : `${longDay(r.from)} ~ ${longDay(r.to)}`);
   const all: Change[] = [
     { label: '기간', before: period(before), now: period(now) },
     { label: '시작 금액', before: won(before.cash), now: won(now.cash) },
     { label: '수수료', before: `${before.fee_pct}%`, now: `${now.fee_pct}%` },
     { label: '세금', before: `${before.tax_pct}%`, now: `${now.tax_pct}%` },
-    { label: '종목', before: before.symbol ? nameOf(before.symbol) : NONE, now: now.symbol ? nameOf(now.symbol) : NONE },
+    { label: '종목', before: stocks(before.symbols), now: stocks(now.symbols) },
+    { label: '기준 종목', before: before.leader ? nameOf(before.leader) : NONE, now: now.leader ? nameOf(now.leader) : NONE },
   ];
   return all.filter((c) => c.before !== c.now);
 }

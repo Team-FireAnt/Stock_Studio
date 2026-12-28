@@ -1,6 +1,6 @@
 # 코드 로직 안내
 
-`web/src`의 소스 파일 399개(테스트 제외) 가운데 로직의 뼈대가 되는 **24개**(약 3,500줄)를 읽는 순서대로 풀어 쓴 문서다. TypeScript나 웹 개발을 배운 적이 없어도 읽을 수 있게 썼다.
+`web/src`의 소스 파일 407개(테스트 제외) 가운데 로직의 뼈대가 되는 **24개**(약 3,500줄)를 읽는 순서대로 풀어 쓴 문서다. TypeScript나 웹 개발을 배운 적이 없어도 읽을 수 있게 썼다.
 
 - **1부**는 어떤 파일을 어떤 순서로 읽을지 정리한 지도이고, 이 문서의 차례이기도 하다.
 - **2부**는 코드를 읽기 전에 알아야 할 낱말과 문법이다. 이미 아는 사람은 건너뛰어도 된다.
@@ -17,7 +17,7 @@
 | 풀이 | 코드 | 하는 일 |
 |---|---|---|
 | [1](#f01) | [`App.tsx`](../src/App.tsx) | 주소마다 어떤 화면을 여는지 정한다. |
-| [2](#f02) | [`api/client.ts`](../src/api/client.ts) | 받을 곳이 정해지지 않은 HTTP 요청이 여기를 지난다. 지금은 보내지 않고 "아직 연결되지 않았어요"로 답한다. `useApi`(113줄)부터 본다. |
+| [2](#f02) | [`api/client.ts`](../src/api/client.ts) | 받을 곳이 정해지지 않은 HTTP 요청이 여기를 지난다. 전략과 백테스트 결과는 이 브라우저에 저장하고, 나머지는 보내지 않고 "아직 연결되지 않았어요"로 답한다. `useApi`(124줄)부터 본다. |
 | [3](#f03) | [`api/live.ts`](../src/api/live.ts) | 서버가 먼저 보내는 값을 듣는 자리다. 지금은 보내 주는 곳이 없어 비어 있다. `listen`(13줄)부터 본다. 장중 봉과 호가를 받는 [`api/liveCandles.ts`](../src/api/liveCandles.ts)도 이 풀이의 끝에서 본다. |
 | [4](#f04) | [`state/shared.ts`](../src/state/shared.ts) | 처음에는 HTTP로 읽고 그 뒤에는 채널로 온 소식으로 고치는 값이다. |
 
@@ -38,18 +38,18 @@
 | 풀이 | 코드 | 하는 일 |
 |---|---|---|
 | [10](#f10) | [`pages/strategies/Workspace.tsx`](../src/pages/strategies/Workspace.tsx) | 코드, 컴파일 결과, 차트, 대화를 이어 준다. |
-| [11](#f11) | [`editor/useCompile.ts`](../src/editor/useCompile.ts) | 입력이 0.25초 멈추면 서버에 컴파일을 요청한다. |
+| [11](#f11) | [`editor/useCompile.ts`](../src/editor/useCompile.ts) | 입력이 0.25초 멈추면 시세 서버에 코드 검사를 맡긴다. |
 | [12](#f12) | [`pages/strategies/file.ts`](../src/pages/strategies/file.ts) | 되돌리기, 자동 저장, 다른 탭과 부딪쳤을 때를 맡는다. |
-| [13](#f13) | [`editor/CodeEditor.tsx`](../src/editor/CodeEditor.tsx) | 밖에서 바뀐 코드를 편집기에 넣고, 오류에 밑줄을 긋는다. |
+| [13](#f13) | [`editor/CodeEditor.tsx`](../src/editor/CodeEditor.tsx) | 밖에서 바뀐 코드를 편집기에 넣고, 오류에 밑줄을 긋는다. 색 입히기([`editor/language.ts`](../src/editor/language.ts))와 낱말 사전([`editor/words.ts`](../src/editor/words.ts))은 실제 Alchemy 문법을 따른다. |
 | [14](#f14) | [`pages/strategies/talk.ts`](../src/pages/strategies/talk.ts) | AI가 준 코드를 넣을지 정한다. `judge`와 `ask`를 먼저 본다. |
 
 ### 백테스트와 디버거
 
 | 풀이 | 코드 | 하는 일 |
 |---|---|---|
-| [15](#f15) | [`pages/Backtests.tsx`](../src/pages/Backtests.tsx) | 실행한 뒤 끝날 때까지 다시 읽고 결과를 연다. |
+| [15](#f15) | [`pages/Backtests.tsx`](../src/pages/Backtests.tsx) | 실행한 뒤 끝날 때까지 다시 읽고 결과를 연다. 돌리는 것은 시세 서버의 `/strategy/run`이고, 결과는 이 브라우저에 저장한다. |
 | [16](#f16) | [`pages/backtests/curve.ts`](../src/pages/backtests/curve.ts) | 평가 금액을 수익률 곡선과 낙폭으로 바꾼다. |
-| [17](#f17) | [`pages/backtests/useDrawings.ts`](../src/pages/backtests/useDrawings.ts) | 지표 선을 얻으려고 서버에서 코드를 다시 돌린다. |
+| [17](#f17) | [`pages/backtests/useDrawings.ts`](../src/pages/backtests/useDrawings.ts) | 지표 선을 얻으려고 `/strategy/run`으로 그 종목의 그 하루를 다시 돌린다. |
 | [18](#f18) | [`pages/debug/Debugger.tsx`](../src/pages/debug/Debugger.tsx) | 멈춘 봉 하나의 값을 모든 칸에 나눠 준다. |
 | [19](#f19) | [`pages/debug/frames.ts`](../src/pages/debug/frames.ts) | 그 시각에 아직 몰랐던 주문 결과를 가린다. |
 
@@ -102,8 +102,14 @@
 
 **지금 화면이 붙는 서버는 시세 서버 하나다.** 그래서 화면에 나오는 것은 둘로 나뉜다.
 
-- **시세 서버에서 받는 것:** 차트의 봉(1분, 5분, 15분, 30분, 1시간, 일), 종목 정보와 검색, 호가, 회사 사이의 납품 관계다. 화면은 `/market`으로 시작하는 주소로 묻는다. 시세 서버의 진짜 주소와 열쇠는 `.env`라는 파일에만 적고 저장소에 올리지 않는다. 개발 서버가 `/market` 요청을 시세 서버로 넘기면서 열쇠를 붙이므로, 화면 코드에는 둘 다 들어가지 않는다.
-- **아직 받을 곳이 없는 것:** 전략 저장, 코드 검사, 백테스트, AI 대화, 관계의 과거 기록, 홈의 순위와 지수, 뉴스, 관심 종목, 내 투자 같은 나머지다. 이런 요청은 [파일 2](#f02)가 보내지 않고 곧바로 "아직 연결되지 않았어요"로 답한다. 주봉·월봉·년봉과 틱 차트도 시세 서버가 주지 않아 비어 있다.
+- **시세 서버에서 받는 것:** 차트의 봉(1분, 5분, 15분, 30분, 1시간, 일), 종목 정보와 검색, 호가, 회사 사이의 납품 관계다. 코드 검사와 전략 돌리기도 시세 서버가 한다(아래에 따로 적었다). 화면은 `/market`으로 시작하는 주소로 묻는다. 시세 서버의 진짜 주소와 열쇠는 `.env`라는 파일에만 적고 저장소에 올리지 않는다. 개발 서버가 `/market` 요청을 시세 서버로 넘기면서 열쇠를 붙이므로, 화면 코드에는 둘 다 들어가지 않는다.
+- **브라우저에 저장하는 것:** 전략의 이름과 코드, 그리고 백테스트 결과다. 전략은 서버에 저장할 곳이 없어서 [`api/localStrategies.ts`](../src/api/localStrategies.ts)가 이 브라우저의 저장 공간(`localStorage`)에 담는다. 다른 기기나 다른 브라우저에서는 보이지 않고, 로그인이 생기면 서버로 옮긴다. 새 전략을 시작할 때 고르는 예제는 언어 팀이 저장소의 `alchemy/examples`에 써 둔 `.alc` 파일이고, [`api/alchemyExamples.ts`](../src/api/alchemyExamples.ts)가 빌드할 때 글자 그대로 묶어 온다.
+- **시세 서버에 맡기는 것:** 코드 검사, 전략 화면의 차트 미리 보기, 백테스트다. 보내는 함수는 모두 [`api/strategyRequests.ts`](../src/api/strategyRequests.ts)에 있다.
+  - **코드 검사**는 `POST /strategy/check`로 한다([`api/compile.ts`](../src/api/compile.ts)). 서버는 통과했는지와 틀린 곳만 알려 준다. 조건 카드, 검사 목록, 실행 명령은 서버가 주지 않아 비어 있다.
+  - **전략 화면의 차트 미리 보기**는 그 종목의 마지막 하루를 `POST /strategy/run`으로 돌린 것이다([`api/preview.ts`](../src/api/preview.ts)). 기준 종목(`leader`)을 쓰는 코드는 여기서 기준 종목을 고를 수 없어서 미리 보지 못한다.
+  - **백테스트**도 `POST /strategy/run`으로 돌린다. 사고팔 종목(`codes`, 10개까지), 기준 종목(`leader`), 처음에 가진 돈(`cash`), 수수료와 세금(`fee_pct`, `tax_pct`)을 화면에서 골라 보낸다. 서버에는 결과를 저장할 곳이 없어서 결과는 이 브라우저에 8개까지 저장한다([`api/localBacktests.ts`](../src/api/localBacktests.ts)). 서버의 결과를 화면이 쓰는 모양으로 바꾸는 것은 [`api/backtestResult.ts`](../src/api/backtestResult.ts)다.
+- **편집기가 아는 문법:** 색 입히기([`editor/language.ts`](../src/editor/language.ts))와 자동 완성에 쓰는 낱말 사전([`editor/words.ts`](../src/editor/words.ts))은 서버에서 받지 않고 화면 코드에 들어 있다. 둘 다 실제 Alchemy 문법을 따른다. `guard { stop_loss = 3% }`, `on candle(1m)`, `buy(10주)`, `plot(값, "색")` 같은 모양이다.
+- **아직 받을 곳이 없는 것:** AI 대화, 전략 켜기(모의투자), 관계의 과거 기록, 홈의 순위와 지수, 뉴스, 관심 종목, 내 투자 같은 나머지다. 이런 요청은 [파일 2](#f02)가 보내지 않고 곧바로 "아직 연결되지 않았어요"로 답한다. 주봉·월봉·년봉과 틱 차트도 시세 서버가 주지 않아 비어 있다.
 
 무엇이 어디까지 이어졌는지는 [`README.md`](../README.md)의 "서버와 주고받는 것"에 표로 있다. 2026년 12월 28일에 시세 서버에 실제로 이어서 지난 봉, 종목 정보와 검색, 그때의 호가, 납품 관계가 오는 것을 확인했다. 장중에 WebSocket으로 오는 1분봉과 호가는 정규장 시간에 보지 못해서, 그 부분은 코드를 읽고 적은 것이다.
 
@@ -424,310 +430,327 @@ React에서는 "값이 이러면 화면은 이렇다"를 함수로 적는다. �
 
 ### 2. `api/client.ts`: 받을 곳이 정해지지 않은 HTTP 요청이 지나가는 곳
 
-**한마디로:** 화면이 서버에 무엇을 묻거나 시킬 때 쓰는 창구다. 요청을 보내는 `api`와, 읽은 값을 화면에 이어 주는 `useApi`가 있다. 다만 **지금은 이 창구 뒤에 받아 줄 서버가 없다.** 그래서 어떤 요청이든 보내지 않고 곧바로 "아직 연결되지 않았어요"라는 오류로 답한다.
+**한마디로:** 화면이 서버에 무엇을 묻거나 시킬 때 쓰는 창구다. 요청을 보내는 `api`와, 읽은 값을 화면에 이어 주는 `useApi`가 있다. 다만 **지금은 이 창구 뒤에 받아 줄 서버가 없다.** 그래서 전략을 읽고 쓰는 요청(`api/localStrategies.ts`)과 백테스트를 돌리고 읽는 요청(`api/localBacktests.ts`)만 이 브라우저의 저장 공간에서 답하고, 나머지는 보내지 않고 곧바로 "아직 연결되지 않았어요"라는 오류로 답한다.
 
 **흐름:** 화면이 `useApi('/graph/000660/history/042700')`을 부른다 → 기억해 둔 값이 있으면 먼저 보여 준다 → `api.get`으로 묻는다 → 지금은 곧바로 "아직 연결되지 않았어요"라는 실패가 돌아와, 화면이 그 문장을 보여 준다. 받을 곳이 생겨 답이 오게 되면, 답을 기억해 두고 그 값을 쓰는 화면을 다시 그리는 뒷부분이 그대로 움직인다.
 
-**여기를 지나지 않는 것:** 봉, 종목 정보, 호가는 시세 서버에 묻는다. 그 요청은 이 파일이 아니라 [`api/market.ts`](../src/api/market.ts)의 `marketGet`이 보내고, 부르는 곳은 `api/candles.ts`, `api/stocks.ts`, `api/orderbook.ts`다. 봉을 읽는 길은 [파일 5](#f05)에서 따라가 본다.
+**여기를 지나지 않는 것:** 봉, 종목 정보, 호가는 시세 서버에 묻는다. 그 요청은 이 파일이 아니라 [`api/market.ts`](../src/api/market.ts)의 `marketGet`이 보내고, 부르는 곳은 `api/candles.ts`, `api/stocks.ts`, `api/orderbook.ts`다. 코드 검사(`/strategy/check`)와 전략 돌리기(`/strategy/run`)도 시세 서버에 맡긴다. 이 둘은 `api/market.ts`의 `marketPost`가 보내고, 부르는 곳은 [`api/strategyRequests.ts`](../src/api/strategyRequests.ts)다. 봉을 읽는 길은 [파일 5](#f05)에서 따라가 본다.
 
-#### 가져오기 (1–2줄)
+#### 가져오기 (1–4줄)
 
 ```ts
   1  import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
   2  import { onReconnect } from './live';
+  3  import { localBacktests } from './localBacktests';
+  4  import { LocalRefusal, localStrategies } from './localStrategies';
 ```
 
 - **1줄** React의 훅들을 가져온다. 이름이 `use`로 시작하는 함수가 훅이고, 하는 일은 [2부](#react)에 적어 두었다.
 - **2줄** "다시 읽어야 할 때 불러 달라"고 부탁하는 함수다. [파일 3](#f03)에 있다.
+- **3줄** 백테스트를 돌리고 그 결과를 이 브라우저에 담아 두는 함수다(`api/localBacktests.ts`).
+- **4줄** 전략을 이 브라우저에 담아 두는 함수와, 그 함수가 거절할 때 던지는 오류다(`api/localStrategies.ts`).
 
-#### 서버 오류를 담는 모양 (4–12줄)
+#### 서버 오류를 담는 모양 (6–14줄)
 
 ```ts
-  4  /** 서버가 돌려준 오류. message 는 그대로 화면에 보여 줄 수 있는 한국어 문장이다. */
-  5  export class ApiError extends Error {
-  6    constructor(
-  7      message: string,
-  8      readonly status: number,
-  9    ) {
- 10      super(message);
- 11    }
- 12  }
+  6  /** 서버가 돌려준 오류. message 는 그대로 화면에 보여 줄 수 있는 한국어 문장이다. */
+  7  export class ApiError extends Error {
+  8    constructor(
+  9      message: string,
+ 10      readonly status: number,
+ 11    ) {
+ 12      super(message);
+ 13    }
+ 14  }
 ```
 
-- **5줄** 언어에 원래 있는 `Error`(오류)를 바탕으로 `ApiError`를 새로 만든다. `extends`는 "이것을 물려받아 조금 더한다"는 뜻이다.
-- **6–9줄** 새 오류를 만들 때 받는 값이다. `message`는 화면에 그대로 보여 줄 한국어 문장이고, `status`는 404 같은 HTTP 상태 번호다. `readonly`가 붙으면 받은 값이 저절로 이 오류에 담기고, 그 뒤로 바꿀 수 없다.
-- **10줄** 문장은 물려받은 `Error`에 맡긴다.
+- **7줄** 언어에 원래 있는 `Error`(오류)를 바탕으로 `ApiError`를 새로 만든다. `extends`는 "이것을 물려받아 조금 더한다"는 뜻이다.
+- **8–11줄** 새 오류를 만들 때 받는 값이다. `message`는 화면에 그대로 보여 줄 한국어 문장이고, `status`는 404 같은 HTTP 상태 번호다. `readonly`가 붙으면 받은 값이 저절로 이 오류에 담기고, 그 뒤로 바꿀 수 없다.
+- **12줄** 문장은 물려받은 `Error`에 맡긴다.
 
-#### 아직 받을 곳이 없을 때 (14–22줄)
+#### 아직 받을 곳이 없을 때 (16–24줄)
 
 ```ts
- 14  /** 받을 곳이 아직 없는 값을 물었을 때의 말. 팀 서버에 그 값을 주는 곳이 생기면 그 요청을 연결한다(#89, #97, #98) */
- 15  export const UNLINKED = '아직 연결되지 않았어요';
- 16  const UNLINKED_STATUS = 501;
- 17
- 18  /** 받을 곳이 없다는 오류 */
- 19  export const unlinked = () => new ApiError(UNLINKED, UNLINKED_STATUS);
- 20
- 21  /** 받을 곳이 없어서 실패한 것인지. 다시 해도 같은 답이므로 다시 시도 버튼을 보여 주지 않는다 */
- 22  export const isUnlinked = (error: unknown): boolean => error instanceof ApiError && error.status === UNLINKED_STATUS;
+ 16  /** 받을 곳이 아직 없는 값을 물었을 때의 말. 팀 서버에 그 값을 주는 곳이 생기면 그 요청을 연결한다(#89, #97, #98) */
+ 17  export const UNLINKED = '아직 연결되지 않았어요';
+ 18  const UNLINKED_STATUS = 501;
+ 19
+ 20  /** 받을 곳이 없다는 오류 */
+ 21  export const unlinked = () => new ApiError(UNLINKED, UNLINKED_STATUS);
+ 22
+ 23  /** 받을 곳이 없어서 실패한 것인지. 다시 해도 같은 답이므로 다시 시도 버튼을 보여 주지 않는다 */
+ 24  export const isUnlinked = (error: unknown): boolean => error instanceof ApiError && error.status === UNLINKED_STATUS;
 ```
 
-- **15줄** 받을 곳이 없는 값을 물었을 때 보여 줄 문장을 한 군데에 적어 둔다. `export`가 붙어서 다른 파일도 이 문장을 가져다 쓴다(`pages/Data.tsx`).
-- **16줄** 이 오류에 붙일 번호다. 501은 HTTP에서 "그 기능은 아직 없다"는 뜻으로 쓰는 번호다. 서버가 보낸 번호가 아니라 화면이 스스로 붙이는 번호다.
-- **19줄** `unlinked()`를 부르면 그 문장과 번호를 담은 `ApiError`를 하나 만들어 준다. `() => …`는 받는 것 없이 값을 돌려주는 짧은 함수다. [파일 5](#f05)도 시세 서버가 주지 않는 길이의 봉을 물었을 때 이것을 쓴다.
-- **22줄** 어떤 오류가 "받을 곳이 없어서" 난 것인지 묻는 함수다. `ApiError`이고 번호가 501이면 참이다. `&&`는 "그리고"다. 오류를 보여 주는 상자(`ui/Empty.tsx`의 `ErrorBox`)가 이것을 묻고, 참이면 다시 시도 단추를 두지 않는다. 다시 해도 같은 답이기 때문이다.
+- **17줄** 받을 곳이 없는 값을 물었을 때 보여 줄 문장을 한 군데에 적어 둔다. `export`가 붙어서 다른 파일도 이 문장을 가져다 쓴다(`pages/Data.tsx`).
+- **18줄** 이 오류에 붙일 번호다. 501은 HTTP에서 "그 기능은 아직 없다"는 뜻으로 쓰는 번호다. 서버가 보낸 번호가 아니라 화면이 스스로 붙이는 번호다.
+- **21줄** `unlinked()`를 부르면 그 문장과 번호를 담은 `ApiError`를 하나 만들어 준다. `() => …`는 받는 것 없이 값을 돌려주는 짧은 함수다. [파일 5](#f05)도 시세 서버가 주지 않는 길이의 봉을 물었을 때 이것을 쓴다.
+- **24줄** 어떤 오류가 "받을 곳이 없어서" 난 것인지 묻는 함수다. `ApiError`이고 번호가 501이면 참이다. `&&`는 "그리고"다. 오류를 보여 주는 상자(`ui/Empty.tsx`의 `ErrorBox`)가 이것을 묻고, 참이면 다시 시도 단추를 두지 않는다. 다시 해도 같은 답이기 때문이다.
 
-#### 요청 하나: 보내지 않고 거절하기 (24–30줄)
+#### 요청 하나: 전략과 백테스트는 브라우저에서, 나머지는 거절하기 (26–41줄)
 
 ```ts
- 24  /**
- 25   * 시세 서버가 주지 않는 값은 받을 곳이 없다. 보내지 않고 곧바로 "아직 연결되지 않았어요"로 답한다.
- 26   * 봉, 종목 정보, 호가는 여기를 거치지 않고 시세 서버에 묻는다(candles.ts, stocks.ts, orderbook.ts).
- 27   */
- 28  function request<T>(_method: string, _path: string, _body?: unknown, _signal?: AbortSignal): Promise<T> {
- 29    return Promise.reject(unlinked());
- 30  }
+ 26  /**
+ 27   * 시세 서버가 주지 않는 값은 받을 곳이 없다. 보내지 않고 곧바로 "아직 연결되지 않았어요"로 답한다.
+ 28   * 봉, 종목 정보, 호가는 여기를 거치지 않고 시세 서버에 묻는다(candles.ts, stocks.ts, orderbook.ts).
+ 29   * 전략은 서버 대신 이 브라우저에 저장한다(localStrategies.ts).
+ 30   */
+ 31  async function request<T>(method: string, path: string, body?: unknown, _signal?: AbortSignal): Promise<T> {
+ 32    let answer: unknown;
+ 33    try {
+ 34      answer = localStrategies(method, path, body);
+ 35      if (answer === undefined) answer = localBacktests(method, path, body);
+ 36    } catch (e) {
+ 37      throw e instanceof LocalRefusal ? new ApiError(e.message, e.status) : e;
+ 38    }
+ 39    if (answer === undefined) throw unlinked();
+ 40    return answer as T;
+ 41  }
 ```
 
-- **24–27줄** 이 함수를 설명하는 주석이다. 시세 서버가 주지 않는 값은 받을 곳이 없으므로 보내지 않는다고 적혀 있다.
-- **28줄** 요청 하나를 맡는 함수다. `<T>`는 "답의 모양은 부르는 쪽이 정한다"는 뜻이다. 무엇을 할지(`_method`), 주소(`_path`), 보낼 내용(`_body`), 도중에 그만두게 하는 끈(`_signal`)을 받는다. 이름 뒤의 물음표는 없어도 된다는 뜻이다. 이름 앞에 밑줄을 붙인 것은 "받기는 하지만 쓰지 않는다"는 표시다. `Promise<T>`는 "나중에 `T` 모양의 답을 주겠다"는 약속이다.
-- **29줄** 브라우저의 요청 보내기(`fetch`)를 부르지 않는다. `Promise.reject`로 "이미 실패한 약속"을 만들어 곧바로 돌려준다. 실패한 이유는 위의 `unlinked()`다. 그래서 이 파일을 지나는 요청은 네트워크로 나가지 않는다.
+- **26–30줄** 이 함수를 설명하는 주석이다. 시세 서버가 주지 않는 값은 받을 곳이 없으므로 보내지 않고, 전략만은 이 브라우저에 저장한다고 적혀 있다.
+- **31줄** 요청 하나를 맡는 함수다. `async`는 "기다릴 일이 있는 함수"라는 표시이고, 이런 함수는 언제나 약속(`Promise`)을 돌려준다. `<T>`는 "답의 모양은 부르는 쪽이 정한다"는 뜻이다. 무엇을 할지(`method`), 주소(`path`), 보낼 내용(`body`), 도중에 그만두게 하는 끈(`_signal`)을 받는다. 이름 뒤의 물음표는 없어도 된다는 뜻이고, 이름 앞의 밑줄은 "받기는 하지만 쓰지 않는다"는 표시다.
+- **32–34줄** 먼저 전략을 읽고 쓰는 요청인지 본다. `localStrategies`(`api/localStrategies.ts`)는 주소가 `/strategies`로 시작하면 브라우저의 저장 공간(`localStorage`)에서 읽거나 쓴 결과를 돌려주고, 다른 주소면 `undefined`를 돌려준다.
+- **35줄** 전략의 요청이 아니었으면 백테스트의 요청인지 본다. `localBacktests`(`api/localBacktests.ts`)는 주소가 `/backtests`로 시작하면 답하고, 다른 주소면 `undefined`를 돌려준다. 실행해 달라는 요청(`POST /backtests`)이면 "도는 중"이라고 적은 기록을 이 브라우저의 저장 공간에 넣고 그것을 곧바로 돌려준다. 그 뒤에서 시세 서버의 `/strategy/run`에 코드를 보내 돌리고, 답이 오면 기록에 결과를 채운다. 기록은 가장 새것부터 8개까지만 남긴다. 목록이나 결과 하나를 읽는 요청이면 담아 둔 것을 돌려준다.
+- **36–38줄** 지워진 전략을 읽으려 했거나(404), 다른 탭에서 먼저 고친 코드를 덮어쓰려 했을 때(409)는 `LocalRefusal`이 던져진다. 그것을 화면이 아는 `ApiError`로 바꿔 다시 던진다. 그래서 화면은 서버가 거절했을 때와 똑같이 움직인다.
+- **39줄** 전략의 요청도 백테스트의 요청도 아니면 받을 곳이 없는 것이다. 위의 `unlinked()`를 던져 "아직 연결되지 않았어요"로 끝낸다. 이 파일은 브라우저의 요청 보내기(`fetch`)를 부르지 않는다. 백테스트를 돌릴 때 시세 서버로 나가는 요청은 `api/localBacktests.ts`가 `api/strategyRequests.ts`를 거쳐 보낸다.
+- **40줄** 전략이나 백테스트의 요청이었으면 그 답을 돌려준다. `as T`는 "이 값을 `T` 모양으로 보겠다"는 표시다.
 
-#### 네 가지 요청 (32–37줄)
+#### 네 가지 요청 (43–48줄)
 
 ```ts
- 32  export const api = {
- 33    get: <T>(path: string, signal?: AbortSignal) => request<T>('GET', path, undefined, signal),
- 34    post: <T>(path: string, body: unknown = {}, signal?: AbortSignal) => request<T>('POST', path, body, signal),
- 35    put: <T>(path: string, body: unknown = {}) => request<T>('PUT', path, body),
- 36    del: <T>(path: string) => request<T>('DELETE', path),
- 37  };
+ 43  export const api = {
+ 44    get: <T>(path: string, signal?: AbortSignal) => request<T>('GET', path, undefined, signal),
+ 45    post: <T>(path: string, body: unknown = {}, signal?: AbortSignal) => request<T>('POST', path, body, signal),
+ 46    put: <T>(path: string, body: unknown = {}) => request<T>('PUT', path, body),
+ 47    del: <T>(path: string) => request<T>('DELETE', path),
+ 48  };
 ```
 
-- **32–33줄** 부탁하는 방법 네 가지를 `api`라는 이름 하나로 묶는다. `api.get`은 읽기다. 보낼 내용이 없다.
-- **34줄** `api.post`는 새로 만들거나 시키기다. 백테스트 실행, 주문, 컴파일이 여기에 든다. `= {}`는 내용을 주지 않았을 때 쓸 값이다.
-- **35줄** `api.put`은 있는 것을 고치기다. 전략 저장이 여기에 든다.
-- **36줄** `api.del`은 지우기다.
+- **43–44줄** 부탁하는 방법 네 가지를 `api`라는 이름 하나로 묶는다. `api.get`은 읽기다. 보낼 내용이 없다.
+- **45줄** `api.post`는 새로 만들거나 시키기다. 백테스트 실행, 주문, AI에게 묻기가 여기에 든다. `= {}`는 내용을 주지 않았을 때 쓸 값이다.
+- **46줄** `api.put`은 있는 것을 고치기다. 전략 저장이 여기에 든다.
+- **47줄** `api.del`은 지우기다.
 
-네 가지 모두 위의 `request`를 부르므로, 지금은 넷 다 "아직 연결되지 않았어요"로 끝난다. 화면의 코드는 예전처럼 `api.get(…)`, `api.post(…)`를 부르고, 실패했을 때 보여 주던 자리에 이 문장이 나온다.
+네 가지 모두 위의 `request`를 부르므로, 지금은 전략과 백테스트의 주소가 아니면 넷 다 "아직 연결되지 않았어요"로 끝난다. 화면의 코드는 예전처럼 `api.get(…)`, `api.post(…)`를 부르고, 실패했을 때 보여 주던 자리에 이 문장이 나온다.
 
-#### 주소 뒤의 물음표 부분 만들기 (39–45줄)
-
-```ts
- 39  /** `{sort:'value', market:undefined}` → `?sort=value`. 비어 있는 값은 뺀다. */
- 40  export function query(params: Record<string, string | number | boolean | null | undefined>): string {
- 41    const q = new URLSearchParams();
- 42    for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== '') q.set(k, String(v));
- 43    const text = q.toString();
- 44    return text ? `?${text}` : '';
- 45  }
-```
-
-- **40줄** `{ tf: '5m', count: 300 }` 같은 묶음을 받아 `?tf=5m&count=300`이라는 글자로 바꾸는 함수다. `Record<string, …>`는 "이름마다 값이 하나씩 있는 묶음"이다.
-- **41줄** 브라우저가 주는 도구를 쓴다. 한글이나 띄어쓰기도 주소에 넣을 수 있게 알아서 바꿔 준다.
-- **42줄** 이름과 값을 하나씩 꺼내서, 값이 비어 있지 않은 것만 넣는다.
-- **43–44줄** 넣은 것이 있으면 앞에 `?`를 붙이고, 하나도 없으면 빈 글자를 돌려준다.
-
-#### 읽은 값을 기억해 두기 (47–56줄)
+#### 주소 뒤의 물음표 부분 만들기 (50–56줄)
 
 ```ts
- 47  // ---- 읽기 훅 ------------------------------------------------------------------
- 48
- 49  /** 마지막으로 읽은 값. 화면을 오갈 때 빈 화면 대신 먼저 보여 주고 뒤에서 다시 읽는다. */
- 50  const cache = new Map<string, unknown>();
- 51  const listeners = new Map<string, Set<() => void>>();
- 52
- 53  function store(path: string, value: unknown) {
- 54    cache.set(path, value);
- 55    listeners.get(path)?.forEach((f) => f());
+ 50  /** `{sort:'value', market:undefined}` → `?sort=value`. 비어 있는 값은 뺀다. */
+ 51  export function query(params: Record<string, string | number | boolean | null | undefined>): string {
+ 52    const q = new URLSearchParams();
+ 53    for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== '') q.set(k, String(v));
+ 54    const text = q.toString();
+ 55    return text ? `?${text}` : '';
  56  }
 ```
 
-- **50줄** 주소마다 마지막으로 읽은 값을 적어 두는 공책이다. `Map`은 이름표와 값을 짝지어 두는 상자다. 화면을 나갔다 들어와도 빈 화면 대신 이 값을 먼저 보여 준다.
-- **51줄** 주소마다 "값이 바뀌면 불러 달라"고 한 함수들을 모아 둔다.
-- **53–56줄** 값을 공책에 적고, 그 주소를 보던 곳을 모두 부른다. `?.`는 앞의 것이 없으면 조용히 넘어간다는 뜻이다. 보던 곳이 하나도 없을 수 있어서 붙였다.
+- **51줄** `{ tf: '5m', count: 300 }` 같은 묶음을 받아 `?tf=5m&count=300`이라는 글자로 바꾸는 함수다. `Record<string, …>`는 "이름마다 값이 하나씩 있는 묶음"이다.
+- **52줄** 브라우저가 주는 도구를 쓴다. 한글이나 띄어쓰기도 주소에 넣을 수 있게 알아서 바꿔 준다.
+- **53줄** 이름과 값을 하나씩 꺼내서, 값이 비어 있지 않은 것만 넣는다.
+- **54–55줄** 넣은 것이 있으면 앞에 `?`를 붙이고, 하나도 없으면 빈 글자를 돌려준다.
 
-#### 답을 들을 사람 (58–61줄)
-
-```ts
- 58  interface Hearer<T> {
- 59    done: (value: T) => void;
- 60    failed: (error: ApiError) => void;
- 61  }
-```
-
-- **58–61줄** 다음에 나오는 `Reading`이 답을 누구에게 전할지 정한 모양이다. 성공하면 `done`, 실패하면 `failed`를 부른다.
-
-#### 주소 하나를 거듭 읽는 일꾼 (63–97줄)
+#### 읽은 값을 기억해 두기 (58–67줄)
 
 ```ts
- 63  /** 주소 하나를 거듭 읽는다. 요청은 한 번에 하나만 보낸다 */
- 64  export class Reading<T> {
- 65    private running: AbortController | null = null;
- 66
- 67    constructor(
- 68      private readonly path: string,
- 69      private readonly hearer: Hearer<T>,
- 70    ) {}
- 71
- 72    /** 가 있던 요청을 버리고 지금 새로 읽는다. 저장한 뒤처럼 옛 답이 필요 없을 때 쓴다. 답이 오거나 버려지면 끝난다 */
- 73    now(): Promise<void> {
- 74      this.running?.abort();
- 75      const control = new AbortController();
- 76      this.running = control;
- 77      return api
- 78        .get<T>(this.path, control.signal)
- 79        .then(this.hearer.done)
- 80        .catch((e: unknown) => {
- 81          if (!control.signal.aborted) this.hearer.failed(e instanceof ApiError ? e : new ApiError(String(e), 0));
- 82        })
- 83        .finally(() => {
- 84          if (this.running === control) this.running = null;
- 85        });
- 86    }
- 87
- 88    /** 답을 기다리는 중이면 이번 차례를 거른다. 답이 주기보다 늦을 때 요청을 버리고 다시 보내기만 하는 일을 막는다 */
- 89    readonly turn = () => {
- 90      if (!this.running) void this.now();
- 91    };
- 92
- 93    stop() {
- 94      this.running?.abort();
- 95      this.running = null;
- 96    }
- 97  }
+ 58  // ---- 읽기 훅 ------------------------------------------------------------------
+ 59
+ 60  /** 마지막으로 읽은 값. 화면을 오갈 때 빈 화면 대신 먼저 보여 주고 뒤에서 다시 읽는다. */
+ 61  const cache = new Map<string, unknown>();
+ 62  const listeners = new Map<string, Set<() => void>>();
+ 63
+ 64  function store(path: string, value: unknown) {
+ 65    cache.set(path, value);
+ 66    listeners.get(path)?.forEach((f) => f());
+ 67  }
 ```
 
-- **64–65줄** `Reading`은 한 주소를 맡는 일꾼이다. `running`에는 지금 가 있는 요청을 그만두게 하는 끈이 들어 있다. 쉬는 중이면 `null`이다.
-- **67–70줄** 일꾼을 만들 때 주소(`path`)와 답을 들을 사람(`hearer`)을 받는다. `private`은 이 일꾼 안에서만 쓴다는 표시다.
-- **73–74줄** `now`는 "지금 당장 새로 읽어라"다. 가 있던 요청이 있으면 버린다.
-- **75–76줄** 이번 요청을 그만두게 할 끈을 새로 만들고 적어 둔다.
-- **77–79줄** `api.get`으로 묻고, 답이 오면 `done`에 전한다. `.then`은 "답이 오면 이어서 이것을 해라"다.
-- **80–82줄** 실패했을 때다. 우리가 버린 요청이면 아무 말도 하지 않는다. 진짜 실패만 `failed`에 전하고, 모르는 종류의 오류는 `ApiError`로 감싼다. 지금은 `api.get`이 언제나 "아직 연결되지 않았어요"로 실패하므로, 버린 요청이 아니면 늘 이 길로 온다.
-- **83–85줄** 성공이든 실패든 끝나면 끈을 치운다. 그 사이에 새 요청이 시작됐을 수 있어서, 내 것일 때만 치운다.
-- **89–91줄** `turn`은 정해진 시간마다 불리는 차례다. 앞의 답을 아직 기다리는 중이면 이번 차례는 거른다. 그러지 않으면 답이 느린 날에 요청을 버리고 다시 보내기만 하게 된다.
-- **93–96줄** `stop`은 화면이 사라질 때 부른다. 가 있던 요청을 버린다.
+- **61줄** 주소마다 마지막으로 읽은 값을 적어 두는 공책이다. `Map`은 이름표와 값을 짝지어 두는 상자다. 화면을 나갔다 들어와도 빈 화면 대신 이 값을 먼저 보여 준다.
+- **62줄** 주소마다 "값이 바뀌면 불러 달라"고 한 함수들을 모아 둔다.
+- **64–67줄** 값을 공책에 적고, 그 주소를 보던 곳을 모두 부른다. `?.`는 앞의 것이 없으면 조용히 넘어간다는 뜻이다. 보던 곳이 하나도 없을 수 있어서 붙였다.
 
-#### 화면이 받아 쓰는 묶음 (99–107줄)
+#### 답을 들을 사람 (69–72줄)
 
 ```ts
- 99  export interface ApiState<T> {
-100    data: T | undefined;
-101    error: ApiError | null;
-102    loading: boolean;
-103    /** 다시 읽는다. 성공이든 실패든 답이 오면 끝난다 */
-104    reload: () => Promise<void>;
-105    /** 서버 응답을 기다리지 않고 화면의 값을 바꾼다. 실시간 값을 합칠 때 쓴다. */
-106    set: (next: T | ((prev: T | undefined) => T | undefined)) => void;
-107  }
+ 69  interface Hearer<T> {
+ 70    done: (value: T) => void;
+ 71    failed: (error: ApiError) => void;
+ 72  }
 ```
 
-- **99–102줄** `useApi`가 돌려주는 묶음의 모양이다. `data`는 읽은 값이고, 아직 없으면 `undefined`다. `error`는 실패한 이유, `loading`은 처음 읽는 중인지다.
-- **104줄** `reload`는 다시 읽게 하는 함수다. 화면의 새로 고침 단추가 이것을 부른다.
-- **106줄** `set`은 서버에 묻지 않고 화면의 값만 바꾸는 함수다. 새 값을 바로 줄 수도 있고, 지금 값을 받아 새 값을 만드는 함수를 줄 수도 있다.
+- **69–72줄** 다음에 나오는 `Reading`이 답을 누구에게 전할지 정한 모양이다. 성공하면 `done`, 실패하면 `failed`를 부른다.
 
-#### useApi: 기억해 둔 값에 이어 붙이기 (109–123줄)
+#### 주소 하나를 거듭 읽는 일꾼 (74–108줄)
 
 ```ts
-109  /**
-110   * GET 한 번. every(ms) 를 주면 그 간격으로 다시 읽는다. path 가 null 이면 쉬고, 같은 path 를 쓰는 화면끼리는 값을 함께 쓴다.
-111   * WebSocket 이 끊겼다 다시 이어지면 놓친 것이 있을 수 있으므로 저절로 다시 읽는다.
-112   */
-113  export function useApi<T>(path: string | null, options: { every?: number } = {}): ApiState<T> {
-114    const subscribe = useCallback(
-115      (f: () => void) => {
-116        if (path === null) return () => {};
-117        const set = listeners.get(path) ?? new Set();
-118        listeners.set(path, set.add(f));
-119        return () => void set.delete(f);
-120      },
-121      [path],
-122    );
-123    const data = useSyncExternalStore(subscribe, () => (path === null ? undefined : (cache.get(path) as T | undefined)));
+ 74  /** 주소 하나를 거듭 읽는다. 요청은 한 번에 하나만 보낸다 */
+ 75  export class Reading<T> {
+ 76    private running: AbortController | null = null;
+ 77
+ 78    constructor(
+ 79      private readonly path: string,
+ 80      private readonly hearer: Hearer<T>,
+ 81    ) {}
+ 82
+ 83    /** 가 있던 요청을 버리고 지금 새로 읽는다. 저장한 뒤처럼 옛 답이 필요 없을 때 쓴다. 답이 오거나 버려지면 끝난다 */
+ 84    now(): Promise<void> {
+ 85      this.running?.abort();
+ 86      const control = new AbortController();
+ 87      this.running = control;
+ 88      return api
+ 89        .get<T>(this.path, control.signal)
+ 90        .then(this.hearer.done)
+ 91        .catch((e: unknown) => {
+ 92          if (!control.signal.aborted) this.hearer.failed(e instanceof ApiError ? e : new ApiError(String(e), 0));
+ 93        })
+ 94        .finally(() => {
+ 95          if (this.running === control) this.running = null;
+ 96        });
+ 97    }
+ 98
+ 99    /** 답을 기다리는 중이면 이번 차례를 거른다. 답이 주기보다 늦을 때 요청을 버리고 다시 보내기만 하는 일을 막는다 */
+100    readonly turn = () => {
+101      if (!this.running) void this.now();
+102    };
+103
+104    stop() {
+105      this.running?.abort();
+106      this.running = null;
+107    }
+108  }
 ```
 
-- **113줄** 화면이 부르는 훅이다. `path`가 `null`이면 아무것도 읽지 않고 쉰다. `every`를 주면 그 간격(밀리초)마다 다시 읽는다.
-- **114–122줄** "이 주소의 값이 바뀌면 불러 달라"고 등록하는 함수다. 그 주소의 목록에 `f`를 넣고(117–118줄), 그만 들을 때 부를 함수를 돌려준다(119줄). `??`는 앞의 것이 없을 때 뒤의 것을 쓴다는 뜻이다. 끝의 `[path]`는 주소가 바뀔 때만 이 함수를 새로 만들라는 뜻이다.
-- **123줄** `useSyncExternalStore`는 React 밖에 있는 값(여기서는 공책 `cache`)을 화면에 잇는 훅이다. 첫 번째로 등록하는 방법을, 두 번째로 지금 값을 꺼내는 방법을 준다. 공책의 값이 바뀌면 이 훅을 쓴 화면이 다시 그려진다.
+- **75–76줄** `Reading`은 한 주소를 맡는 일꾼이다. `running`에는 지금 가 있는 요청을 그만두게 하는 끈이 들어 있다. 쉬는 중이면 `null`이다.
+- **78–81줄** 일꾼을 만들 때 주소(`path`)와 답을 들을 사람(`hearer`)을 받는다. `private`은 이 일꾼 안에서만 쓴다는 표시다.
+- **84–85줄** `now`는 "지금 당장 새로 읽어라"다. 가 있던 요청이 있으면 버린다.
+- **86–87줄** 이번 요청을 그만두게 할 끈을 새로 만들고 적어 둔다.
+- **88–90줄** `api.get`으로 묻고, 답이 오면 `done`에 전한다. `.then`은 "답이 오면 이어서 이것을 해라"다.
+- **91–93줄** 실패했을 때다. 우리가 버린 요청이면 아무 말도 하지 않는다. 진짜 실패만 `failed`에 전하고, 모르는 종류의 오류는 `ApiError`로 감싼다. 지금은 `api.get`이 언제나 "아직 연결되지 않았어요"로 실패하므로, 버린 요청이 아니면 늘 이 길로 온다.
+- **94–96줄** 성공이든 실패든 끝나면 끈을 치운다. 그 사이에 새 요청이 시작됐을 수 있어서, 내 것일 때만 치운다.
+- **100–102줄** `turn`은 정해진 시간마다 불리는 차례다. 앞의 답을 아직 기다리는 중이면 이번 차례는 거른다. 그러지 않으면 답이 느린 날에 요청을 버리고 다시 보내기만 하게 된다.
+- **104–107줄** `stop`은 화면이 사라질 때 부른다. 가 있던 요청을 버린다.
 
-#### useApi: 실패를 기억하고 일꾼 만들기 (124–136줄)
+#### 화면이 받아 쓰는 묶음 (110–118줄)
 
 ```ts
-124    const [failed, setFailed] = useState<{ path: string; error: ApiError } | null>(null);
-125    const reading = useMemo(
-126      () =>
-127        path === null ? null : new Reading<T>(path, {
-128          done(value) {
-129            store(path, value);
-130            setFailed(null);
-131          },
-132          failed: (error) => setFailed({ path, error }),
-133        }),
-134      [path],
-135    );
-136    const reload = useCallback(async () => reading?.now(), [reading]);
+110  export interface ApiState<T> {
+111    data: T | undefined;
+112    error: ApiError | null;
+113    loading: boolean;
+114    /** 다시 읽는다. 성공이든 실패든 답이 오면 끝난다 */
+115    reload: () => Promise<void>;
+116    /** 서버 응답을 기다리지 않고 화면의 값을 바꾼다. 실시간 값을 합칠 때 쓴다. */
+117    set: (next: T | ((prev: T | undefined) => T | undefined)) => void;
+118  }
 ```
 
-- **124줄** 실패한 이유를 이 화면의 상태로 둔다. 어느 주소에서 실패했는지도 함께 적는다.
-- **125–135줄** 주소 하나를 맡을 일꾼을 만든다. `useMemo`는 만든 것을 기억해 두었다가 `path`가 바뀔 때만 새로 만든다. 답이 오면 공책에 적고 앞의 실패를 지운다(128–131줄). 실패하면 이유를 적는다(132줄). 지금은 늘 132줄로 가서 "아직 연결되지 않았어요"가 적힌다.
-- **136줄** 다시 읽기는 일꾼에게 "지금 읽어라"고 시키는 것이다.
+- **110–113줄** `useApi`가 돌려주는 묶음의 모양이다. `data`는 읽은 값이고, 아직 없으면 `undefined`다. `error`는 실패한 이유, `loading`은 처음 읽는 중인지다.
+- **115줄** `reload`는 다시 읽게 하는 함수다. 화면의 새로 고침 단추가 이것을 부른다.
+- **117줄** `set`은 서버에 묻지 않고 화면의 값만 바꾸는 함수다. 새 값을 바로 줄 수도 있고, 지금 값을 받아 새 값을 만드는 함수를 줄 수도 있다.
 
-#### useApi: 화면이 뜰 때 읽고, 사라질 때 치우기 (138–148줄)
+#### useApi: 기억해 둔 값에 이어 붙이기 (120–134줄)
 
 ```ts
-138    useEffect(() => {
-139      if (!reading) return;
-140      void reading.now();
-141      const off = onReconnect(() => void reload());
-142      const timer = options.every ? setInterval(reading.turn, options.every) : undefined;
-143      return () => {
-144        off();
-145        clearInterval(timer);
-146        reading.stop();
-147      };
-148    }, [reading, reload, options.every]);
+120  /**
+121   * GET 한 번. every(ms) 를 주면 그 간격으로 다시 읽는다. path 가 null 이면 쉬고, 같은 path 를 쓰는 화면끼리는 값을 함께 쓴다.
+122   * WebSocket 이 끊겼다 다시 이어지면 놓친 것이 있을 수 있으므로 저절로 다시 읽는다.
+123   */
+124  export function useApi<T>(path: string | null, options: { every?: number } = {}): ApiState<T> {
+125    const subscribe = useCallback(
+126      (f: () => void) => {
+127        if (path === null) return () => {};
+128        const set = listeners.get(path) ?? new Set();
+129        listeners.set(path, set.add(f));
+130        return () => void set.delete(f);
+131      },
+132      [path],
+133    );
+134    const data = useSyncExternalStore(subscribe, () => (path === null ? undefined : (cache.get(path) as T | undefined)));
 ```
 
-- **138줄** `useEffect`는 화면에 나타난 뒤에 할 일을 적는 자리다.
-- **139줄** 일꾼이 없으면(주소가 `null`이면) 할 일도 없다.
-- **140줄** 나타나자마자 한 번 읽는다. `void`는 "답을 기다리지 않고 넘어간다"는 표시다.
-- **141줄** "다시 읽어야 할 때 불러 달라"고 [파일 3](#f03)의 `onReconnect`에 부탁해 둔다. 다만 그 부탁을 한꺼번에 불러 주는 `rereadAll`을 부르는 곳이 지금 소스에는 없어서, 이 부탁이 실제로 불리는 일은 없다.
-- **142줄** `every`를 받았으면 그 간격마다 일꾼의 차례를 부른다.
-- **143–147줄** 돌려준 함수는 화면이 사라질 때 불린다. 부탁을 거두고, 시계를 멈추고, 가 있던 요청을 버린다. 이렇게 치우지 않으면 화면을 옮겨도 계속 일하게 된다.
-- **148줄** 이 목록의 값이 바뀌면 치웠다가 다시 시작한다. 예를 들어 다른 종목을 고르면 `path`가 바뀌어 `reading`도 새것이 된다.
+- **124줄** 화면이 부르는 훅이다. `path`가 `null`이면 아무것도 읽지 않고 쉰다. `every`를 주면 그 간격(밀리초)마다 다시 읽는다.
+- **125–133줄** "이 주소의 값이 바뀌면 불러 달라"고 등록하는 함수다. 그 주소의 목록에 `f`를 넣고(128–129줄), 그만 들을 때 부를 함수를 돌려준다(130줄). `??`는 앞의 것이 없을 때 뒤의 것을 쓴다는 뜻이다. 끝의 `[path]`는 주소가 바뀔 때만 이 함수를 새로 만들라는 뜻이다.
+- **134줄** `useSyncExternalStore`는 React 밖에 있는 값(여기서는 공책 `cache`)을 화면에 잇는 훅이다. 첫 번째로 등록하는 방법을, 두 번째로 지금 값을 꺼내는 방법을 준다. 공책의 값이 바뀌면 이 훅을 쓴 화면이 다시 그려진다.
 
-#### useApi: 화면의 값만 바꾸고, 묶어서 돌려주기 (150–162줄)
+#### useApi: 실패를 기억하고 일꾼 만들기 (135–147줄)
 
 ```ts
-150    const set = useCallback<ApiState<T>['set']>(
-151      (next) => {
-152        if (path === null) return;
-153        const prev = cache.get(path) as T | undefined;
-154        const value = typeof next === 'function' ? (next as (p: T | undefined) => T | undefined)(prev) : next;
-155        if (value !== prev) store(path, value);
-156      },
-157      [path],
-158    );
-159
-160    const error = failed && failed.path === path ? failed.error : null;
-161    return { data, error, loading: data === undefined && !error && path !== null, reload, set };
-162  }
+135    const [failed, setFailed] = useState<{ path: string; error: ApiError } | null>(null);
+136    const reading = useMemo(
+137      () =>
+138        path === null ? null : new Reading<T>(path, {
+139          done(value) {
+140            store(path, value);
+141            setFailed(null);
+142          },
+143          failed: (error) => setFailed({ path, error }),
+144        }),
+145      [path],
+146    );
+147    const reload = useCallback(async () => reading?.now(), [reading]);
 ```
 
-- **150–158줄** `set`이다. 새 값이 함수로 왔으면 지금 값(`prev`)을 넣어 새 값을 얻고, 아니면 그대로 쓴다(154줄). 달라졌을 때만 공책에 적는다(155줄).
-- **160줄** 적어 둔 실패가 지금 주소의 것일 때만 오류로 본다. 주소가 막 바뀌었는데 앞 주소의 오류가 보이는 일을 막는다.
-- **161줄** 화면이 쓸 다섯 가지를 묶어 돌려준다. `loading`은 "값도 없고 오류도 없다", 곧 처음 읽는 중이라는 뜻이다. 다시 읽는 동안에는 옛 값이 있으므로 `loading`이 아니다.
+- **135줄** 실패한 이유를 이 화면의 상태로 둔다. 어느 주소에서 실패했는지도 함께 적는다.
+- **136–146줄** 주소 하나를 맡을 일꾼을 만든다. `useMemo`는 만든 것을 기억해 두었다가 `path`가 바뀔 때만 새로 만든다. 답이 오면 공책에 적고 앞의 실패를 지운다(139–142줄). 실패하면 이유를 적는다(143줄). 전략과 백테스트의 주소가 아니면 지금은 늘 143줄로 가서 "아직 연결되지 않았어요"가 적힌다.
+- **147줄** 다시 읽기는 일꾼에게 "지금 읽어라"고 시키는 것이다.
 
-#### 기억해 둔 값 버리기 (164–167줄)
+#### useApi: 화면이 뜰 때 읽고, 사라질 때 치우기 (149–159줄)
 
 ```ts
-164  /** 다른 화면이 읽어 둔 값을 버린다. 저장하거나 지운 뒤에 쓴다. 앞부분이 같은 path 를 모두 지운다. */
-165  export function forget(prefix: string) {
-166    for (const key of [...cache.keys()]) if (key.startsWith(prefix)) cache.delete(key);
-167  }
+149    useEffect(() => {
+150      if (!reading) return;
+151      void reading.now();
+152      const off = onReconnect(() => void reload());
+153      const timer = options.every ? setInterval(reading.turn, options.every) : undefined;
+154      return () => {
+155        off();
+156        clearInterval(timer);
+157        reading.stop();
+158      };
+159    }, [reading, reload, options.every]);
 ```
 
-- **165–166줄** 주소의 앞부분이 `prefix`와 같은 것을 공책에서 모두 지운다. `[...cache.keys()]`는 이름표 목록을 따로 베껴 두고 그것을 돈다는 뜻이다.
+- **149줄** `useEffect`는 화면에 나타난 뒤에 할 일을 적는 자리다.
+- **150줄** 일꾼이 없으면(주소가 `null`이면) 할 일도 없다.
+- **151줄** 나타나자마자 한 번 읽는다. `void`는 "답을 기다리지 않고 넘어간다"는 표시다.
+- **152줄** "다시 읽어야 할 때 불러 달라"고 [파일 3](#f03)의 `onReconnect`에 부탁해 둔다. 다만 그 부탁을 한꺼번에 불러 주는 `rereadAll`을 부르는 곳이 지금 소스에는 없어서, 이 부탁이 실제로 불리는 일은 없다.
+- **153줄** `every`를 받았으면 그 간격마다 일꾼의 차례를 부른다.
+- **154–158줄** 돌려준 함수는 화면이 사라질 때 불린다. 부탁을 거두고, 시계를 멈추고, 가 있던 요청을 버린다. 이렇게 치우지 않으면 화면을 옮겨도 계속 일하게 된다.
+- **159줄** 이 목록의 값이 바뀌면 치웠다가 다시 시작한다. 예를 들어 다른 종목을 고르면 `path`가 바뀌어 `reading`도 새것이 된다.
+
+#### useApi: 화면의 값만 바꾸고, 묶어서 돌려주기 (161–173줄)
+
+```ts
+161    const set = useCallback<ApiState<T>['set']>(
+162      (next) => {
+163        if (path === null) return;
+164        const prev = cache.get(path) as T | undefined;
+165        const value = typeof next === 'function' ? (next as (p: T | undefined) => T | undefined)(prev) : next;
+166        if (value !== prev) store(path, value);
+167      },
+168      [path],
+169    );
+170
+171    const error = failed && failed.path === path ? failed.error : null;
+172    return { data, error, loading: data === undefined && !error && path !== null, reload, set };
+173  }
+```
+
+- **161–169줄** `set`이다. 새 값이 함수로 왔으면 지금 값(`prev`)을 넣어 새 값을 얻고, 아니면 그대로 쓴다(165줄). 달라졌을 때만 공책에 적는다(166줄).
+- **171줄** 적어 둔 실패가 지금 주소의 것일 때만 오류로 본다. 주소가 막 바뀌었는데 앞 주소의 오류가 보이는 일을 막는다.
+- **172줄** 화면이 쓸 다섯 가지를 묶어 돌려준다. `loading`은 "값도 없고 오류도 없다", 곧 처음 읽는 중이라는 뜻이다. 다시 읽는 동안에는 옛 값이 있으므로 `loading`이 아니다.
+
+#### 기억해 둔 값 버리기 (175–178줄)
+
+```ts
+175  /** 다른 화면이 읽어 둔 값을 버린다. 저장하거나 지운 뒤에 쓴다. 앞부분이 같은 path 를 모두 지운다. */
+176  export function forget(prefix: string) {
+177    for (const key of [...cache.keys()]) if (key.startsWith(prefix)) cache.delete(key);
+178  }
+```
+
+- **176–177줄** 주소의 앞부분이 `prefix`와 같은 것을 공책에서 모두 지운다. `[...cache.keys()]`는 이름표 목록을 따로 베껴 두고 그것을 돈다는 뜻이다.
 
 <a id="f03"></a>
 
@@ -1480,7 +1503,7 @@ export function watchLive(code: string, heard: Heard): () => void {
 
 **왜 따로 두나:** 여기까지는 화면의 크기와 상관이 없다. 그래서 봉이나 지표가 바뀔 때만 다시 계산하고, 끌거나 확대할 때는 만들어 둔 것을 그대로 쓴다.
 
-**팀의 결과와 맞추는 곳:** 언어 팀의 실행 결과(#72)는 봉이 **끝난** 시각을 적는다. 여기서는 봉이 **시작한** 시각을 기준으로 맞추므로(151, 166, 181, 222줄의 함수), 그대로 넣으면 한 봉씩 밀린다. 그래서 `api/strategyResult.ts`의 `runOf`가 끝난 시각이 같은 봉을 찾아 그 봉의 시작 시각으로 옮기고, 단위의 이름도 화면의 것으로 바꾸게 되어 있다. 시세 서버에서 온 봉은 여덟째 칸에 끝난 시각을 담고 있어서 그것으로 찾는다. 다만 전략 실행 요청이 아직 연결되지 않아서, 지금 `runOf`를 부르는 화면은 없다.
+**팀의 결과와 맞추는 곳:** 언어 팀의 실행 결과(#72)는 봉이 **끝난** 시각을 적는다. 여기서는 봉이 **시작한** 시각을 기준으로 맞추므로(151, 166, 181, 222줄의 함수), 그대로 넣으면 한 봉씩 밀린다. 그래서 `api/strategyResult.ts`의 `runOf`가 끝난 시각이 같은 봉을 찾아 그 봉의 시작 시각으로 옮기고, 단위의 이름도 화면의 것으로 바꾸게 되어 있다. 시세 서버에서 온 봉은 여덟째 칸에 끝난 시각을 담고 있어서 그것으로 찾는다. `runOf`는 전략 화면의 미리 보기(`api/preview.ts`)와 백테스트의 거래 차트(`pages/backtests/useDrawings.ts`)가 부른다. 이 둘은 봉을 넘기지 않아서, 끝난 시각에서 봉의 길이만큼 앞을 시작 시각으로 본다.
 
 #### 가져오기 (1–5줄)
 
@@ -3156,7 +3179,7 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
 
 전략 화면의 중심은 **코드 한 벌**이다. 사람이 치든, 카드에서 숫자를 고치든, AI가 바꾸든 모두 같은 코드 하나를 고친다. 코드가 바뀌면 컴파일하고(파일 11), 저장하고(파일 12), 편집기에 보여 준다(파일 13). AI와의 대화(파일 14)도 결국 이 코드를 바꾸는 한 가지 방법이다.
 
-컴파일은 "이 코드가 문법에 맞고 돌릴 수 있는지 서버가 검사해 주는 일"이다. 검사 결과에는 오류의 위치, 사람이 읽는 조건 카드, 코드가 쓰는 종목이 들어 있다.
+컴파일은 "이 코드가 문법에 맞고 돌릴 수 있는지 서버가 검사해 주는 일"이다. 시세 서버의 `POST /strategy/check`가 검사한다. 서버는 통과했는지, 봉의 길이, 틀린 곳만 알려 준다. 화면이 쓰는 검사 결과에는 조건 카드와 실행 명령의 자리도 있지만, 서버가 주지 않아 비어 있다. 종목도 코드에 적혀 있지 않아서 차트에 띄운 종목을 쓴다.
 
 관련 이슈: [#30 에디터](https://github.com/Team-FireAnt/Stock_Studio/issues/30), [#31 컴파일 오류](https://github.com/Team-FireAnt/Stock_Studio/issues/31), [#32 대화창](https://github.com/Team-FireAnt/Stock_Studio/issues/32)
 
@@ -3166,7 +3189,7 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
 
 **한마디로:** 전략 하나를 열었을 때 보이는 차트, 규칙, 대화 칸을 놓고, 서로 필요한 값을 이어 준다. 스스로 계산하는 것은 거의 없고 "누구에게 무엇을 주는지"가 전부다.
 
-**흐름:** 코드(`source`)가 바뀐다 → `useCompile`이 검사한다 → 통과하면 `usePreview`가 최근 이틀의 시세에 돌려 본다 → 차트에 신호가 찍힌다. 대화에서 AI가 코드를 바꿔도 `source`가 바뀐 것이므로 똑같이 흘러간다.
+**흐름:** 코드(`source`)가 바뀐다 → `useCompile`이 검사한다 → 통과하면 `usePreview`가 그 종목의 마지막 하루에 돌려 본다(`/strategy/run`) → 차트에 신호가 찍힌다. 대화에서 AI가 코드를 바꿔도 `source`가 바뀐 것이므로 똑같이 흘러간다.
 
 #### 가져오기 (1–18줄)
 
@@ -3237,7 +3260,7 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
 - **35–36줄** 코드를 컴파일한다. `result`는 결과이고, `stale`은 "지금 부탁한 것의 답이 아직 오지 않아서, 이 결과는 앞의 것이다"라는 표시다.
 - **37줄** 결과에서 코드가 쓰는 종목과 봉의 길이를 뽑는다.
 - **38줄** 통과했는지다. 이름만 있는 빈 코드는 통과한 것으로 치지 않는다.
-- **39줄** 통과했고 지금 코드의 결과일 때만 최근 이틀에 돌려 본다. 아니면 `null`을 주어 쉬게 한다.
+- **39줄** 통과했고 지금 코드의 결과일 때만 그 종목의 마지막 하루에 돌려 본다. `usePreview`가 `api/preview.ts`의 `previewSource`를 부르고, 그 함수가 시세 서버의 `/strategy/run`에 맡긴다. 기준 종목(`leader`)을 쓰는 코드는 여기서 돌리지 못한다. 아니면 `null`을 주어 쉬게 한다.
 - **40줄** AI가 방금 바꾼 줄이 있으면 가져온다. 편집기와 카드에 표시한다.
 
 #### 칸의 배치와 가리키는 줄 (42–52줄)
@@ -3369,79 +3392,79 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
 
 **한마디로:** 글자를 칠 때마다 서버에 물으면 요청이 너무 많다. 그래서 **0.25초 동안 더 치지 않으면** 그때 한 번 묻고, 답을 화면에 이어 준다.
 
-**흐름:** 코드가 바뀐다 → 새 부탁(`job`)을 만들고 0.25초 시계를 맞춘다 → 그 사이에 또 치면 시계와 보낸 요청을 버리고 다시 맞춘다 → 시계가 울리면 `/alchemy/compile`에 보낸다 → 답이 오면 그 부탁의 결과로 적는다.
+**흐름:** 코드가 바뀐다 → 새 부탁(`job`)을 만들고 0.25초 시계를 맞춘다 → 그 사이에 또 치면 시계와 보낸 요청을 버리고 다시 맞춘다 → 시계가 울리면 `compileSource`로 시세 서버에 검사를 맡긴다 → 답이 오면 그 부탁의 결과로 적는다.
 
-**팀 API를 붙일 때:** 코드 검사는 시세 서버의 `/strategy/check`가 받기로 했고(#89), 보내는 함수는 `api/strategyRequests.ts`의 `checkStrategy`다. 서버가 그 주소를 만들면 아래 네 곳을 이 함수로 바꾼다. 답에는 종목이 없고(코드에 종목이 적혀 있지 않다) 틀린 부분이 끝나는 자리도 없어서, 종목은 화면이 고른 것을 쓰고 밑줄은 그 줄 끝까지 긋는다. 컴파일하는 주소가 네 곳에 적혀 있어 함께 바꿔야 한다. 이 파일의 39줄, [파일 14](#f14)의 155줄, `pages/strategies/ActDialog.tsx`의 120줄, `pages/stock/analysis/make.ts`의 15줄이다. 결과의 모양인 `CompileOut`도 언어 팀의 것과 맞춰야 한다. 화면은 오류의 위치(몇 번째 글자부터 몇 번째 글자까지)와 고치는 방법까지 쓰고 있다.
+**누가 검사하나:** 코드 검사는 시세 서버의 `POST /strategy/check`가 한다(#89). 이 파일은 [`api/compile.ts`](../src/api/compile.ts)의 `compileSource`를 부르고, 그 함수가 [`api/strategyRequests.ts`](../src/api/strategyRequests.ts)의 `checkStrategy`로 코드를 보낸 뒤 답을 편집기가 쓰는 모양(`CompileOut`)으로 바꾼다. 서버의 답에는 통과했는지, 봉의 길이, 틀린 곳만 있다. 종목은 없어서(코드에 종목이 적혀 있지 않다) 화면이 고른 종목을 쓰고, 틀린 부분이 끝나는 자리도 없어서 밑줄은 그 줄 끝까지 긋는다. 조건 카드, 검사 목록, 실행 명령은 서버가 주지 않아 비어 있고, 검사 목록에는 "문법과 단위" 한 줄만 있다. `compileSource`를 부르는 곳은 네 곳이다. 이 파일의 39줄, [파일 14](#f14)의 156줄, `pages/strategies/ActDialog.tsx`, `pages/stock/analysis/make.ts`다.
 
-#### 가져오기와 정해 둔 숫자 (1–12줄)
+#### 가져오기와 정해 둔 숫자 (1–13줄)
 
 ```ts
   1  import { useCallback, useEffect, useMemo, useState } from 'react';
-  2  import { api, ApiError } from '../api/client';
-  3  import { onReconnect } from '../api/live';
-  4  import type { CompileOut } from '../api/types';
-  5
-  6  /** 마지막으로 글자를 친 뒤 이만큼 기다렸다가 컴파일한다 */
-  7  const WAIT_MS = 250;
-  8
-  9  /** 컴파일 결과와 그 결과를 낸 코드. 카드와 편집기는 이것으로 결과의 위치가 지금 코드에 맞는지 안다. */
- 10  export interface Compiled extends CompileOut {
- 11    source: string;
- 12  }
+  2  import { ApiError } from '../api/client';
+  3  import { compileSource } from '../api/compile';
+  4  import { onReconnect } from '../api/live';
+  5  import type { CompileOut } from '../api/types';
+  6
+  7  /** 마지막으로 글자를 친 뒤 이만큼 기다렸다가 컴파일한다 */
+  8  const WAIT_MS = 250;
+  9
+ 10  /** 컴파일 결과와 그 결과를 낸 코드. 카드와 편집기는 이것으로 결과의 위치가 지금 코드에 맞는지 안다. */
+ 11  export interface Compiled extends CompileOut {
+ 12    source: string;
+ 13  }
 ```
 
-- **1–4줄** React의 훅, 요청 보내기, 다시 이어졌을 때의 부탁, 컴파일 결과의 모양이다.
-- **7줄** 마지막으로 친 뒤 250밀리초(0.25초)를 기다린다.
-- **10–12줄** 컴파일 결과에 "어느 코드의 결과인지"를 더한 모양이다. 오류의 위치는 그 코드에서만 맞기 때문에 함께 갖고 다닌다.
+- **1–5줄** React의 훅, 서버 오류의 모양, 코드를 검사해 달라고 보내는 함수, 다시 이어졌을 때의 부탁, 컴파일 결과의 모양이다.
+- **8줄** 마지막으로 친 뒤 250밀리초(0.25초)를 기다린다.
+- **11–13줄** 컴파일 결과에 "어느 코드의 결과인지"를 더한 모양이다. 오류의 위치는 그 코드에서만 맞기 때문에 함께 갖고 다닌다.
 
-#### 돌려주는 것 (14–23줄)
+#### 돌려주는 것 (15–24줄)
 
 ```ts
- 14  export interface CompileState {
- 15    /** 새 결과를 기다리는 동안에는 바로 전 결과가 남아 있다 */
- 16    result: Compiled | null;
- 17    busy: boolean;
- 18    /** result 가 지금 코드의 결과가 아닌지 */
- 19    stale: boolean;
- 20    /** 서버에 부탁하지 못한 까닭. 코드가 틀린 것은 result.diagnostics 에 있다 */
- 21    error: string | null;
- 22    retry: () => void;
- 23  }
+ 15  export interface CompileState {
+ 16    /** 새 결과를 기다리는 동안에는 바로 전 결과가 남아 있다 */
+ 17    result: Compiled | null;
+ 18    busy: boolean;
+ 19    /** result 가 지금 코드의 결과가 아닌지 */
+ 20    stale: boolean;
+ 21    /** 서버에 부탁하지 못한 까닭. 코드가 틀린 것은 result.diagnostics 에 있다 */
+ 22    error: string | null;
+ 23    retry: () => void;
+ 24  }
 ```
 
-- **14–16줄** 화면이 받는 것이다. `result`는 마지막 결과다. 새 결과를 기다리는 동안에도 앞의 것을 남겨 두어 화면이 깜빡이지 않는다.
-- **17–19줄** 검사하는 중인지(`busy`), 남아 있는 결과가 앞의 것인지(`stale`)다. 코드가 그대로여도 종목을 바꾸거나 "다시 시도"를 누르면 새 답이 올 때까지 `stale`이다.
-- **21줄** 서버에서 검사 결과를 받지 못한 까닭이다. 코드가 틀린 것은 여기가 아니라 결과 안의 `diagnostics`에 들어 있다. 둘을 구별해야 "내 코드가 틀렸나, 서버가 죽었나"를 알 수 있다.
-- **22줄** 다시 해 보게 하는 함수다.
+- **15–17줄** 화면이 받는 것이다. `result`는 마지막 결과다. 새 결과를 기다리는 동안에도 앞의 것을 남겨 두어 화면이 깜빡이지 않는다.
+- **18–20줄** 검사하는 중인지(`busy`), 남아 있는 결과가 앞의 것인지(`stale`)다. 코드가 그대로여도 종목을 바꾸거나 "다시 시도"를 누르면 새 답이 올 때까지 `stale`이다.
+- **22줄** 서버에서 검사 결과를 받지 못한 까닭이다. 코드가 틀린 것은 여기가 아니라 결과 안의 `diagnostics`에 들어 있다. 둘을 구별해야 "내 코드가 틀렸나, 서버가 죽었나"를 알 수 있다.
+- **23줄** 다시 해 보게 하는 함수다.
 
-#### 부탁 하나를 만들기 (25–32줄)
+#### 부탁 하나를 만들기 (26–33줄)
 
 ```ts
- 25  /** 코드가 바뀔 때마다 컴파일한다. symbol 은 종목을 선언하지 않은 코드가 묶일 종목이다. 주지 않으면 그런 코드는 오류다. */
- 26  export function useCompile(source: string, symbol?: string): CompileState {
- 27    const [attempt, setAttempt] = useState(0);
- 28    // 부탁 하나. 답이 왔을 때 이것과 견주어 늦게 온 답인지 안다
- 29    const job = useMemo(() => ({ source, symbol, attempt }), [source, symbol, attempt]);
- 30    const [done, setDone] = useState<{ job: typeof job; result: Compiled } | null>(null);
- 31    const [failed, setFailed] = useState<{ job: typeof job; message: string } | null>(null);
- 32    const [opened] = useState(job); // 처음 연 코드는 기다리지 않고 바로 컴파일한다
+ 26  /** 코드가 바뀔 때마다 시세 서버에 검사를 맡긴다. symbol 은 차트에 띄운 종목이고, 코드는 그 종목에 돌아간다 */
+ 27  export function useCompile(source: string, symbol?: string): CompileState {
+ 28    const [attempt, setAttempt] = useState(0);
+ 29    // 부탁 하나. 답이 왔을 때 이것과 견주어 늦게 온 답인지 안다
+ 30    const job = useMemo(() => ({ source, symbol, attempt }), [source, symbol, attempt]);
+ 31    const [done, setDone] = useState<{ job: typeof job; result: Compiled } | null>(null);
+ 32    const [failed, setFailed] = useState<{ job: typeof job; message: string } | null>(null);
+ 33    const [opened] = useState(job); // 처음 연 코드는 기다리지 않고 바로 컴파일한다
 ```
 
-- **26줄** 코드와, 종목을 정하지 않은 코드가 묶일 종목을 받는다.
-- **27줄** 몇 번째 시도인지다. 다시 해 보기를 누르면 1이 는다.
-- **29줄** 코드, 종목, 시도 번호를 묶어 부탁 하나로 만든다. 셋 가운데 하나라도 바뀔 때만 새 부탁이 된다.
-- **30–31줄** 마지막으로 끝난 부탁과 그 결과, 마지막으로 실패한 부탁과 그 까닭이다.
-- **32줄** `useState(job)`은 처음 값만 기억한다. 그래서 `opened`는 언제나 "화면을 열 때의 부탁"이다.
+- **27줄** 코드와, 차트에 띄운 종목을 받는다. Alchemy 코드에는 종목이 적혀 있지 않아서, 코드는 이 종목에 돌아가는 것으로 본다.
+- **28줄** 몇 번째 시도인지다. 다시 해 보기를 누르면 1이 는다.
+- **30줄** 코드, 종목, 시도 번호를 묶어 부탁 하나로 만든다. 셋 가운데 하나라도 바뀔 때만 새 부탁이 된다.
+- **31–32줄** 마지막으로 끝난 부탁과 그 결과, 마지막으로 실패한 부탁과 그 까닭이다.
+- **33줄** `useState(job)`은 처음 값만 기억한다. 그래서 `opened`는 언제나 "화면을 열 때의 부탁"이다.
 
-#### 기다렸다가 보내기 (34–50줄)
+#### 기다렸다가 보내기 (35–50줄)
 
 ```ts
- 34    useEffect(() => {
- 35      const control = new AbortController();
- 36      const run = async () => {
- 37        try {
- 38          const body = { source: job.source, symbol: job.symbol };
- 39          const out = await api.post<CompileOut>('/alchemy/compile', body, control.signal);
+ 35    useEffect(() => {
+ 36      const control = new AbortController();
+ 37      const run = async () => {
+ 38        try {
+ 39          const out = await compileSource(job.source, job.symbol, control.signal);
  40          if (!control.signal.aborted) setDone({ job, result: { ...out, source: job.source } });
  41        } catch (e) {
  42          if (!control.signal.aborted) setFailed({ job, message: e instanceof ApiError ? e.message : String(e) });
@@ -3455,8 +3478,8 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
  50    }, [job, opened]);
 ```
 
-- **34–35줄** 부탁이 바뀔 때마다 돈다. 요청을 그만두게 할 끈을 만든다.
-- **36–40줄** 서버에 코드를 보낸다. 그만둔 것이 아니면 결과를 부탁과 함께 적는다.
+- **35–36줄** 부탁이 바뀔 때마다 돈다. 요청을 그만두게 할 끈을 만든다.
+- **37–40줄** `compileSource`에 코드, 종목, 그만두게 할 끈을 넘겨 시세 서버에 검사를 맡긴다. `await`는 답이 올 때까지 기다린다는 뜻이다. 그만둔 것이 아니면 결과를 부탁과 함께 적는다.
 - **41–43줄** 실패했으면 까닭을 적는다. 우리가 그만둔 것은 실패로 치지 않는다.
 - **45줄** 처음 연 코드면 바로, 아니면 0.25초 뒤에 보내도록 시계를 맞춘다.
 - **46–50줄** 부탁이 또 바뀌면 먼저 여기가 불린다. 시계를 지우고, 이미 보냈으면 그 요청도 그만둔다. 그래서 치는 동안에는 요청이 나가지 않고, 늦게 온 옛 답이 새 답을 덮지도 않는다.
@@ -3465,7 +3488,7 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
 
 ```ts
  52    const retry = useCallback(() => setAttempt((n) => n + 1), []);
- 53    // 서버가 다시 켜지면 거래 헌법이나 관계 표가 달라졌을 수 있다
+ 53    // 서버와 다시 이어지면 다시 검사한다
  54    useEffect(() => onReconnect(retry), [retry]);
  55
  56    const stale = done?.job !== job;
@@ -3823,10 +3846,10 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
   8    EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers, placeholder,
   9  } from '@codemirror/view';
  10  import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
- 11  import { useApi } from '../api/client';
- 12  import type { CompileOut, Word } from '../api/types';
- 13  import styles from './CodeEditor.module.css';
- 14  import { colors } from './dom';
+ 11  import type { CompileOut } from '../api/types';
+ 12  import styles from './CodeEditor.module.css';
+ 13  import { colors } from './dom';
+ 14  import { WORDS } from './words';
  15  import { diff } from './edits';
  16  import { wordHelp } from './help';
  17  import { alchemy } from './language';
@@ -3836,8 +3859,8 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
 ```
 
 - **1–9줄** CodeMirror의 부품이다. 자동 완성, 되돌리기, 괄호 짝, 밑줄, 찾기, 줄 번호가 부품으로 나뉘어 있어서 필요한 것만 끼운다.
-- **10–13줄** React의 훅, 서버에서 읽기, 결과와 낱말의 모양, 꾸밈이다.
-- **14–20줄** 우리가 만든 부품이다. 색, 두 코드의 차이 찾기(`diff`), 낱말 도움말, Alchemy 문법, 오류 밑줄, 줄 표시다.
+- **10–12줄** React의 훅, 컴파일 결과의 모양, 꾸밈이다.
+- **13–20줄** 우리가 만든 부품이다. 색, 낱말 사전(`WORDS`), 두 코드의 차이 찾기(`diff`), 낱말 도움말, Alchemy 문법, 오류 밑줄, 줄 표시다. 낱말 사전은 서버에서 읽지 않는다. `editor/words.ts`에 `guard`, `on`, `close`, `buy` 같은 Alchemy의 낱말과 그 설명이 적혀 있다.
 
 #### 밖에서 쓰는 모양 (22–41줄)
 
@@ -3914,7 +3937,7 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
  68    const holder = useRef<HTMLDivElement>(null);
  69    const [view, setView] = useState<EditorView | null>(null);
  70    const [slots] = useState(() => ({ help: new Compartment(), access: new Compartment() }));
- 71    const words = useApi<Word[]>('/alchemy/dictionary').data;
+ 71    const words = WORDS;
  72
  73    // 편집기는 한 번만 만들고, 부를 함수는 그때그때 최신 것을 쓴다
  74    const latest = useRef({ onChange, onCursorLine, onSave });
@@ -3928,8 +3951,8 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
 
 - **65–67줄** 받은 값을 꺼낸다. `readOnly = false`는 주지 않았을 때 쓸 값이다.
 - **68–69줄** 편집기를 넣을 빈 상자와, 만들어진 편집기다.
-- **70줄** 나중에 갈아 끼울 자리 두 개다. 도움말은 낱말 사전이 온 뒤에 끼우고, 읽기 전용은 도중에 바뀔 수 있다.
-- **71줄** 서버에서 Alchemy의 낱말 사전을 읽는다. 자동 완성과 설명에 쓴다.
+- **70줄** 나중에 갈아 끼울 자리 두 개다. 도움말은 편집기를 만든 뒤에 낱말 사전으로 끼우고, 읽기 전용은 도중에 바뀔 수 있다.
+- **71줄** `editor/words.ts`에 적어 둔 Alchemy의 낱말 사전이다. 자동 완성과 설명에 쓴다. 서버에 묻지 않으므로 처음부터 들어 있다.
 - **74–77줄** 부를 함수들을 주머니에 넣고 늘 최신으로 바꿔 둔다. 화면을 다시 그려도 편집기는 새로 만들지 않으므로, 그냥 두면 편집기가 처음 받은 옛 함수를 계속 부르기 때문이다.
 - **79줄** 밖에 알렸지만 아직 되돌아오지 않은 글자들이다.
 - **80줄** 마지막으로 알린 커서의 줄이다.
@@ -4073,7 +4096,7 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
 - **163–164줄** 오류와 경고를 밑줄로 바꿔 긋는다. 고치는 방법이 함께 온 오류에는 누르면 고쳐 주는 단추도 붙는다. 단추의 이름은 컴파일러가 정해 준다.
 - **166줄** 대화로 바뀐 줄을 칠한다.
 - **167줄** 읽기 전용이 바뀌면 그 자리를 갈아 끼운다.
-- **168–170줄** 낱말 사전이 도착하면 도움말을 끼운다.
+- **168–170줄** 편집기가 만들어지면 낱말 사전으로 도움말을 끼운다.
 
 #### 밖에서 가리킨 줄, 손잡이 (172–190줄)
 
@@ -4137,329 +4160,330 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
 
 **한마디로:** 사용자의 말을 서버에 보내고, AI가 준 코드를 **컴파일해 본 뒤에** 넣을지 정한다. AI가 "됐다"고 말해도 믿지 않고, 컴파일러의 결과만 믿는다.
 
-**흐름** (`ask`, 143줄)**:**
+**흐름** (`ask`, 144줄)**:**
 
 1. 사용자의 말을 대화에 먼저 넣는다.
 2. AI에게 묻는 것과, 지금 코드를 컴파일하는 것을 동시에 부탁한다.
-3. AI가 준 코드의 컴파일 결과를 보고 판단한다(`judge`, 45줄).
+3. AI가 준 코드의 컴파일 결과를 보고 판단한다(`judge`, 46줄).
 4. 통과했고 그 사이에 코드가 바뀌지 않았으면 코드에 넣는다.
 5. 답을 대화에 넣는다.
 
 **팀 API를 붙일 때:** AI 팀이 줄 답의 모양은 `AiStrategyReply`다. 답의 글(`reply`), 고친 코드(`source`), 바뀐 줄(`changed`), 되묻는 질문(`questions`), 옮기지 못한 부분(`unsupported`), 누가 답했는지(`provider`)를 쓴다. 컴파일 결과(`compile`)는 함께 오면 그것을 쓰고, `null`이면 화면이 따로 부탁한다.
 
-#### 가져오기 (1–5줄)
+#### 가져오기 (1–6줄)
 
 ```ts
   1  import { api } from '../../api/client';
-  2  import type { AiStrategyReply, AiStrategyRequest, ChatTurn, CompileOut } from '../../api/types';
-  3  import { newCards } from '../../editor/cards';
-  4  import { createSavedStore, createStore, useStore, type Store } from '../../state/store';
-  5  import type { StrategyFile } from './file';
+  2  import { compileSource } from '../../api/compile';
+  3  import type { AiStrategyReply, AiStrategyRequest, ChatTurn, CompileOut } from '../../api/types';
+  4  import { newCards } from '../../editor/cards';
+  5  import { createSavedStore, createStore, useStore, type Store } from '../../state/store';
+  6  import type { StrategyFile } from './file';
 ```
 
-- **1–5줄** 요청 보내기, 주고받는 것의 모양, 달라진 카드를 찾는 함수, 값을 담는 상자, 고치고 있는 전략([파일 12](#f12))이다.
+- **1–6줄** 요청 보내기, 코드를 검사해 달라고 보내는 함수(`api/compile.ts`), 주고받는 것의 모양, 달라진 카드를 찾는 함수, 값을 담는 상자, 고치고 있는 전략([파일 12](#f12))이다.
 
-#### AI가 바꾼 것 (7–22줄)
+#### AI가 바꾼 것 (8–23줄)
 
 ```ts
-  7  /** AI 가 준 코드로 바뀐 것 */
-  8  export interface Change {
-  9    /** 넣기 바로 전의 코드. 되돌리기에 쓴다 */
- 10    before: string;
- 11    after: string;
- 12    /** 새로 생기거나 바뀐 줄 번호. after 를 기준으로 센다 */
- 13    lines: number[];
- 14    /** 새로 생기거나 달라진 조건 카드. newCards 의 결과다 */
- 15    cards: string[];
- 16    /** applied 코드에 넣었다. broken 오류가 있어서 넣지 않았다. late 답을 기다리는 동안 코드가 바뀌어서 넣지 않았다 */
- 17    state: 'applied' | 'broken' | 'late';
- 18    /** 손절이 빠져서 아직 돌릴 수 없는 초안 */
- 19    draft: boolean;
- 20    /** 넣지 못하게 막은 오류 */
- 21    errors: { line: number; message: string }[];
- 22  }
+  8  /** AI 가 준 코드로 바뀐 것 */
+  9  export interface Change {
+ 10    /** 넣기 바로 전의 코드. 되돌리기에 쓴다 */
+ 11    before: string;
+ 12    after: string;
+ 13    /** 새로 생기거나 바뀐 줄 번호. after 를 기준으로 센다 */
+ 14    lines: number[];
+ 15    /** 새로 생기거나 달라진 조건 카드. newCards 의 결과다 */
+ 16    cards: string[];
+ 17    /** applied 코드에 넣었다. broken 오류가 있어서 넣지 않았다. late 답을 기다리는 동안 코드가 바뀌어서 넣지 않았다 */
+ 18    state: 'applied' | 'broken' | 'late';
+ 19    /** 손절이 빠져서 아직 돌릴 수 없는 초안 */
+ 20    draft: boolean;
+ 21    /** 넣지 못하게 막은 오류 */
+ 22    errors: { line: number; message: string }[];
+ 23  }
 ```
 
-- **8–11줄** 넣기 전의 코드와 넣은 뒤의 코드다. 앞의 것은 되돌리는 데 쓴다.
-- **13–15줄** 바뀐 줄의 번호와, 달라진 조건 카드다.
-- **17줄** 셋 가운데 하나다. 넣었다(`applied`), 오류가 있어서 안 넣었다(`broken`), 기다리는 동안 코드가 바뀌어서 안 넣었다(`late`).
-- **19–21줄** 손절이 빠진 초안인지와, 막은 오류의 목록이다.
+- **9–12줄** 넣기 전의 코드와 넣은 뒤의 코드다. 앞의 것은 되돌리는 데 쓴다.
+- **14–16줄** 바뀐 줄의 번호와, 달라진 조건 카드다.
+- **18줄** 셋 가운데 하나다. 넣었다(`applied`), 오류가 있어서 안 넣었다(`broken`), 기다리는 동안 코드가 바뀌어서 안 넣었다(`late`).
+- **20–22줄** 손절이 빠진 초안인지와, 막은 오류의 목록이다.
 
-#### 대화 한 마디 (24–36줄)
+#### 대화 한 마디 (25–37줄)
 
 ```ts
- 24  export interface Question {
- 25    role: 'user';
- 26    text: string;
- 27    /** 답을 받지 못한 까닭. 사용자가 그만 기다렸으면 null */
- 28    failed?: string | null;
- 29    change?: undefined;
- 30  }
- 31  export interface Answer extends Pick<AiStrategyReply, 'questions' | 'unsupported' | 'provider'> {
- 32    role: 'assistant';
- 33    text: string;
- 34    change: Change | null;
- 35  }
- 36  export type Message = Question | Answer;
+ 25  export interface Question {
+ 26    role: 'user';
+ 27    text: string;
+ 28    /** 답을 받지 못한 까닭. 사용자가 그만 기다렸으면 null */
+ 29    failed?: string | null;
+ 30    change?: undefined;
+ 31  }
+ 32  export interface Answer extends Pick<AiStrategyReply, 'questions' | 'unsupported' | 'provider'> {
+ 33    role: 'assistant';
+ 34    text: string;
+ 35    change: Change | null;
+ 36  }
+ 37  export type Message = Question | Answer;
 ```
 
-- **24–30줄** 사용자의 말이다. `failed`는 답을 받지 못한 까닭이고, 사용자가 스스로 그만 기다렸으면 `null`이다.
-- **31–35줄** AI의 답이다. `Pick<…>`은 서버가 준 답의 모양에서 뒤에 적은 이름만 골라 온다는 뜻이다. 되묻는 질문, 옮기지 못한 부분, 누가 답했는지에 더해, 글과 바꾼 코드가 들어 있다.
-- **36줄** 대화 한 마디는 둘 가운데 하나다.
+- **25–31줄** 사용자의 말이다. `failed`는 답을 받지 못한 까닭이고, 사용자가 스스로 그만 기다렸으면 `null`이다.
+- **32–36줄** AI의 답이다. `Pick<…>`은 서버가 준 답의 모양에서 뒤에 적은 이름만 골라 온다는 뜻이다. 되묻는 질문, 옮기지 못한 부분, 누가 답했는지에 더해, 글과 바꾼 코드가 들어 있다.
+- **37줄** 대화 한 마디는 둘 가운데 하나다.
 
-#### judge: 넣을지 정하기 (38–58줄)
+#### judge: 넣을지 정하기 (39–59줄)
 
 ```ts
- 38  // ---- 판단 --------------------------------------------------------------------
- 39
- 40  /**
- 41   * AI 가 준 코드를 어떻게 할지. asked 는 물어볼 때의 코드, now 는 답이 온 때의 코드다.
- 42   * was 는 물어볼 때의 코드를, compiled 는 AI 가 준 코드를 컴파일한 결과다.
- 43   * 컴파일되지 않는 코드는 넣지 않는다. 다만 손절이 빠진 것은 대화로 채워 가는 중이므로 넣고, 편집기가 알린다.
- 44   */
- 45  export function judge(
- 46    reply: Pick<AiStrategyReply, 'source' | 'changed'>, was: CompileOut, compiled: CompileOut | null,
- 47    asked: string, now: string,
- 48  ): Change | null {
- 49    const { source } = reply;
- 50    if (source === null || compiled === null || source === asked) return null;
- 51    const wrong = compiled.diagnostics.filter((d) => d.severity === 'error');
- 52    const errors = wrong.filter((d) => d.code !== 'E_STOP_LOSS').map((d) => ({ line: d.span.line, message: d.message }));
- 53    const state = errors.length ? 'broken' : now === asked ? 'applied' : 'late';
- 54    return {
- 55      before: now, after: source, lines: reply.changed, cards: newCards(was, compiled),
- 56      state, draft: wrong.length > errors.length, errors,
- 57    };
- 58  }
+ 39  // ---- 판단 --------------------------------------------------------------------
+ 40
+ 41  /**
+ 42   * AI 가 준 코드를 어떻게 할지. asked 는 물어볼 때의 코드, now 는 답이 온 때의 코드다.
+ 43   * was 는 물어볼 때의 코드를, compiled 는 AI 가 준 코드를 컴파일한 결과다.
+ 44   * 컴파일되지 않는 코드는 넣지 않는다. 다만 손절이 빠진 것은 대화로 채워 가는 중이므로 넣고, 편집기가 알린다.
+ 45   */
+ 46  export function judge(
+ 47    reply: Pick<AiStrategyReply, 'source' | 'changed'>, was: CompileOut, compiled: CompileOut | null,
+ 48    asked: string, now: string,
+ 49  ): Change | null {
+ 50    const { source } = reply;
+ 51    if (source === null || compiled === null || source === asked) return null;
+ 52    const wrong = compiled.diagnostics.filter((d) => d.severity === 'error');
+ 53    const errors = wrong.filter((d) => d.code !== 'E_STOP_LOSS').map((d) => ({ line: d.span.line, message: d.message }));
+ 54    const state = errors.length ? 'broken' : now === asked ? 'applied' : 'late';
+ 55    return {
+ 56      before: now, after: source, lines: reply.changed, cards: newCards(was, compiled),
+ 57      state, draft: wrong.length > errors.length, errors,
+ 58    };
+ 59  }
 ```
 
-- **45–48줄** AI의 답, 물어볼 때 코드의 컴파일 결과, AI가 준 코드의 컴파일 결과, 물어볼 때의 코드, 답이 온 때의 코드를 받는다.
-- **49–50줄** AI가 코드를 주지 않았거나 물어볼 때와 같은 코드면 바뀐 것이 없다.
-- **51줄** 컴파일 결과에서 경고는 빼고 오류만 고른다.
-- **52줄** 그 가운데 "손절이 없다"는 오류는 막지 않는다. 대화로 하나씩 채워 가는 중일 수 있기 때문이다. 남은 오류는 줄 번호와 문장만 남긴다.
-- **53줄** 오류가 남았으면 `broken`, 그동안 코드가 그대로면 `applied`, 바뀌었으면 `late`다. `가 ? 나 : 다 ? 라 : 마`는 물음을 이어 붙인 것이다.
-- **54–57줄** 묶어서 돌려준다. `draft`는 "빼 준 손절 오류가 있었다"는 뜻이다.
+- **46–49줄** AI의 답, 물어볼 때 코드의 컴파일 결과, AI가 준 코드의 컴파일 결과, 물어볼 때의 코드, 답이 온 때의 코드를 받는다.
+- **50–51줄** AI가 코드를 주지 않았거나 물어볼 때와 같은 코드면 바뀐 것이 없다.
+- **52줄** 컴파일 결과에서 경고는 빼고 오류만 고른다.
+- **53줄** 그 가운데 "손절이 없다"는 오류는 막지 않는다. 대화로 하나씩 채워 가는 중일 수 있기 때문이다. 남은 오류는 줄 번호와 문장만 남긴다.
+- **54줄** 오류가 남았으면 `broken`, 그동안 코드가 그대로면 `applied`, 바뀌었으면 `late`다. `가 ? 나 : 다 ? 라 : 마`는 물음을 이어 붙인 것이다.
+- **55–58줄** 묶어서 돌려준다. `draft`는 "빼 준 손절 오류가 있었다"는 뜻이다.
 
-#### 함께 보낼 앞의 대화 (60–67줄)
+#### 함께 보낼 앞의 대화 (61–68줄)
 
 ```ts
- 60  /** 앞의 대화를 이만큼만 함께 보낸다 */
- 61  const TURNS = 12;
- 62  /** 함께 보낼 앞의 대화. 답을 받지 못한 말은 뺀다 */
- 63  export function turnsOf(messages: readonly Message[]): ChatTurn[] {
- 64    const answered = messages.filter((m, i) => m.role === 'assistant' || messages[i + 1]?.role === 'assistant');
- 65    const turns = answered.slice(-TURNS).map(({ role, text }) => ({ role, text }));
- 66    return turns[0]?.role === 'assistant' ? turns.slice(1) : turns; // 물음 없이 답으로 시작하지 않는다
- 67  }
+ 61  /** 앞의 대화를 이만큼만 함께 보낸다 */
+ 62  const TURNS = 12;
+ 63  /** 함께 보낼 앞의 대화. 답을 받지 못한 말은 뺀다 */
+ 64  export function turnsOf(messages: readonly Message[]): ChatTurn[] {
+ 65    const answered = messages.filter((m, i) => m.role === 'assistant' || messages[i + 1]?.role === 'assistant');
+ 66    const turns = answered.slice(-TURNS).map(({ role, text }) => ({ role, text }));
+ 67    return turns[0]?.role === 'assistant' ? turns.slice(1) : turns; // 물음 없이 답으로 시작하지 않는다
+ 68  }
 ```
 
-- **61줄** 앞의 대화는 12마디까지만 함께 보낸다.
-- **63–64줄** 답을 받지 못한 말은 뺀다. 사용자의 말은 바로 뒤에 답이 있을 때만 남는다.
-- **65줄** 뒤에서 12개를 고르고, 누가 한 말인지와 글만 남긴다.
-- **66줄** 잘린 자리가 답으로 시작하면 그 답을 뺀다.
+- **62줄** 앞의 대화는 12마디까지만 함께 보낸다.
+- **64–65줄** 답을 받지 못한 말은 뺀다. 사용자의 말은 바로 뒤에 답이 있을 때만 남는다.
+- **66줄** 뒤에서 12개를 고르고, 누가 한 말인지와 글만 남긴다.
+- **67줄** 잘린 자리가 답으로 시작하면 그 답을 뺀다.
 
-#### 아직 답하지 않은 질문 (69–82줄)
+#### 아직 답하지 않은 질문 (70–83줄)
 
 ```ts
- 69  /** 이 말이 되물은 것 */
- 70  const questionsIn = (message: Message | undefined) => (message?.role === 'assistant' ? message.questions : []);
- 71
- 72  /**
- 73   * 새 답과 함께 보일 물음. 서버는 정할 것을 한꺼번에 묻고 같은 것을 다시 묻지 않는다. 보기를 골라 하나를 답했으면
- 74   * 나머지를 이어서 보인다. before 는 앞의 답, text 는 사용자가 한 말, asked 는 새 답이 물은 것이다.
- 75   */
- 76  export function stillAsked(before: Message | undefined, text: string, asked: Answer['questions']): Answer['questions'] {
- 77    const all = questionsIn(before);
- 78    const picked = all.find((q) => q.options.some((o) => o.message === text));
- 79    if (!picked) return asked;
- 80    const known = (q: Answer['questions'][number]) => asked.some((a) => a.id === q.id || a.text === q.text);
- 81    return [...asked, ...all.filter((q) => q !== picked && !known(q))];
- 82  }
+ 70  /** 이 말이 되물은 것 */
+ 71  const questionsIn = (message: Message | undefined) => (message?.role === 'assistant' ? message.questions : []);
+ 72
+ 73  /**
+ 74   * 새 답과 함께 보일 물음. 서버는 정할 것을 한꺼번에 묻고 같은 것을 다시 묻지 않는다. 보기를 골라 하나를 답했으면
+ 75   * 나머지를 이어서 보인다. before 는 앞의 답, text 는 사용자가 한 말, asked 는 새 답이 물은 것이다.
+ 76   */
+ 77  export function stillAsked(before: Message | undefined, text: string, asked: Answer['questions']): Answer['questions'] {
+ 78    const all = questionsIn(before);
+ 79    const picked = all.find((q) => q.options.some((o) => o.message === text));
+ 80    if (!picked) return asked;
+ 81    const known = (q: Answer['questions'][number]) => asked.some((a) => a.id === q.id || a.text === q.text);
+ 82    return [...asked, ...all.filter((q) => q !== picked && !known(q))];
+ 83  }
 ```
 
-- **70줄** 그 답이 되물은 질문을 꺼낸다. 답이 아니면 빈 목록이다.
-- **76–78줄** 앞의 답이 물은 것 가운데, 사용자가 보기를 골라 답한 질문을 찾는다.
-- **79줄** 보기를 고른 것이 아니라 자유롭게 말했으면 새 답의 질문만 보인다.
-- **80–81줄** 보기를 골랐으면, 새 질문 뒤에 아직 답하지 않은 앞의 질문을 이어 붙인다. 이미 다시 물은 것은 뺀다.
+- **71줄** 그 답이 되물은 질문을 꺼낸다. 답이 아니면 빈 목록이다.
+- **77–79줄** 앞의 답이 물은 것 가운데, 사용자가 보기를 골라 답한 질문을 찾는다.
+- **80줄** 보기를 고른 것이 아니라 자유롭게 말했으면 새 답의 질문만 보인다.
+- **81–82줄** 보기를 골랐으면, 새 질문 뒤에 아직 답하지 않은 앞의 질문을 이어 붙인다. 이미 다시 물은 것은 뺀다.
 
-#### 방금 바뀐 것, 다시 부탁하는 말 (84–94줄)
+#### 방금 바뀐 것, 다시 부탁하는 말 (85–95줄)
 
 ```ts
- 84  /** 이번에 화면을 연 뒤에 넣은 것. 다시 연 화면에서는 방금 바뀐 것이 아니다 */
- 85  const fresh = new WeakSet<Change>();
- 86  /** AI 가 방금 바꾼 것. 그 뒤에 코드를 고쳤으면 줄 번호가 맞지 않으므로 없다 */
- 87  export function justChanged(messages: readonly Message[], source: string): Change | undefined {
- 88    const change = messages.findLast((m) => m.role === 'assistant' && m.change?.state === 'applied')?.change;
- 89    return change && fresh.has(change) && change.after === source ? change : undefined;
- 90  }
- 91
- 92  /** 되지 않은 답을 다시 부탁하는 말 */
- 93  export const askAgain = ({ errors }: Change) =>
- 94    `방금 준 코드는 컴파일되지 않아서 넣지 않았어. ${errors.map((e) => `${e.line}행: ${e.message}`).join(' ')} 고쳐서 다시 해 줘.`;
+ 85  /** 이번에 화면을 연 뒤에 넣은 것. 다시 연 화면에서는 방금 바뀐 것이 아니다 */
+ 86  const fresh = new WeakSet<Change>();
+ 87  /** AI 가 방금 바꾼 것. 그 뒤에 코드를 고쳤으면 줄 번호가 맞지 않으므로 없다 */
+ 88  export function justChanged(messages: readonly Message[], source: string): Change | undefined {
+ 89    const change = messages.findLast((m) => m.role === 'assistant' && m.change?.state === 'applied')?.change;
+ 90    return change && fresh.has(change) && change.after === source ? change : undefined;
+ 91  }
+ 92
+ 93  /** 되지 않은 답을 다시 부탁하는 말 */
+ 94  export const askAgain = ({ errors }: Change) =>
+ 95    `방금 준 코드는 컴파일되지 않아서 넣지 않았어. ${errors.map((e) => `${e.line}행: ${e.message}`).join(' ')} 고쳐서 다시 해 줘.`;
 ```
 
-- **85줄** 이번에 화면을 연 뒤에 넣은 것을 적어 두는 곳이다. 어제 바꾼 것을 "방금 바뀐 줄"로 칠하지 않게 한다.
-- **87–90줄** 대화에서 마지막으로 넣은 것을 찾는다. 그 뒤에 코드를 고쳤으면 줄 번호가 맞지 않으므로 없는 것으로 친다.
-- **93–94줄** 컴파일되지 않은 답을 고쳐 달라고 할 때 보낼 문장을 만든다. 오류의 줄과 문장을 이어 붙인다.
+- **86줄** 이번에 화면을 연 뒤에 넣은 것을 적어 두는 곳이다. 어제 바꾼 것을 "방금 바뀐 줄"로 칠하지 않게 한다.
+- **88–91줄** 대화에서 마지막으로 넣은 것을 찾는다. 그 뒤에 코드를 고쳤으면 줄 번호가 맞지 않으므로 없는 것으로 친다.
+- **94–95줄** 컴파일되지 않은 답을 고쳐 달라고 할 때 보낼 문장을 만든다. 오류의 줄과 문장을 이어 붙인다.
 
-#### 대화 기억하기 (96–112줄)
+#### 대화 기억하기 (97–113줄)
 
 ```ts
- 96  // ---- 기억하기 -----------------------------------------------------------------
- 97
- 98  /** 전략마다 이만큼의 말만 남긴다 */
- 99  const KEPT = 80;
-100  const PREFIX = 'stock-studio.strategy-chat.';
-101  const isMessage = (m: Partial<Message> | null) =>
-102    typeof m?.text === 'string' && (m.role === 'user' || (m.role === 'assistant' && Array.isArray(m.questions)));
-103  const isMessages = (v: unknown): v is Message[] => Array.isArray(v) && v.every(isMessage);
-104
-105  const chats = new Map<string, Store<Message[]>>();
-106  /** 전략마다 따로 이 브라우저에 남는 대화. key 는 StrategyFile 의 key 다 */
-107  export function chatOf(key: string): Store<Message[]> {
-108    let chat = chats.get(key);
-109    if (!chat) chats.set(key, (chat = createSavedStore<Message[]>(PREFIX + key, [], isMessages)));
-110    return chat;
-111  }
-112  const add = (chat: Store<Message[]>, message: Message) => chat.set((list) => [...list, message].slice(-KEPT));
+ 97  // ---- 기억하기 -----------------------------------------------------------------
+ 98
+ 99  /** 전략마다 이만큼의 말만 남긴다 */
+100  const KEPT = 80;
+101  const PREFIX = 'stock-studio.strategy-chat.';
+102  const isMessage = (m: Partial<Message> | null) =>
+103    typeof m?.text === 'string' && (m.role === 'user' || (m.role === 'assistant' && Array.isArray(m.questions)));
+104  const isMessages = (v: unknown): v is Message[] => Array.isArray(v) && v.every(isMessage);
+105
+106  const chats = new Map<string, Store<Message[]>>();
+107  /** 전략마다 따로 이 브라우저에 남는 대화. key 는 StrategyFile 의 key 다 */
+108  export function chatOf(key: string): Store<Message[]> {
+109    let chat = chats.get(key);
+110    if (!chat) chats.set(key, (chat = createSavedStore<Message[]>(PREFIX + key, [], isMessages)));
+111    return chat;
+112  }
+113  const add = (chat: Store<Message[]>, message: Message) => chat.set((list) => [...list, message].slice(-KEPT));
 ```
 
-- **99–100줄** 전략마다 80마디까지 남긴다. `PREFIX`는 저장 공간에서 쓸 이름의 앞부분이다.
-- **101–103줄** 저장 공간에서 읽은 것이 정말 대화의 모양인지 확인한다. 모양이 다르면 버리고 빈 대화로 시작한다.
-- **105–111줄** 전략마다 대화를 담는 상자를 하나씩 만들어 둔다. 이 상자는 이 브라우저에 저장되어 다시 열어도 남는다.
-- **112줄** 한 마디를 더하고, 80마디가 넘으면 오래된 것을 버린다.
+- **100–101줄** 전략마다 80마디까지 남긴다. `PREFIX`는 저장 공간에서 쓸 이름의 앞부분이다.
+- **102–104줄** 저장 공간에서 읽은 것이 정말 대화의 모양인지 확인한다. 모양이 다르면 버리고 빈 대화로 시작한다.
+- **106–112줄** 전략마다 대화를 담는 상자를 하나씩 만들어 둔다. 이 상자는 이 브라우저에 저장되어 다시 열어도 남는다.
+- **113줄** 한 마디를 더하고, 80마디가 넘으면 오래된 것을 버린다.
 
-#### 기다리는 중인지, 대화 지우고 옮기기 (114–132줄)
+#### 기다리는 중인지, 대화 지우고 옮기기 (115–133줄)
 
 ```ts
-114  /** 답을 기다리는 전략들과, 그만 기다리게 하는 손잡이 */
-115  const waiting = createStore<ReadonlyMap<string, AbortController>>(new Map());
-116  export const useWaiting = (key: string) => useStore(waiting).has(key);
-117  export const stopWaiting = (key: string) => waiting.get().get(key)?.abort();
-118
-119  export function clearChat(key: string) {
-120    stopWaiting(key);
-121    chatOf(key).set([]);
-122  }
-123  export function forgetChat(key: string) {
-124    clearChat(key);
-125    chats.delete(key);
-126    localStorage.removeItem(PREFIX + key);
-127  }
-128  /** 다른 곳에서 지운 전략을 새로 저장하면 대화도 새 전략에서 이어 간다 */
-129  export function moveChat(from: string, to: string) {
-130    chatOf(to).set(chatOf(from).get());
-131    forgetChat(from);
-132  }
+115  /** 답을 기다리는 전략들과, 그만 기다리게 하는 손잡이 */
+116  const waiting = createStore<ReadonlyMap<string, AbortController>>(new Map());
+117  export const useWaiting = (key: string) => useStore(waiting).has(key);
+118  export const stopWaiting = (key: string) => waiting.get().get(key)?.abort();
+119
+120  export function clearChat(key: string) {
+121    stopWaiting(key);
+122    chatOf(key).set([]);
+123  }
+124  export function forgetChat(key: string) {
+125    clearChat(key);
+126    chats.delete(key);
+127    localStorage.removeItem(PREFIX + key);
+128  }
+129  /** 다른 곳에서 지운 전략을 새로 저장하면 대화도 새 전략에서 이어 간다 */
+130  export function moveChat(from: string, to: string) {
+131    chatOf(to).set(chatOf(from).get());
+132    forgetChat(from);
+133  }
 ```
 
-- **115–117줄** 답을 기다리는 전략의 목록이다. 기다리는 중인지 묻는 훅과, 그만 기다리게 하는 함수가 있다.
-- **119–122줄** 대화를 비운다. 기다리던 것도 그만둔다.
-- **123–127줄** 전략을 지웠을 때다. 저장 공간에서도 지운다.
-- **129–132줄** 다른 곳에서 지운 전략을 새로 저장하면, 대화를 새 전략으로 옮긴다.
+- **116–118줄** 답을 기다리는 전략의 목록이다. 기다리는 중인지 묻는 훅과, 그만 기다리게 하는 함수가 있다.
+- **120–123줄** 대화를 비운다. 기다리던 것도 그만둔다.
+- **124–128줄** 전략을 지웠을 때다. 저장 공간에서도 지운다.
+- **130–133줄** 다른 곳에서 지운 전략을 새로 저장하면, 대화를 새 전략으로 옮긴다.
 
-#### ask: 물을 준비 (134–153줄)
+#### ask: 물을 준비 (135–154줄)
 
 ```ts
-134  // ---- 묻고 답하기 ----------------------------------------------------------------
-135
-136  /** 코드에 넣는다. 줄 표시가 새 코드에 붙도록, 대화에 더하기 전에 부른다 */
-137  function put(file: StrategyFile, change: Change) {
-138    fresh.add(change);
-139    file.edit(change.after);
-140  }
-141
-142  /** 말로 부탁하고 답을 대화에 더한다. 화면을 옮겨도 답은 그 전략의 대화와 코드에 들어간다 */
-143  export async function ask(file: StrategyFile, text: string, symbol: string): Promise<void> {
-144    if (waiting.get().has(file.key)) return;
-145    const chat = chatOf(file.key);
-146    const control = new AbortController();
-147    const asked = file.source;
-148    const before = chat.get().at(-1);
-149    const request: AiStrategyRequest = {
-150      message: text, source: asked, symbol, history: turnsOf(chat.get()), asked: questionsIn(before),
-151    };
-152    add(chat, { role: 'user', text });
-153    waiting.set((map) => new Map(map).set(file.key, control));
+135  // ---- 묻고 답하기 ----------------------------------------------------------------
+136
+137  /** 코드에 넣는다. 줄 표시가 새 코드에 붙도록, 대화에 더하기 전에 부른다 */
+138  function put(file: StrategyFile, change: Change) {
+139    fresh.add(change);
+140    file.edit(change.after);
+141  }
+142
+143  /** 말로 부탁하고 답을 대화에 더한다. 화면을 옮겨도 답은 그 전략의 대화와 코드에 들어간다 */
+144  export async function ask(file: StrategyFile, text: string, symbol: string): Promise<void> {
+145    if (waiting.get().has(file.key)) return;
+146    const chat = chatOf(file.key);
+147    const control = new AbortController();
+148    const asked = file.source;
+149    const before = chat.get().at(-1);
+150    const request: AiStrategyRequest = {
+151      message: text, source: asked, symbol, history: turnsOf(chat.get()), asked: questionsIn(before),
+152    };
+153    add(chat, { role: 'user', text });
+154    waiting.set((map) => new Map(map).set(file.key, control));
 ```
 
-- **137–140줄** 코드에 넣는 함수다. "방금 넣은 것"으로 적고 `file.edit`를 부른다. 그 뒤로는 사람이 친 것과 똑같이 컴파일되고 저장된다.
-- **143–144줄** 이미 답을 기다리는 중이면 또 묻지 않는다.
-- **145–148줄** 대화를 담은 상자, 그만두게 할 끈, **물어볼 때의 코드**, 대화의 마지막 한 마디를 적어 둔다.
-- **149–151줄** 보낼 내용을 만든다. 말, 코드, 종목, 앞의 대화, 앞에서 되물은 질문이다.
-- **152–153줄** 사용자의 말을 대화에 먼저 넣고, 기다리는 중으로 적는다.
+- **138–141줄** 코드에 넣는 함수다. "방금 넣은 것"으로 적고 `file.edit`를 부른다. 그 뒤로는 사람이 친 것과 똑같이 컴파일되고 저장된다.
+- **144–145줄** 이미 답을 기다리는 중이면 또 묻지 않는다.
+- **146–149줄** 대화를 담은 상자, 그만두게 할 끈, **물어볼 때의 코드**, 대화의 마지막 한 마디를 적어 둔다.
+- **150–152줄** 보낼 내용을 만든다. 말, 코드, 종목, 앞의 대화, 앞에서 되물은 질문이다.
+- **153–154줄** 사용자의 말을 대화에 먼저 넣고, 기다리는 중으로 적는다.
 
-#### ask: 보내고 판단하기 (154–167줄)
+#### ask: 보내고 판단하기 (155–168줄)
 
 ```ts
-154    try {
-155      const compile = (source: string) => api.post<CompileOut>('/alchemy/compile', { source, symbol }, control.signal);
-156      const [reply, was] = await Promise.all([
-157        api.post<AiStrategyReply>('/ai/strategy', request, control.signal),
-158        compile(asked),
-159      ]);
-160      const { source } = reply;
-161      // 무엇을 코드에 넣을지는 언제나 컴파일러의 결과로 정한다
-162      const compiled = source === null ? null : (reply.compile ?? (await compile(source)));
-163      const change = judge(reply, was, compiled, asked, file.source);
-164      if (change?.state === 'applied') put(file, change);
-165      const { unsupported, provider } = reply;
-166      const questions = stillAsked(before, text, reply.questions);
-167      add(chat, { role: 'assistant', text: reply.reply, questions, unsupported, provider, change });
+155    try {
+156      const compile = (source: string) => compileSource(source, symbol, control.signal);
+157      const [reply, was] = await Promise.all([
+158        api.post<AiStrategyReply>('/ai/strategy', request, control.signal),
+159        compile(asked),
+160      ]);
+161      const { source } = reply;
+162      // 무엇을 코드에 넣을지는 언제나 컴파일러의 결과로 정한다
+163      const compiled = source === null ? null : (reply.compile ?? (await compile(source)));
+164      const change = judge(reply, was, compiled, asked, file.source);
+165      if (change?.state === 'applied') put(file, change);
+166      const { unsupported, provider } = reply;
+167      const questions = stillAsked(before, text, reply.questions);
+168      add(chat, { role: 'assistant', text: reply.reply, questions, unsupported, provider, change });
 ```
 
-- **154–155줄** 여기서부터는 실패할 수 있는 일이라 `try` 안에 둔다. 코드를 컴파일하는 작은 함수다.
-- **156–159줄** AI와 컴파일러에 동시에 부탁하고 둘 다 끝날 때까지 기다린다. 하나라도 실패하면 전체가 실패한 것으로 넘어간다.
-- **160–162줄** AI가 준 코드의 컴파일 결과를 얻는다. 서버가 함께 보내 주었으면 그것을 쓰고, 아니면 새로 부탁한다.
-- **163–164줄** `judge`로 정하고, 넣기로 했으면 넣는다. 마지막 값 `file.source`는 **지금** 코드라서, 기다리는 동안 사용자가 고쳤는지 알 수 있다.
-- **165–167줄** 이어서 보일 질문을 정하고, 답을 대화에 넣는다.
+- **155–156줄** 여기서부터는 실패할 수 있는 일이라 `try` 안에 둔다. 코드를 컴파일하는 작은 함수다. [파일 11](#f11)과 같은 `compileSource`를 불러 시세 서버의 `/strategy/check`에 검사를 맡긴다.
+- **157–160줄** AI와 컴파일러에 동시에 부탁하고 둘 다 끝날 때까지 기다린다. 하나라도 실패하면 전체가 실패한 것으로 넘어간다.
+- **161–163줄** AI가 준 코드의 컴파일 결과를 얻는다. 서버가 함께 보내 주었으면 그것을 쓰고, 아니면 새로 부탁한다.
+- **164–165줄** `judge`로 정하고, 넣기로 했으면 넣는다. 마지막 값 `file.source`는 **지금** 코드라서, 기다리는 동안 사용자가 고쳤는지 알 수 있다.
+- **166–168줄** 이어서 보일 질문을 정하고, 답을 대화에 넣는다.
 
-#### ask: 실패했을 때 (168–174줄)
+#### ask: 실패했을 때 (169–175줄)
 
 ```ts
-168    } catch (e) {
-169      const failed = control.signal.aborted ? null : e instanceof Error ? e.message : String(e);
-170      chat.set((list) => list.map((m, i) => (i === list.length - 1 && m.role === 'user' ? { ...m, failed } : m)));
-171    } finally {
-172      waiting.set((map) => new Map([...map].filter(([key]) => key !== file.key)));
-173    }
-174  }
+169    } catch (e) {
+170      const failed = control.signal.aborted ? null : e instanceof Error ? e.message : String(e);
+171      chat.set((list) => list.map((m, i) => (i === list.length - 1 && m.role === 'user' ? { ...m, failed } : m)));
+172    } finally {
+173      waiting.set((map) => new Map([...map].filter(([key]) => key !== file.key)));
+174    }
+175  }
 ```
 
-- **168–170줄** 실패한 까닭을 마지막 말에 붙인다. 사용자가 그만둔 것이면 까닭이 없다.
-- **171–173줄** 성공이든 실패든 기다리는 목록에서 뺀다.
+- **169–171줄** 실패한 까닭을 마지막 말에 붙인다. 사용자가 그만둔 것이면 까닭이 없다.
+- **172–174줄** 성공이든 실패든 기다리는 목록에서 뺀다.
 
-#### 다시 보내기, 미뤄 둔 코드 넣기 (176–192줄)
+#### 다시 보내기, 미뤄 둔 코드 넣기 (177–193줄)
 
 ```ts
-176  /** 답을 받지 못한 마지막 말을 다시 보낸다 */
-177  export function askLast(file: StrategyFile, symbol: string) {
-178    const chat = chatOf(file.key);
-179    const last = chat.get().at(-1);
-180    if (last?.role !== 'user') return;
-181    chat.set((list) => list.slice(0, -1));
-182    void ask(file, last.text, symbol);
-183  }
-184
-185  /** 미뤄 둔 답의 코드를 사용자가 골라서 넣는다 */
-186  export function apply(file: StrategyFile, answer: Answer) {
-187    const { change } = answer;
-188    if (!change) return;
-189    const applied: Change = { ...change, before: file.source, state: 'applied' };
-190    put(file, applied);
-191    chatOf(file.key).set((list) => list.map((m) => (m === answer ? { ...answer, change: applied } : m)));
-192  }
+177  /** 답을 받지 못한 마지막 말을 다시 보낸다 */
+178  export function askLast(file: StrategyFile, symbol: string) {
+179    const chat = chatOf(file.key);
+180    const last = chat.get().at(-1);
+181    if (last?.role !== 'user') return;
+182    chat.set((list) => list.slice(0, -1));
+183    void ask(file, last.text, symbol);
+184  }
+185
+186  /** 미뤄 둔 답의 코드를 사용자가 골라서 넣는다 */
+187  export function apply(file: StrategyFile, answer: Answer) {
+188    const { change } = answer;
+189    if (!change) return;
+190    const applied: Change = { ...change, before: file.source, state: 'applied' };
+191    put(file, applied);
+192    chatOf(file.key).set((list) => list.map((m) => (m === answer ? { ...answer, change: applied } : m)));
+193  }
 ```
 
-- **177–183줄** 마지막 말이 답을 받지 못했으면, 그 말을 지우고 다시 묻는다.
-- **186–188줄** `late`로 미뤄 둔 코드를 사용자가 넣기로 했다. 바꾼 것이 없으면 그만둔다.
-- **189–191줄** 지금 코드를 "넣기 전의 코드"로 새로 적고 넣는다. 대화의 그 답도 "넣었다"로 바꾼다.
+- **178–184줄** 마지막 말이 답을 받지 못했으면, 그 말을 지우고 다시 묻는다.
+- **187–189줄** `late`로 미뤄 둔 코드를 사용자가 넣기로 했다. 바꾼 것이 없으면 그만둔다.
+- **190–192줄** 지금 코드를 "넣기 전의 코드"로 새로 적고 넣는다. 대화의 그 답도 "넣었다"로 바꾼다.
 
 <a id="part6"></a>
 
 ## 6부. 백테스트와 디버거 (파일 15–19)
 
-백테스트는 "이 전략을 지난 시세에 돌렸으면 어떻게 됐을까"를 보는 일이고, 디버거는 그 가운데 거래 하나를 골라 봉마다 따라가 보는 화면이다. 전략을 실제로 돌리는 계산은 모두 서버가 한다. 화면은 시키고(파일 15), 받은 숫자를 그림으로 바꾸고(파일 16), 코드가 그린 선을 받아 오고(파일 17), 멈춘 시각에 맞춰 보여 줄 뿐이다(파일 18–19).
+백테스트는 "이 전략을 지난 시세에 돌렸으면 어떻게 됐을까"를 보는 일이고, 디버거는 그 가운데 거래 하나를 골라 봉마다 따라가 보는 화면이다. 전략을 실제로 돌리는 계산은 모두 시세 서버가 한다(`POST /strategy/run`). 서버에는 결과를 저장할 곳이 없어서, 결과는 `api/localBacktests.ts`가 이 브라우저에 8개까지 저장한다. 화면은 시키고(파일 15), 받은 숫자를 그림으로 바꾸고(파일 16), 코드가 그린 선을 받아 오고(파일 17), 멈춘 시각에 맞춰 보여 줄 뿐이다(파일 18–19).
 
 관련 이슈: [#36 백테스트 결과](https://github.com/Team-FireAnt/Stock_Studio/issues/36), [#37 거래 디버깅](https://github.com/Team-FireAnt/Stock_Studio/issues/37)
 
@@ -4469,11 +4493,11 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
 
 ### 15. `pages/Backtests.tsx`: 백테스트를 시키고, 끝날 때까지 지켜보기
 
-**한마디로:** 전략과 기간을 골라 서버에 백테스트를 시키고, 끝날 때까지 0.5초마다 다시 물어보고, 결과를 연다.
+**한마디로:** 전략, 종목, 기간을 골라 백테스트를 시키고, 끝날 때까지 0.5초마다 다시 물어보고, 결과를 연다.
 
 **흐름:** 실행을 누른다 → `POST /backtests`가 "시작했다, 번호는 12번"이라고 답한다 → 주소가 `/backtests/12`로 바뀐다 → 0.5초마다 `GET /backtests/12`를 읽는다 → 상태가 `running`에서 `done`으로 바뀌면 그만 읽고 결과를 그린다.
 
-**팀 API를 붙일 때:** 지난 며칠 실행은 시세 서버의 `/strategy/run`이 받기로 했고(#89), 보내는 함수는 `api/strategyRequests.ts`의 `runStrategy`다. 사고파는 종목 모두(`codes`)와 기준 종목(`leader`, 쓰지 않으면 `null`), 처음에 가진 돈(`cash`), 사용자가 적은 수수료와 세금(`fee_pct`, `tax_pct`)을 화면이 보낸다. 이 가운데 `codes`, `cash`, `fee_pct`, `tax_pct`는 화면 팀이 다시 요청한 모양이고 아직 답이 없다. 앞서 맞춘 모양은 종목 하나(`code`)이고, 서버는 `cash`를 쓰지 않아 수익률을 %로만 준다. 종목을 여럿 보냈을 때 답의 모양도 정해지지 않았다. 이 화면은 서버가 백테스트를 뒤에서 돌리고 번호를 먼저 돌려준다고 보고 만들었다. 끝날 때까지 기다렸다가 결과를 한 번에 주는 방식이면 다시 묻는 부분(43줄)이 필요 없다.
+**누가 돌리나:** 이 화면이 부르는 `/backtests`는 서버의 주소가 아니다. [파일 2](#f02)가 `api/localBacktests.ts`에 넘긴다. 그 파일은 "도는 중"이라고 적은 기록을 이 브라우저에 저장하고 번호를 곧바로 돌려준 뒤, 시세 서버의 `POST /strategy/run`에 코드를 보낸다(`api/strategyRequests.ts`의 `runStrategy`). 함께 보내는 것은 사고팔 종목(`codes`, 10개까지), 기준 종목(`leader`, 쓰지 않으면 `null`), 기간(`from`, `to`), 처음에 가진 돈(`cash`), 사용자가 적은 수수료와 세금(`fee_pct`, `tax_pct`)이다. 답이 오면 `api/backtestResult.ts`의 `backtestResultOf`가 화면이 쓰는 모양으로 바꾸고, 기록을 "끝남"으로 고친다. 결과는 이 브라우저에 가장 새것부터 8개까지 남는다. 그래서 화면은 예전처럼 0.5초마다 다시 읽기만 하면 된다. 도는 동안 화면을 새로 열면 그 실행은 멈춘 것이라 실패로 보여 준다. 서버가 받는 한도는 2026-12-11부터, 한 번에 31일까지, 종목 수 × 평일 수 60까지다(#89). 설정 칸(`pages/backtests/settings.ts`)이 보내기 전에 이것을 넘는지 보고, 서버가 거절하면 `api/market.ts`가 서버가 적은 까닭을 그대로 오류 문장으로 쓴다.
 
 #### 가져오기 (1–16줄)
 
@@ -4483,22 +4507,22 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
   3  import { api, useApi, type ApiState } from '../api/client';
   4  import type { Backtest, BacktestRequest, BacktestRow } from '../api/types';
   5  import { useFocusMain } from '../parts/useFocusMain';
-  6  import { useStatus } from '../state/status';
-  7  import { useStrategyList } from '../state/strategies';
-  8  import { useTitle } from '../state/title';
-  9  import { toastError } from '../state/toast';
- 10  import { cx, Empty, Page, Panel } from '../ui';
- 11  import s from './backtests/Backtests.module.css';
- 12  import { endingOf, follow, NOTHING } from './backtests/ending';
- 13  import { History } from './backtests/History';
- 14  import { Missing, Result } from './backtests/Result';
- 15  import { firstSettings, quickRange, settingsOf, type Settings } from './backtests/settings';
- 16  import { SettingsPanel } from './backtests/SettingsPanel';
+  6  import { useStrategyList } from '../state/strategies';
+  7  import { useTitle } from '../state/title';
+  8  import { toastError } from '../state/toast';
+  9  import { cx, Empty, Page, Panel } from '../ui';
+ 10  import s from './backtests/Backtests.module.css';
+ 11  import { endingOf, follow, NOTHING } from './backtests/ending';
+ 12  import { History } from './backtests/History';
+ 13  import { Missing, Result } from './backtests/Result';
+ 14  import { firstSettings, quickRange, settingsOf, type Settings } from './backtests/settings';
+ 15  import { SettingsPanel } from './backtests/SettingsPanel';
+ 16  import { useDays } from './backtests/useDays';
 ```
 
 - **1–4줄** 훅, 주소를 다루는 도구, 서버에서 읽기, 백테스트의 모양이다.
-- **5–10줄** 본문으로 초점 옮기기, 서버 상태, 전략 목록, 탭 제목, 알림, 화면 부품이다.
-- **11–16줄** 이 화면의 부품이다. 꾸밈, 끝났을 때의 안내, 지난 목록, 결과, 설정 칸이다.
+- **5–9줄** 본문으로 초점 옮기기, 전략 목록, 탭 제목, 알림, 화면 부품이다.
+- **10–16줄** 이 화면의 부품이다. 꾸밈, 끝났을 때의 안내, 지난 목록, 결과, 설정 칸, 거래일을 알아 오는 훅이다.
 
 #### 되풀이해 묻기 (18–28줄)
 
@@ -4528,7 +4552,7 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
  32    const [params] = useSearchParams();
  33    const navigate = useNavigate();
  34    const focusMain = useFocusMain();
- 35    const days = useStatus()?.days;
+ 35    const days = useDays();
  36    const strategies = useStrategyList();
  37    const rows = useApi<BacktestRow[]>('/backtests');
  38    const opened = useApi<Backtest>(id ? `/backtests/${id}` : null);
@@ -4538,7 +4562,7 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
 ```
 
 - **30–32줄** 주소에서 번호(`/backtests/12`의 12)와, 물음표 뒤의 값(`?strategy=3`)을 꺼낸다.
-- **33–36줄** 주소를 옮기는 함수, 본문으로 초점을 옮기는 함수, 시세가 저장된 날들, 내 전략의 목록이다.
+- **33–36줄** 주소를 옮기는 함수, 본문으로 초점을 옮기는 함수, 시세가 있는 날들, 내 전략의 목록이다. 시세가 있는 날은 `useDays`(`pages/backtests/useDays.ts`)가 알아 온다. 서버가 거래일을 따로 알려 주지 않아서, 삼성전자(005930)의 일봉 30개를 읽고 봉이 있는 날을 거래일로 본다. 아직 읽는 중이면 `undefined`이고, 읽지 못했으면 빈 목록이다.
 - **37–38줄** 지난 백테스트의 목록과, 주소에 번호가 있으면 그 백테스트를 읽는다. 번호가 없으면 `null`을 주어 읽지 않는다.
 - **39–41줄** 읽은 값, 아직 도는 중인지, 탭의 제목이다.
 
@@ -4941,92 +4965,89 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
 
 ### 17. `pages/backtests/useDrawings.ts`: 지난 거래의 차트에 전략이 그린 선 얻기
 
-**한마디로:** 백테스트 결과에는 거래와 금액만 있고, 전략 코드가 그린 지표 선은 들어 있지 않다. 그래서 **서버에서 코드를 다시 돌려** 선만 받아 온다.
+**한마디로:** 백테스트 결과에는 거래와 금액만 있고, 전략 코드가 그린 지표 선은 들어 있지 않다. 그래서 시세 서버의 `/strategy/run`으로 **그 종목의 그 하루를 다시 돌려** 선만 받아 온다.
 
-**알아 둘 점:** 다시 돌릴 수 있는 것은 최근 10거래일까지다. 더 오래된 거래를 열면 선 없이 봉만 보이고, 그 까닭을 한 줄로 알린다.
+**흐름:** 디버거가 코드, 종목, 기준 종목, 거래가 있던 날을 넘긴다 → 코드에 그리기 명령이 없으면 아무것도 하지 않는다 → 있으면 `runStrategy`로 그 하루를 돌려 달라고 부탁한다 → 답을 `runOf`로 화면이 쓰는 모양으로 바꿔 그림만 꺼낸다 → 같은 부탁은 기억해 두었다가 다시 쓴다.
 
 #### 가져오기와 정해 둔 것 (1–19줄)
 
 ```ts
   1  import { useEffect, useState } from 'react';
-  2  import { api, ApiError } from '../../api/client';
-  3  import type { Drawings, Preview } from '../../api/types';
-  4  import { useStatus } from '../../state/status';
-  5
-  6  /** 서버가 코드의 그림을 다시 그려 주는 가장 긴 기간(거래일) */
-  7  const MOST_DAYS = 10;
-  8  const DRAWS = /\b(plot|hline|highlight|mark)\s*\(/;
-  9
- 10  export interface Drawn {
- 11    drawings?: Drawings;
- 12    /** 그리지 못한 까닭. 코드가 그리는 것이 없으면 빈 글자 */
- 13    note: string;
- 14  }
- 15
- 16  const NOTHING: Drawn = { note: '' };
- 17  const TOO_OLD: Drawn = { note: `코드가 그린 선은 최근 ${MOST_DAYS}거래일만 볼 수 있어요.` };
+  2  import { ApiError } from '../../api/client';
+  3  import { runStrategy } from '../../api/strategyRequests';
+  4  import { runOf } from '../../api/strategyResult';
+  5  import type { Drawings } from '../../api/types';
+  6
+  7  const DRAWS = /\b(plot|hline|marker)\s*\(/;
+  8  /** 그림만 다시 얻을 때는 돈이 모자라 막히는 일이 없게 넉넉히 잡는다 */
+  9  const PLENTY = 10_000_000_000;
+ 10
+ 11  export interface Drawn {
+ 12    drawings?: Drawings;
+ 13    /** 그리지 못한 까닭. 코드가 그리는 것이 없으면 빈 글자 */
+ 14    note: string;
+ 15  }
+ 16
+ 17  const NOTHING: Drawn = { note: '' };
  18  /** 거래를 오갈 때마다 다시 부탁하지 않게 기억한다 */
  19  const drawn = new Map<string, Promise<Drawn>>();
 ```
 
-- **1–4줄** 훅, 요청 보내기, 그림과 미리 보기의 모양, 서버 상태다.
-- **7줄** 서버가 다시 그려 주는 가장 긴 기간은 10거래일이다.
-- **8줄** 코드에 그리기 명령(`plot`, `hline`, `highlight`, `mark`)이 있는지 찾는 무늬다. 이런 무늬를 정규식이라고 한다.
-- **10–14줄** 돌려줄 것의 모양이다. 그림과, 그리지 못한 까닭이다.
-- **16–17줄** 그릴 것이 없을 때와, 너무 오래됐을 때의 답을 미리 만들어 둔다.
+- **1–5줄** 훅, 서버 오류의 모양, 전략을 돌려 달라고 보내는 함수(`api/strategyRequests.ts`), 서버의 답을 화면이 쓰는 모양으로 바꾸는 함수(`api/strategyResult.ts`), 그림의 모양이다.
+- **7줄** 코드에 그리기 명령(`plot`, `hline`, `marker`)이 있는지 찾는 무늬다. 이런 무늬를 정규식이라고 한다. `\b`는 낱말이 시작하는 자리, `\s*\(`는 띄어쓰기가 있든 없든 뒤에 여는 괄호가 온다는 뜻이다.
+- **9줄** 다시 돌릴 때 처음에 가진 돈으로 보낼 값이다. 100억 원이다. 그림만 얻으려는 것이라, 돈이 모자라 주문이 막히는 일이 없게 넉넉히 잡는다. 숫자 사이의 `_`는 읽기 쉽게 끊어 적은 것이고 값에는 영향이 없다.
+- **11–15줄** 돌려줄 것의 모양이다. 그림과, 그리지 못한 까닭이다.
+- **17줄** 그릴 것이 없을 때의 답을 미리 만들어 둔다.
 - **19줄** 한 번 받은 답을 기억하는 곳이다. 디버거에서 다음 거래로 넘어갈 때마다 코드를 다시 돌리지 않게 한다.
 
-#### 서버에 부탁하기 (21–35줄)
+#### 서버에 부탁하기 (21–34줄)
 
 ```ts
- 21  function draw(source: string, symbol: string | undefined): Promise<Drawn> {
- 22    const key = `${symbol ?? ''}\n${source}`;
+ 21  function draw(source: string, symbol: string, leader: string | null, day: string): Promise<Drawn> {
+ 22    const key = [symbol, leader ?? '', day, source].join('\n');
  23    let answer = drawn.get(key);
  24    if (!answer) {
- 25      answer = api
- 26        .post<Preview>('/alchemy/preview', { source, symbol, days: MOST_DAYS })
- 27        .then(({ drawings, error }) => ({ drawings, note: error }))
- 28        .catch((e: unknown) => {
- 29          drawn.delete(key);
- 30          return { note: `코드가 그린 선을 불러오지 못했어요. ${e instanceof ApiError ? e.message : ''}`.trim() };
- 31        });
- 32      drawn.set(key, answer);
- 33    }
- 34    return answer;
- 35  }
+ 25      answer = runStrategy({ source, codes: [symbol], leader, from: day, to: day, cash: PLENTY, fee_pct: 0, tax_pct: 0 })
+ 26        .then((result) => ({ drawings: runOf({ ...result, code: result.code ?? symbol }, []).drawings, note: result.errors.map((e) => e.message).join(' ') }))
+ 27        .catch((e: unknown) => {
+ 28          drawn.delete(key);
+ 29          return { note: `코드가 그린 선을 불러오지 못했어요. ${e instanceof ApiError ? e.message : ''}`.trim() };
+ 30        });
+ 31      drawn.set(key, answer);
+ 32    }
+ 33    return answer;
+ 34  }
 ```
 
-- **21–23줄** 종목과 코드를 이어 붙인 글자를 이름표로 삼아, 기억해 둔 답이 있는지 본다.
-- **24–27줄** 없으면 서버에 "이 코드를 최근 10거래일에 돌려 달라"고 부탁하고, 답에서 그림과 오류만 뽑는다.
-- **28–31줄** 실패하면 기억을 지우고(다음에 다시 부탁할 수 있게) 까닭을 적는다.
-- **32–34줄** 답이 오기 전의 **약속**을 기억해 둔다. 답을 기다리는 사이에 또 불려도 같은 약속을 돌려주므로 요청은 한 번만 나간다.
+- **21–23줄** 종목, 기준 종목, 날짜, 코드를 줄바꿈으로 이어 붙인 글자를 이름표로 삼아, 기억해 둔 답이 있는지 본다. 기준 종목이 없으면(`null`) 빈 글자를 넣는다.
+- **24–25줄** 없으면 시세 서버에 "이 코드를 이 종목의 이 하루에 돌려 달라"고 부탁한다. 사고팔 종목은 하나(`codes: [symbol]`)이고, 시작하는 날과 끝나는 날이 같다. 돈은 넉넉히, 수수료와 세금은 0으로 보낸다.
+- **26줄** 답이 오면 `runOf`로 바꿔 그림(`drawings`)만 꺼낸다. 답에 종목 번호가 없으면 부탁한 종목을 넣는다. 서버가 알려 준 오류가 있으면 그 문장들을 띄어쓰기로 이어 `note`에 담는다.
+- **27–30줄** 실패하면 기억을 지우고(다음에 다시 부탁할 수 있게) 까닭을 적는다.
+- **31–33줄** 답이 오기 전의 **약속**을 기억해 둔다. 답을 기다리는 사이에 또 불려도 같은 약속을 돌려주므로 요청은 한 번만 나간다.
 
-#### 화면에서 쓰는 훅 (37–52줄)
+#### 화면에서 쓰는 훅 (36–48줄)
 
 ```ts
- 37  /** 전략 코드가 day 의 차트에 그린 것. 결과에는 저장돼 있지 않아서 코드를 다시 돌려 얻는다. symbol 은 실행할 때 고른 종목 */
- 38  export function useDrawings(source: string, symbol: string | undefined, day: string): Drawn {
- 39    const days = useStatus()?.days;
- 40    const [got, setGot] = useState<{ source: string; drawn: Drawn } | null>(null);
- 41    const draws = DRAWS.test(source);
- 42    const recent = days !== undefined && days.slice(-MOST_DAYS).includes(day);
- 43    useEffect(() => {
- 44      if (!draws || !recent) return;
- 45      let left = false;
- 46      void draw(source, symbol).then((answer) => !left && setGot({ source, drawn: answer }));
- 47      return () => void (left = true);
- 48    }, [source, symbol, draws, recent]);
- 49    if (!draws || !days) return NOTHING;
- 50    if (!recent) return TOO_OLD;
- 51    return got?.source === source ? got.drawn : NOTHING;
- 52  }
+ 36  /** 전략 코드가 day 에 그 종목의 차트에 그린 것. 결과에는 저장돼 있지 않아서 그 하루를 다시 돌려 얻는다 */
+ 37  export function useDrawings(source: string, symbol: string, leader: string | null, day: string): Drawn {
+ 38    const [got, setGot] = useState<{ key: string; drawn: Drawn } | null>(null);
+ 39    const draws = DRAWS.test(source);
+ 40    const key = [symbol, leader ?? '', day, source].join('\n');
+ 41    useEffect(() => {
+ 42      if (!draws) return;
+ 43      let left = false;
+ 44      void draw(source, symbol, leader, day).then((answer) => !left && setGot({ key, drawn: answer }));
+ 45      return () => void (left = true);
+ 46    }, [source, symbol, leader, day, draws, key]);
+ 47    return draws && got?.key === key ? got.drawn : NOTHING;
+ 48  }
 ```
 
-- **38–40줄** 코드, 종목, 볼 날짜를 받는다. 시세가 저장된 날들과, 받은 답을 둔다.
-- **41–42줄** 코드에 그리기 명령이 있는지, 그 날짜가 최근 10거래일 안인지 본다.
-- **43–44줄** 둘 가운데 하나라도 아니면 부탁하지 않는다.
-- **45–48줄** 부탁하고, 답이 오면 적는다. 그 사이에 이 화면이 사라졌거나 코드가 바뀌었으면(`left`) 적지 않는다. 답은 19줄의 상자에 남아 있어서 다음에 바로 쓴다.
-- **49–51줄** 상황에 맞는 답을 돌려준다. 받은 답이 지금 코드의 것일 때만 쓴다.
+- **37–38줄** 코드, 종목, 기준 종목, 볼 날짜를 받는다. 받은 답은 어느 부탁의 답인지(`key`)와 함께 둔다.
+- **39–40줄** 코드에 그리기 명령이 있는지 보고, 21–22줄과 같은 방법으로 이름표를 만든다.
+- **41–42줄** 그리기 명령이 없으면 부탁하지 않는다.
+- **43–46줄** 부탁하고, 답이 오면 이름표와 함께 적는다. 그 사이에 이 화면이 사라졌거나 종목, 날짜, 코드가 바뀌었으면(`left`) 적지 않는다. 답은 19줄의 상자에 남아 있어서 다음에 바로 쓴다.
+- **47줄** 그리기 명령이 있고, 받은 답이 지금 부탁의 것일 때만 그 답을 돌려준다. 아니면 빈 답(`NOTHING`)을 돌려준다.
 
 <a id="f18"></a>
 
@@ -5119,12 +5140,12 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
 ```tsx
  46    const snapshot = useFollowed<Snapshot>(`/stocks/${trade.symbol}/snapshot?at=${frame.at}`, frame.at, playing);
  47    const graph = usePaused<Graph>(`/graph/${trade.symbol}?at=${frame.at}`, frame.at, playing);
- 48    const drawn = useDrawings(source, backtest?.request.symbol, kst(trade.buy_t).day);
+ 48    const drawn = useDrawings(source, trade.symbol, backtest?.request.leader ?? null, kst(trade.buy_t).day);
 ```
 
 - **46줄** 그 순간의 호가와 체결을 읽는다. 주소 끝의 `at=`이 "이 시각의 것을 달라"는 뜻이다. 재생하는 동안에도 따라간다.
 - **47줄** 그때의 회사 관계를 읽는다. 오래 걸리는 것이라 멈춰 있을 때만 읽는다. 이 주소(`/graph/…`)는 아직 받을 곳이 없어서, 분석 탭과 달리 여기는 시세 서버의 `/relations`에 이어지지 않았다.
-- **48줄** 전략이 그린 선을 받는다.
+- **48줄** 전략이 그린 선을 받는다. 코드, 이 거래의 종목, 백테스트를 돌릴 때 고른 기준 종목(없으면 `null`), 산 날을 넘긴다. `??`는 앞의 값이 없을 때 뒤의 값을 쓴다는 뜻이다. [파일 17](#f17)이 그 종목의 그 하루를 다시 돌려 선을 얻는다.
 
 #### 가리키는 코드 줄 (50–57줄)
 

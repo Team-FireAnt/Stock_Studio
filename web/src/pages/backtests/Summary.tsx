@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import type { Backtest } from '../../api/types';
 import { longDay, NONE, num, pct, share, signedWon, won } from '../../format';
 import { slippageOf } from '../../parts/orders';
-import { useStatus } from '../../state/status';
 import { dirClass, Meter, Panel, Skeleton, Stat } from '../../ui';
 import { fallText } from './curve';
 import s from './Summary.module.css';
@@ -25,7 +24,6 @@ export function Summary({ backtest, actions, next }: SummaryProps) {
   const big = (value: ReactNode) => (n ? value : <Skeleton width={120} height={28} className={s.wait} />);
   const small = (value: ReactNode) => (n ? value : <Skeleton width={64} height={16} className={s.wait} />);
   const sub = (text: string | undefined) => text ?? <Skeleton width={110} height={12} className={s.wait} />;
-  const first = useStatus()?.days[0];
   return (
     <Panel title={backtest?.name ?? '백테스트 결과'} sub={backtest && <Request of={backtest} />} actions={actions}>
       <div className={s.main}>
@@ -71,9 +69,6 @@ export function Summary({ backtest, actions, next }: SummaryProps) {
         <div className={s.notes}>
           <h3>숫자를 읽기 전에</h3>
           <ul>
-            {first && backtest && backtest.request.from < first && (
-              <li><b>지금은 읽을 수 없는 날의 시세로 돌린 결과예요.</b> 숫자는 볼 수 있지만 거래를 디버깅할 수는 없어요.</li>
-            )}
             <li>지난 시세로 계산한 과거 기록이에요. 앞으로의 수익을 뜻하지 않아요.</li>
             {result?.notes.map((text) => <li key={text}>{text}</li>)}
           </ul>
@@ -107,9 +102,11 @@ export function Summary({ backtest, actions, next }: SummaryProps) {
   );
 }
 
-/** 무엇을 돌렸는지 한 줄로. 종목은 실행할 때 골랐던 경우에만 적는다 */
+/** 무엇을 돌렸는지 한 줄로 */
 function Request({ of: { request: r, result } }: { of: Backtest }) {
-  const stock = result?.symbols.find((x) => x.symbol === r.symbol)?.name;
+  const picked = r.symbols ?? [];
+  const first = result?.symbols.find((x) => x.symbol === picked[0])?.name ?? picked[0];
+  const stock = first && (picked.length > 1 ? `${first} 외 ${picked.length - 1}종목` : first);
   const period = r.from === r.to ? longDay(r.from) : `${longDay(r.from)} ~ ${longDay(r.to)}`;
   const days = result && `거래일 ${result.summary.days}일`;
   return <>{[stock, period, days, `${won(r.cash)}으로 시작`, `수수료 ${r.fee_pct}%`, `세금 ${r.tax_pct}%`].filter(Boolean).join(' · ')}</>;

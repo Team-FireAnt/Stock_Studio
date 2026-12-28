@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { api } from '../../api/client';
+import { previewSource } from '../../api/preview';
 import { onReconnect } from '../../api/live';
 import type { Preview } from '../../api/types';
 
@@ -11,7 +11,7 @@ export interface PreviewState {
   again: () => void;
 }
 
-/** 차트 코드를 최근 이틀에 돌려 본다. symbol 은 종목을 정하지 않은 코드가 그릴 종목이다 */
+/** 차트 코드를 그 종목의 마지막 하루에 돌려 본다 */
 export function usePreview(source: string, symbol: string): PreviewState {
   const [attempt, setAttempt] = useState(0);
   const job = useMemo(() => ({ source, symbol, attempt }), [source, symbol, attempt]);
@@ -19,7 +19,7 @@ export function usePreview(source: string, symbol: string): PreviewState {
 
   useEffect(() => {
     const control = new AbortController();
-    api.post<Preview>('/alchemy/preview', { source, symbol }, control.signal).then(
+    previewSource(source, symbol, control.signal).then(
       (preview) => setDone({ job, preview, error: null }),
       (e: unknown) => control.signal.aborted || setDone((last) => ({ job, preview: last?.preview ?? null, error: String((e as Error).message) })),
     );

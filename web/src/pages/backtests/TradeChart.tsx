@@ -30,7 +30,7 @@ export function TradeChart({ backtest, result, trade, trades, onSelect, onDebug 
   // 백테스트가 끝난 뒤에 생긴 봉은 그 결과와 상관이 없다
   const candles = useCandles(trade.symbol, tf, { at: Math.min(barClose(end, tf, BARS_AFTER), barClose(finished, tf)) });
   const orders = useMemo(() => result.orders.filter((o) => o.symbol === trade.symbol), [result, trade.symbol]);
-  const { drawings, note } = useDrawings(backtest.source, backtest.request.symbol, kst(end).day);
+  const { drawings, note } = useDrawings(backtest.source, trade.symbol, backtest.request.leader ?? null, kst(end).day);
 
   const [bought, sold] = [kst(trade.buy_t), trade.sell_t === null ? null : kst(trade.sell_t)];
   const place = trades.findIndex((t) => t.no === trade.no);

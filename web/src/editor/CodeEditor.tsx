@@ -8,10 +8,10 @@ import {
   EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers, placeholder,
 } from '@codemirror/view';
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
-import { useApi } from '../api/client';
-import type { CompileOut, Word } from '../api/types';
+import type { CompileOut } from '../api/types';
 import styles from './CodeEditor.module.css';
 import { colors } from './dom';
+import { WORDS } from './words';
 import { diff } from './edits';
 import { wordHelp } from './help';
 import { alchemy } from './language';
@@ -68,7 +68,7 @@ export function CodeEditor({
   const holder = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<EditorView | null>(null);
   const [slots] = useState(() => ({ help: new Compartment(), access: new Compartment() }));
-  const words = useApi<Word[]>('/alchemy/dictionary').data;
+  const words = WORDS;
 
   // 편집기는 한 번만 만들고, 부를 함수는 그때그때 최신 것을 쓴다
   const latest = useRef({ onChange, onCursorLine, onSave });

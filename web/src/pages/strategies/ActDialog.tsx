@@ -1,6 +1,7 @@
 import { useEffect, useState, type SyntheticEvent } from 'react';
 import { api } from '../../api/client';
-import type { CompileOut, GalleryItem, Strategy } from '../../api/types';
+import { compileSource } from '../../api/compile';
+import type { GalleryItem, Strategy } from '../../api/types';
 import { StrategyLamp } from '../../parts/StrategyLamp';
 import { NAME_MAX } from '../../state/names';
 import { useRunOf } from '../../state/strategies';
@@ -117,8 +118,8 @@ function Share({ row, onClose }: BodyProps) {
   const read = () =>
     load.run(async () => {
       const left = await api.post<Omit<ShareForm, 'why'>>('/alchemy/share-form', { source });
-      const { ok, cards } = await api.post<CompileOut>('/alchemy/compile', { source: left.source, symbol });
-      const draws = cards.some((c) => c.section === 'chart');
+      const { ok } = await compileSource(left.source, symbol);
+      const draws = /\b(?:plot|marker|hline)\s*\(/.test(left.source);
       const why = !ok ? '코드의 오류를 먼저 고쳐 주세요.' : draws ? null : '차트에 선이나 구간을 그리는 코드가 없어요.';
       setForm({ ...left, why });
     });

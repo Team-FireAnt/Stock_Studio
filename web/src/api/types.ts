@@ -538,8 +538,10 @@ export interface BacktestRequest {
   /** strategy_id 대신 저장하지 않은 코드 */
   source?: string;
   name?: string;
-  /** 종목을 선언하지 않은 코드가 묶일 종목 */
-  symbol?: string;
+  /** 사고팔 종목. 코드에는 종목이 적혀 있지 않아서 여기서 고른다. 10개까지 */
+  symbols?: string[];
+  /** 코드의 leader 가 가리키는 기준 종목. 쓰지 않는 전략이면 null */
+  leader?: string | null;
   from: string;
   to: string;
   cash: number;

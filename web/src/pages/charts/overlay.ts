@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../api/client';
-import type { Drawings, Epoch, Preview, Strategy, Timeframe } from '../../api/types';
+import { previewSource } from '../../api/preview';
+import type { Drawings, Epoch, Strategy, Timeframe } from '../../api/types';
 import { isMinutes } from '../../chart';
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -68,7 +69,7 @@ export function useCellDrawings(
     if (source === null || newest === undefined) return;
     const control = new AbortController();
     const read = () =>
-      api.post<Preview>('/alchemy/preview', { source, symbol, days }, control.signal).then(
+      previewSource(source, symbol, control.signal).then(
         ({ drawings, error }) => setGot({ key, result: { drawings, error: error || null } }),
         (e: unknown) => control.signal.aborted || setGot((was) => ({
           key, result: { drawings: was?.key === key ? was.result.drawings : undefined, error: messageOf(e) },

@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { NavLink } from 'react-router';
 import type { Strategy } from '../../api/types';
 import { StrategyLamp } from '../../parts/StrategyLamp';
-import { nameIn } from '../../state/names';
 import { useStore } from '../../state/store';
 import { livePath } from '../../state/switching';
 import { useTitle } from '../../state/title';
@@ -11,8 +10,8 @@ import type { StrategyFile } from './file';
 import styles from './Header.module.css';
 import { setLayout, useLayout } from './layout';
 
-/** 지금 화면에 보이는 코드의 이름. 아직 저장하지 않은 이름도 바로 보인다 */
-export const nameOf = (file: StrategyFile, row: Strategy | undefined) => nameIn(file.source) ?? row?.name ?? '전략';
+/** 지금 연 전략의 이름 */
+export const nameOf = (_file: StrategyFile, row: Strategy | undefined) => row?.name ?? '전략';
 
 export interface HeaderProps {
   file: StrategyFile;

@@ -46,5 +46,7 @@ async function ask<T>(url: string, init: RequestInit): Promise<T> {
   if (res.status === 403) throw new ApiError('시세 서버의 열쇠가 없거나 틀려요. .env 의 열쇠를 확인해 주세요.', 403);
   if (res.status === 502) throw new ApiError('시세 서버가 데이터를 읽지 못했어요. 잠시 뒤에 다시 해 주세요.', 502);
   const detail = (data as { detail?: unknown } | null)?.detail;
-  throw new ApiError(typeof detail === 'string' ? detail : `요청을 처리하지 못했어요 (${res.status}).`, res.status);
+  // 값이 틀리면 서버가 틀린 칸마다 까닭(msg)을 목록으로 준다
+  const reasons = Array.isArray(detail) ? detail.map((d: { msg?: unknown }) => d.msg).filter((m): m is string => typeof m === 'string').map((m) => m.replace(/^Value error, /, '')).join(' ') : '';
+  throw new ApiError(typeof detail === 'string' ? detail : reasons || `요청을 처리하지 못했어요 (${res.status}).`, res.status);
 }

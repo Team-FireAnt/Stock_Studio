@@ -45,7 +45,7 @@ export function Debugger({ session, backtest, later, onLater }: DebuggerProps) {
 
   const snapshot = useFollowed<Snapshot>(`/stocks/${trade.symbol}/snapshot?at=${frame.at}`, frame.at, playing);
   const graph = usePaused<Graph>(`/graph/${trade.symbol}?at=${frame.at}`, frame.at, playing);
-  const drawn = useDrawings(source, backtest?.request.symbol, kst(trade.buy_t).day);
+  const drawn = useDrawings(source, trade.symbol, backtest?.request.leader ?? null, kst(trade.buy_t).day);
 
   const [tab, setTab] = useState<Tab>('orders');
   // 조건이나 주문의 이유를 누르면 그 줄을, 아니면 이 장에서 낸 주문의 줄을 가리킨다

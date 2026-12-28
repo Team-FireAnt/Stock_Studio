@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { onReconnect } from './live';
+import { localBacktests } from './localBacktests';
+import { LocalRefusal, localStrategies } from './localStrategies';
 
 /** 서버가 돌려준 오류. message 는 그대로 화면에 보여 줄 수 있는 한국어 문장이다. */
 export class ApiError extends Error {
@@ -24,9 +26,18 @@ export const isUnlinked = (error: unknown): boolean => error instanceof ApiError
 /**
  * 시세 서버가 주지 않는 값은 받을 곳이 없다. 보내지 않고 곧바로 "아직 연결되지 않았어요"로 답한다.
  * 봉, 종목 정보, 호가는 여기를 거치지 않고 시세 서버에 묻는다(candles.ts, stocks.ts, orderbook.ts).
+ * 전략은 서버 대신 이 브라우저에 저장한다(localStrategies.ts).
  */
-function request<T>(_method: string, _path: string, _body?: unknown, _signal?: AbortSignal): Promise<T> {
-  return Promise.reject(unlinked());
+async function request<T>(method: string, path: string, body?: unknown, _signal?: AbortSignal): Promise<T> {
+  let answer: unknown;
+  try {
+    answer = localStrategies(method, path, body);
+    if (answer === undefined) answer = localBacktests(method, path, body);
+  } catch (e) {
+    throw e instanceof LocalRefusal ? new ApiError(e.message, e.status) : e;
+  }
+  if (answer === undefined) throw unlinked();
+  return answer as T;
 }
 
 export const api = {

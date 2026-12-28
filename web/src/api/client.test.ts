@@ -7,7 +7,7 @@ afterEach(() => vi.unstubAllGlobals());
 it('받을 곳이 없는 값은 보내지 않고 "아직 연결되지 않았어요"로 답한다', async () => {
   const fetched = vi.fn();
   vi.stubGlobal('fetch', fetched);
-  for (const ask of [api.get('/strategies'), api.post('/orders', {}), api.put('/watchlist'), api.del('/orders/1')]) {
+  for (const ask of [api.get('/runs'), api.post('/orders', {}), api.put('/watchlist'), api.del('/orders/1')]) {
     const error: unknown = await ask.catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiError);
     expect((error as ApiError).message).toBe(UNLINKED);

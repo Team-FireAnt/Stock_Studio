@@ -8,7 +8,7 @@ import type { Word } from '../api/types';
 import styles from './CodeEditor.module.css';
 import { element, painted } from './dom';
 
-/** 서버의 낱말 사전으로 만드는 자동완성과 설명 */
+/** 낱말 사전(words.ts)으로 만드는 자동완성과 설명 */
 
 const KINDS: Record<Word['kind'], string> = {
   field: '값', function: '함수', action: '주문·차트', keyword: '문법', object: '대상', param: '인자', color: '색',
@@ -21,14 +21,14 @@ function insideText(state: EditorState, pos: number, side: -1 | 1): boolean {
   return name === 'string' || name === 'comment';
 }
 
-/** 점 앞에 무엇을 쓰는지 알려 주는 signature. "position(종목).quantity" → position, quantity */
+/** 점 앞에 무엇을 쓰는지 알려 주는 signature. "position.shares" → position, shares */
 const DOTTED = /^([\p{L}_]+)(?:\([^()]*\))?\.([\p{L}_]+)$/u;
 const owner = (w: Word) => DOTTED.exec(w.signature)?.[1];
 /** 점 뒤에 쓰는 이름. "stock.ticker" → "ticker" */
 const tail = (name: string) => name.slice(name.lastIndexOf('.') + 1);
 const isGuard = (w: Word) => w.kind === 'param' && w.signature.startsWith('guard ');
 /** 문장의 첫머리에만 오는 낱말 */
-const STARTERS = new Set(['on', 'signal', 'strategy', 'guard', 'fn', 'if']);
+const STARTERS = new Set(['on', 'signal', 'guard', 'if']);
 const isStarter = (w: Word) => w.kind === 'action' || (w.kind === 'keyword' && STARTERS.has(w.name));
 
 /** 커서 앞의 글자로 보아 이 자리에 올 수 있는 낱말만 남긴다 */
@@ -37,24 +37,16 @@ export function fitting(words: readonly Word[], before: string): Word[] {
   if (/\.\s*$/.test(before)) {
     const head = /([\p{XID_Start}_]\p{XID_Continue}*)\s*(?:\((?:"[^"]*"|[^()"])*\))?\s*\.\s*$/u.exec(before)?.[1];
     if (!head) return []; // 3. 같은 숫자
-    // position( ). 이나 kospi. 뒤에는 정해진 값만 온다. 그 밖의 이름은 종목이다
-    const own = head === 'stock' ? [] : words.filter((w) => owner(w) === head).map((w) => tail(w.signature));
-    if (own.length) return fields.filter((w) => own.includes(tail(w.name)));
-    return fields.filter((w) => ['종목', 'stock', undefined].includes(owner(w)));
+    // leader. position. stock. 뒤에는 그것이 가진 값만 온다
+    return fields.filter((w) => owner(w) === head);
   }
-  const arg = /([a-z_]+)\s*=\s*$/.exec(before)?.[1];
-  if (arg === 'color') return words.filter((w) => w.kind === 'color');
-  if (arg === 'by') return fields.filter((w) => !owner(w));
-  if (arg === 'if_unfilled') return [];
-  if (/\bguard\s+$/.test(before)) return words.filter(isGuard);
   const isFirst = /(?:^|\{)\s*$/.test(before);
   const isArgument = /(?:^|[(,])\s*$/.test(before); // 괄호 안에서 줄을 바꿨으면 줄의 첫머리도 인자 자리다
   return words.filter((w) => {
     if (w.kind === 'color' || isGuard(w)) return false;
     if (isStarter(w)) return isFirst;
     if (w.kind === 'param') return isArgument;
-    // 점 뒤에만 오는 값은 뺀다. stock.ticker 처럼 이름에 앞의 것까지 들어 있으면 통째로 넣을 수 있다
-    return w.kind !== 'field' || !owner(w) || w.name.includes('.');
+    return true; // leader.close 처럼 점이 든 값은 통째로 넣는다
   });
 }
 
@@ -86,11 +78,11 @@ export function complete(words: readonly Word[]) {
     const line = state.doc.lineAt(pos).from;
     const before = state.sliceDoc(line, from);
     const dotted = /\.\s*$/.test(before);
-    const waiting = dotted || /\b(?:(?:color|by)\s*=\s*|guard\s+)$/.test(before);
+    const waiting = dotted;
     if (from === pos && !cx.explicit && !waiting) return null;
     const options = fitting(words, before).map((w) => toCompletion(w, dotted ? tail(w.name) : w.name));
     if (!waiting) {
-      const inChart = /\b(?:plot|highlight|mark|alert)\s*\(/.test(before);
+      const inChart = /\b(?:plot|marker)\s*\(/.test(before);
       // 윗줄에서 만든 이름을 먼저 보여 준다. 만들기 전에는 쓸 수 없다
       for (const { name, body } of ownNames(state.sliceDoc(0, line), inChart))
         options.push({ label: name, detail: body, type: 'mine', boost: 10 });
@@ -114,7 +106,6 @@ export function wordAt(words: readonly Word[], state: EditorState, pos: number, 
     if (pos < from || pos > to || (pos === from && side < 0) || (pos === to && side > 0)) continue;
     const before = line.text.slice(0, m.index);
     const found = fitting(words, before).filter((w) => (/\.\s*$/.test(before) ? tail(w.name) : w.name) === m[0]);
-    // stock("…") 의 stock 과 stock.close 의 stock 은 다른 낱말이다
     const calls = /^\s*\(/.test(line.text.slice(to - line.from));
     const word = found.find((w) => (w.kind === 'function') === calls) ?? found[0];
     return word ? { word, from, to } : null;

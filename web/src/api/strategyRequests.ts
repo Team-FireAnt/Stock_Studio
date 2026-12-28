@@ -4,7 +4,7 @@ import type { TeamError, TeamResult } from './strategyResult';
 
 /**
  * 전략을 쓰고, 검사하고, 실행해 달라는 요청의 모양(#89).
- * 검사와 실행은 시세 서버가 받기로 했다. 서버가 그 주소를 아직 만들지 않았으면 "아직 연결되지 않았어요"로 끝난다.
+ * 검사와 실행은 시세 서버가 받는다. 서버에 그 주소가 없으면 "아직 연결되지 않았어요"로 끝난다.
  * 한국어를 코드로 바꾸는 요청은 받을 곳이 정해지지 않아 모양만 적어 두었다.
  */
 
@@ -37,8 +37,7 @@ export interface TeamCompile {
 
 /**
  * 코드를 지난 며칠에 돌려 달라는 요청. 며칠을 돌려도 답은 합쳐서 온다.
- * codes, cash, fee_pct, tax_pct 는 화면 팀이 다시 요청한 모양이고 아직 다른 팀이 답하지 않았다(#89). 앞서 맞춘 모양은 종목 하나(code)이고 cash 는 쓰지 않는다.
- * 종목을 여럿 보냈을 때 답이 어떤 모양으로 오는지도 정해지지 않았다.
+ * 종목은 10개까지, 종목 수 × 평일 수는 60까지 받는다. 여러 종목이 한 계좌의 돈(cash)을 함께 쓴다(#89).
  */
 export interface TeamRunRequest {
   source: string;
@@ -57,7 +56,7 @@ export interface TeamRunRequest {
   tax_pct: number;
 }
 
-/** 서버가 그 주소를 아직 만들지 않았으면 받을 곳이 없는 것으로 본다 */
+/** 서버에 그 주소가 없으면 받을 곳이 없는 것으로 본다 */
 const orUnlinked = (e: unknown): never => {
   throw e instanceof ApiError && e.status === 404 ? unlinked() : e;
 };

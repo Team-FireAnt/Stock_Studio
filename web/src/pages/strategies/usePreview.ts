@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { api, ApiError } from '../../api/client';
+import { ApiError } from '../../api/client';
+import { previewSource } from '../../api/preview';
 import { onReconnect } from '../../api/live';
 import type { Preview } from '../../api/types';
 
@@ -15,7 +16,7 @@ export interface PreviewState {
   again: () => void;
 }
 
-/** 최근 이틀에 코드를 돌려 본다. source 가 null 이면(오류가 있거나 빈 코드) 돌리지 않고 앞의 결과를 둔다 */
+/** 그 종목의 마지막 하루에 코드를 돌려 본다. source 가 null 이면(오류가 있거나 빈 코드) 돌리지 않고 앞의 결과를 둔다 */
 export function usePreview(source: string | null, symbol: string): PreviewState {
   const [attempt, setAttempt] = useState(0);
   const job = useMemo(() => (source === null ? null : { source, symbol, attempt }), [source, symbol, attempt]);
@@ -28,7 +29,7 @@ export function usePreview(source: string | null, symbol: string): PreviewState 
     const run = async () => {
       try {
         const { source, symbol } = job;
-        const preview = await api.post<Preview>('/alchemy/preview', { source, symbol }, control.signal);
+        const preview = await previewSource(source, symbol, control.signal);
         if (!control.signal.aborted) setDone({ job, preview });
       } catch (e) {
         if (!control.signal.aborted) setFailed({ job, message: e instanceof ApiError ? e.message : String(e) });

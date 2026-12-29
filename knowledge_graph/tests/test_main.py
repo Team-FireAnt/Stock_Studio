@@ -1,58 +1,19 @@
 """파일을 넣고 PostgreSQL에 저장될 때까지 전체를 돌린다.
 
-TEST_DATABASE_URL이 없으면 건너뛴다. 시험마다 스키마를 새로 만들고 지워서
-그 데이터베이스의 다른 표는 건드리지 않는다.
+TEST_DATABASE_URL이 없으면 건너뛴다.
 """
 
-import json
 import os
-import uuid
-from dataclasses import asdict
 
 import pytest
 
 from knowledge_graph.supply import __main__ as program
 from knowledge_graph.tests.helpers import create_disclosure_row
 
-URL = os.environ.get("TEST_DATABASE_URL")
 needs_database = pytest.mark.skipif(
-    not URL, reason="TEST_DATABASE_URL is not set"
+    not os.environ.get("TEST_DATABASE_URL"),
+    reason="TEST_DATABASE_URL is not set",
 )
-
-
-@pytest.fixture
-def input_files(tmp_path, companies):
-    company_path = tmp_path / "companies.jsonl"
-    company_path.write_text("\n".join(
-        json.dumps({
-            "corp_eng_name": row.pop("english_name"), **row
-        }, ensure_ascii=False)
-        for row in map(asdict, companies)
-    ), encoding="utf-8")
-
-    def _write(*rows):
-        path = tmp_path / "disclosures.jsonl"
-        path.write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
-        return [str(path), str(company_path)]
-
-    return _write
-
-
-@pytest.fixture
-def database(monkeypatch):
-    import psycopg
-
-    schema = f"test_{uuid.uuid4().hex}"
-    with psycopg.connect(URL, autocommit=True) as connection:
-        connection.execute(f"CREATE SCHEMA {schema}")
-        connection.execute(f"SET search_path TO {schema}")
-        monkeypatch.setenv(
-            "GRAPH_DATABASE_URL",
-            f"{URL}?options=-csearch_path%3D{schema}",
-        )
-        yield connection
-        connection.execute(f"DROP SCHEMA {schema} CASCADE")
-
 
 CORRECTION = create_disclosure_row(
     rcept_no="20260302800011", rcept_dt="2026-03-02",

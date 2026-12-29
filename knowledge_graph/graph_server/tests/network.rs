@@ -1,8 +1,9 @@
-//! 화면에 주는 JSON이 #88의 5번과 같은 모양인지 본다. (검증 11, 13, 14)
+//! 화면에 주는 JSON이 #88의 5번과 같은 모양인지 본다. (검증 11, 13, 14, 26)
 
 use graph_server::graph::Graph;
 use graph_server::network::write_network;
 use graph_server::relation::Relation;
+use graph_server::trading::TradingGap;
 use serde_json::Value;
 
 const HYNIX: &str = "000660";
@@ -107,4 +108,67 @@ fn label_has_only_what_is_sold() {
     assert_eq!(label(", 내용: 장비, 부품, 자회사 다의 계약"), "장비, 부품");
     assert_eq!(label(", 내용: 자회사 지원 장비"), "자회사 지원 장비");
     assert_eq!(label(""), "공급 계약");
+}
+
+fn create_gap(stock: &str, closed_at: i64, reopened_at: Option<i64>) -> TradingGap {
+    TradingGap {
+        stock: stock.into(),
+        closed_at,
+        reopened_at,
+    }
+}
+
+fn count_edges(graph: &Graph, center: &str, at: i64) -> usize {
+    read(graph, center, at)["edges"].as_array().unwrap().len()
+}
+
+#[test]
+fn v26_closed_company_is_hidden_only_while_closed() {
+    // 테스는 SK하이닉스에 팔고, SK하이닉스는 한미반도체에 판다.
+    let lines = || {
+        vec![
+            create_line(TES, HYNIX, "C1", 20, ""),
+            create_line(HYNIX, HANMI, "C2", 20, ""),
+        ]
+    };
+    for closed in [TES, HANMI] {
+        let gaps = [
+            create_gap(closed, 30, Some(40)),
+            create_gap(closed, 50, None),
+        ];
+        let graph = create_graph(lines()).with_gaps(gaps);
+        for (at, expected) in [
+            (29, 2),
+            (30, 1),
+            (39, 1),
+            (40, 2),
+            (49, 2),
+            (50, 1),
+            (80, 1),
+        ] {
+            assert_eq!(count_edges(&graph, HYNIX, at), expected, "{closed} {at}");
+        }
+        // 선이 없는 회사의 점도 남지 않는다.
+        assert_eq!(
+            read(&graph, HYNIX, 30)["nodes"].as_array().unwrap().len(),
+            2
+        );
+    }
+}
+
+#[test]
+fn v26_closed_center_is_unknown_not_empty() {
+    let graph = create_graph(vec![create_line(TES, HYNIX, "C1", 20, "")]);
+    let graph = graph.with_gaps([create_gap(HYNIX, 30, Some(40))]);
+    assert_eq!(read(&graph, HYNIX, 35)["edges"], Value::Null);
+    assert_eq!(count_edges(&graph, HYNIX, 40), 1);
+}
+
+#[test]
+fn v27_answers_for_the_vm_do_not_change() {
+    let graph = create_graph(vec![create_line(TES, HYNIX, "C1", 20, "")]);
+    let graph = graph.with_gaps([create_gap(TES, 30, None), create_gap(HYNIX, 30, None)]);
+    assert_eq!(graph.find_suppliers(HYNIX, 35), Some(vec![TES]));
+    assert_eq!(graph.find_customers(TES, 35), Some(vec![HYNIX]));
+    assert_eq!(graph.find_evidence(TES, HYNIX, 35).len(), 1);
 }

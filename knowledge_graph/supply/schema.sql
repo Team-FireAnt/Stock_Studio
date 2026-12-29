@@ -50,3 +50,14 @@ CREATE TABLE IF NOT EXISTS graph_info (
     data_start date NOT NULL,
     built_at   timestamptz NOT NULL DEFAULT now()
 );
+
+-- 거래가 끊긴 기간. 그래프 서버가 화면에 줄 답에서 이 기간의 회사를 숨긴다.
+-- 하루 두 번 통째로 바꾼다. 관계를 다시 뽑을 때는 건드리지 않는다.
+-- closed_on부터 숨기고 reopened_on부터 다시 보인다. 비어 있으면 아직이다.
+CREATE TABLE IF NOT EXISTS trading_gaps (
+    stock_code  text NOT NULL,
+    closed_on   date NOT NULL,
+    reopened_on date CHECK (reopened_on > closed_on),
+    reason      text NOT NULL,
+    PRIMARY KEY (stock_code, closed_on)
+);

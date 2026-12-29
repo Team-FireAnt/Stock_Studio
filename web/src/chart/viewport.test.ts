@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BarTuple } from '../api/types';
-import { atLatest, carryView, clampView, indexAt, latestView, panBy, reveal, sinceView, startsOver, visibleRange, xOf, zoomAt, type Scene } from './viewport';
+import { atLatest, carryView, clampView, indexAt, latestView, panBy, reveal, sinceView, startsOver, visibleRange, xOf, zoomAt, type Scene, widthSince } from './viewport';
 
 const WIDTH = 1_000;
 const bars = (count: number, from = 0): BarTuple[] => Array.from({ length: count }, (_, i) => [(from + i) * 60, 1, 1, 1, 1, 1, 1]);
@@ -151,4 +151,13 @@ describe('봉이 보이게 옮기기', () => {
     const near = reveal({ right: 200, barW: 8 }, WIDTH, 201, 0);
     expect(near).toEqual(clampView(near, WIDTH, 201));
   });
+});
+
+describe('줄이는 한도', () => {
+  it('least 를 주면 봉을 그보다 좁게 줄이지 못한다', () => {
+    expect(clampView({ right: 100, barW: 0.5 }, 600, 2_000, 3).barW).toBe(3);
+    expect(zoomAt({ right: 100, barW: 4 }, 600, 2_000, 300, 0.01, 3).barW).toBe(3);
+  });
+  it('주지 않으면 전처럼 더 줄일 수 있다', () => expect(clampView({ right: 100, barW: 0.5 }, 600, 2_000).barW).toBeLessThan(3));
+  it('since 부터 끝까지가 한 화면에 드는 너비를 센다', () => expect(widthSince(1_000, 500, 30)).toBeCloseTo(2));
 });

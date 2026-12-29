@@ -19,7 +19,7 @@ import { readTheme } from './theme';
 import { countdown, isMinutes } from './time';
 import type { UiStore } from './ui';
 import {
-  atLatest, carryView, clampView, indexAt, latestView, panBy, reveal, sinceView, startsOver, visibleRange, xOf, zoomAt, type Scene,
+  atLatest, carryView, clampView, indexAt, latestView, panBy, reveal, sinceView, startsOver, visibleRange, widthSince, xOf, zoomAt, type Scene,
   type Viewport,
 } from './viewport';
 
@@ -31,6 +31,8 @@ export interface EngineInput {
   compact: boolean;
   tools: boolean;
   since: Epoch | null;
+  /** since 부터 끝까지가 한 화면에 드는 것보다 더 줄이지 못하게 한다 */
+  whole?: boolean;
   onPick?: (t: Epoch) => void;
   onNeedOlder?: () => void;
 }
@@ -197,6 +199,13 @@ export class Engine implements SyncMember {
 
   // ---- 보는 구간 ----
 
+  /** 봉을 이 너비보다 좁게 줄이지 못한다. whole 이면 since 부터 끝까지가 한 화면에 드는 너비이고, 아니면 0 이다 */
+  private get least(): number {
+    const input = this.input;
+    if (!input?.whole || input.since === null) return 0;
+    return widthSince(this.plotWidth, this.count, countBefore(input.model.bars, input.since));
+  }
+
   /** 차트를 오른쪽으로 dx, 아래로 dy 만큼 끈다. 위아래는 가격 축을 손으로 맞춰 둔 동안에만 움직인다. */
   pan(dx: number, dy = 0) {
     if (!this.view) return;
@@ -205,7 +214,7 @@ export class Engine implements SyncMember {
       const by = valueAt(box, 0) - valueAt(box, dy);
       this.manual = { min: this.manual.min + by, max: this.manual.max + by };
     }
-    this.look(panBy(this.view, this.plotWidth, this.count, dx));
+    this.look(panBy(this.view, this.plotWidth, this.count, dx, this.least));
   }
 
   /** x 에 있는 봉을 그 자리에 두고 확대한다. x 를 주지 않으면 십자선이 놓인 봉, 마지막 봉, 화면 가운데 순으로 있는 것을 기준으로 한다. */
@@ -214,7 +223,7 @@ export class Engine implements SyncMember {
     const width = this.plotWidth;
     const pin = this.cross?.index ?? (atLatest(this.view, this.count) ? this.count - 1 : null);
     const anchor = x !== undefined ? x - this.left : pin === null ? width / 2 : xOf(this.view, width, pin);
-    this.look(zoomAt(this.view, width, this.count, clamp(anchor, 0, width), factor));
+    this.look(zoomAt(this.view, width, this.count, clamp(anchor, 0, width), factor, this.least));
   }
 
   jumpToLatest() {
@@ -259,7 +268,7 @@ export class Engine implements SyncMember {
 
   /** 사용자가 고른 구간으로 옮기고 함께 보는 차트에 알린다. */
   private look(view: Viewport) {
-    this.view = clampView(view, this.plotWidth, this.count);
+    this.view = clampView(view, this.plotWidth, this.count, this.least);
     this.untouched = false;
     this.glide = null;
     this.shareRange();
@@ -383,7 +392,7 @@ export class Engine implements SyncMember {
     const model = this.input?.model;
     if (!model?.bars.length || !this.size.width || range.tf !== model.tf) return;
     const right = Math.max(0, lastAtOrBefore(model.bars, range.t)) + range.extra;
-    this.view = clampView({ right, barW: this.plotWidth / range.count }, this.plotWidth, this.count);
+    this.view = clampView({ right, barW: this.plotWidth / range.count }, this.plotWidth, this.count, this.least);
     this.untouched = false;
     this.glide = null;
     this.redraw();
@@ -544,7 +553,7 @@ export class Engine implements SyncMember {
       if (done === 1) this.glide = null;
       this.shareRange();
     }
-    this.view = clampView(this.view, this.plotWidth, this.count);
+    this.view = clampView(this.view, this.plotWidth, this.count, this.least);
   }
 
   /**

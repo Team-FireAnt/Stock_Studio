@@ -7,6 +7,8 @@ import { EquityChart, Legend } from './EquityChart';
 import s from './EquityPanel.module.css';
 
 export interface EquityPanelProps {
+  /** 아래 종목 차트의 봉 길이(분). 가장 크게 확대했을 때 보이는 시간을 맞춘다 */
+  barMinutes?: number;
   axis: Axis;
   points: readonly Point[];
   trades: readonly Trade[];
@@ -17,7 +19,7 @@ export interface EquityPanelProps {
 }
 
 /** 평가 금액이 어떻게 움직였는지. 같은 값을 그래프로도 표로도 본다 */
-export function EquityPanel({ axis, points, trades, cash, mdd, selected, onSelect }: EquityPanelProps) {
+export function EquityPanel({ axis, points, trades, cash, mdd, selected, onSelect, barMinutes }: EquityPanelProps) {
   const [view, setView] = useState<'chart' | 'table'>('chart');
   const rows = useMemo(() => byDay(points, trades, cash, axis).reverse(), [points, trades, cash, axis]);
   const market = hasIndex(points);
@@ -35,7 +37,7 @@ export function EquityPanel({ axis, points, trades, cash, mdd, selected, onSelec
         {view === 'chart' ? (
           <>
             <Legend name="내 전략" market={market} trades />
-            <EquityChart name="내 전략" {...{ axis, points, trades, mdd, selected, onSelect }} />
+            <EquityChart name="내 전략" {...{ axis, points, trades, mdd, selected, onSelect, barMinutes }} />
           </>
         ) : (
           <div className={s.table}>

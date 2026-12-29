@@ -43,6 +43,8 @@ export interface ChartProps {
    * 다만 없다가 생겼을 때 사용자가 차트를 옮겨 놓았으면 그 자리를 지킨다
    */
   since?: Epoch | null;
+  /** since 부터 끝까지가 한 화면에 드는 것보다 더 축소하지 못하게 한다. 백테스트 결과처럼 볼 기간이 정해져 있을 때 쓴다 */
+  whole?: boolean;
   /** 이 시각의 봉을 가운데로 옮긴다. 값이 바뀔 때만 옮긴다. focusEnd 를 함께 주면 그때까지가 한 화면에 들 때 그 구간을 가운데에 둔다 */
   focus?: Epoch | null;
   focusEnd?: Epoch | null;
@@ -103,8 +105,8 @@ export function Chart(props: ChartProps) {
   }, [ui]);
 
   useLayoutEffect(() => {
-    engine?.update({ model, kind, dots: props.dealDots, live, compact, tools, since, onPick: props.onPick, onNeedOlder: props.onNeedOlder });
-  }, [engine, model, kind, props.dealDots, live, compact, tools, since, props.onPick, props.onNeedOlder]);
+    engine?.update({ model, kind, dots: props.dealDots, live, compact, tools, since, whole: props.whole, onPick: props.onPick, onNeedOlder: props.onNeedOlder });
+  }, [engine, model, kind, props.dealDots, live, compact, tools, since, props.whole, props.onPick, props.onNeedOlder]);
 
   useLayoutEffect(() => engine?.setSync(props.sync), [engine, props.sync]);
 

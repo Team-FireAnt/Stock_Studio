@@ -6,8 +6,11 @@ default-run = "alchemy-vm"
 
 [dependencies]
 chrono = { version = "0.4.46", default-features = false, features = ["alloc"] }
-redis = { version = "1.8.6", default-features = false }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 unicode-ident = "1"
 unicode-normalization = "0.1"
+
+# 브라우저에서는 그래프 서버에 바로 연결할 수 없어 쓰지 않는다.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+redis = { version = "1.8.6", default-features = false }

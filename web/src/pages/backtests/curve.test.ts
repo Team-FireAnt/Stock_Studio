@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Epoch, Trade } from '../../api/types';
 import { kstEpoch } from '../../format';
-import { axisOf, byDay, fallLine, fallText, heightAt, lastBy, lineOf, marksOf, nearest, pointsOf } from './curve';
+import { axisOf, byDay, everyFive, fallLine, fallText, heightAt, lastBy, lineOf, marksOf, nearest, pointsOf } from './curve';
 
 const at = (day: string, time: string) => kstEpoch(day, time);
 const FRI = '2026-11-27';
@@ -44,6 +44,11 @@ describe('평가 금액', () => {
     expect(points.map((p) => Number(p.pct.toFixed(4)))).toEqual([0, 1, 2, -0.04, 0.5, 3]);
     // 9,996,000 / 10,200,000 = 0.98, 10,050,000 / 10,200,000 = 0.98529…
     expect(points.map((p) => Number(p.fall.toFixed(4)))).toEqual([0, 0, 0, -2, -1.4706, 0]);
+  });
+  it('1분마다 온 기록은 5분마다 하나씩, 그 5분의 마지막 값만 남긴다', () => {
+    const minute = (m: number) => at(FRI, '09:00') + m * 60;
+    const rows: [number, number][] = [1, 2, 3, 4, 5, 6, 7, 12].map((m) => [minute(m), m]);
+    expect(everyFive(rows)).toEqual([[minute(5), 5], [minute(7), 7], [minute(12), 12]]);
   });
   it('처음부터 잃기만 하면 시작 금액이 가장 높은 때다', () => {
     const down = pointsOf({ equity: [[at(FRI, '09:00'), 9_900_000]], index: [] }, 10_000_000, axis);

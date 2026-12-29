@@ -7,7 +7,7 @@ const KST = 9 * 3_600;
 const DAY = 86_400;
 const OPEN = 9 * 3_600;
 const SESSION = 6.5 * 3_600; // 09:00~15:30
-/** 서버가 평가 금액과 코스피를 적는 간격(초) */
+/** 자산 곡선에 점을 찍는 간격(초) */
 const EVERY = 300;
 
 const dayOf = (t: Epoch) => Math.floor((t + KST) / DAY);
@@ -54,9 +54,16 @@ export interface Point {
   fall: number;
 }
 
+/** 5분마다 하나씩만 남긴다. 그 5분 안의 마지막 기록이 그 칸의 값이다. 서버는 봉마다 적어서 1분봉 전략이면 1분마다 온다 */
+export function everyFive(equity: BacktestResult['equity']): BacktestResult['equity'] {
+  const last = new Map<number, BacktestResult['equity'][number]>();
+  for (const row of equity) last.set(Math.ceil(row[0] / EVERY), row);
+  return [...last.values()];
+}
+
 /** 평가 금액이나 코스피가 적힌 모든 때. 코스피는 5분마다 있고, 평가 금액이 빠진 때는 그대로였다는 뜻이다 */
 export function pointsOf(result: Pick<BacktestResult, 'equity' | 'index'>, cash: number, axis: Axis): Point[] {
-  const [money, market] = [new Map(result.equity), new Map(result.index)];
+  const [money, market] = [new Map(everyFive(result.equity)), new Map(result.index)];
   const times = [...new Set([...money.keys(), ...market.keys()])].sort((a, b) => a - b);
   let value = cash;
   let top = cash;

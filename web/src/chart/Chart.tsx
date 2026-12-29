@@ -25,6 +25,8 @@ export interface ChartProps {
   /** 마지막 날의 전일 종가. 점선으로 긋고 등락률의 기준으로 쓴다. 주·월·년 봉은 이것 대신 바로 앞 봉과 견준다 */
   prevClose?: number | null;
   kind?: ChartKind;
+  /** 사고판 자리를 선 위의 점(매수 빨강, 매도 파랑)으로 찍는다. 마우스를 올리면 그 주문이 뜬다 */
+  dealDots?: boolean;
   /** 마지막 봉이 아직 만들어지는 중. 현재가 아래에 봉이 끝날 때까지 남은 시간을 보여 준다 */
   live?: boolean;
   /** 사용자가 켠 지표 */
@@ -99,8 +101,8 @@ export function Chart(props: ChartProps) {
   }, [ui]);
 
   useLayoutEffect(() => {
-    engine?.update({ model, kind, live, compact, tools, since, onPick: props.onPick, onNeedOlder: props.onNeedOlder });
-  }, [engine, model, kind, live, compact, tools, since, props.onPick, props.onNeedOlder]);
+    engine?.update({ model, kind, dots: props.dealDots, live, compact, tools, since, onPick: props.onPick, onNeedOlder: props.onNeedOlder });
+  }, [engine, model, kind, props.dealDots, live, compact, tools, since, props.onPick, props.onNeedOlder]);
 
   useLayoutEffect(() => engine?.setSync(props.sync), [engine, props.sync]);
 

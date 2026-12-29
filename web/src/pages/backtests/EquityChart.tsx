@@ -49,6 +49,9 @@ export function EquityChart({ axis, name, points, mdd, other, trades = [], selec
   const [box, width] = useWidth();
   const [at, setAt] = useState<number | null>(null);
   const [zoomed, setZoomed] = useState<View | null>(null);
+  /** 마우스의 자리(px)와, 펼쳐 놓은 겹친 점들 */
+  const [hover, setHover] = useState<{ x: number; y: number } | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
   const clip = useId();
   const svg = useRef<SVGSVGElement | null>(null);
   const drag = useRef<{ x: number; view: View; moved: boolean } | null>(null);
@@ -84,6 +87,12 @@ export function EquityChart({ axis, name, points, mdd, other, trades = [], selec
 
   const point = at === null || !shown(points[at]!.x) ? null : points[at]!;
   const near = point ? marks.filter((m) => Math.abs(m.x - point.x) * scale <= CLOSE) : [];
+  const dots = piled(marks.filter((m) => shown(m.x)), x, (v) => y(heightAt(lines.mine, v)))
+    .map((d) => (d.pile === open ? { ...d, x: d.openX, y: d.openY } : d));
+  /** 마우스 바로 아래의 점. 그 점의 거래만 설명에 적는다 */
+  const pointed = hover && dots
+    .filter((d) => Math.hypot(d.x - hover.x, d.y - hover.y) <= DOT + 3)
+    .sort((a, b) => Math.hypot(a.x - hover.x, a.y - hover.y) - Math.hypot(b.x - hover.x, b.y - hover.y))[0];
 
   /** 화면의 가로 자리(px)가 가리키는 축의 자리 */
   const spot = (clientX: number) => view.from + (clientX - svg.current!.getBoundingClientRect().left - LEFT) / scale;
@@ -126,10 +135,23 @@ export function EquityChart({ axis, name, points, mdd, other, trades = [], selec
       if (!held.moved) e.currentTarget.setPointerCapture(e.pointerId);
       held.moved = true;
       setAt(null);
+      leave();
       setZoomed(panView(held.view, axis.end, (held.x - e.clientX) / scale));
       return;
     }
     setAt(nearest(points, spot(e.clientX)));
+    const area = svg.current!.getBoundingClientRect();
+    const [px, py] = [e.clientX - area.left, e.clientY - area.top];
+    setHover({ x: px, y: py });
+    // 펼친 줄 위에 있는 동안은 그대로 두고, 겹친 점에 닿으면 그 점들을 펼친다
+    const kept = dots.filter((d) => d.pile === open && d.count > 1);
+    const inside = kept.length > 0 && Math.abs(kept[0]!.x - px) <= DOT + 6
+      && py >= Math.min(...kept.map((d) => d.y)) - DOT - 6 && py <= Math.max(...kept.map((d) => d.y)) + DOT + 6;
+    if (!inside) setOpen(dots.find((d) => d.count > 1 && Math.hypot(d.x - px, d.y - py) <= DOT + 3)?.pile ?? null);
+  }
+  function leave() {
+    setHover(null);
+    setOpen(null);
   }
   function click() {
     const moved = drag.current?.moved;
@@ -171,7 +193,7 @@ export function EquityChart({ axis, name, points, mdd, other, trades = [], selec
 
   /** 겹친 표시를 여러 번 누르면 차례로 고른다 */
   function choose() {
-    const found = [...new Set(near.flatMap((m) => m.trades))].sort((a, b) => a.no - b.no);
+    const found = [...new Set((pointed ? [pointed.mark] : near).flatMap((m) => m.trades))].sort((a, b) => a.no - b.no);
     const next = found[found.findIndex((t) => t.no === selected) + 1] ?? found[0];
     if (next) onSelect?.(next);
   }
@@ -212,7 +234,7 @@ export function EquityChart({ axis, name, points, mdd, other, trades = [], selec
         <svg
           ref={hold} width={width} height={height} aria-hidden data-near={(onSelect && near.length > 0) || undefined}
           data-zoomed={!whole || undefined} onDoubleClick={() => setZoomed(null)}
-          onPointerMove={follow} onPointerDown={press} onPointerLeave={() => setAt(null)} onClick={click}
+          onPointerMove={follow} onPointerDown={press} onPointerLeave={() => { setAt(null); leave(); }} onClick={click}
           onPointerUp={lift} onPointerCancel={lift}
         >
           <clipPath id={clip}><rect x={LEFT} y={0} width={Math.max(0, right - LEFT)} height={height} /></clipPath>
@@ -262,24 +284,26 @@ export function EquityChart({ axis, name, points, mdd, other, trades = [], selec
             </g>
           ))}
 
-          {marks.filter((m) => shown(m.x)).map((m) => (
-            <Triangle
-              key={`${m.side}${m.trades[0]!.no}`} side={m.side} x={x(m.x)} y={y(heightAt(lines.mine, m.x))}
-              on={m.trades.some((t) => t.no === selected)}
-            />
-          ))}
           {point && (
             <>
               <path d={`M${x(point.x)} ${TOP}V${mdd ? foot + FALL : TOP + PLOT}`} className={s.cross} />
               {point.index !== null && (
                 <circle cx={x(point.x)} cy={y(point.index)} r={4} className={cx(s.end, s.market)} />
               )}
-              <circle cx={x(point.x)} cy={y(point.pct)} r={4.5} className={cx(s.end, s.mine)} />
+          {[...dots.filter((d) => d.pile !== open), ...dots.filter((d) => d.pile === open)].map(({ mark: m, x: left, y: top }) => (
+            <Dot
+              key={`${m.side}${m.trades[0]!.no}`} side={m.side} x={left} y={top}
+              on={m === pointed?.mark || m.trades.some((t) => t.no === selected)}
+            />
+          ))}
+              {!pointed && <circle cx={x(point.x)} cy={y(point.pct)} r={4.5} className={cx(s.end, s.mine)} />}
             </>
           )}
         </svg>
       )}
-      {point && (
+      {pointed ? (
+        <DotTip mark={pointed.mark} x={pointed.x} width={width} />
+      ) : point && (
         <Tip point={point} name={name} other={other && { name: other.name, point: lastBy(other.points, point.t) }}
           marks={near} x={x(point.x)} width={width} />
       )}
@@ -290,15 +314,38 @@ export function EquityChart({ axis, name, points, mdd, other, trades = [], selec
 /** 표시 설명에 적는 거래의 수 */
 const TIP_TRADES = 3;
 
+/** 표시 하나에 든 거래를 한 줄씩의 말로 */
+const dealsOf = (marks: Mark[]) => marks.flatMap(({ side, trades }) => trades.map((t) => ({
+  key: `${side}${t.no}`,
+  at: side === 'buy' ? t.buy_t : t.sell_t,
+  text: `${t.no}번 ${t.name} ${num(t.quantity)}주 ` + (side === 'buy'
+    ? `${averagePrice(t.buy_price)}에 매수` : `${averagePrice(t.sell_price)}에 매도(${EXIT[t.exit]})`),
+  gain: side === 'sell' ? t.pnl_pct : null,
+})));
+
+/** 점 하나에 마우스를 올렸을 때. 그 점의 거래만, 사고판 시각과 함께 적는다 */
+function DotTip({ mark, x, width }: { mark: Mark; x: number; width: number }) {
+  const deals = dealsOf([mark]);
+  const place = x > width / 2 ? { right: width - x + 14 } : { left: x + 14 };
+  return (
+    <div className={s.tip} style={place} aria-live="polite">
+      <ul className={cx(s.deals, s.alone)}>
+        {deals.slice(0, TIP_TRADES).map(({ key, at, text, gain }) => (
+          <li key={key}>
+            {at !== null && <span className={s.when}>{mdhm(at)}</span>}
+            {text}{gain !== null && <> <b className={dirClass(gain)}>{pct(gain)}</b></>}
+          </li>
+        ))}
+        {deals.length > TIP_TRADES && <li>이 점에 {deals.length - TIP_TRADES}건 더 있어요</li>}
+      </ul>
+    </div>
+  );
+}
+
 function Tip({ point, name, other, marks, x, width }: {
   point: Point; name: string; other?: { name: string; point: Point | null }; marks: Mark[]; x: number; width: number;
 }) {
-  const deals = marks.flatMap(({ side, trades }) => trades.map((t) => ({
-    key: `${side}${t.no}`,
-    text: `${t.no}번 ${t.name} ${num(t.quantity)}주 ` + (side === 'buy'
-      ? `${averagePrice(t.buy_price)}에 매수` : `${averagePrice(t.sell_price)}에 매도(${EXIT[t.exit]})`),
-    gain: side === 'sell' ? t.pnl_pct : null,
-  })));
+  const deals = dealsOf(marks);
   const place = x > width / 2 ? { right: width - x + 14 } : { left: x + 14 };
   return (
     <div className={s.tip} style={place} aria-live="polite">
@@ -355,20 +402,53 @@ export function Legend({ name, other, market, trades }: { name: string; other?: 
 
 const Sample = ({ side }: { side: Mark['side'] }) => (
   <svg width={12} height={12} aria-hidden>
-    {side === 'buy' && <path d="M6 2L11 10H1Z" className={cx(s.buy, s.on)} />}
-    {side === 'sell' && <path d="M6 10L11 2H1Z" className={s.sell} />}
+    <circle cx={6} cy={6} r={4.5} className={side === 'buy' ? s.buy : s.sell} />
   </svg>
 );
 
-/** 매수는 선 아래의 채운 세모, 매도는 선 위의 빈 세모. 가격 차트의 매수·매도 표시와 채우는 법이 같다 */
-function Triangle({ side, x, y, on }: { side: Mark['side']; x: number; y: number; on: boolean }) {
-  const way = side === 'buy' ? 1 : -1;
-  const r = on ? 6.5 : 4.5;
-  const tip = y + way * 5;
-  const base = tip + way * r * 1.7;
-  const shape = `M${x} ${tip}L${x + r} ${base}H${x - r}Z`;
-  return <path d={shape} className={cx(side === 'buy' ? s.buy : s.sell, on && s.on)} />;
+/** 점의 반지름과, 쌓을 때 점 사이의 거리 */
+const DOT = 4.5;
+const PILE = DOT * 2 + 1;
+
+interface Placed {
+  mark: Mark;
+  /** 선 위의 제자리 */
+  x: number;
+  y: number;
+  /** 펼쳤을 때의 자리 */
+  openX: number;
+  openY: number;
+  /** 함께 겹친 점들의 이름과 수 */
+  pile: string;
+  count: number;
 }
+
+/**
+ * 점마다의 자리. 평소에는 선 위의 제자리에 겹쳐 있고, 옆으로 겹치는 점들은 마우스를 올리면 위로 펼친다.
+ * 펼치면 가장 나중 것이 선 위에 있고, 위에서 아래로 읽으면 일어난 순서다.
+ */
+function piled(marks: Mark[], x: (v: number) => number, y: (v: number) => number): Placed[] {
+  const when = ({ side, trades }: Mark) => (side === 'buy' ? trades[0]!.buy_t : trades[0]!.sell_t) ?? 0;
+  const piles: Mark[][] = [];
+  for (const mark of marks.toSorted((a, b) => when(a) - when(b))) {
+    const pile = piles.at(-1);
+    if (pile && x(mark.x) - x(pile[0]!.x) < DOT * 2) pile.push(mark);
+    else piles.push([mark]);
+  }
+  return piles.flatMap((pile) => {
+    const last = pile.at(-1)!;
+    const name = `${last.side}${last.trades[0]!.no}`;
+    return pile.map((mark, k) => ({
+      mark, x: x(mark.x), y: y(mark.x), openX: x(last.x), openY: y(last.x) - (pile.length - 1 - k) * PILE,
+      pile: name, count: pile.length,
+    }));
+  });
+}
+
+/** 선 위의 점. 매수는 빨강, 매도는 파랑이고, 고른 거래의 점은 크게 그린다. 마우스를 올리면 그 거래가 뜬다 */
+const Dot = ({ side, x, y, on }: { side: Mark['side']; x: number; y: number; on: boolean }) => (
+  <circle cx={x} cy={y} r={on ? 6.5 : DOT} className={cx(side === 'buy' ? s.buy : s.sell, on && s.on)} />
+);
 
 const path = (line: Line, x: (v: number) => number, y: (v: number) => number) =>
   line.map(([a, b], i) => `${i ? 'L' : 'M'}${x(a).toFixed(1)} ${y(b).toFixed(1)}`).join('');

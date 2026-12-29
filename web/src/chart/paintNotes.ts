@@ -1,9 +1,9 @@
 import type { Side } from '../api/types';
 import { inkOf } from './studies';
 import { num } from '../format';
-import { HIGH, LOW, OPEN } from './bars';
+import { CLOSE, HIGH, LOW, OPEN } from './bars';
 import { barX, DOT, gatherDeals, NAMED, type Frame, type Taken } from './frame';
-import type { Deal } from './model';
+import { filledAt, type Deal } from './model';
 import { clamp, yOf } from './scale';
 import { beforeName, spansDays } from './time';
 
@@ -175,6 +175,9 @@ export interface DealBox {
   y: number;
   /** 표시 너비의 절반 */
   half: number;
+  /** 옆의 점과 겹친 점이면, 함께 겹친 점들의 번호와 펼쳤을 때의 자리 */
+  pile?: number;
+  open?: { x: number; y: number };
 }
 
 const ARROW = 5;
@@ -183,6 +186,53 @@ const ARROW = 5;
  * 사고판 자리. 산 것은 봉 아래에서 위를, 판 것은 봉 위에서 아래를 가리킨다. 빨강과 파랑은 오름과 내림에만 쓰므로
  * 먹색을 칠한 표시가 매수, 속이 빈 표시가 매도다. 글자는 옆의 표시를 가리지 않을 때만, 새 주문부터 적는다.
  */
+const DEAL_DOT = 4.5;
+
+/** 점 하나. 산 것은 빨강, 판 것은 파랑이다 */
+function paintDot({ pen: { ctx, theme } }: Frame, side: Side, x: number, y: number) {
+  ctx.beginPath();
+  ctx.arc(x, y, DEAL_DOT, 0, Math.PI * 2);
+  ctx.fillStyle = side === 'buy' ? theme.up : theme.down;
+  ctx.fill();
+  ctx.strokeStyle = theme.bg;
+  ctx.lineWidth = 1.25;
+  ctx.stroke();
+}
+
+/**
+ * 선 위의 점. 봉마다 그 봉의 종가 자리에 찍는다. 옆으로 겹치는 점들은 그대로 겹쳐 두고, 펼쳤을 때의 자리만 적어 둔다.
+ * 펼치면 가장 나중 것이 선 위에 있고 위로 쌓여서, 위에서 아래로 읽으면 일어난 순서다.
+ */
+function paintDealDots(f: Frame): DealBox[] {
+  const { model } = f;
+  const box = f.boxes[0]!;
+  const seen = model.deals
+    .map((deal) => ({ deal, x: barX(f, deal.index), at: filledAt(deal.orders[0]!) }))
+    .filter(({ x }) => x >= f.left && x <= f.right)
+    .sort((a, b) => a.at - b.at);
+  const piles: (typeof seen)[] = [];
+  for (const one of seen) {
+    const pile = piles.at(-1);
+    if (pile && one.x - pile[0]!.x < DEAL_DOT * 2) pile.push(one);
+    else piles.push([one]);
+  }
+  const foot = (index: number) => yOf(box, (model.bars[index] ?? model.bars.at(-1)!)[CLOSE]);
+  const dots = piles.flatMap((pile, no) => {
+    const last = pile.at(-1)!;
+    return pile.map(({ deal, x }, k): DealBox => ({
+      deal, x, y: foot(deal.index), half: DEAL_DOT,
+      ...(pile.length > 1 && { pile: no, open: { x: last.x, y: foot(last.deal.index) - (pile.length - 1 - k) * (DEAL_DOT * 2 + 1) } }),
+    }));
+  });
+  for (const { deal, x, y } of dots) paintDot(f, deal.side, x, y);
+  return dots;
+}
+
+/** 펼친 점들. 겹쳐 있던 자리 위에 덧그린다 */
+export function paintOpenDeals(f: Frame, dots: readonly DealBox[]) {
+  for (const { deal, x, y } of dots) paintDot(f, deal.side, x, y);
+}
+
 function paintDeals(f: Frame, side: Side, stack: Stack, taken: Taken[]): DealBox[] {
   const { pen, model } = f;
   const { ctx, theme } = pen;
@@ -234,8 +284,8 @@ export function paintNotes(f: Frame): DealBox[] {
   const stack: Stack = new Map();
   const marks = paintMarks(f, stack);
   const spotOf = (d: DealBox) => around(d.x, d.y, d.half + 3, 12);
-  const buys = paintDeals(f, 'buy', stack, [f.legend]);
-  const deals = [...buys, ...paintDeals(f, 'sell', stack, [f.legend, ...buys.map(spotOf)])];
+  const buys = f.dots ? paintDealDots(f) : paintDeals(f, 'buy', stack, [f.legend]);
+  const deals = f.dots ? buys : [...buys, ...paintDeals(f, 'sell', stack, [f.legend, ...buys.map(spotOf)])];
   const taken = [f.legend, ...marks, ...deals.map(spotOf)];
   if (f.kind === 'candle') taken.push(...paintExtremes(f, taken));
   paintLevelNames(f, taken);

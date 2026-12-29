@@ -71,16 +71,17 @@
 }
 
 .buy {
-  fill: var(--ink);
+  fill: var(--up);
   stroke: var(--surface);
   stroke-width: 1.5;
 }
 .sell {
-  fill: var(--surface);
-  stroke: var(--ink);
+  fill: var(--down);
+  stroke: var(--surface);
   stroke-width: 1.5;
 }
-.buy.on {
+.buy.on,
+.sell.on {
   stroke: var(--ink);
 }
 
@@ -138,4 +139,13 @@
   padding-top: 6px;
   border-top: 1px solid var(--line);
   color: var(--text-2);
+}
+
+.deals.alone {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.deals.alone .when {
+  display: block;
 }

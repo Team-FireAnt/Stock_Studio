@@ -59,7 +59,7 @@ export function TradesPanel({ backtest, result, selected, onSelect }: TradesPane
         />
       )}
     >
-      <TradeChart {...{ result, onSelect }} trade={selected} trades={ofStock} onDebug={debug} />
+      <TradeChart result={result} trade={selected} onDebug={debug} />
       <div className={s.filters}>
         <Segmented
           label="번 거래와 잃은 거래" size="s" value={filter.outcome}

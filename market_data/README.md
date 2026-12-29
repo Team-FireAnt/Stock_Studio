@@ -28,7 +28,7 @@ LS증권 → 수집기 → ClickHouse → 시세 서버(이 폴더) → 화면
 | `replay.py` | 서버를 켜는 곳. 열쇠를 확인하고, 지난 하루를 재생한다(`/replay`) |
 | `live.py` | 장중 1분봉과 호가를 보낸다(`/live`) |
 | `candles.py` | 체결로 분봉을 만드는 SQL. 화면과 전략이 모두 이 봉을 쓴다 |
-| `history.py` | 지난 봉, 종목 정보, 그때의 호가과 지수(`/candles`, `/stocks`, `/orderbook`, `/indices`) |
+| `history.py` | 지난 봉, 종목 정보, 그때의 호가, 지수(`/candles`, `/stocks`, `/orderbook`, `/indices`) |
 | `ranking.py` | 거래대금, 거래량, 등락률 순위(`/ranking`) |
 | `orderbook.py` | 가장 최근 호가를 읽는다 |
 | `relations.py` | 공급 관계를 그래프 서버에 묻는다(`/relations`) |
@@ -87,7 +87,7 @@ sudo docker compose --env-file ../.env run --rm --no-deps tick python -m tick_ba
 
 두 줄은 순서대로 돌린다. 여러 번 돌려도 같은 체결이 두 번 들어가지 않는다. 자세한 설명은 Collector 저장소 README의 "빠진 체결 채우기"에 있다. 아직 저절로 돌지 않아서 사람이 돌려야 한다.
 
-- **20:05에 바로 시작하고, 늦어도 21시 30분 전에는 시작한다.** 거래가 많은 날은 두 줄을 합쳐 1시간 30분쯤 걸린다(12월 28일).
+- **20:05에 바로 시작하고, 늦어도 21시 30분 전에는 시작한다.** 거래가 많은 날은 두 줄을 합쳐 1시간 30분쯤 걸린다(12월 28일). 29일은 35분 걸렸다.
 - 첫 줄의 "진행 1205/1205"는 끝났다는 뜻이 아니라 마지막 종목을 시작했다는 뜻이다. 여기서 한 시간 가까이 그대로여도 끄지 않는다. 끝나면 `=== 결과 ===`가 나온다.
 - 둘째 줄이 "못 맞춘 곳이 많아서 저장하지 않았어요"로 끝나면 찾은 체결도 저장되지 않은 것이다. Collector 저장소 README의 "빠진 체결 채우기"를 본다.
 - 끝나면 "채운 뒤 다시 확인"의 "빠진 체결" 수를 본다. 12월 28일은 28,653건이 4,274건으로 줄었다. 남은 것이 있으면 날짜, 종목, 시각을 [market-data.md](market-data.md)의 "안 정한 것" 중 "장중에 빠진 체결"에 적는다.
@@ -122,8 +122,9 @@ sudo docker compose --env-file ../.env run --rm --no-deps tick python -m tick_ba
 |---|---|
 | 12월 28일부터의 분봉도 `save_candles.py`로 매일 저녁 만들어, 차트와 백테스트가 체결 대신 읽게 하기 | [#120](https://github.com/Team-FireAnt/Stock_Studio/issues/120) |
 | 액면분할을 전략과 백테스트에서 계산하기. 지금은 기간 안에 분할한 종목을 돌리지 않는다. 분할 전 가격과 거래량을 지금 기준으로 고치고, 갖고 있던 주식 수와 산 가격도 분할한 날 함께 바꿔야 한다 | [#89](https://github.com/Team-FireAnt/Stock_Studio/issues/89) |
+| 종목 검색을 빠르게 하기. 지금은 찾을 때마다 전일 종가를 체결로 계산한다. 모든 종목의 전일 종가를 하루에 한 번만 구해 두면 된다 | `history.py`의 `/stocks` |
 | 저녁 채우기를 저절로 돌게 하기 | 위의 "매일 저녁에 할 일" |
-| LS증권 뉴스를 받을지 정하기. 12월 28일 밤 8분 동안 받은 19건에는 종목 코드가 없었다. 아침 뉴스를 보고 정한다 | [#97](https://github.com/Team-FireAnt/Stock_Studio/issues/97) |
+| LS증권 뉴스를 받을지 정하기. 12월 28일 밤 8분 동안 받은 19건에는 종목 코드가 없었다. 29일 아침에는 LS증권의 연결 수 한도 때문에 받지 못했다. 받으려면 수집기를 고쳐야 한다 | [#97](https://github.com/Team-FireAnt/Stock_Studio/issues/97) |
 | 시세 서버를 다시 켜도 켜 둔 전략을 이어 가기. 방법은 `alchemy/spec/stream.md`의 "VM이 중간에 꺼지면"에 있다 | [#115](https://github.com/Team-FireAnt/Stock_Studio/issues/115) |
 | 체결마다 바로 보내기(틱 단위) | 큐를 두고 화면, VM, 데이터베이스가 함께 받는 구조를 생각하고 있다. 정한 것은 아니다 |
 | 다른 팀과 정할 것 | [market-data.md](market-data.md)의 "안 정한 것" |

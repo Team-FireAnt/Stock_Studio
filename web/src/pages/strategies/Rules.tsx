@@ -1,5 +1,4 @@
 import type { Ref } from 'react';
-import { useNavigate } from 'react-router';
 import type { Strategy } from '../../api/types';
 import { CodeEditor, type CodeEditorHandle } from '../../editor/CodeEditor';
 import { CompileReport } from '../../editor/CompileReport';
@@ -7,10 +6,9 @@ import { ConditionCards } from '../../editor/ConditionCards';
 import { isBlank } from '../../editor/cards';
 import { ListingView } from '../../editor/ListingView';
 import type { CompileState } from '../../editor/useCompile';
-import { useFocusMain } from '../../parts/useFocusMain';
+import { isOn, live, liveOf } from '../../state/liveStrategies';
 import { useStore } from '../../state/store';
-import { useRunOf } from '../../state/strategies';
-import { livePath, switchOn, switchOnAgain, useSwitching } from '../../state/switching';
+import { livePath } from '../../state/switching';
 import { toast, toastError } from '../../state/toast';
 import { Button, ButtonLink, IconButton, Popover, Segmented } from '../../ui';
 import type { StrategyFile } from './file';
@@ -119,15 +117,11 @@ interface NextProps {
 /** 전략으로 할 수 있는 다음 일. 할 수 없으면 막고 까닭을 적는다 */
 function Next({ file, row, why: wrong, chartOnly }: NextProps) {
   const { theirs, error } = useStore(file.state);
-  const on = useRunOf(file.id) !== undefined;
-  const busy = useSwitching(file.id) !== undefined;
-  const navigate = useNavigate();
-  const focusMain = useFocusMain();
+  const on = isOn(liveOf(useStore(live.board).entries, file.id));
   // 다음 화면은 서버에 저장된 코드로 돈다. 저장이 막혀 있으면 여기 보이는 것과 다른 코드가 돌게 된다
   const why = wrong ?? (theirs !== null ? '어느 코드를 남길지 고르면 돌려 볼 수 있어요.' : error ? '코드를 저장하면 돌려 볼 수 있어요.' : null);
-  const old = on && row?.run_outdated === true;
   const notes = [
-    on && (old ? '고치기 전 코드로 돌고 있어요.' : '지금 코드로 돌고 있어요.'),
+    on && '켤 때의 코드로 돌고 있어요. 고친 코드는 껐다가 다시 켜야 돌아요.',
     why ?? (chartOnly && '매매 규칙이 없어서 백테스트는 못 해요.'),
   ].filter(Boolean);
 
@@ -137,28 +131,16 @@ function Next({ file, row, why: wrong, chartOnly }: NextProps) {
     ) : (
       <ButtonLink size="s" to={to} onClick={() => void file.save()}>{label}</ButtonLink>
     );
-  async function start(row: Strategy) {
-    if (await switchOn(row)) navigate(livePath(row.id));
-  }
   return (
     <div className={styles.next} data-actions>
       <p>{notes.join(' ') || '모의 계좌로 사고팔아요. 설정한 가격에 체결되지 않을 수 있어요.'}</p>
       <div className={styles.buttons}>
         {go('백테스트', `/backtests?strategy=${file.id}`, chartOnly)}
-        {old ? (
-          <Button
-            size="s" kind="primary" busy={busy} disabled={why !== null}
-            onClick={() => void switchOnAgain(row).then((run) => run && focusMain())} // 켜고 나면 이 버튼이 사라진다
-          >
-            고친 코드로 다시 켜기
-          </Button>
-        ) : on ? (
-          <ButtonLink size="s" kind="primary" to={livePath(file.id)}>실행 상황 보기</ButtonLink>
-        ) : (
-          <Button size="s" kind="primary" busy={busy} disabled={!row || why !== null} onClick={() => row && void start(row)}>
-            모의투자로 켜기
-          </Button>
-        )}
+        {on
+          ? <ButtonLink size="s" kind="primary" to={livePath(file.id)}>실행 상황 보기</ButtonLink>
+          : why !== null || !row
+            ? <Button size="s" kind="primary" disabled>모의투자로 켜기</Button>
+            : <ButtonLink size="s" kind="primary" to={livePath(file.id)} onClick={() => void file.save()}>모의투자로 켜기</ButtonLink>}
       </div>
     </div>
   );

@@ -6,11 +6,11 @@ import { DayLine } from './DayLine';
 import { rangeOf } from './intraday';
 import styles from './Markets.module.css';
 
-/** 코스피와 코스닥의 하루. 모으는 종목으로 계산한 값이라, 공식 지수로 읽히지 않게 이름 옆에 언제나 적어 둔다 */
+/** 코스피와 코스닥. 서버가 준 것만 보여 준다. 하루의 선, 거래대금, 오르고 내린 종목 수는 받았을 때만 그린다 */
 export function Markets() {
   const { data, error } = useIndices();
   return (
-    <Panel flush title="시장 흐름" sub={data && <Help text={data.note}>수집 종목 기준</Help>} className={styles.markets}>
+    <Panel flush title="시장 흐름" sub={data?.note && <Help text={data.note}>수집 종목 기준</Help>} className={styles.markets}>
       {data ? <Both data={data} /> : error ? <ErrorBox error={error} onRetry={() => location.reload()} /> : <Bones />}
     </Panel>
   );
@@ -25,9 +25,11 @@ function Both({ data: { items, day } }: { data: Indices }) {
           <div className={styles.head}>
             <h3>{item.name}</h3>
             <Change pct={item.change_pct} className={styles.change} />
-            <p className={styles.value}><span>거래대금</span><b>{short(item.value)}원</b></p>
+            {item.value !== null
+              ? <p className={styles.value}><span>거래대금</span><b>{short(item.value)}원</b></p>
+              : item.level !== null && <p className={styles.value}><span>지수</span><b>{level(item.level)}</b></p>}
           </div>
-          <DayLine item={item} day={day} range={range} />
+          {item.line.length > 0 && <DayLine item={item} day={day} range={range} />}
           <Breadth item={item} />
         </article>
       ))}
@@ -37,6 +39,7 @@ function Both({ data: { items, day } }: { data: Indices }) {
 
 /** 오른 종목과 내린 종목이 얼마나 되는지 */
 function Breadth({ item: { up, flat, down } }: { item: IndexCard }) {
+  if (up === null || flat === null || down === null) return null;
   return (
     <div className={styles.breadth}>
       <div aria-hidden className={styles.bar}>
@@ -52,6 +55,9 @@ function Breadth({ item: { up, flat, down } }: { item: IndexCard }) {
     </div>
   );
 }
+
+/** 지수의 값. 소수 둘째 자리까지 */
+const level = (v: number) => v.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const Bones = () => (
   <div className={styles.both}>

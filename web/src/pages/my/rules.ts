@@ -15,7 +15,7 @@ export function said(rule: Pick<Rule, 'unit'>, value: number, particle: '이/가
   return amount(rule, value) + (rule.unit === '%' ? open : closed);
 }
 
-/** 다시 사지 않는 시간은 길수록, 나머지는 작을수록 엄격하다. 서버(Demo 브랜치의 demo/server/app/engine/constitution.py)의 loosens 와 같다 */
+/** 다시 사지 않는 시간은 길수록, 나머지는 작을수록 엄격하다 */
 const looser = ({ id, value }: Rule, next: number) => (id === 'repeat_window_min' ? next < value : next > value);
 
 /** 이 값으로 고치면 언제부터 적용되는지. same 은 지금 적용되는 값과 같다는 뜻이다 */

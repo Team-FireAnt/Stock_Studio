@@ -16,6 +16,8 @@ export default defineConfig(({ mode }) => {
       port: 5180,
       strictPort: true,
       proxy: market,
+      // 언어 팀의 예제 전략(alchemy/examples)을 화면에 묶으려고 저장소 폴더까지 읽게 한다
+      fs: { allow: ['..'] },
       // 다른 웹사이트가 이 화면을 자기 화면 안에 띄우지 못한다
       headers: { 'Content-Security-Policy': "frame-ancestors 'none'", 'X-Frame-Options': 'DENY' },
     },

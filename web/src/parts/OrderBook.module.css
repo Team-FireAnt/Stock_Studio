@@ -128,8 +128,9 @@
   position: relative;
   display: flex;
   contain: inline-size;
-  color: var(--text-2);
+  color: var(--side);
   font-size: 12px;
+  font-weight: 500;
   white-space: nowrap;
 }
 td:first-child > .side {
@@ -236,6 +237,7 @@ tr[data-side='bid'] .bar {
   padding: 1px 5px;
   border-radius: 4px;
   background: var(--surface-3);
+  color: var(--text-2);
   font-size: 11px;
   font-style: normal;
   font-weight: 600;

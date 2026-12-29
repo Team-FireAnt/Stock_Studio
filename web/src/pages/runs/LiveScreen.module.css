@@ -1,0 +1,148 @@
+.grid,
+.side {
+  display: grid;
+  gap: 8px;
+}
+@container page (min-width: 900px) {
+  .grid {
+    flex: 1;
+    grid-template:
+      'charts side' minmax(280px, 1fr)
+      'ledger side' clamp(180px, 36%, 300px) / minmax(0, 1fr) clamp(300px, 34%, 360px);
+    min-height: 0;
+  }
+  .side {
+    display: flex;
+    flex-direction: column;
+    grid-area: side;
+    min-height: 0;
+  }
+  .side > section {
+    flex: 0 1 auto;
+    min-height: 120px;
+  }
+  .side > .signals {
+    flex: 1 1 0;
+  }
+  .charts {
+    grid-area: charts;
+  }
+  .ledger {
+    grid-area: ledger;
+  }
+}
+@container page (max-width: 899px) {
+  .charts {
+    height: 360px;
+  }
+}
+
+.title {
+  font-weight: 700;
+}
+.sub {
+  color: var(--text-2);
+  font-size: 13px;
+}
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  font-weight: 600;
+}
+.stocks {
+  margin: 0 16px 10px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.stocks b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* 캔버스가 상자의 둥근 모서리를 넘지 않게 한다 */
+.charts {
+  overflow: clip;
+}
+.charts > div {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.chartHead {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 10px;
+  min-height: 40px;
+  padding: 0 16px;
+}
+.name {
+  font-size: 15px;
+  font-weight: 700;
+}
+.legend {
+  flex: 1 1 0;
+  min-width: 110px;
+  height: 32px;
+  overflow: hidden;
+}
+.legend ul {
+  justify-content: flex-end;
+}
+.canvas {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.ledger > div {
+  display: flex;
+  flex-direction: column;
+}
+.tabs {
+  flex: none;
+  padding: 0 8px;
+}
+.ledger [role='tabpanel'] {
+  container-type: inline-size;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.equity {
+  padding: 8px 12px;
+}
+.table td {
+  height: 40px;
+  white-space: nowrap;
+}
+
+.side > section > div {
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 10px;
+  padding: 8px 16px;
+  font-size: 13px;
+}
+.list li + li {
+  border-top: 1px solid var(--line);
+}
+.list time {
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.list b {
+  font-weight: 600;
+}
+.off p {
+  margin-bottom: 8px;
+  line-height: 1.5;
+}

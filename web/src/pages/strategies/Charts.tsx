@@ -10,7 +10,7 @@ import { Button, Empty, ErrorBox, Icon, IconButton, Popover, Select } from '../.
 import { ChartPane } from './ChartPane';
 import styles from './Charts.module.css';
 import { momentsOf, type Moment } from './moments';
-import { followsChart, slotsOf, type Stocks } from './stocks';
+import { slotsOf, type Stocks } from './stocks';
 import type { PreviewState } from './usePreview';
 import { ViewRange } from './viewRange';
 
@@ -75,7 +75,7 @@ export function Charts({
 
   const lately = useLately();
   const waiting = !preview && (run.busy || (compile.busy && !isBlank(source)));
-  const follows = stocks !== null && compile.result !== null && followsChart(compile.result.cards);
+  const follows = stocks !== null; // 코드에는 종목이 없어서 언제나 차트에 띄운 종목을 따른다
   return (
     <div className={styles.charts}>
       <div className={styles.tools}>

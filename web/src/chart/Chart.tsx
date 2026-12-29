@@ -25,6 +25,8 @@ export interface ChartProps {
   /** 마지막 날의 전일 종가. 점선으로 긋고 등락률의 기준으로 쓴다. 주·월·년 봉은 이것 대신 바로 앞 봉과 견준다 */
   prevClose?: number | null;
   kind?: ChartKind;
+  /** 사고판 자리를 선 위의 점(매수 빨강, 매도 파랑)으로 찍는다. 마우스를 올리면 그 주문이 뜬다 */
+  dealDots?: boolean;
   /** 마지막 봉이 아직 만들어지는 중. 현재가 아래에 봉이 끝날 때까지 남은 시간을 보여 준다 */
   live?: boolean;
   /** 사용자가 켠 지표 */
@@ -40,6 +42,9 @@ export interface ChartProps {
    * 다만 없다가 생겼을 때 사용자가 차트를 옮겨 놓았으면 그 자리를 지킨다
    */
   since?: Epoch | null;
+  /** 이 시각의 봉을 가운데로 옮긴다. 값이 바뀔 때만 옮긴다. focusEnd 를 함께 주면 그때까지가 한 화면에 들 때 그 구간을 가운데에 둔다 */
+  focus?: Epoch | null;
+  focusEnd?: Epoch | null;
   /** 디버거가 멈춘 시각. 그 뒤의 봉은 흐리게 보인다 */
   cursor?: Epoch | null;
   /** 멈춘 시각 뒤의 봉을 아예 감춘다 */
@@ -58,6 +63,8 @@ export interface ChartProps {
   compact?: boolean;
   /** 종목 이름을 뺀다. 차트 밖에 이미 이름과 가격이 있을 때 쓰고, 작은 차트에서는 이름 줄이 통째로 없어진다 */
   hideName?: boolean;
+  /** 가격 칸의 이름표에 지표의 값, 등락, 거래량을 적지 않는다. 같은 값이 화면의 다른 곳에 있을 때 쓴다 */
+  briefLegend?: boolean;
   /** 첫 봉을 기다리는 중 */
   loading?: boolean;
   error?: { message: string } | null;
@@ -94,10 +101,15 @@ export function Chart(props: ChartProps) {
   }, [ui]);
 
   useLayoutEffect(() => {
-    engine?.update({ model, kind, live, compact, tools, since, onPick: props.onPick, onNeedOlder: props.onNeedOlder });
-  }, [engine, model, kind, live, compact, tools, since, props.onPick, props.onNeedOlder]);
+    engine?.update({ model, kind, dots: props.dealDots, live, compact, tools, since, onPick: props.onPick, onNeedOlder: props.onNeedOlder });
+  }, [engine, model, kind, props.dealDots, live, compact, tools, since, props.onPick, props.onNeedOlder]);
 
   useLayoutEffect(() => engine?.setSync(props.sync), [engine, props.sync]);
+
+  const { focus = null, focusEnd = null } = props;
+  useLayoutEffect(() => {
+    if (focus !== null) engine?.show(focus, focusEnd);
+  }, [engine, focus, focusEnd]);
 
   return (
     <div className={s.chart} data-compact={compact || undefined}>
@@ -108,7 +120,7 @@ export function Chart(props: ChartProps) {
       >
         <canvas ref={base} className={s.canvas} />
         <canvas ref={overlay} className={cx(s.canvas, s.overlay)} />
-        <Legend ref={legend} ui={ui} model={model} name={name} compact={compact} hideName={props.hideName === true} />
+        <Legend ref={legend} ui={ui} model={model} name={name} compact={compact} hideName={props.hideName === true} brief={props.briefLegend === true} />
         {!bars.length && <Notice {...props} />}
         {bars.length > 0 && props.error && <Trouble message={props.error.message} onRetry={props.onRetry} />}
         {engine && <Buttons ui={ui} engine={engine} paused={model.cursor !== null} stage={host} />}
@@ -124,8 +136,8 @@ export function Chart(props: ChartProps) {
 // ---- 봉이 없을 때 ---------------------------------------------------------------
 
 const WAITING = { title: '아직 봉이 없어요', text: '첫 체결이 들어오면 바로 그려요.' };
-/** 체결 하나하나가 없는 1분봉 파일을 읽을 때 */
-const NO_TICKS = { title: '틱을 그릴 체결 데이터가 없어요', text: '지금 읽는 파일에는 1분봉만 들어 있어요. 다른 단위를 골라 주세요.' };
+/** 시세 서버가 체결 하나하나를 주지 않을 때 */
+const NO_TICKS = { title: '틱을 그릴 체결 데이터가 없어요', text: '시세 서버가 체결을 아직 주지 않아요. 다른 단위를 골라 주세요.' };
 const NO_BARS = { title: '아직 끝난 봉이 없어요', text: '첫 1분봉이 끝나면 바로 그려요.' };
 /** 하루보다 긴 봉은 정규장의 시세로 만든다 */
 const NO_DAY = { title: '아직 정규장의 시세가 없어요', text: '첫 1분봉이 끝나는 09:01부터 그려요.' };

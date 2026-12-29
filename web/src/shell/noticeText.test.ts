@@ -19,5 +19,5 @@ it('끊겼을 때는 서버의 말을 마지막으로 들은 때를 적는다', 
 });
 
 it('숫자가 멈추지 않았으면 알리지 않는다', () => {
-  for (const link of ['live', 'closed', 'ended', 'wait'] as const) expect(noticeText({ link, heard: 0, received: 0, now })).toBeNull();
+  for (const link of ['live', 'closed', 'wait'] as const) expect(noticeText({ link, heard: 0, received: 0, now })).toBeNull();
 });

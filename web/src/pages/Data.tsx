@@ -7,7 +7,6 @@ import { useStatus, useUnopened } from '../state/status';
 import { Empty, ErrorBox, Page, Panel, Skeleton } from '../ui';
 import { DayPicker } from './data/DayPicker';
 import { DaySummary } from './data/DaySummary';
-import { Files } from './data/Files';
 import { MinutePanel } from './data/MinutePanel';
 import { StockPanel } from './data/StockPanel';
 import { TablePanel } from './data/TablePanel';
@@ -16,14 +15,13 @@ import styles from './data/Data.module.css';
 /** 오늘의 기록을 다시 읽는 간격(ms). 체결을 모으는 서버가 결과를 기억하는 시간과 같다 */
 const EVERY = 20_000;
 
-/** 데이터 상태. 수집기가 저장한 시세가 제때, 빠짐없이 들어오는지 본다. 1분봉 파일을 읽을 때는 무엇이 담겨 있는지 본다 */
+/** 데이터 상태. 수집기가 저장한 시세가 제때, 빠짐없이 들어오는지 본다 */
 export default function Data() {
   const status = useStatus();
   const [params, setParams] = useSearchParams();
   const today = status?.day;
   const day = params.get('day') ?? today;
   const unopened = useUnopened();
-  // 정규장이 열리기 전에도 파일에는 그 앞의 봉이 있다. 날을 적어서 물으면 서버는 그날의 시세가 없다고 답한다
   const { data, error, reload } = useApi<Pipeline>(day ? `/pipeline${query({ day: unopened ? null : day })}` : null, {
     every: day === today ? EVERY : undefined,
   });
@@ -40,9 +38,9 @@ export default function Data() {
       {/* 시세가 들어오고 있는지 알려 주는 곳이 아직 없다 */}
       <Panel><Empty title={UNLINKED} /></Panel>
       {day && !unopened && <DayPicker day={day} days={shown?.days ?? status?.days ?? [day]} onChange={change} />}
-      {unopened && shown && !shown.bars.length ? <Panel><Unopened /></Panel> : shown ? (
+      {unopened && shown && !shown.total ? <Panel><Unopened /></Panel> : shown ? (
         <div className={styles.record} data-old={!data || undefined}>
-          {shown.total ? (
+          {shown.total && (
             <>
               <DaySummary data={shown} total={shown.total} />
               <div className={styles.columns}>
@@ -53,7 +51,7 @@ export default function Data() {
                 </div>
               </div>
             </>
-          ) : <Files data={shown} />}
+          )}
         </div>
       ) : error ? (
         <Panel>

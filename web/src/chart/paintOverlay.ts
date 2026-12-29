@@ -1,3 +1,4 @@
+import { paintOpenDeals, type DealBox } from './paintNotes';
 import { num, pct, signedWon } from '../format';
 import { shownTime } from './bars';
 import { barX, boxAt, type Frame } from './frame';
@@ -13,12 +14,13 @@ export interface Cross {
 }
 
 /** 위 캔버스. 포인터가 움직일 때마다 여기만 다시 그리고 아래의 봉은 건드리지 않는다. */
-export function paintOverlay(f: Frame, cross: Cross | null, pencil: Pencil | null) {
+export function paintOverlay(f: Frame, cross: Cross | null, pencil: Pencil | null, opened: readonly DealBox[] = []) {
   const { ctx } = f.pen;
   ctx.clearRect(0, 0, f.width, f.height);
   if (!f.model.bars.length) return;
   if (pencil) paintShapes(f, pencil);
   if (cross) paintCross(f, cross);
+  paintOpenDeals(f, opened);
 }
 
 function paintCross(f: Frame, { index, y }: Cross) {

@@ -18,10 +18,12 @@ interface LegendProps {
   name: string;
   compact: boolean;
   hideName: boolean;
+  /** 가격 칸에 이름만 적는다. 지표의 값, 등락, 거래량을 적지 않는다 */
+  brief: boolean;
 }
 
 /** 칸마다 왼쪽 위에 이름과 값을 적는다. 십자선이 놓인 봉, 디버거가 멈춘 봉, 마지막 봉 순으로 먼저 있는 것의 값이다. */
-export function Legend({ ref, ui, model, name, compact, hideName }: LegendProps) {
+export function Legend({ ref, ui, model, name, compact, hideName, brief }: LegendProps) {
   const tops = useUi(ui, 'tops');
   const left = useUi(ui, 'left') + (compact ? 6 : LEGEND_AT.left);
   const right = useUi(ui, 'axisW') + 6;
@@ -40,8 +42,8 @@ export function Legend({ ref, ui, model, name, compact, hideName }: LegendProps)
           </>
         ) : (
           <>
-            <PriceRow model={model} name={hideName ? null : name} index={index} />
-            <Keys model={model} index={index} foldable={small} />
+            <PriceRow model={model} name={hideName ? null : name} index={index} brief={brief} />
+            <Keys model={model} index={index} foldable={small} bare={brief} />
           </>
         )}
       </div>
@@ -66,7 +68,7 @@ interface RowProps {
   index: number;
 }
 
-function PriceRow({ model, name, index }: Omit<RowProps, 'name'> & { name: string | null }) {
+function PriceRow({ model, name, index, brief }: Omit<RowProps, 'name'> & { name: string | null; brief: boolean }) {
   const bar = model.bars[index];
   const trade = model.tf === 'tick'; // 체결 하나에는 가격도 하나다
   return (
@@ -83,8 +85,8 @@ function PriceRow({ model, name, index }: Omit<RowProps, 'name'> & { name: strin
             </>
           )}
           <span>{trade ? '체결가' : '종'}<b>{num(bar[CLOSE])}</b></span>
-          <Change model={model} index={index} won />
-          <span className={s.detail}>{trade ? '수량' : '거래량'}<b>{num(bar[VOLUME])}</b></span>
+          {!brief && <Change model={model} index={index} won />}
+          {!brief && <span className={s.detail}>{trade ? '수량' : '거래량'}<b>{num(bar[VOLUME])}</b></span>}
         </>
       )}
     </div>
@@ -126,7 +128,7 @@ function Change({ model, index, won = false }: { model: Model; index: number; wo
 const unfolded = createSavedStore('stock-studio.chart.legend', false, (v): v is boolean => typeof v === 'boolean');
 
 /** 봉 위에 겹쳐 그린 선과 표시의 이름표. 작은 차트에서는 접어 두고 버튼으로 편다 */
-function Keys({ model, index, foldable }: { model: Model; index: number; foldable: boolean }) {
+function Keys({ model, index, foldable, bare }: { model: Model; index: number; foldable: boolean; bare: boolean }) {
   const open = useStore(unfolded);
   const [price] = model.panes;
   const marks = unique(model.marks);
@@ -136,8 +138,8 @@ function Keys({ model, index, foldable }: { model: Model; index: number; foldabl
   if (!count) return null;
   const rows = (
     <div aria-hidden className={s.row}>
-      {price!.layers.map((layer) => <LayerKey key={layer.id} layer={layer} index={index} />)}
-      {model.compare && <LayerKey layer={{ ...model.compare, label: `${model.compare.label} (왼쪽 축)` }} index={index} />}
+      {price!.layers.map((layer) => <LayerKey key={layer.id} layer={layer} index={index} bare={bare} />)}
+      {model.compare && <LayerKey layer={{ ...model.compare, label: `${model.compare.label} (왼쪽 축)` }} index={index} bare={bare} />}
       {model.levels.map((l) => (
         <span key={l.id}><i className={s.dash} style={tint(l.color)} />{l.name}</span>
       ))}
@@ -157,20 +159,21 @@ function Keys({ model, index, foldable }: { model: Model; index: number; foldabl
   );
 }
 
-function LayerKey({ layer, index }: { layer: Layer; index: number }) {
+function LayerKey({ layer, index, bare = false }: { layer: Layer; index: number; bare?: boolean }) {
   const show = (line: Line) => {
+    if (bare) return null;
     const v = line.values[index];
-    return v === undefined || Number.isNaN(v) ? NONE : layer.text(v);
+    return <b>{v === undefined || Number.isNaN(v) ? NONE : layer.text(v)}</b>;
   };
   const sample = (line: Line) =>
     line.look !== 'volume' && <i className={line.look === 'dash' ? s.dash : line.look === 'bars' ? s.band : s.line} style={tint(line.color)} />;
   const [first] = layer.lines;
-  if (layer.lines.length === 1) return <span>{sample(first!)}{layer.label}<b>{show(first!)}</b></span>;
+  if (layer.lines.length === 1) return <span>{sample(first!)}{layer.label}{show(first!)}</span>;
   return (
     <span>
       {layer.label}
       {layer.lines.map((line) => (
-        <span key={line.name} className={s.part}>{sample(line)}{line.name}<b>{show(line)}</b></span>
+        <span key={line.name} className={s.part}>{sample(line)}{line.name}{show(line)}</span>
       ))}
     </span>
   );

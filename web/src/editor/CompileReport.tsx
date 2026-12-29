@@ -27,7 +27,7 @@ const STATE = {
 } as const satisfies Record<string, [IconName, string]>;
 const stateOf = ({ check }: Checked) => (check.ok === null ? 'wait' : check.ok ? 'pass' : 'fail');
 
-/** 검사 8가지의 결과. 모두 통과하면 한 줄로 줄어든다 */
+/** 검사의 결과. 모두 통과하면 한 줄로 줄어든다 */
 export function CompileReport({ result, source, onChange, onLine, error, retry }: CompileReportProps) {
   /** 지금 코드의 결과인지 */
   const settled = source === undefined || (result?.source ?? source) === source;
@@ -36,7 +36,7 @@ export function CompileReport({ result, source, onChange, onLine, error, retry }
   if (!result) return <Skeleton height={24} width={220} />;
   const code = source ?? result.source;
   if (code !== undefined && isBlank(code))
-    return <p className={styles.quiet}>코드를 쓰면 {result.checks.length}가지를 검사해요.</p>;
+    return <p className={styles.quiet}>코드를 쓰면 문법과 단위를 검사해요.</p>;
 
   const { checks, warnings } = checked(result);
   const failed = checks.filter((c) => stateOf(c) === 'fail');
@@ -70,7 +70,7 @@ export function CompileReport({ result, source, onChange, onLine, error, retry }
         <details className={styles.passed}>
           <summary>
             <Icon name="check" size={18} />
-            검사 {checks.length}가지를 모두 통과했어요
+            {checks.length > 1 ? `검사 ${checks.length}가지를 모두 통과했어요` : '검사를 통과했어요'}
             <Icon name="chevron-down" size={16} />
           </summary>
           <dl>

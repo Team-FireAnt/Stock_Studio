@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { Graph, GraphEdge, GraphNode } from '../../api/types';
 import { hm, mdhm, NONE } from '../../format';
+import { Missing } from '../../parts/Missing';
+import { NOTES } from '../../state/relations';
 import { Change, Chip, cx, Empty, ErrorBox, Skeleton } from '../../ui';
 import type { Paused } from './usePaused';
 import s from './Relations.module.css';
@@ -24,6 +26,8 @@ export function Relations({ from: { data, fresh, error, reload } }: { from: Paus
     const node = nodes.get(edge.from);
     return node ? [{ node, owner: nodes.get(edge.to)?.name }] : [];
   });
+  // 찾아봤는데 없는 것과, 모르는 종목이거나 데이터가 시작되기 전이라 모르는 것은 다르다
+  if (data.note === NOTES.unknown) return <Missing what="관계" text="이 종목은 관계 데이터에 없거나, 이때는 관계 데이터가 시작되기 전이에요." />;
   if (near.length === 0) return <Empty title="그때까지 알려진 관계가 없어요" />;
   return (
     <div className={cx(s.list, !fresh && s.stale)} aria-busy={!fresh}>

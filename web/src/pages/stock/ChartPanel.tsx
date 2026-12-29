@@ -69,7 +69,7 @@ export function ChartPanel({ stock, orders }: ChartPanelProps) {
       </div>
       <div className={styles.chart}>
         <Chart
-          symbol={stock.symbol} name={stock.name} tf={tf} kind={kind} tools
+          symbol={stock.symbol} name={stock.name} tf={tf} kind={kind} tools briefLegend
           bars={candles.bars} prevClose={candles.prevClose} live={candles.live} onNeedOlder={candles.loadOlder}
           studies={studies} orders={orders} compare={market}
           loading={candles.loading} error={candles.error} onRetry={candles.reload}

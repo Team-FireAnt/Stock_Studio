@@ -16,78 +16,50 @@ const kindOf = (code: string, word: string) =>
 
 describe('색 입히기', () => {
   it('전략 한 편의 낱말을 가려낸다', () => {
-    expect(marks('strategy "따라 사기" // 이름')).toEqual(['strategy:keyword', '"따라 사기":string', '// 이름:comment']);
-    expect(marks('leader = stock("SK하이닉스")')).toEqual(['leader:defined', 'stock:call', '"SK하이닉스":string']);
-    expect(marks('guard daily_loss_limit = 30000KRW')).toEqual([
-      'guard:keyword', 'daily_loss_limit:param', '30000:number', 'KRW:unit',
-    ]);
-    expect(marks('on bar_close(1m) {')).toEqual(['on:keyword', 'bar_close:call', '1:number', 'm:unit']);
-    expect(marks('trigger = leader.volume > sma(leader.volume[1], 20) * 3')).toEqual([
+    expect(marks('guard { stop_loss = 3% } // 손절')).toEqual(['guard:keyword', 'stop_loss:param', '3:number', '%:unit', '// 손절:comment']);
+    expect(marks('on candle(1m) {')).toEqual(['on:keyword', 'candle:call', '1:number', 'm:unit']);
+    expect(marks('trigger = volume > sma(volume[1], 20) * 3')).toEqual([
       'trigger:defined', 'volume:field', 'sma:call', 'volume:field', '1:number', '20:number', '3:number',
     ]);
-    expect(marks('if entry and not holding(target) { buy(target, 10shares, max_slip=0.5%) }')).toEqual([
-      'if:keyword', 'and:keyword', 'not:keyword', 'holding:call', 'buy:action', '10:number', 'shares:unit',
-      'max_slip:param', '0.5:number', '%:unit',
-    ]);
-    expect(marks('signal breakout = close > top')).toEqual(['signal:keyword', 'breakout:defined', 'close:field']);
+    expect(marks('if entry and not weak { buy(10주) }')).toEqual(['if:keyword', 'and:keyword', 'not:keyword', 'buy:action', '10:number', '주:unit']);
+    expect(marks('signal breakout = close > peak[1]')).toEqual(['signal:keyword', 'breakout:defined', 'close:field', '1:number']);
+    expect(marks('plot(fast, "빨강")')).toEqual(['plot:action', '"빨강":string']);
+    expect(marks('panel("RSI") { hline(70, "빨강") }')).toEqual(['panel:action', '"RSI":string', 'hline:action', '70:number', '"빨강":string']);
   });
 
-  it('인자 이름이 뜻을 정하는 값을 구별한다', () => {
-    expect(marks('highlight(trigger, color=yellow)')).toEqual(['highlight:action', 'color:param', 'yellow:atom']);
-    // alert 는 부르면 문장이고, if_unfilled 뒤에서는 값이다
-    expect(marks('stop_loss(target, 1.5%, if_unfilled=alert)').slice(-2)).toEqual(['if_unfilled:param', 'alert:atom']);
-    expect(marks('alert(trigger, "급등")')[0]).toBe('alert:action');
-    expect(marks('top(picks, 2, by=volume)')).toEqual(['top:call', '2:number', 'by:param', 'volume:field']);
+  it('점 뒤의 이름은 그것이 가진 값이다', () => {
+    expect(marks('rise = leader.change_from_prev_close_pct')).toEqual(['rise:defined', 'leader:field', 'change_from_prev_close_pct:field']);
+    expect(marks('half = position.shares / 2')).toEqual(['half:defined', 'position:field', 'shares:field', '2:number']);
+    expect(marks('contains_stock(leader.suppliers, stock)')).toEqual(['contains_stock:call', 'leader:field', 'suppliers:field', 'stock:field']);
   });
 
-  it('새 낱말을 변수 이름으로 쓴 v0 코드는 변수로 본다', () => {
-    const v0 = `on bar_close(1m) {
-    if = close
-    top = high
-    where = if > top
-    signal guard = where
-    strategy = guard and close > where
-}`;
-    for (const word of ['if', 'top', 'where', 'guard', 'strategy']) expect(kindOf(v0, word), word).toEqual(['defined']);
-    // 언어가 아는 이름도 이 코드가 만들었으면 변수다
-    expect(kindOf('vwap = traded_value / volume\nsignal up = close > vwap', 'vwap')).toEqual(['defined']);
-  });
-
-  it('where 는 값 뒤와 이어지는 줄의 첫머리에서만 문법이다', () => {
-    expect(kindOf('picks = targets where volume > 0shares', 'where')).toEqual(['keyword']);
-    expect(kindOf('picks = theme("HBM").members\n        where volume > 0shares', 'where')).toEqual(['keyword']);
-    expect(kindOf('x = [a, b] where close > open', 'where')).toEqual(['keyword']);
-    expect(kindOf('x = close > where', 'where')).toEqual([]);
+  it('이 코드가 만든 이름은 언어의 이름과 같아도 변수로 본다', () => {
+    const code = 'on candle(1m) {\n    volume = sma(close, 3)\n    plot(volume)\n}';
+    expect(kindOf(code, 'volume')).toEqual(['defined']);
+    expect(kindOf('x = true and false', 'true')).toEqual(['atom']);
   });
 
   it('문장은 줄이 바뀔 때와 { 뒤에서 시작하고, 괄호 안의 줄바꿈으로는 끝나지 않는다', () => {
-    expect(marks('on bar_close(1m) { signal up = close > open }')).toContain('signal:keyword');
-    expect(kindOf('if a { if = 1', 'if')).toEqual(['keyword', 'defined']);
-    // 여러 줄에 나눈 인자. color 는 변수를 만드는 것이 아니다
-    expect(kindOf('mark(\n    trigger,\n    color=red\n)', 'color')).toEqual(['param']);
-    // 괄호를 쓰다 만 줄이 있어도 } 뒤부터는 제 색으로 돌아온다
-    expect(kindOf('if a {\n    buy(target, 10shares\n}\ntotal = 1', 'total')).toEqual(['defined']);
+    expect(kindOf('on candle(1m) { a = close }', 'a')).toEqual(['defined']);
+    expect(kindOf('x = sma(\n  close,\n  3)', 'close')).toEqual(['field']);
+    expect(kindOf('guard { stop_loss = 3% }\non candle(1m) {\n  stop = close\n}', 'stop')).toEqual(['defined']);
   });
 
-  it('숫자와 단위를 나누고, 잘못 쓴 숫자는 한 덩어리로 표시한다', () => {
-    expect(marks('x = -3% + 1000KRW')).toEqual(['x:defined', '3:number', '%:unit', '1000:number', 'KRW:unit']);
-    for (const bad of ['10주', '3만원', '3krw', '10mfoo', '005930', '1_000', '1e3', '1.', '3%%'])
-      expect(marks(`x = ${bad}`), bad).toEqual(['x:defined', `${bad}:invalid`]);
-    // 띄어 쓴 % 는 단위가 아니다
-    expect(marks('x = 3 %')).toEqual(['x:defined', '3:number']);
-    expect(marks('close[1].x')).toEqual(['close:field', '1:number', 'x:field']);
+  it('숫자와 단위를 나누고, 없는 단위는 따로 표시한다', () => {
+    expect(marks('hline(80000원)')).toEqual(['hline:action', '80000:number', '원:unit']);
+    expect(marks('x = traded_value >= 1억')).toEqual(['x:defined', 'traded_value:field', '1:number', '억:unit']);
+    expect(marks('y = 100만원 + 1.5%')).toEqual(['y:defined', '100:number', '만원:unit', '1.5:number', '%:unit']);
+    expect(marks('buy(10shares)')).toEqual(['buy:action', '10:number', 'shares:invalid']);
+    expect(marks('z = 3KRW')).toEqual(['z:defined', '3:number', 'KRW:invalid']);
   });
 
   it('글자 안의 // 와 따옴표에 속지 않는다', () => {
-    expect(marks(String.raw`alert(up, "\"http://x\" 확인") // "끝`)).toEqual([
-      'alert:action', String.raw`"\"http://x\" 확인":string`, '// "끝:comment',
-    ]);
-    expect(marks('x = "안 닫음\ny = 1')).toEqual(['x:defined', '"안 닫음:string', 'y:defined', '1:number']);
+    expect(marks('marker(x, "a // b", "노랑") // 끝')).toEqual(['marker:action', '"a // b":string', '"노랑":string', '// 끝:comment']);
+    expect(marks('marker(x, "따\\"옴표")')).toEqual(['marker:action', '"따\\"옴표":string']);
   });
 
   it('한글 이름과 예약어로 시작하는 이름도 이름 하나로 읽는다', () => {
-    expect(marks('최고가 = highest(high[1], 20)')[0]).toBe('최고가:defined');
-    expect(marks('signal_price = close')).toEqual(['signal_price:defined', 'close:field']);
-    expect(marks('fn gap(a, b) = (a - b) / b')).toEqual(['fn:keyword', 'gap:defined']);
+    expect(marks('평균 = sma(close, 3)')).toEqual(['평균:defined', 'sma:call', 'close:field', '3:number']);
+    expect(marks('online = close')).toEqual(['online:defined', 'close:field']);
   });
 });

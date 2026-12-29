@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import type { Backtest, DebugSession, Graph, Snapshot } from '../../api/types';
+import type { Backtest, DebugSession } from '../../api/types';
 import { hm, kst } from '../../format';
 import { Desk, useDesk } from '../../ui';
 import { useDrawings } from '../backtests/useDrawings';
@@ -10,6 +10,7 @@ import { Conditions } from './Conditions';
 import { DEBUG } from './desk';
 import { Details, type Tab } from './Details';
 import { ordersAt } from './frames';
+import { bookThen, graphThen } from './then';
 import { Top } from './Top';
 import { useFollowed } from './useFollowed';
 import { usePaused } from './usePaused';
@@ -43,9 +44,9 @@ export function Debugger({ session, backtest, later, onLater }: DebuggerProps) {
     return () => clearTimeout(timer);
   }, [written, playing, number, time, setParams]);
 
-  const snapshot = useFollowed<Snapshot>(`/stocks/${trade.symbol}/snapshot?at=${frame.at}`, frame.at, playing);
-  const graph = usePaused<Graph>(`/graph/${trade.symbol}?at=${frame.at}`, frame.at, playing);
-  const drawn = useDrawings(source, backtest?.request.symbol, kst(trade.buy_t).day);
+  const book = useFollowed(frame.at, useCallback((t, signal) => bookThen(trade.symbol, t, signal), [trade.symbol]), playing);
+  const graph = usePaused(frame.at, useCallback((t, signal) => graphThen(trade.symbol, t, signal), [trade.symbol]), playing);
+  const drawn = useDrawings(source, trade.symbol, backtest?.request.leader ?? null, kst(trade.buy_t).day);
 
   const [tab, setTab] = useState<Tab>('orders');
   // 조건이나 주문의 이유를 누르면 그 줄을, 아니면 이 장에서 낸 주문의 줄을 가리킨다
@@ -64,8 +65,8 @@ export function Debugger({ session, backtest, later, onLater }: DebuggerProps) {
         panels={{
           charts: <Charts {...{ session, frame, drawn, later, onLater }} onGo={go} />,
           lights: <Conditions {...{ session, frame }} onLine={showLine} />,
-          book: <Book from={snapshot} />,
-          ticks: <Ticks trade={trade} from={snapshot} />,
+          book: <Book symbol={trade.symbol} from={book} />,
+          ticks: <Ticks trade={trade} at={frame.t} />,
           more: <Details {...{ session, at, tab, line, graph }} asked={pointed} onTab={setTab} onLine={showLine} />,
         }}
       />

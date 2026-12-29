@@ -94,7 +94,7 @@ function Together({ symbol }: { symbol: string }) {
       <Loaded from={stock} skeleton={<><Skeleton height={16} /><Skeleton width="70%" height={16} /></>}>
         {({ reasons }) => (
           reasons.length === 0
-            ? <p className={styles.none}>{known ? '이날의 공시, 테마, 뉴스에서 찾은 일이 없어요.' : '지금 읽는 파일에는 공시와 뉴스가 없어요.'}</p>
+            ? <p className={styles.none}>{known ? '이날의 공시, 테마, 뉴스에서 찾은 일이 없어요.' : '공시와 뉴스는 시세 서버가 아직 주지 않아요.'}</p>
             : (
               <>
                 <ul>{reasons.map((r) => <li key={r.source + r.text}><Reason reason={r} symbol={symbol} /></li>)}</ul>

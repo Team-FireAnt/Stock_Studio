@@ -53,7 +53,7 @@ export const RankBones = ({ sort }: { sort: RankSort }) => (
 
 /** '함께 있던 일'의 뜻. 표 머리가 보이지 않는 좁은 화면에서는 RankPanel 이 표 위에 적는다 */
 export function useLooked(): string {
-  const found = useHas('news') ? '공시, 테마, 뉴스를 찾아봐요.' : '테마를 찾아봐요. 지금 읽는 파일에는 공시와 뉴스가 없어요.';
+  const found = useHas('news') ? '공시, 테마, 뉴스를 찾아봐요.' : '테마를 찾아봐요. 공시와 뉴스는 시세 서버가 아직 주지 않아요.';
   return `2% 넘게 움직인 종목만 그날의 ${found}\n주가가 움직인 까닭이라는 뜻은 아니에요.`;
 }
 

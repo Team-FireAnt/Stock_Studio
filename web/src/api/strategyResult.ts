@@ -17,25 +17,43 @@ export interface TeamCondition {
   passed: boolean;
 }
 export interface TeamFill {
+  /** 어느 종목인지(#89). 시세에 종목 코드가 없으면 null */
+  code?: string | null;
   /** 체결된 봉이 끝난 시각. 체결은 그 봉의 시가에 된다(#52) */
   bar_close_time: string;
   side: Side;
   shares: number;
   price: number;
   reason: 'strategy' | 'stop_loss';
-  /** 그 매도로 벌거나 잃은 돈(원). 수수료는 빼지 않았다. 매수는 null */
+  /** 그 체결에서 낸 수수료와 세금(원) */
+  fee?: number;
+  tax?: number;
+  /** 그 매도로 벌거나 잃은 돈(원). 수수료와 세금, 살 때 낸 수수료의 몫을 이미 뺐다. 매수는 null */
   profit: number | null;
   /** 주문을 낸 봉이 끝난 시각 */
   ordered_at: string;
+  /** 주문을 낸 봉의 종가(원). 체결 가격과의 차이가 슬리피지다. 옛 서버의 답에는 없다 */
+  signal_price?: number | null;
   conditions: TeamCondition[];
 }
 export interface TeamUnfilled {
+  code?: string | null;
   bar_close_time: string;
   side: Side;
   shares: number;
-  reason: 'no_price' | 'end_of_data' | 'halted';
+  /** no_cash 는 돈이 모자라서 사지 못한 것이다 */
+  reason: 'no_price' | 'end_of_data' | 'halted' | 'no_cash';
   ordered_at: string;
+  signal_price?: number | null;
   conditions: TeamCondition[];
+}
+/** 봉 하나가 끝났을 때의 조건 값과 보유(#117). 손절은 전략의 조건이 아니라서 없고, position.return_pct 로 본다 */
+export interface TeamTraceRow {
+  bar_close_time: string;
+  /** if 와 signal 에 적은 조건. 같은 조건을 여러 번 적었으면 한 번만 온다 */
+  conditions: TeamCondition[];
+  /** 가진 주식이 없으면 shares 가 0 이고 뒤의 둘은 null 이다 */
+  position: { shares: number; avg_entry_price: number | null; return_pct: number | null };
 }
 /** 전략을 실행한 결과(#72). 에러가 나면 ok 가 false 이고 목록은 모두 비어 있다 */
 export interface TeamResult {
@@ -45,20 +63,25 @@ export interface TeamResult {
   interval: string | null;
   return_pct: number | null;
   trade_count: number | null;
-  plots: { name: string; color: string; panel: string; unit: TeamUnit; points: { bar_close_time: string; value: number | null }[] }[];
-  markers: { bar_close_time: string; label: string; color: string; shape: string; price: number | null }[];
+  /** 선, 표식, 기준선, 알림에도 종목마다 code 가 붙는다(#89) */
+  plots: { code?: string | null; name: string; color: string; panel: string; unit: TeamUnit; points: { bar_close_time: string; value: number | null }[] }[];
+  markers: { code?: string | null; bar_close_time: string; label: string; color: string; shape: string; price: number | null }[];
   /** 가로 기준선. 화면은 아직 그리지 않는다 */
-  hlines?: { value: number; color: string; panel: string; unit: TeamUnit }[];
-  signals: { bar_close_time: string; name: string }[];
+  hlines?: { code?: string | null; value: number; color: string; panel: string; unit: TeamUnit }[];
+  signals: { code?: string | null; bar_close_time: string; name: string }[];
   fills: TeamFill[];
   unfilled: TeamUnfilled[];
+  /** 1분마다의 평가 금액(현금 + 보유 주식). 처음 가진 돈을 보냈을 때만 온다(#89) */
+  equity?: { bar_close_time: string; value: number }[];
+  /** 요청에 trace 를 적은 종목의 봉마다 한 줄(#117). 적지 않았으면 빈 목록이고, 옛 서버의 답에는 칸이 없다 */
+  trace?: TeamTraceRow[];
   errors: TeamError[];
 }
 
 export interface TeamError {
   line: number | null;
   column: number | null;
-  /** 틀린 부분이 끝나는 자리. #89 에서 요청했고 아직 답이 없다. 없으면 그 줄의 끝까지 표시한다 */
+  /** 틀린 부분이 끝나는 자리. 지금은 오지 않는다(#89). 없으면 그 줄의 끝까지 표시한다 */
   end_line?: number | null;
   end_column?: number | null;
   type: string;
@@ -120,6 +143,7 @@ const WHY_UNFILLED: Record<TeamUnfilled['reason'], string> = {
   no_price: '다음 봉에 시가가 없어서 체결되지 않았어요',
   end_of_data: '다음 봉이 없어서 체결되지 않았어요',
   halted: '거래정지라서 체결되지 않았어요',
+  no_cash: '돈이 모자라서 사지 못했어요',
 };
 
 /**
@@ -135,15 +159,15 @@ export function runOf(result: TeamResult, bars: readonly BarTuple[]): TeamRun {
   const color = (given: string, i: number) => given || DEFAULT_COLORS[i % DEFAULT_COLORS.length]!;
 
   const plots: Drawings['plots'] = result.plots.map((p, i) => ({
-    id: `plot-${i}`, name: p.name, color: color(p.color, i), pane: p.panel ? 'own' : 'price', unit: UNITS[p.unit], symbol, line: 0,
+    id: `plot-${i}`, name: p.name, color: color(p.color, i), pane: p.panel ? 'own' : 'price', unit: UNITS[p.unit], symbol: p.code ?? symbol, line: 0,
     points: p.points.map(({ bar_close_time, value }) => [startOf(bar_close_time), valueOf(value, p.unit)]),
   }));
 
   // 글자와 색이 같은 표식은 한 가지로 묶는다
   const marks = new Map<string, Drawings['marks'][number]>();
   for (const m of result.markers) {
-    const key = `${m.label}\n${m.color}`;
-    const mark = marks.get(key) ?? { id: `mark-${marks.size}`, name: m.label, color: color(m.color, plots.length + marks.size), symbol, line: 0, times: [] };
+    const key = `${m.code ?? ''}\n${m.label}\n${m.color}`;
+    const mark = marks.get(key) ?? { id: `mark-${marks.size}`, name: m.label, color: color(m.color, plots.length + marks.size), symbol: m.code ?? symbol, line: 0, times: [] };
     mark.times.push(startOf(m.bar_close_time));
     marks.set(key, mark);
   }
@@ -152,12 +176,12 @@ export function runOf(result: TeamResult, bars: readonly BarTuple[]): TeamRun {
   const order = (o: TeamFill | TeamUnfilled): Omit<Order, 'id'> => {
     const fill = 'price' in o ? o : null;
     return {
-      run_id: null, t: epoch(o.ordered_at), symbol, name: '', side: o.side, origin: fill?.reason ?? 'strategy',
+      run_id: null, t: epoch(o.ordered_at), symbol: o.code ?? symbol, name: '', side: o.side, origin: fill?.reason ?? 'strategy',
       limit_price: null, quantity: o.shares, filled: fill ? o.shares : 0, avg_price: fill?.price ?? null, signal_price: null,
       status: fill ? 'filled' : 'cancelled', note: fill ? '' : WHY_UNFILLED[(o as TeamUnfilled).reason], line: null,
       // 체결은 그 봉의 시가에 되므로, 체결 시각은 그 봉이 시작한 시각이다
       fills: fill ? [{ t: startOf(fill.bar_close_time), price: fill.price, quantity: fill.shares, basis: 'trade' }] : [],
-      fee: 0, tax: 0, pnl: fill?.profit ?? null, pnl_pct: null, trigger: null,
+      fee: fill?.fee ?? 0, tax: fill?.tax ?? 0, pnl: fill?.profit ?? null, pnl_pct: null, trigger: null,
     };
   };
   const orders = [...result.fills, ...result.unfilled]

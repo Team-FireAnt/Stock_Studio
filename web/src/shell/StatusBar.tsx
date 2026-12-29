@@ -13,7 +13,6 @@ const LINK: Record<LinkState, string> = {
   live: '실시간',
   stale: '시세 끊김',
   closed: '',
-  ended: '새 시세 없음',
   lost: '서버와 끊김',
   wait: '연결 중',
 };
@@ -52,7 +51,7 @@ function Markets() {
           {MARKET[i.market]} <Change pct={i.change_pct} />
         </span>
       ))}
-      <Help text={data.note} plain className={styles.note}>수집 종목 기준</Help>
+      {data.note && <Help text={data.note} plain className={styles.note}>수집 종목 기준</Help>}
     </div>
   );
 }

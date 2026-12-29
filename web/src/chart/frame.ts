@@ -32,6 +32,8 @@ export interface Frame {
   pen: Pen;
   model: Model;
   kind: ChartKind;
+  /** 사고판 자리를 선 위의 점으로 찍을지. 아니면 봉 옆의 화살표다 */
+  dots?: boolean;
   compact: boolean;
   view: Viewport;
   width: number;
@@ -119,6 +121,8 @@ export interface FrameInput {
   pen: Pen;
   model: Model;
   kind: ChartKind;
+  /** 사고판 자리를 선 위의 점으로 찍을지. 아니면 봉 옆의 화살표다 */
+  dots?: boolean;
   compact: boolean;
   view: Viewport;
   width: number;
@@ -134,7 +138,7 @@ export interface FrameInput {
 }
 
 export function makeFrame(input: FrameInput): Frame {
-  const { model, kind, compact, view, width, height, left, axisW, axisH, legendH, legendW, manual } = input;
+  const { model, kind, dots, compact, view, width, height, left, axisW, axisH, legendH, legendW, manual } = input;
   const right = width - axisW;
   const bottom = height - axisH;
   const { from, to } = visibleRange(view, right - left, model.bars.length);
@@ -144,14 +148,14 @@ export function makeFrame(input: FrameInput): Frame {
     const box = { ...(range ?? { min: 0, max: 1 }), blank: range === null, pane, y0, y1 };
     if (i > 0) return { ...box, top: y0 + 22, bottom: y1 - (pane.fromZero ? 0 : 6) };
     // 위에는 범례, 최고가, 매도 표시가, 아래에는 최저가와 매수 표시가 들어갈 자리를 비운다
-    const flags = !compact && model.deals.length + model.marks.length > 0 ? 18 : 0;
+    const flags = !compact && (dots ? 0 : model.deals.length) + model.marks.length > 0 ? 18 : 0;
     const piled = (Math.min(model.stacked, 3) - 1) * (compact ? DOT : NAMED);
     const small = model.marks.length > 0 ? 17 : 10; // 작은 차트는 이름 없이 점만 찍는다. 가장 높은 봉의 점도 잘리지 않게 한다
     const top = Math.min(legendH + (compact ? small : 24) + flags + Math.max(0, piled), (y1 - y0) * 0.4);
     return { ...box, top, bottom: Math.max(top + 1, y1 - (compact ? 14 : 26) - flags) };
   });
   return {
-    pen: input.pen, model, kind, compact, view, width, height, left, right, bottom, boxes, from, to,
+    pen: input.pen, model, kind, dots, compact, view, width, height, left, right, bottom, boxes, from, to,
     legend: { x0: left, x1: left + LEGEND_AT.left + legendW, y0: 0, y1: LEGEND_AT.top + legendH },
     compare: from <= to ? compareScale(model, boxes[0]!, from, to) : null,
   };

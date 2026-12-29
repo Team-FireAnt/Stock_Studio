@@ -4,7 +4,7 @@ import { startsAtOpen, VALUE, VOLUME } from './bars';
 import { spansDays } from './time';
 
 /**
- * 지표 계산. 정의는 언어의 sma, ema, stdev, rsi, vwap 과 같다(Demo 브랜치의 demo/docs/alchemy.md). 그래야 차트에서 켠 지표와 코드로 그린 선이 겹친다.
+ * 지표 계산. 정의는 언어의 sma, ema, stdev, rsi, vwap 과 같다. 그래야 차트에서 켠 지표와 코드로 그린 선이 겹친다.
  * 결과는 봉마다 하나이고, 이력이 모자라 계산할 수 없는 봉은 NaN 이다.
  */
 type Values = ArrayLike<number>;

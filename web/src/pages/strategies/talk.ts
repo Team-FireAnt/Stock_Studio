@@ -1,4 +1,5 @@
 import { api } from '../../api/client';
+import { compileSource } from '../../api/compile';
 import type { AiStrategyReply, AiStrategyRequest, ChatTurn, CompileOut } from '../../api/types';
 import { newCards } from '../../editor/cards';
 import { createSavedStore, createStore, useStore, type Store } from '../../state/store';
@@ -152,7 +153,7 @@ export async function ask(file: StrategyFile, text: string, symbol: string): Pro
   add(chat, { role: 'user', text });
   waiting.set((map) => new Map(map).set(file.key, control));
   try {
-    const compile = (source: string) => api.post<CompileOut>('/alchemy/compile', { source, symbol }, control.signal);
+    const compile = (source: string) => compileSource(source, symbol, control.signal);
     const [reply, was] = await Promise.all([
       api.post<AiStrategyReply>('/ai/strategy', request, control.signal),
       compile(asked),

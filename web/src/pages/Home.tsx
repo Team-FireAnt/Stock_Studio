@@ -1,9 +1,9 @@
 import { useMemo } from 'react';
-import { useApi } from '../api/client';
+import { isUnlinked, useApi } from '../api/client';
 import type { Theme } from '../api/types';
 import { longDay } from '../format';
 import { useIndices } from '../state/indices';
-import { useHas, useStatus, useUnopened } from '../state/status';
+import { useStatus, useUnopened } from '../state/status';
 import { Page } from '../ui';
 import { dayNote } from './home/dayNote';
 import { Guide } from './home/Guide';
@@ -27,7 +27,9 @@ export default function Home() {
   const unopened = useUnopened(); // 정규장이 처음 열리기 전에는 테마의 등락률이 없다. 아래의 표가 까닭을 말한다
   const read = useApi<Theme[]>(unopened ? null : '/themes', { every: EVERY });
   const themes = useMemo(() => read.data && withPrices(read.data), [read.data]);
-  const known = useHas('index'); // 몇 종목뿐이면 시장의 등락률을 셈할 수 없다
+  const indices = useIndices();
+  // 지수를 받을 곳이 없거나 하나도 오지 않았으면 자리를 두지 않는다
+  const known = indices.data ? indices.data.items.length > 0 : !isUnlinked(indices.error);
   return (
     <Page title={status ? `${longDay(status.day)} 시장` : '시장'} sub={<Note />} className={styles.page}>
       <Guide />

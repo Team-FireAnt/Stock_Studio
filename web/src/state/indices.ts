@@ -1,8 +1,13 @@
-import { listen } from '../api/live';
 import type { Indices } from '../api/types';
 import { shared } from './shared';
 
-const indices = shared<Indices>('/indices', (set) => listen('index', set));
+/** 서버의 지수는 10초에 한 번쯤 바뀐다(#97). 그 간격으로 다시 읽는다 */
+const EVERY = 10_000;
 
-/** 코스피와 코스닥. 수집한 종목으로 계산한 값이라 공식 지수가 아니다 */
+const indices = shared<Indices>('/indices', () => {
+  const timer = setInterval(() => void indices.reload(), EVERY);
+  return () => clearInterval(timer);
+});
+
+/** 코스피와 코스닥의 가장 최근 값 */
 export const useIndices = indices.use;

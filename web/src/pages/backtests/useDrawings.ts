@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { api, ApiError } from '../../api/client';
-import type { Drawings, Preview } from '../../api/types';
-import { useStatus } from '../../state/status';
+import { ApiError } from '../../api/client';
+import { runStrategy } from '../../api/strategyRequests';
+import { runOf } from '../../api/strategyResult';
+import type { Drawings } from '../../api/types';
 
-/** 서버가 코드의 그림을 다시 그려 주는 가장 긴 기간(거래일) */
-const MOST_DAYS = 10;
-const DRAWS = /\b(plot|hline|highlight|mark)\s*\(/;
+const DRAWS = /\b(plot|hline|marker)\s*\(/;
+/** 그림만 다시 얻을 때는 돈이 모자라 막히는 일이 없게 넉넉히 잡는다 */
+const PLENTY = 10_000_000_000;
 
 export interface Drawn {
   drawings?: Drawings;
@@ -14,17 +15,15 @@ export interface Drawn {
 }
 
 const NOTHING: Drawn = { note: '' };
-const TOO_OLD: Drawn = { note: `코드가 그린 선은 최근 ${MOST_DAYS}거래일만 볼 수 있어요.` };
 /** 거래를 오갈 때마다 다시 부탁하지 않게 기억한다 */
 const drawn = new Map<string, Promise<Drawn>>();
 
-function draw(source: string, symbol: string | undefined): Promise<Drawn> {
-  const key = `${symbol ?? ''}\n${source}`;
+function draw(source: string, symbol: string, leader: string | null, day: string): Promise<Drawn> {
+  const key = [symbol, leader ?? '', day, source].join('\n');
   let answer = drawn.get(key);
   if (!answer) {
-    answer = api
-      .post<Preview>('/alchemy/preview', { source, symbol, days: MOST_DAYS })
-      .then(({ drawings, error }) => ({ drawings, note: error }))
+    answer = runStrategy({ source, codes: [symbol], leader, from: day, to: day, cash: PLENTY, fee_pct: 0, tax_pct: 0 })
+      .then((result) => ({ drawings: runOf({ ...result, code: result.code ?? symbol }, []).drawings, note: result.errors.map((e) => e.message).join(' ') }))
       .catch((e: unknown) => {
         drawn.delete(key);
         return { note: `코드가 그린 선을 불러오지 못했어요. ${e instanceof ApiError ? e.message : ''}`.trim() };
@@ -34,19 +33,16 @@ function draw(source: string, symbol: string | undefined): Promise<Drawn> {
   return answer;
 }
 
-/** 전략 코드가 day 의 차트에 그린 것. 결과에는 저장돼 있지 않아서 코드를 다시 돌려 얻는다. symbol 은 실행할 때 고른 종목 */
-export function useDrawings(source: string, symbol: string | undefined, day: string): Drawn {
-  const days = useStatus()?.days;
-  const [got, setGot] = useState<{ source: string; drawn: Drawn } | null>(null);
+/** 전략 코드가 day 에 그 종목의 차트에 그린 것. 결과에는 저장돼 있지 않아서 그 하루를 다시 돌려 얻는다 */
+export function useDrawings(source: string, symbol: string, leader: string | null, day: string): Drawn {
+  const [got, setGot] = useState<{ key: string; drawn: Drawn } | null>(null);
   const draws = DRAWS.test(source);
-  const recent = days !== undefined && days.slice(-MOST_DAYS).includes(day);
+  const key = [symbol, leader ?? '', day, source].join('\n');
   useEffect(() => {
-    if (!draws || !recent) return;
+    if (!draws) return;
     let left = false;
-    void draw(source, symbol).then((answer) => !left && setGot({ source, drawn: answer }));
+    void draw(source, symbol, leader, day).then((answer) => !left && setGot({ key, drawn: answer }));
     return () => void (left = true);
-  }, [source, symbol, draws, recent]);
-  if (!draws || !days) return NOTHING;
-  if (!recent) return TOO_OLD;
-  return got?.source === source ? got.drawn : NOTHING;
+  }, [source, symbol, leader, day, draws, key]);
+  return draws && got?.key === key ? got.drawn : NOTHING;
 }

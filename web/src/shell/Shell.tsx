@@ -5,7 +5,6 @@ import { Toaster } from '../ui/Toaster';
 import { TooltipHost } from '../ui/Tooltip';
 import { Dock } from './Dock';
 import { Notice } from './Notice';
-import { OffDialog } from './OffDialog';
 import { Search } from './Search';
 import { StatusBar } from './StatusBar';
 import { TopBar } from './TopBar';
@@ -46,7 +45,6 @@ export function Shell() {
         </main>
         <Dock />
         <StatusBar />
-        <OffDialog />
         <Search />
         <Toaster />
         <TooltipHost />

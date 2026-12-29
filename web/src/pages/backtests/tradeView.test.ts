@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { kstEpoch } from '../../format';
-import { barClose, frameFor } from './tradeView';
+import { barClose, frameForDays } from './tradeView';
 
 const at = (time: string) => kstEpoch('2026-11-30', time);
 
@@ -12,8 +12,9 @@ it('시각이 들어 있는 봉의 끝을 찾는다', () => {
   expect(() => barClose(at('10:01'), '1d')).toThrow(RangeError);
 });
 
-it('산 때와 판 때가 함께 보이는 봉을 고른다', () => {
-  expect(frameFor({ buy_t: at('09:49') }, at('10:01'))).toBe('1m');
-  expect(frameFor({ buy_t: at('09:49') }, at('11:00'))).toBe('5m');
-  expect(frameFor({ buy_t: at('09:10') }, at('09:10') + 86_400)).toBe('30m');
+it('기간이 한 화면에 들어오는 봉을 고른다', () => {
+  expect(frameForDays(1)).toBe('1m');
+  expect(frameForDays(4)).toBe('5m');
+  expect(frameForDays(5)).toBe('30m');
+  expect(frameForDays(22)).toBe('30m');
 });

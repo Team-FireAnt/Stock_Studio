@@ -3,7 +3,6 @@ import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { api, useApi, type ApiState } from '../api/client';
 import type { Backtest, BacktestRequest, BacktestRow } from '../api/types';
 import { useFocusMain } from '../parts/useFocusMain';
-import { useStatus } from '../state/status';
 import { useStrategyList } from '../state/strategies';
 import { useTitle } from '../state/title';
 import { toastError } from '../state/toast';
@@ -14,6 +13,7 @@ import { History } from './backtests/History';
 import { Missing, Result } from './backtests/Result';
 import { firstSettings, quickRange, settingsOf, type Settings } from './backtests/settings';
 import { SettingsPanel } from './backtests/SettingsPanel';
+import { useDays } from './backtests/useDays';
 
 /** 도는 동안 결과를 다시 읽는 간격 */
 const POLL_MS = 500;
@@ -32,7 +32,7 @@ export default function Backtests() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const focusMain = useFocusMain();
-  const days = useStatus()?.days;
+  const days = useDays();
   const strategies = useStrategyList();
   const rows = useApi<BacktestRow[]>('/backtests');
   const opened = useApi<Backtest>(id ? `/backtests/${id}` : null);

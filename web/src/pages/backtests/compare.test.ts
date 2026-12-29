@@ -30,16 +30,17 @@ describe('두 실행의 차이', () => {
 });
 
 const request: BacktestRequest = {
-  strategy_id: 4, from: '2026-11-25', to: '2026-12-24', cash: 10_000_000, fee_pct: 0.015,
+  strategy_id: 4, from: '2026-11-25', to: '2026-12-24', cash: 10_000_000, fee_pct: 0.015, tax_pct: 0.2,
 };
 
 describe('바뀐 설정', () => {
   it('달라진 것만 적는다', () => {
-    const now = { ...request, from: '2026-12-18', cash: 5_000_000, symbol: '005930' };
+    const now = { ...request, from: '2026-12-18', cash: 5_000_000, symbols: ['005930', '000660'], leader: '042700' };
     expect(changedSettings(now, request, () => '삼성전자')).toEqual([
       { label: '기간', before: '11월 25일 (수) ~ 12월 24일 (목)', now: '12월 18일 (금) ~ 12월 24일 (목)' },
       { label: '시작 금액', before: '10,000,000원', now: '5,000,000원' },
-      { label: '종목', before: '–', now: '삼성전자' },
+      { label: '종목', before: '–', now: '삼성전자, 삼성전자' },
+      { label: '기준 종목', before: '–', now: '삼성전자' },
     ]);
     expect(changedSettings(request, { ...request }, String)).toEqual([]);
   });

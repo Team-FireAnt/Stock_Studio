@@ -6,7 +6,6 @@ import { isBlank } from '../../editor/cards';
 import { copyName } from '../../state/names';
 import { createSavedStore } from '../../state/store';
 import { create, put, strategies, useStrategyList, wrote } from '../../state/strategies';
-import { saveBeforeStart } from '../../state/switching';
 import { SavedDrafts } from './drafts';
 import { isStarter } from './examples';
 import { keyOf, StrategyFile, type Remote } from './file';
@@ -79,13 +78,6 @@ export function fileOf(row: Strategy): StrategyFile {
 export const openedFile = (id: number) => files.get(id);
 /** 화면에 보이는 코드. 고치고 있으면 아직 저장하지 않은 것까지 들어 있다 */
 const codeOf = (row: Strategy) => files.get(row.id)?.source ?? row.source;
-
-saveBeforeStart(async (id) => {
-  const file = files.get(id);
-  if (!file || (await file.save())) return null;
-  const { theirs, error } = file.state.get();
-  return theirs !== null ? '다른 곳에서도 이 전략을 고쳤어요. 어느 코드를 남길지 먼저 골라 주세요.' : (error?.message ?? '');
-});
 
 // ---- 만들고, 고치고, 지우기 -----------------------------------------------------------
 

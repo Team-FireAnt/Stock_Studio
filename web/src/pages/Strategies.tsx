@@ -25,7 +25,7 @@ const TABS: readonly { value: Tab; label: string }[] = [
 
 /** 전략: 말로 쓴 생각이 코드가 되고, 코드가 차트 위에 보인다. 켜면 같은 자리에서 실행 상황을 본다 */
 export default function Strategies() {
-  const { id: number, view, run } = useParams();
+  const { id: number, view } = useParams();
   const id = Number(number ?? NaN);
   const live = view === 'live';
   const { pathname } = useLocation();
@@ -121,7 +121,7 @@ export default function Strategies() {
           </Center>
         ) : file || (gone && live) ? (
           <Opened
-            key={file?.key ?? id} {...{ id, file, row, live, width, mode, tab }} run={Number(run) || undefined}
+            key={file?.key ?? id} {...{ id, file, row, live, width, mode, tab }}
             onTab={setTab} list={opener} onRename={() => row && setAct({ kind: 'rename', row })}
             onKeepAsNew={(name) => file && make(() => saveAsNew(file, name))}
           />

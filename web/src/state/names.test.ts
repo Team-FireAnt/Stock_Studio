@@ -1,11 +1,5 @@
 import { expect, it } from 'vitest';
-import { chartName, copyName, keepOrder, nameIn, NAME_MAX } from './names';
-
-it('전략 이름은 코드에 적힌 것이다', () => {
-  expect(nameIn('// 메모\n  strategy "따라 사기"\n\non bar_close(1m) {\n}')).toBe('따라 사기');
-  expect(nameIn('strategy "\\"3%\\" 오르면"')).toBe('"3%" 오르면');
-  for (const none of ['', 'strategy ""', 'strategy "닫지 않음\n"', 'x = stock("strategy")']) expect(nameIn(none)).toBeNull();
-});
+import { chartName, copyName, keepOrder, NAME_MAX } from './names';
 
 it('사본과 가져온 차트는 이름으로 알아본다', () => {
   expect(copyName('따라 사기')).toBe('따라 사기 사본');

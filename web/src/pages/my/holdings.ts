@@ -28,7 +28,7 @@ export function sharesOf({ equity, positions }: Pick<Account, 'equity' | 'positi
 
 /**
  * 이 가격에 quantity 주를 팔았을 때 받을 돈과 손익의 어림. 수수료와 세금의 비율은 서버가 준 평가 금액에서 거꾸로 구한다.
- * 서버처럼 직접 산 것부터, 그다음 먼저 산 것부터 판다(Demo 브랜치의 demo/server/app/engine/account.py 의 sellable).
+ * 서버처럼 직접 산 것부터, 그다음 먼저 산 것부터 판다.
  */
 export function estimateSale(positions: readonly Position[], symbol: string, quantity: number, price: number) {
   const mine = positions

@@ -1,9 +1,5 @@
 import type { StockRef } from '../../../api/types';
-import { quoted } from '../../../editor/chips';
 import type { Rule } from './view';
-
-/** 한 번에 사는 양. 비싸서 이 금액으로 한 주도 못 사는 종목은 한 주만 산다 */
-export const AMOUNTS = ['1000000KRW', '1shares'] as const;
 
 type Named = Pick<StockRef, 'name'>;
 
@@ -15,30 +11,28 @@ export function strategyName(leader: Named, target: Named, taken: readonly strin
   return n === 1 ? name : `${name} ${n}`;
 }
 
+/** 따옴표 안에 넣을 수 있게 */
+const inQuotes = (text: string) => text.replace(/[\\"]/g, '\\$&');
+
 /**
- * 과거 기록을 셀 때 쓴 규칙을 그대로 옮긴 전략. 기록에서 센 "뒤따라 오른 폭"은 익절로, "지켜본 시간"은 가장 오래 갖고 있는
- * 시간으로 쓴다. 그래야 백테스트 결과를 기록과 견줄 수 있다. 손절은 익절과 같은 폭으로 시작한다.
+ * 과거 기록을 셀 때 쓴 규칙을 옮긴 전략. 기록에서 센 "뒤따라 오른 폭"만큼 오르면 팔고, 같은 폭만큼 내리면 손절한다.
+ * Alchemy 코드에는 종목을 적지 않는다. 돌릴 때 기준 종목으로 앞 종목을, 사고팔 종목으로 뒤 종목을 고른다.
+ * "지켜본 시간"이 지나면 파는 규칙은 언어에 없어서 옮기지 못한다.
  */
-export function strategySource(name: string, leader: Named, target: Named, rule: Rule, amount: string): string {
-  const { leader_pct, follow_pct, within_min } = rule;
-  return `// 종목 분석에서 본 기록을 전략으로 옮겼다. 앞 종목이 전날보다 ${leader_pct}% 넘게 오르면 뒤 종목을 산다
-strategy ${quoted(name)}
+export function strategySource(leader: Named, target: Named, rule: Rule): string {
+  const { leader_pct, follow_pct } = rule;
+  return `// 종목 분석에서 본 기록을 전략으로 옮겼다
+// 돌릴 때 기준 종목은 ${leader.name}, 사고팔 종목은 ${target.name}(으)로 고른다
+guard { stop_loss = ${follow_pct}% }
 
-leader = stock(${quoted(leader.name)})   // 조건을 보는 앞 종목
-target = stock(${quoted(target.name)})   // 사고파는 뒤 종목
+on candle(1m) {
+    rise = leader.change_from_prev_close_pct
+    // 기준 종목의 등락률이 ${leader_pct}%를 막 넘은 봉
+    trigger = rise[1] < ${leader_pct}% and rise >= ${leader_pct}%
+    marker(trigger, "${inQuotes(leader.name)} 급등", "노랑")
 
-on bar_close(1m) {
-    // 앞 종목의 등락률이 ${leader_pct}%를 막 넘은 봉
-    trigger = crosses_above(leader.change_from_prev_close_pct, ${leader_pct}%)
-
-    if trigger and not holding(target) {
-        buy(target, ${amount}, max_slip=0.5%)
-    }
-    take_profit(target, ${follow_pct}%)
-    stop_loss(target, ${follow_pct}%)
-    max_hold(target, ${within_min}m)   // ${within_min}분이 지나면 판다
-
-    highlight(trigger, color=yellow, name=${quoted(`${leader.name} 급등`)})
+    if trigger and position.shares == 0주 { buy(1주) }
+    if position.return_pct >= ${follow_pct}% { sell(position.shares) }
 }
 `;
 }

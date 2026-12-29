@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { api, ApiError } from '../api/client';
+import { ApiError } from '../api/client';
+import { compileSource } from '../api/compile';
 import { onReconnect } from '../api/live';
 import type { CompileOut } from '../api/types';
 
@@ -22,7 +23,7 @@ export interface CompileState {
   retry: () => void;
 }
 
-/** 코드가 바뀔 때마다 컴파일한다. symbol 은 종목을 선언하지 않은 코드가 묶일 종목이다. 주지 않으면 그런 코드는 오류다. */
+/** 코드가 바뀔 때마다 시세 서버에 검사를 맡긴다. symbol 은 차트에 띄운 종목이고, 코드는 그 종목에 돌아간다 */
 export function useCompile(source: string, symbol?: string): CompileState {
   const [attempt, setAttempt] = useState(0);
   // 부탁 하나. 답이 왔을 때 이것과 견주어 늦게 온 답인지 안다
@@ -35,8 +36,7 @@ export function useCompile(source: string, symbol?: string): CompileState {
     const control = new AbortController();
     const run = async () => {
       try {
-        const body = { source: job.source, symbol: job.symbol };
-        const out = await api.post<CompileOut>('/alchemy/compile', body, control.signal);
+        const out = await compileSource(job.source, job.symbol, control.signal);
         if (!control.signal.aborted) setDone({ job, result: { ...out, source: job.source } });
       } catch (e) {
         if (!control.signal.aborted) setFailed({ job, message: e instanceof ApiError ? e.message : String(e) });
@@ -50,7 +50,7 @@ export function useCompile(source: string, symbol?: string): CompileState {
   }, [job, opened]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
-  // 서버가 다시 켜지면 거래 헌법이나 관계 표가 달라졌을 수 있다
+  // 서버와 다시 이어지면 다시 검사한다
   useEffect(() => onReconnect(retry), [retry]);
 
   const stale = done?.job !== job;

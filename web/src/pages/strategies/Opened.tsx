@@ -16,8 +16,6 @@ export interface OpenedProps {
   row: Strategy | undefined;
   /** 실행 상황을 보는지. 아니면 만들기다 */
   live: boolean;
-  /** 실행 상황에서 볼 실행 */
-  run: number | undefined;
   /** 전략 화면 전체의 너비(px) */
   width: number;
   mode: Mode;
@@ -30,7 +28,7 @@ export interface OpenedProps {
 }
 
 /** 열어 둔 전략. 머리는 그대로 두고 그 아래에서 만들기와 실행 상황을 바꿔 본다 */
-export function Opened({ id, file, row, live, run, width, mode, tab, onTab, list, onRename, onKeepAsNew }: OpenedProps) {
+export function Opened({ id, file, row, live, width, mode, tab, onTab, list, onRename, onKeepAsNew }: OpenedProps) {
   const narrow = mode === 'narrow';
   return (
     <div className={styles.opened} hidden={narrow && tab === 'list'}>
@@ -54,7 +52,7 @@ export function Opened({ id, file, row, live, run, width, mode, tab, onTab, list
             <Workspace {...{ file, row, width, mode, tab, onTab }} />
           </Activity>
         )}
-        {live && <Live {...{ id, row, run }} />}
+        {live && <Live {...{ id, row }} />}
       </div>
     </div>
   );

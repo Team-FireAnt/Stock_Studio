@@ -22,10 +22,22 @@ export function marketUrl(path: string, params: Record<string, string | number |
   return `${MARKET}${path}${text ? `?${text}` : ''}`;
 }
 
-export async function marketGet<T>(path: string, params: Record<string, string | number | undefined>, signal?: AbortSignal): Promise<T> {
+export const marketGet = <T>(path: string, params: Record<string, string | number | undefined>, signal?: AbortSignal): Promise<T> =>
+  ask<T>(marketUrl(path, params), { signal });
+
+/** 값을 JSON 으로 보낸다. 전략을 검사하고 실행해 달라는 요청(#89)이 쓴다 */
+export const marketPost = <T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> =>
+  ask<T>(marketUrl(path, {}), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal });
+
+/** 지워 달라고 한다. 켜 둔 전략을 끌 때 쓴다(#115) */
+export const marketDelete = <T>(path: string, params: Record<string, string | number | undefined>, signal?: AbortSignal): Promise<T> =>
+  ask<T>(marketUrl(path, params), { method: 'DELETE', signal });
+
+async function ask<T>(url: string, init: RequestInit): Promise<T> {
+  const { signal } = init;
   let res: Response;
   try {
-    res = await fetch(marketUrl(path, params), { signal });
+    res = await fetch(url, init);
   } catch (e) {
     if (signal?.aborted) throw e;
     throw new ApiError(UNREACHED, 0);
@@ -38,5 +50,7 @@ export async function marketGet<T>(path: string, params: Record<string, string |
   if (res.status === 403) throw new ApiError('시세 서버의 열쇠가 없거나 틀려요. .env 의 열쇠를 확인해 주세요.', 403);
   if (res.status === 502) throw new ApiError('시세 서버가 데이터를 읽지 못했어요. 잠시 뒤에 다시 해 주세요.', 502);
   const detail = (data as { detail?: unknown } | null)?.detail;
-  throw new ApiError(typeof detail === 'string' ? detail : `요청을 처리하지 못했어요 (${res.status}).`, res.status);
+  // 값이 틀리면 서버가 틀린 칸마다 까닭(msg)을 목록으로 준다
+  const reasons = Array.isArray(detail) ? detail.map((d: { msg?: unknown }) => d.msg).filter((m): m is string => typeof m === 'string').map((m) => m.replace(/^Value error, /, '')).join(' ') : '';
+  throw new ApiError(typeof detail === 'string' ? detail : reasons || `요청을 처리하지 못했어요 (${res.status}).`, res.status);
 }

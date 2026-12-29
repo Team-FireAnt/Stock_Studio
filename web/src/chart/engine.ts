@@ -26,6 +26,7 @@ import {
 export interface EngineInput {
   model: Model;
   kind: ChartKind;
+  dots?: boolean;
   live: boolean;
   compact: boolean;
   tools: boolean;
@@ -79,6 +80,8 @@ export class Engine implements SyncMember {
 
   private frame: Frame | null = null;
   private deals: DealBox[] = [];
+  /** 마우스를 올려 펼쳐 놓은 겹친 점들의 번호 */
+  private openPile: number | null = null;
   /** 지금 화면에 적혀 있는 남은 시간 */
   private rest: string | null = null;
   private baseStale = true;
@@ -300,9 +303,21 @@ export class Engine implements SyncMember {
     if (!this.pointer || !f) return;
     const { x, y } = this.pointer;
     if (x < f.left || x > f.right || y > f.bottom) return this.setCross(null);
-    const near = this.deals.filter((d) => Math.abs(d.x - x) <= Math.max(d.half, 14) && Math.abs(d.y - y) <= 16);
-    near.sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x));
+    // 펼친 줄 위에 있는 동안은 그대로 두고, 겹친 점에 닿으면 그 점들을 펼친다
+    const kept = this.opened();
+    const inside = kept.length > 0 && Math.abs(kept[0]!.x - x) <= 12
+      && y >= Math.min(...kept.map((d) => d.y)) - 12 && y <= Math.max(...kept.map((d) => d.y)) + 12;
+    if (!inside) this.openPile = this.deals.find((d) => d.open && Math.hypot(d.x - x, d.y - y) <= d.half + 4)?.pile ?? null;
+    const placed = [...this.deals.filter((d) => !d.open || d.pile !== this.openPile), ...this.opened()];
+    // 겹쳐 있던 점은 서로 가까워서 바로 그 점 위에 있을 때만 고른다
+    const near = placed.filter((d) => Math.abs(d.x - x) <= (d.open ? d.half + 4 : Math.max(d.half, 14)) && Math.abs(d.y - y) <= (d.open ? d.half + 4 : 16));
+    near.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
     this.setCross({ index: Math.max(0, this.indexUnder(this.pointer)), y }, near[0]);
+  }
+
+  /** 펼쳐 놓은 점들. 자리는 펼친 자리다 */
+  private opened(): DealBox[] {
+    return this.deals.flatMap((d) => (d.open && d.pile === this.openPile ? [{ ...d, ...d.open }] : []));
   }
 
   private setCross(cross: Cross | null, deal: DealBox | null = null, spoken = '') {
@@ -463,7 +478,7 @@ export class Engine implements SyncMember {
           this.drawBase(input);
           this.followPointer();
         }
-        paintOverlay({ ...this.frame!, pen: this.penFor(this.overlay) }, this.cross, input.tools ? this.pencil : null);
+        paintOverlay({ ...this.frame!, pen: this.penFor(this.overlay) }, this.cross, input.tools ? this.pencil : null, this.cross ? this.opened() : []);
       }
     } finally {
       this.request = 0; // 그리다 실패해도 다음에 바뀐 것은 다시 그린다
@@ -475,7 +490,7 @@ export class Engine implements SyncMember {
     return new Pen(canvas.getContext('2d')!, this.size.dpr, this.theme, this.compact ? 11 : 12);
   }
 
-  private drawBase({ model, kind, compact }: EngineInput) {
+  private drawBase({ model, kind, dots, compact }: EngineInput) {
     const pen = this.penFor(this.base);
     this.axis.own = Math.ceil(Math.max(compact ? 50 : 60, pen.measure(num(model.highest), { weight: 600 }) + 16));
     this.sync?.group.axisWidth(this, this.axis.own);
@@ -487,7 +502,7 @@ export class Engine implements SyncMember {
     const axisH = compact ? 20 : 24;
     this.rest = this.countdown();
     this.frame = makeFrame({
-      pen, model, kind, compact, width: this.size.width, height: this.size.height, left, axisW, axisH, legendH: this.legend.used,
+      pen, model, kind, dots, compact, width: this.size.width, height: this.size.height, left, axisW, axisH, legendH: this.legend.used,
       legendW: compact ? 0 : Math.max(0, ...[...this.key.children].map((row) => (row as HTMLElement).offsetWidth)),
       view: this.view ?? { right: 0, barW: 8 }, manual: this.manual,
     });
@@ -530,5 +545,22 @@ export class Engine implements SyncMember {
       this.shareRange();
     }
     this.view = clampView(this.view, this.plotWidth, this.count);
+  }
+
+  /**
+   * t 가 든 봉이 가운데에 오도록 미끄러진다. until 을 주면 그때까지가 한 화면에 들 때 그 구간의 한가운데를 가운데에 둔다.
+   * 끝에 닿아 더 갈 수 없으면 갈 수 있는 데까지만 간다.
+   */
+  show(t: Epoch, until: Epoch | null = null) {
+    if (!this.view || !this.input) return;
+    const { bars } = this.input.model;
+    const first = lastAtOrBefore(bars, t);
+    if (first < 0) return;
+    const last = until === null ? first : Math.max(first, lastAtOrBefore(bars, until));
+    const width = this.plotWidth;
+    const fits = (last - first) * this.view.barW <= width * 0.9;
+    const middle = fits ? (first + last) / 2 : first;
+    const to = clampView({ ...this.view, right: middle + width / 2 / this.view.barW }, width, this.count).right;
+    if (Math.abs(to - this.view.right) > 0.01) this.jump(first, to);
   }
 }

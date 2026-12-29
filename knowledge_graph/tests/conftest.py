@@ -19,6 +19,7 @@ from knowledge_graph.supply.company_lookup import (
 )
 from knowledge_graph.supply.contract_history import ContractEntry
 from knowledge_graph.supply.disclosure import Disclosure, DisclosureKind
+from knowledge_graph.supply.input_files import TIME_FILE_NAME
 from knowledge_graph.supply.relation_builder import RelationBuilder
 
 DATA_DIRECTORY = Path(__file__).parent / "data"
@@ -29,6 +30,12 @@ def use_test_aliases(monkeypatch: pytest.MonkeyPatch) -> None:
     """진짜 별명의 종목은 가짜 회사 목록에 없어서 시험용 파일을 쓴다."""
     path = DATA_DIRECTORY / "aliases.tsv"
     monkeypatch.setattr(alias_file, "ALIAS_PATH", path)
+
+
+@pytest.fixture(autouse=True)
+def create_empty_time_file(tmp_path: Path) -> None:
+    """공시 시각 파일이 없으면 오류라서 빈 파일을 둔다."""
+    (tmp_path / TIME_FILE_NAME).touch()
 
 
 @pytest.fixture

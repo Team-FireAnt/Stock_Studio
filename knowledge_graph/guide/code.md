@@ -3,8 +3,8 @@
 ## 시험하고 실행하기
 
 - 시험: 저장소 맨 위 폴더에서 `python -m pytest` (pytest가 없으면 `python -m pip install pytest`)
-- PostgreSQL까지 시험하려면 `TEST_DATABASE_URL`을 넣고 돌린다. 없으면 그 시험 9건은 건너뛴다. `python -m pip install -r knowledge_graph/requirements.txt`도 필요하다.
-- 실행: 서버에서 `sh export.sh`로 공시를 꺼내고 `sudo docker compose run --rm extract`로 뽑아 저장한다. 저장하지 않고 보려면 뒤에 `/data/disclosures.jsonl /data/companies.jsonl --dry-run`을 붙인다.
+- PostgreSQL까지 시험하려면 `TEST_DATABASE_URL`을 넣고 돌린다. 없으면 그 시험 10건은 건너뛴다. `python -m pip install -r knowledge_graph/requirements.txt`도 필요하다.
+- 실행: 서버에서 `sh export.sh`로 공시를 꺼내고 `sudo docker compose run --rm extract`로 뽑아 저장한다. `data/disclosure_times.tsv`(공시가 나온 시각)가 없으면 멈춘다. 저장하지 않고 보려면 뒤에 `/data/disclosures.jsonl /data/companies.jsonl --dry-run`을 붙인다.
 - 그래프 서버(Rust) 시험: `graph_server/`에서 `cargo test`. DB까지 시험하려면 `TEST_DATABASE_URL`을 넣는다. 없으면 그 시험 12건은 건너뛴다.
 - 모든 종목의 답을 파이썬과 그래프 서버로 구해 비교: 서버에서 `extract`를 돌린 뒤 `sh compare.sh` (`print_answers.py`와 `graph-server --all`을 쓴다)
 - 그래프 서버 실행: `GRAPH_DATABASE_URL`을 넣고 `graph-server 종목코드 [Unix 초]`. 관계를 메모리에 올리고 그 종목의 공급사와 고객사를 보여 준다.

@@ -1,4 +1,4 @@
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 
 import pytest
 
@@ -34,6 +34,17 @@ def test_v8_known_at_is_next_midnight_in_korea():
 ])
 def test_v8_known_at_crosses_month_and_year(disclosed_on, expected):
     assert calculate_known_at(disclosed_on).date().isoformat() == expected
+
+
+@pytest.mark.parametrize("disclosed_time, expected", [
+    (time(14, 33), "2025-07-17T14:34:00+09:00"),
+    (time(23, 59), "2025-07-18T00:00:00+09:00"),
+    (time(0, 0), "2025-07-17T00:01:00+09:00"),
+])
+def test_v8_known_time_is_used_a_minute_later(disclosed_time, expected):
+    """로지시스 공시 20250717900243은 14:33에 나왔다."""
+    known_at = calculate_known_at(date(2025, 7, 17), disclosed_time)
+    assert known_at.isoformat() == expected
 
 
 def test_v8_hides_relation_on_disclosure_day(hynix_period):

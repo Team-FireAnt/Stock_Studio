@@ -1,11 +1,12 @@
 import json
-from datetime import date
+from datetime import date, time
 
 import pytest
 
 from knowledge_graph.supply.disclosure import DisclosureKind
 from knowledge_graph.supply.errors import SupplyError
 from knowledge_graph.supply.input_files import (
+    TIME_FILE_NAME,
     read_companies,
     read_disclosures,
 )
@@ -75,3 +76,30 @@ def test_missing_file_is_an_error(tmp_path):
 def test_bad_company_row_is_an_error(tmp_path):
     with pytest.raises(SupplyError, match="rows.jsonl:1"):
         read_companies(_write(tmp_path, {"corp_code": "1"}))
+
+
+def test_v8_disclosure_gets_its_own_time(tmp_path):
+    path = _write(tmp_path, create_disclosure_row(),
+                  create_disclosure_row(rcept_no="20260114800029"))
+    times = "20260114800028\t14:33\n20260114800030\t09:00\n"
+    (tmp_path / TIME_FILE_NAME).write_text(times, encoding="utf-8")
+    first, second = read_disclosures(path).disclosures
+    assert first.disclosed_time == time(14, 33)
+    assert second.disclosed_time is None
+
+
+def test_v8_missing_time_file_is_an_error(tmp_path):
+    path = _write(tmp_path, create_disclosure_row())
+    (tmp_path / TIME_FILE_NAME).unlink()
+    with pytest.raises(SupplyError, match=TIME_FILE_NAME):
+        read_disclosures(path)
+
+
+@pytest.mark.parametrize("line", [
+    "20260114800028 14:33", "20260114800028\t25:00", "20260114800028\t",
+])
+def test_v8_bad_time_row_is_an_error(tmp_path, line):
+    path = _write(tmp_path, create_disclosure_row())
+    (tmp_path / TIME_FILE_NAME).write_text(line, encoding="utf-8")
+    with pytest.raises(SupplyError, match=f"{TIME_FILE_NAME}:1"):
+        read_disclosures(path)

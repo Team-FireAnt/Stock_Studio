@@ -69,6 +69,21 @@ def test_v7_saved_lines_keep_order_and_time(input_files, database):
 
 
 @needs_database
+def test_v8_saved_line_uses_the_disclosed_time(
+    input_files, database, tmp_path
+):
+    files = input_files(create_disclosure_row())
+    times = "20260114800028\t14:33\n"
+    (tmp_path / "disclosure_times.tsv").write_text(times, encoding="utf-8")
+    assert program.main(files) == 0
+    known_at = database.execute(
+        "SELECT to_char(known_at AT TIME ZONE 'Asia/Seoul',"
+        " 'YYYY-MM-DD HH24:MI:SS') FROM relations"
+    ).fetchall()
+    assert known_at == [("2026-01-14 14:34:00",)]
+
+
+@needs_database
 def test_every_table_is_filled(input_files, database):
     program.main(input_files(create_disclosure_row(), UNKNOWN))
     contracts = database.execute(

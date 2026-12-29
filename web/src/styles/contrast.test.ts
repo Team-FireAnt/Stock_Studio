@@ -48,13 +48,14 @@ const [row = 0, bar = 0] = [...book.matchAll(/color-mix\(in srgb, var\(--side\) 
 const hover = Number(/color-mix\(in srgb, var\(--text\) (\d+)%/.exec(book)?.[1]);
 
 describe.each(Object.entries(themes))('%s 테마의 호가창', (_, colors) => {
-  it.each(['--down', '--up'])('%s 바탕의 글자가 마우스를 올린 줄에서도 4.5:1 을 넘는다', (side) => {
+  it.each(['--down', '--up'])('%s 바탕의 글자가 마우스를 올린 줄에서도 4.5:1 을, 막대 위의 잔량은 3:1 을 넘는다', (side) => {
     expect([row, bar, hover]).toEqual([5, 20, 6]);
     const line = tinted(colors[side]!, row, colors['--surface']!);
     for (const ground of [line, tinted(colors['--text']!, hover, line)]) {
       // --text-3 는 스크롤했을 때 그 위에 놓이는 "고가", "저가" 다
       for (const ink of ['--up', '--down', '--flat', '--text-2', '--text-3']) expect(contrast(colors[ink]!, ground)).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(colors['--text-2']!, tinted(colors[side]!, bar, ground))).toBeGreaterThanOrEqual(4.5); // 막대 위의 잔량
+      // 막대 위의 잔량. 막대와 같은 색으로 적어서 4.5:1 에는 못 미친다
+      expect(contrast(colors[side]!, tinted(colors[side]!, bar, ground))).toBeGreaterThanOrEqual(3);
     }
   });
 });

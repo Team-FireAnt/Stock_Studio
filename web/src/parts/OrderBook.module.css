@@ -139,7 +139,7 @@ td:first-child > .side {
 .bar {
   position: absolute;
   inset: 3px 0;
-  background: color-mix(in srgb, var(--side) 30%, transparent);
+  background: color-mix(in srgb, var(--side) 20%, transparent);
   transition: scale 160ms;
 }
 tr[data-side='ask'] .bar {

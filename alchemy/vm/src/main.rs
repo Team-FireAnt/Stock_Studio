@@ -6,7 +6,7 @@ use std::env;
 use std::ffi::OsString;
 use std::fmt::{self, Display, Formatter};
 use std::fs::{self, File};
-use std::io::{self, BufRead, BufReader, Lines, Write};
+use std::io::{self, BufRead, BufReader, BufWriter, Lines, Write};
 use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -241,7 +241,7 @@ impl Writer {
 
     fn close(self, result: std::result::Result<(), Failure>) -> Result<()> {
         match (self, result) {
-            (Self::Json(report), Ok(())) => write_line(&report.to_json()?),
+            (Self::Json(report), Ok(())) => write_report(&report),
             (Self::Text | Self::Stream(_), Ok(())) => Ok(()),
             (Self::Text, Err(failure)) => {
                 eprintln!("{failure}");
@@ -279,6 +279,14 @@ impl BarResult {
 fn write_line(text: &str) -> Result<()> {
     let mut output = io::stdout().lock();
     writeln!(output, "{text}")
+        .and_then(|()| output.flush())
+        .map_err(|error| error.to_string())
+}
+
+fn write_report(report: &Report) -> Result<()> {
+    let mut output = BufWriter::new(io::stdout().lock());
+    report.write_json(&mut output)?;
+    writeln!(output)
         .and_then(|()| output.flush())
         .map_err(|error| error.to_string())
 }

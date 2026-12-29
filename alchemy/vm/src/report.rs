@@ -1,9 +1,10 @@
 //! 전략을 실행한 결과를 화면에 줄 JSON으로 만든다. 모양은 이슈 #72에 있다.
 
 use std::collections::HashMap;
+use std::io::Write;
 
 use chrono::{DateTime, FixedOffset, SecondsFormat};
-use serde::Serialize;
+use serde::{ser::Error, Serialize, Serializer};
 use serde_json::{Number, Value as JsonValue};
 
 use crate::compiler::Diagnostic;
@@ -135,7 +136,7 @@ impl Report {
                     unit,
                 } => {
                     let plot = Plot::new(self.stock.clone(), name, color, panel, unit);
-                    let point = Point::new(&time, &value, unit);
+                    let point = Point::new(close_time, &value, unit);
                     self.add_point(plot_index, plot, point);
                     plot_index += 1;
                 }
@@ -161,6 +162,11 @@ impl Report {
 
     pub fn to_json(&self) -> Result<String> {
         serde_json::to_string(self).map_err(|error| error.to_string())
+    }
+
+    /// 결과가 수백 MB일 수 있어 글자로 다 만들지 않고 바로 적는다.
+    pub fn write_json(&self, output: impl Write) -> Result<()> {
+        serde_json::to_writer(output, self).map_err(|error| error.to_string())
     }
 
     /// 지금까지 모은 것을 내보내고 비운다. 수익률과 거래 횟수는 이어서 계산한다.
@@ -346,14 +352,16 @@ impl Plot {
 
 #[derive(Serialize)]
 struct Point {
-    bar_close_time: String,
+    /// 점은 수백만 개일 수 있어 글자 대신 Unix 초로 들고 있다가 적을 때 바꾼다.
+    #[serde(serialize_with = "serialize_seoul_time")]
+    bar_close_time: i64,
     value: Option<Number>,
 }
 
 impl Point {
-    fn new(bar_close_time: &str, value: &Value, unit: Unit) -> Self {
+    fn new(bar_close_time: i64, value: &Value, unit: Unit) -> Self {
         Self {
-            bar_close_time: bar_close_time.into(),
+            bar_close_time,
             value: read_number_in(value, unit),
         }
     }
@@ -546,6 +554,14 @@ fn format_seoul_time(unix_seconds: i64) -> Result<String> {
     Ok(time
         .with_timezone(&seoul)
         .to_rfc3339_opts(SecondsFormat::Secs, false))
+}
+
+fn serialize_seoul_time<S: Serializer>(
+    unix_seconds: &i64,
+    serializer: S,
+) -> std::result::Result<S::Ok, S::Error> {
+    let time = format_seoul_time(*unix_seconds).map_err(S::Error::custom)?;
+    serializer.serialize_str(&time)
 }
 
 fn name_unit(unit: Unit) -> &'static str {

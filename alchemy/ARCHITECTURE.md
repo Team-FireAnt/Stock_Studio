@@ -103,7 +103,7 @@ PLOT x7072696f725f6176675f636c6f7365 4
 
 ## 3. Rust VM에서 한 봉이 지나가는 과정
 
-[main.rs](vm/src/main.rs)는 TSV의 필요한 열, 마감 시각 순서, 제공된 경우 봉의 길이와 종목 식별 정보를 확인한다. 한 행을 읽으면 `Bar`라는 입력 값 맵을 만들어 [engine.rs](vm/src/engine.rs)의 `Engine::step()`에 넘긴다.
+[bars.rs](vm/src/bars.rs)는 TSV의 필요한 열, 마감 시각 순서, 제공된 경우 봉의 길이와 종목 식별 정보를 확인한다. 한 행을 읽으면 `Bar`라는 입력 값 맵을 만들고, [replay.rs](vm/src/replay.rs)가 종목마다 [engine.rs](vm/src/engine.rs)의 `Engine::step()`에 넘긴다.
 
 | VM 내부 상태 | 담는 내용과 수명 |
 | --- | --- |
@@ -151,7 +151,7 @@ PLOT x7072696f725f6176675f636c6f7365 4
 | --- | --- | --- |
 | 키워드·단위 표기 | [lexer.rs](vm/src/compiler/lexer.rs)의 토큰, [parser.rs](vm/src/compiler/parser.rs)의 문법, 숫자 의미는 [compiler/mod.rs](vm/src/compiler/mod.rs)의 `literal()` | 새 표기와 기존 표기가 같은 뜻이라면 컴파일 결과를 비교한다. |
 | 괄호·사칙연산 순서 | [parser.rs](vm/src/compiler/parser.rs)의 `operator()`, `expression()`, `primary()` | `2 + 3 * 4`와 `(2 + 3) * 4`의 명령 참조 순서를 비교한다. |
-| 새 가격 필드·단위 | [compiler/mod.rs](vm/src/compiler/mod.rs)의 `field()`·`binary_kind()`, [main.rs](vm/src/main.rs)의 입력 해석, 파생값이라면 [engine.rs](vm/src/engine.rs)의 `field()` | 필드가 있거나 누락된 TSV, 틀린 단위로 비교한 전략을 각각 돌린다. |
+| 새 가격 필드·단위 | [compiler/mod.rs](vm/src/compiler/mod.rs)의 `field()`·`binary_kind()`, [bars.rs](vm/src/bars.rs)의 입력 해석, 파생값이라면 [engine.rs](vm/src/engine.rs)의 `field()` | 필드가 있거나 누락된 TSV, 틀린 단위로 비교한 전략을 각각 돌린다. |
 | 새 지표 함수 | [compiler/mod.rs](vm/src/compiler/mod.rs)의 함수 서명·명령 생성 → [module.rs](vm/src/module.rs)의 로딩 → [engine.rs](vm/src/engine.rs)의 계산·상태 | 첫 값이 생기는 봉, 결측, 창에서 오래된 값이 빠지는 시점을 고정한다. |
 | VI·사이드카 | 시세 입력과 별도로 종목·시장 사건의 발생 시각과 사용 가능 시각을 모델링한다. 컴파일러는 상태값과 사건열의 타입을 구분하며 VM은 해당 봉에 공개된 기록만 조회한다. | 같은 시장에서 한 종목의 VI만 관측한 사례와 시장 사이드카가 여러 종목에 보이는 사례를 비교한다. 발동 접근도에는 별도의 당시 호가·참조가격 입력이 필요하다. |
 | 출력·체결 규칙 | [compiler/mod.rs](vm/src/compiler/mod.rs)의 문장 출력, [module.rs](vm/src/module.rs)의 `Output`, [engine.rs](vm/src/engine.rs)의 `step()`과 `Position` | 신호 시각과 다음 봉 시가 체결 시각이 다르고, 마지막 봉의 주문은 체결되지 않는지 본다. |

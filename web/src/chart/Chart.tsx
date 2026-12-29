@@ -58,6 +58,8 @@ export interface ChartProps {
   compact?: boolean;
   /** 종목 이름을 뺀다. 차트 밖에 이미 이름과 가격이 있을 때 쓰고, 작은 차트에서는 이름 줄이 통째로 없어진다 */
   hideName?: boolean;
+  /** 가격 칸의 이름표에 지표의 값, 등락, 거래량을 적지 않는다. 같은 값이 화면의 다른 곳에 있을 때 쓴다 */
+  briefLegend?: boolean;
   /** 첫 봉을 기다리는 중 */
   loading?: boolean;
   error?: { message: string } | null;
@@ -108,7 +110,7 @@ export function Chart(props: ChartProps) {
       >
         <canvas ref={base} className={s.canvas} />
         <canvas ref={overlay} className={cx(s.canvas, s.overlay)} />
-        <Legend ref={legend} ui={ui} model={model} name={name} compact={compact} hideName={props.hideName === true} />
+        <Legend ref={legend} ui={ui} model={model} name={name} compact={compact} hideName={props.hideName === true} brief={props.briefLegend === true} />
         {!bars.length && <Notice {...props} />}
         {bars.length > 0 && props.error && <Trouble message={props.error.message} onRetry={props.onRetry} />}
         {engine && <Buttons ui={ui} engine={engine} paused={model.cursor !== null} stage={host} />}

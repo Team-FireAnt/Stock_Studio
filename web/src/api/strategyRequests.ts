@@ -7,7 +7,7 @@ import { periodCandles } from './vmCandles';
 
 /**
  * 전략을 쓰고, 검사하고, 실행해 달라는 요청의 모양(#89).
- * 검사와 실행은 브라우저 안의 VM 이 한다(#139). 공급사나 고객사를 쓰는 전략만 시세 서버가 돌린다.
+ * 검사와 미리 보기, 디버거는 브라우저 안의 VM 이 한다(#139). 백테스트와, 공급사나 고객사를 쓰는 전략은 시세 서버가 돌린다.
  * 한국어를 코드로 바꾸는 요청은 받을 곳이 정해지지 않아 모양만 적어 두었다.
  */
 
@@ -40,7 +40,7 @@ export interface TeamCompile {
 
 /**
  * 코드를 지난 며칠에 돌려 달라는 요청. 며칠을 돌려도 답은 합쳐서 온다.
- * 종목은 10개까지, 종목 수 × 평일 수는 60까지 받는다. 여러 종목이 한 계좌의 돈(cash)을 함께 쓴다(#89).
+ * 종목은 20개까지, 2026-12-28 부터의 날에 한해 종목 수 × 평일 수는 60까지 받는다. 여러 종목이 한 계좌의 돈(cash)을 함께 쓴다(#89).
  */
 export interface TeamRunRequest {
   source: string;
@@ -96,8 +96,11 @@ export function checkStrategy(source: string, signal?: AbortSignal): Promise<Tea
   });
 }
 
-/** 공급사나 고객사를 쓰는 전략을 시세 서버에서 돌린다 */
-const runOnServer = (request: TeamRunRequest, signal?: AbortSignal): Promise<TeamResult> =>
+/**
+ * 시세 서버에서 돌린다(#89). 백테스트와, 공급사나 고객사를 쓰는 전략이 쓴다.
+ * 서버는 저장된 봉을 바로 읽으므로 긴 기간도 브라우저가 봉을 읽어 오는 것보다 빠르다. 한 번에 하나만 돌려서 앞의 것이 끝날 때까지 기다린다.
+ */
+export const runOnServer = (request: TeamRunRequest, signal?: AbortSignal): Promise<TeamResult> =>
   marketPost<TeamResult>('/strategy/run', request, signal).catch(orUnlinked);
 
 /**

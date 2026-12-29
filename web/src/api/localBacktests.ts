@@ -3,11 +3,11 @@ import { fetchCandles } from './candles';
 import { minutesOf, stocksOf } from './compile';
 import { LocalRefusal, localStrategies } from './localStrategies';
 import { epochOf } from './market';
-import { runStrategy } from './strategyRequests';
+import { runOnServer } from './strategyRequests';
 import type { Backtest, BacktestRequest, BacktestRow, Strategy } from './types';
 
 /**
- * 백테스트는 브라우저의 VM 이 돌리고(#139, strategyRequests.ts), 그 결과는 이 브라우저에 저장한다. 서버에는 결과를 저장할 곳이 없다.
+ * 백테스트는 시세 서버가 돌리고(#89, /strategy/run), 받은 결과는 이 브라우저에 저장한다. 서버에는 결과를 저장할 곳이 없다.
  * 결과 화면은 코드가 그린 선을 쓰지 않으므로 빼고 받는다(#136).
  * 화면이 쓰던 주소(/backtests)를 그대로 받는다. 결과가 커서 가장 새것부터 KEEP 개만 남긴다.
  */
@@ -62,7 +62,7 @@ async function run(made: Backtest) {
   const { symbols = [], leader = null, from, to, cash, fee_pct, tax_pct } = made.request;
   const began = Date.now();
   try {
-    const result = await runStrategy({ source: made.source, codes: symbols, leader, from, to, cash, fee_pct, tax_pct, drawings: false });
+    const result = await runOnServer({ source: made.source, codes: symbols, leader, from, to, cash, fee_pct, tax_pct, drawings: false });
     if (!result.ok) throw new Error(result.errors.map((e) => e.message).join(' ') || '돌리지 못했어요.');
     const stocks = await stocksOf([...symbols, ...(leader ? [leader] : [])]);
     const bought = new Map<string, number>();

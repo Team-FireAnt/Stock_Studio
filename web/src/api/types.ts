@@ -851,6 +851,8 @@ export interface Graph {
   /** 납품 관계가 많아서 그림에서는 빼는 종목의 id. 점과 선은 위에 모두 있고, 목록에는 그대로 나온다 */
   folded: string[];
   note: string;
+  /** 살아 있는 계약 전부. 나중에 알려진 것이 앞이다. 서버가 주지 않으면 없다 */
+  contracts?: GraphContract[];
   /** 공시에 적힌 말로 계약을 묶은 것. 서버가 주지 않으면 없다 */
   keywords?: GraphKeyword[];
   /** 하루 등락률이 비슷했는지 잰 기록. 서버가 주지 않았거나 쓸 점수가 없으면 null 이다 */
@@ -859,7 +861,15 @@ export interface Graph {
 /** 키워드 하나에 든 계약들 */
 export interface GraphKeyword {
   name: string;
-  contracts: { from: string; to: string; content: string | null; link: string; since: string }[];
+  contracts: GraphContract[];
+}
+/** 계약 하나와 그 공시. content 는 공시에 적혀 있지 않으면 null, since 는 처음 알려진 날이다 */
+export interface GraphContract {
+  from: string;
+  to: string;
+  content: string | null;
+  link: string;
+  since: string;
 }
 export interface GraphMoves {
   /** 이 점수를 쓰기 시작한 날. 그 전날까지의 주가로 계산했다 */
@@ -879,30 +889,6 @@ export interface GraphPair {
   hit_days: string[] | null;
   /** 그 가운데 상대는 그러지 못한 날 */
   miss_days: string[] | null;
-}
-/** 앞 종목이 급히 오른 뒤 뒤 종목이 따라 올랐는지 센 기록 */
-export interface EdgeHistory {
-  from: StockRef;
-  to: StockRef;
-  rule: { leader_pct: number; follow_pct: number; within_min: number };
-  days: number;
-  events: number;
-  followed: number;
-  median_delay_s: number | null;
-  rows: {
-    day: string;
-    t: Epoch;
-    leader_pct: number;
-    followed: boolean;
-    delay_s: number | null;
-    best_pct: number;
-    leader_close_pct: number | null;
-    follower_close_pct: number | null;
-    market_pct: number | null;
-  }[];
-  /** 앞 종목이 크게 올랐지만 끝까지 지켜볼 수 없어서 세지 않은 날과 그 까닭. 없으면 빈 글. note 에도 들어 있다 */
-  left_out: string;
-  note: string;
 }
 
 // ---- 커뮤니티 -----------------------------------------------------------------

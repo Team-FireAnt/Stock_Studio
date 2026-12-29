@@ -9,7 +9,7 @@ export const DRAWN = 9;
 const KEPT = [4, 5];
 
 export const NOTES = {
-  found: '공시에서 자동으로 읽은 납품 계약이에요. 해지된 계약은 아직 반영되지 않아서, 끝난 관계가 계약 종료일까지 보일 수 있어요.',
+  found: '공시에서 자동으로 읽은 납품 계약이에요. 기간이 끝나거나 해지된 계약은 빠져 있어요.',
   none: '지금 알려진 납품 계약이 없어요.',
   unknown: '이 종목은 관계 데이터에 없어요.',
 };
@@ -49,6 +49,7 @@ export function graphOf(team: TeamGraph, at: number): Graph {
     nodes: [center, ...partners].map((code) => nodeOf(code, named.get(code)!)),
     folded: partners.filter((code) => !drawn.includes(code)),
     note: team.edges === null ? NOTES.unknown : partners.length ? NOTES.found : NOTES.none,
+    contracts: team.contracts?.filter((c) => linked.has(c.from) && linked.has(c.to)),
     keywords,
     moves: team.co_movement ? { ...team.co_movement, pairs } : team.co_movement,
   };

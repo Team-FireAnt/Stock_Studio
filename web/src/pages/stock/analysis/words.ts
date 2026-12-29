@@ -1,4 +1,4 @@
-import type { EdgeHistory, GraphEdge, GraphNode } from '../../../api/types';
+import type { GraphEdge, GraphNode } from '../../../api/types';
 import { hm } from '../../../format';
 import type { Parts } from './parts';
 
@@ -40,15 +40,4 @@ export function unchecked({ edges }: Parts, n: GraphNode): boolean {
   const own = edges.filter((e) => e.from === n.id || e.to === n.id);
   const main = own.filter((e) => e.kind === 'supplies');
   return (main.length ? main : own).every((e) => !e.verified);
-}
-
-// ---- 과거 기록 -------------------------------------------------------------------
-
-/** 기록을 한 문장으로. 있었던 횟수만 말하고 까닭이나 앞일은 말하지 않는다 */
-export function recordLine({ from, to, rule, days, events, followed }: EdgeHistory): string {
-  const jump = `${josa(from.name, '이', '가')} 장중에 한 번이라도 전날보다 ${rule.leader_pct}% 이상 오른`;
-  if (events === 0) return `최근 ${days}거래일 동안 ${jump} 날 가운데 셀 수 있는 날이 없어요.`;
-  const then = `${josa(to.name, '이', '가')} ${rule.within_min}분 안에 ${rule.follow_pct}% 이상 더`;
-  const counted = `최근 ${days}거래일 동안 ${jump} 날 ${events}번 가운데`;
-  return followed ? `${counted} ${followed}번, ${then} 올랐어요.` : `${counted} ${then} 오른 날은 없어요.`;
 }

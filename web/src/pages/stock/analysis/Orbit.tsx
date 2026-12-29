@@ -26,7 +26,7 @@ const MIN_HEIGHT = 420;
 /**
  * 관계를 그린 그림. 가운데 회사의 둘레에 납품으로 이어진 회사를 놓고, 공시에 적힌 말을 작은 원으로 잇는다.
  * 회사 동그라미의 크기는 하루 등락률이 가운데 회사와 비슷했던 정도다.
- * 회사를 누르면 그 회사를 가운데에 둔 그래프로 바뀌고, 작은 원에 마우스를 올리면 키워드가 보이고 누르면 그 계약들이 나온다.
+ * 선을 누르면 옆 칸에 그 두 회사의 관계와 살아 있는 계약이 나오고, 회사를 누르면 그 회사를 가운데에 둔 그래프로 바뀌고, 작은 원에 마우스를 올리면 키워드가 보이고 누르면 그 계약들이 나온다.
  */
 export function Orbit({ parts, picked, onPick, onOpen, width, height }: OrbitProps) {
   const drawn = useMemo(() => orbitOf(parts, width, Math.max(MIN_HEIGHT, height)), [parts, width, height]);
@@ -49,13 +49,21 @@ export function Orbit({ parts, picked, onPick, onOpen, width, height }: OrbitPro
         {drawn.words.flatMap((w) => w.of.map((p) => (
           <line key={`${w.name} ${p.node.id}`} className={styles.thread} data-on={w.name === shown || undefined} x1={w.x} y1={w.y} x2={p.x} y2={p.y} />
         )))}
-        {drawn.arrows.map(({ id, line: [x1, y1, x2, y2], head }) => (
-          <g key={id} className={styles.arrow}>
+      </g>
+      {drawn.arrows.map(({ id, partner: p, line: [x1, y1, x2, y2], head }) => {
+        const [from, to] = p.sells ? [p.node.name, parts.center.name] : [parts.center.name, p.node.name];
+        return (
+          <g
+            key={id} className={styles.arrow} role="button" aria-pressed={p.node.id === picked}
+            aria-label={`${from}에서 ${to}로 가는 납품 선. 두 회사의 관계와 살아 있는 계약 보기`}
+            {...pressed(() => onPick(p.node.id))}
+          >
+            <line className={styles.reach} {...{ x1, y1, x2, y2 }} />
             <line {...{ x1, y1, x2, y2 }} />
             <polygon points={head} />
           </g>
-        ))}
-      </g>
+        );
+      })}
       {drawn.words.map((w) => (
         <circle
           key={w.name} className={styles.word} cx={w.x} cy={w.y} r={w.r}
@@ -68,7 +76,7 @@ export function Orbit({ parts, picked, onPick, onOpen, width, height }: OrbitPro
       <circle className={styles.center} cx={drawn.center.x} cy={drawn.center.y} r={drawn.center.r} />
       {drawn.partners.map((p) => (
         <g
-          key={p.node.id} className={styles.company} role="button" aria-current={p.node.id === picked || undefined}
+          key={p.node.id} className={styles.company} role="button"
           aria-label={`${p.node.name}, ${p.sells ? '납품하는 회사' : '납품받는 회사'}. 이 회사의 지식 그래프 보기`}
           {...pressed(() => onOpen(p.node))}
         >
@@ -96,7 +104,7 @@ export const Key = () => (
   <ul aria-label="그림의 뜻" className={styles.key}>
     <li>동그라미가 클수록 하루 등락률이 가운데 회사와 비슷했음</li>
     <li>점선 동그라미: 아직 모름</li>
-    <li>화살표: 납품하는 방향</li>
+    <li>화살표: 납품하는 방향. 누르면 두 회사의 계약이 나와요</li>
     <li>작은 원: 공시에 적힌 납품 내용. 마우스를 올리면 보여요</li>
     <li>회사를 누르면 그 회사의 지식 그래프로 바뀌어요</li>
   </ul>

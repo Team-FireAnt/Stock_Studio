@@ -43,7 +43,7 @@ export interface Orbit {
   partners: Partner[];
   words: Word[];
   /** 납품 선. 화살표의 끝이 사는 회사를 가리킨다 */
-  arrows: { id: string; line: [number, number, number, number]; head: string }[];
+  arrows: { id: string; partner: Partner; line: [number, number, number, number]; head: string }[];
 }
 
 /** 키워드의 원을 한 번에 옮기는 거리와, 한쪽으로 옮겨 보는 횟수 */
@@ -150,7 +150,7 @@ export function orbitOf(parts: Parts, width: number, height: number): Orbit {
     const [u, v] = [(b.x - a.x) / length, (b.y - a.y) / length];
     const [x, y] = [b.x - u * (b.r + 3), b.y - v * (b.r + 3)];
     const head = [[x, y], [x - u * 12 - v * 5, y - v * 12 + u * 5], [x - u * 12 + v * 5, y - v * 12 - u * 5]].map((point) => point.join(',')).join(' ');
-    return { id: p.edge.id, line: [a.x + u * a.r, a.y + v * a.r, x - u * 9, y - v * 9] as [number, number, number, number], head };
+    return { id: p.edge.id, partner: p, line: [a.x + u * a.r, a.y + v * a.r, x - u * 9, y - v * 9] as [number, number, number, number], head };
   });
   return { width, height, center, partners, words, arrows };
 }

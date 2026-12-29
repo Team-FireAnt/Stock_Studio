@@ -1,4 +1,4 @@
-import type { Graph, GraphKeyword, GraphMoves, GraphNode, GraphPair } from '../../../api/types';
+import type { Graph, GraphContract, GraphKeyword, GraphMoves, GraphNode, GraphPair } from '../../../api/types';
 import { josa } from './words';
 
 /** 가운데 회사가 이만큼 이상 오른 날을 센다(%). 지식 그래프가 정한 값이고 답에는 적혀 있지 않다(#88) */
@@ -10,6 +10,10 @@ export const wordId = (name: string) => `word:${name}`;
 /** 가운데 회사와 다른 회사 사이의 함께 움직인 기록. 아직 재지 않은 짝이면 undefined 다 */
 export const pairWith = ({ center, moves }: Pick<Graph, 'center' | 'moves'>, other: string): GraphPair | undefined =>
   moves?.pairs.find((p) => (p.from === other && p.to === center) || (p.from === center && p.to === other));
+
+/** 두 회사 사이의 계약. 서버가 준 순서(나중에 알려진 것부터)다 */
+export const contractsBetween = (contracts: readonly GraphContract[] | undefined, a: string, b: string): GraphContract[] =>
+  (contracts ?? []).filter((c) => (c.from === a && c.to === b) || (c.from === b && c.to === a));
 
 /** 두 회사 사이의 계약이 든 키워드의 이름. 서버가 준 순서(계약이 많은 것부터)다 */
 export const keywordsBetween = (keywords: readonly GraphKeyword[] | undefined, a: string, b: string): string[] =>

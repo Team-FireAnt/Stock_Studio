@@ -1,4 +1,4 @@
-import type { Graph, GraphEdge, GraphKeyword, GraphMoves, GraphNode } from '../../../api/types';
+import type { Graph, GraphContract, GraphEdge, GraphKeyword, GraphMoves, GraphNode } from '../../../api/types';
 
 /** 같은 뜻으로 가운데 종목과 이어진 종목들 */
 export interface Group {
@@ -20,13 +20,15 @@ export interface Parts {
   events: Map<string, GraphNode[]>;
   nodes: GraphNode[];
   edges: GraphEdge[];
+  /** 살아 있는 계약 전부. 서버가 주지 않았으면 undefined */
+  contracts: GraphContract[] | undefined;
   /** 공시에 적힌 말로 계약을 묶은 것 */
   keywords: GraphKeyword[];
   /** 함께 움직였는지 잰 기록. 서버가 주지 않았으면 undefined, 쓸 점수가 없으면 null */
   moves: GraphMoves | null | undefined;
 }
 
-export function partsOf({ center, nodes, edges, keywords = [], moves }: Graph): Parts {
+export function partsOf({ center, nodes, edges, contracts, keywords = [], moves }: Graph): Parts {
   const has = (from: string, to: string, kind: GraphEdge['kind']) =>
     edges.some((e) => e.kind === kind && e.from === from && e.to === to);
   const stocks = nodes.filter((n) => n.kind === 'stock' && n.id !== center);
@@ -48,7 +50,7 @@ export function partsOf({ center, nodes, edges, keywords = [], moves }: Graph): 
     peers: themes
       .map((t) => ({ title: `같은 테마 ${t.name}`, nodes: others.filter((n) => themeOf(n) === t) }))
       .filter((g) => g.nodes.length > 0),
-    themes, events, nodes, edges, keywords, moves,
+    themes, events, nodes, edges, contracts, keywords, moves,
     markets: nodes.filter((n) => n.kind === 'market'),
   };
 }
@@ -89,17 +91,6 @@ export function tiesWith({ center, themes, edges }: Parts, other: string): Tie[]
       return edge ? [{ edge, theme }] : [];
     }),
   ];
-}
-
-/**
- * 과거 기록에서 [먼저 오른 종목, 뒤따랐는지 볼 종목].
- * 납품이면 사는 회사가 앞이고, 테마만 같으면 보고 있는 종목이 앞이다. swap 이면 거꾸로 본다.
- */
-export function orderOf(
-  { center }: Parts, other: GraphNode, ties: readonly Tie[], swap: boolean,
-): [GraphNode, GraphNode] {
-  const buyer = ties.find((t) => t.edge.kind === 'supplies')?.edge.to ?? center.id;
-  return (buyer === center.id) !== swap ? [center, other] : [other, center];
 }
 
 /** 처음에 골라 둘 것. 납품 관계가 있으면 그 가운데 가장 먼저 온 종목이다(확인했고 많이 움직인 순서) */

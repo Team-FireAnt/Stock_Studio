@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useApi } from '../../../api/client';
-import type { GraphEdge, GraphKeyword, GraphNode, Theme } from '../../../api/types';
+import type { GraphContract, GraphEdge, GraphKeyword, GraphNode, Theme } from '../../../api/types';
 import { longDay, num } from '../../../format';
 import { Missing } from '../../../parts/Missing';
 import { risenIn } from '../../../parts/themes';
@@ -9,20 +9,16 @@ import { useHas } from '../../../state/status';
 import { Change, Chip, Icon, Loaded, Panel, Skeleton, SkeletonRows, StockLink, Table, Td } from '../../../ui';
 import { canOpen } from '../news';
 import { Moved } from './Moved';
-import { keywordsBetween, pairWith } from './coMoves';
+import { contractsBetween, keywordsBetween, pairWith } from './coMoves';
 import { Moves } from './Moves';
-import { orderOf, tiesWith, type Parts, type Tie } from './parts';
-import { Record } from './Record';
+import { tiesWith, type Parts, type Tie } from './parts';
 import styles from './Relation.module.css';
-import type { View } from './view';
 import { noteOf, titleOf } from './words';
 
 export interface RelationProps {
   parts: Parts;
   node: GraphNode;
   changeOf: (node: GraphNode) => number | null;
-  view: View;
-  onView: (next: Partial<View>) => void;
 }
 
 /** 고른 관계 하나: 무엇으로 이어졌고, 어디서 언제 확인했고, 과거에 어떻게 움직였는지 */
@@ -49,10 +45,10 @@ const Head = ({ node, change, children }: { node: GraphNode; change?: number | n
 
 // ---- 종목 --------------------------------------------------------------------
 
-function Stock({ parts, node, changeOf, view, onView }: RelationProps) {
+function Stock({ parts, node, changeOf }: RelationProps) {
   const ties = tiesWith(parts, node.id);
-  const [leader, follower] = orderOf(parts, node, ties, view.swap);
   const keywords = keywordsBetween(parts.keywords, parts.center.id, node.id);
+  const contracts = contractsBetween(parts.contracts, parts.center.id, node.id);
   return (
     <>
       <Head node={node} change={changeOf(node)} />
@@ -64,11 +60,8 @@ function Stock({ parts, node, changeOf, view, onView }: RelationProps) {
           </li>
         )}
       </ul>
+      {contracts.length > 0 && <Contracts parts={parts} contracts={contracts} />}
       <Moves center={parts.center} other={node} moves={parts.moves} pair={pairWith({ center: parts.center.id, moves: parts.moves }, node.id)} />
-      <Record
-        leader={leader} follower={follower} rule={view.rule} onRule={(rule) => onView({ rule })}
-        onSwap={() => onView({ swap: !view.swap })}
-      />
     </>
   );
 }
@@ -197,27 +190,41 @@ function EventBody({ parts, node }: RelationProps) {
   );
 }
 
+/** 두 회사 사이에 살아 있는 계약 전부(#88). 위의 선에는 가장 최근 것 하나만 적혀 있다 */
+function Contracts({ parts, contracts }: { parts: Parts; contracts: GraphContract[] }) {
+  return (
+    <section className={styles.contracts} aria-label="살아 있는 계약">
+      <h3>살아 있는 계약 {contracts.length}건</h3>
+      <ul>{contracts.map((c) => <ContractItem key={`${c.from} ${c.to} ${c.link} ${c.since}`} parts={parts} contract={c} />)}</ul>
+    </section>
+  );
+}
+
+function ContractItem({ parts, contract: c }: { parts: Parts; contract: GraphContract }) {
+  const nameOf = (id: string) => parts.nodes.find((n) => n.id === id)?.name ?? id;
+  return (
+    <li>
+      <p>
+        {nameOf(c.from)}
+        <Icon name="arrow-right" size={14} label="에서" className={styles.arrow} />
+        {nameOf(c.to)}{' '}
+        <b>{c.content ?? '내용이 공시에 적혀 있지 않아요'}</b>
+      </p>
+      <div className={styles.proof}>
+        <p>{c.since}부터 알려짐 · <Out link={c.link}>공시 원문 보기</Out></p>
+      </div>
+    </li>
+  );
+}
+
 /** 고른 키워드 하나: 공시에 그 말이 적힌 계약들. 최근에 알려진 것부터다 */
 export function WordPanel({ parts, word }: { parts: Parts; word: GraphKeyword }) {
-  const nameOf = (id: string) => parts.nodes.find((n) => n.id === id)?.name ?? id;
   return (
     <Panel flush aria-label={`선택한 키워드: ${word.name}`} className={styles.panel}>
       <header className={styles.head}><h2>{word.name}</h2></header>
       <p className={styles.about}>공시에 이 내용이 적힌 계약이에요. 같은 분야라는 뜻이고, 같은 물건이라는 뜻은 아니에요.</p>
       <ul className={styles.ties}>
-        {word.contracts.map((c) => (
-          <li key={`${c.from} ${c.to} ${c.link}`}>
-            <p>
-              {nameOf(c.from)}
-              <Icon name="arrow-right" size={14} label="에서" className={styles.arrow} />
-              {nameOf(c.to)}{' '}
-              <b>{c.content ?? '내용이 적혀 있지 않아요'}</b>
-            </p>
-            <div className={styles.proof}>
-              <p>{c.since}부터 알려짐 · <Out link={c.link}>공시 원문 보기</Out></p>
-            </div>
-          </li>
-        ))}
+        {word.contracts.map((c) => <ContractItem key={`${c.from} ${c.to} ${c.link} ${c.since}`} parts={parts} contract={c} />)}
       </ul>
     </Panel>
   );

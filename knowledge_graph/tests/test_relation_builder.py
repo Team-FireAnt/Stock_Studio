@@ -18,6 +18,7 @@ from knowledge_graph.tests.helpers import (
 FIRST = "20260114800028"
 CORRECTION = "20260302800011"
 CANCELLATION = "20260310800045"
+FIRST_DAY = date(2026, 1, 14)
 
 
 def test_v3_hanmi_supplies_hynix_and_not_the_reverse(builder, make_disclosure):
@@ -36,7 +37,7 @@ def test_v9_cancellation_hides_from_next_midnight(builder, make_disclosure):
     results = process_disclosures(builder, [
         make_disclosure(FIRST),
         make_disclosure(CANCELLATION, kind=DisclosureKind.CANCELLED,
-                        contract_end=None),
+                        contract_end=None, related_on=(FIRST_DAY,)),
     ])
     assert find_pairs(results, 2026, 3, 10, 12) == HYNIX
     assert find_pairs(results, 2026, 3, 11) == []
@@ -46,7 +47,8 @@ def test_v9_other_contract_keeps_supplier_visible(builder, make_disclosure):
     other = make_disclosure("20260120800001", signed_on=date(2026, 1, 20))
     results = process_disclosures(builder, [
         make_disclosure(FIRST), other,
-        make_disclosure(CANCELLATION, kind=DisclosureKind.CANCELLED),
+        make_disclosure(CANCELLATION, kind=DisclosureKind.CANCELLED,
+                        related_on=(FIRST_DAY,)),
     ])
     lines = get_lines(results)
     assert lines[-1].contract_id == FIRST
@@ -69,7 +71,8 @@ def test_correction_after_cancellation_does_not_revive(
 ):
     results = process_disclosures(builder, [
         make_disclosure(FIRST),
-        make_disclosure(CANCELLATION, kind=DisclosureKind.CANCELLED),
+        make_disclosure(CANCELLATION, kind=DisclosureKind.CANCELLED,
+                        related_on=(FIRST_DAY,)),
         make_disclosure("20260315800001", corrected_on=date(2026, 1, 14)),
     ])
     assert get_reasons(results) == [IssueReason.CORRECTION_AFTER_CANCEL]
@@ -79,7 +82,8 @@ def test_correction_after_cancellation_does_not_revive(
 def test_corrected_cancellation_is_always_listed(builder, make_disclosure):
     results = process_disclosures(builder, [
         make_disclosure(FIRST),
-        make_disclosure(CANCELLATION, kind=DisclosureKind.CANCELLED),
+        make_disclosure(CANCELLATION, kind=DisclosureKind.CANCELLED,
+                        related_on=(FIRST_DAY,)),
         make_disclosure("20260315800001", kind=DisclosureKind.CANCELLED,
                         corrected_on=date(2026, 3, 10)),
     ])
@@ -88,19 +92,16 @@ def test_corrected_cancellation_is_always_listed(builder, make_disclosure):
     assert find_pairs(results, 2026, 3, 20) == []
 
 
-@pytest.mark.parametrize("signed_on, reason", [
-    (None, IssueReason.CANCELLATION_WITHOUT_DAY),
-    (date(2026, 3, 2), IssueReason.UNKNOWN_CANCELLATION),
-])
-def test_v9_same_content_alone_does_not_cancel(
-    builder, make_disclosure, signed_on, reason
+@pytest.mark.parametrize("related_on", [(), (date(2026, 1, 13),)])
+def test_v9_same_contract_values_alone_do_not_cancel(
+    builder, make_disclosure, related_on
 ):
     results = process_disclosures(builder, [
         make_disclosure(FIRST),
         make_disclosure(CANCELLATION, kind=DisclosureKind.CANCELLED,
-                        signed_on=signed_on),
+                        related_on=related_on),
     ])
-    assert get_reasons(results) == [reason]
+    assert get_reasons(results) == [IssueReason.UNKNOWN_CANCELLATION]
     assert find_pairs(results, 2026, 3, 20) == HYNIX
 
 

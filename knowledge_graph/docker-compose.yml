@@ -41,6 +41,29 @@ services:
     mem_limit: 512m
     cpus: 1
 
+  # 새 공시를 1분마다 찾아 그 공시만 저장한다. extract를 한 번 돌린 뒤에 켠다.
+  # ClickHouse는 읽기만 한다. 계정은 서버의 .env에만 둔다.
+  graph-watch:
+    image: graph-extract
+    container_name: graph-watch
+    restart: unless-stopped
+    init: true
+    entrypoint: ["python", "-m", "knowledge_graph.supply.watch"]
+    command: []
+    environment:
+      GRAPH_DATABASE_URL: postgresql://graph:${GRAPH_DB_PASSWORD}@graph-postgres/graph
+      CLICKHOUSE_URL: http://stock-clickhouse:8123
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-}
+    networks: [graph, collector]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: 512m
+    cpus: 0.5
+    logging:
+      options: { max-size: 10m, max-file: "3" }
+
   # VM의 질문에 답한다. 꺼지면 다시 켜지고, 관계가 바뀌면 DB의 신호로 안다.
   # 시세 서버와 그 안의 VM은 graph-server:6379로 붙는다.
   graph-server:

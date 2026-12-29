@@ -54,7 +54,8 @@ def test_v9_supplier_with_two_contracts_is_listed_once(
         make_disclosure(FIRST),
         make_disclosure("20260201800001", signed_on=date(2026, 2, 1),
                         contract_end=date(2026, 5, 1)),
-        make_disclosure("20260310800045", kind=DisclosureKind.CANCELLED),
+        make_disclosure("20260310800045", kind=DisclosureKind.CANCELLED,
+                        related_on=(date(2026, 1, 14),)),
     ])
     assert _create_rows(get_lines(results), ["000660"]) == [
         ("000660", "2025-01-01 00:00:00", ()),

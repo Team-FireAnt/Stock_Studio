@@ -123,6 +123,20 @@ fn signal_changes_the_graph_within_a_second() {
 }
 
 #[test]
+fn v28_changed_gaps_are_read_without_restarting() {
+    let Some(mut database) = Database::create("watch_gaps") else {
+        return;
+    };
+    let live = watch(&database.watched_url);
+    assert!(live.get().is_trading("000660", AT));
+    database.run(
+        "INSERT INTO trading_gaps VALUES ('000660', '2026-01-01', NULL, '거래정지');
+         NOTIFY graph_changed",
+    );
+    wait(|| !live.get().is_trading("000660", AT));
+}
+
+#[test]
 fn change_while_disconnected_is_read_after_reconnecting() {
     let Some(mut database) = Database::create("watch_cut") else {
         return;

@@ -18,6 +18,8 @@ pub struct Relation {
     pub valid_until: String,
     pub evidence: String,
     pub source_url: String,
+    /// 근거 문장에서 찾은 말. `knowledge_graph/supply/keyword_finder.py`가 찾는다.
+    pub keywords: Vec<String>,
 }
 
 impl Relation {

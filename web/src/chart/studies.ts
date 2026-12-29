@@ -174,8 +174,12 @@ export function warmup({ kind, params }: Study): number {
   }
 }
 
-/** 지표 하나를 그릴 수 있는 모양으로 계산한다. pane 이 없으면 봉 위에 겹쳐 그린다. */
-export function computeStudy(study: Study, { bars, closes, days, tf }: StudyData): { layer: Layer; pane?: Omit<Pane, 'layers'> } {
+/**
+ * 지표 하나를 그릴 수 있는 모양으로 만든다. pane 이 없으면 봉 위에 겹쳐 그린다.
+ * vm 은 브라우저의 VM 이 계산한 선들이다(studyCode.ts, #139). 주면 그것을 그리고, 주지 않으면 여기서 계산한다.
+ * 볼린저밴드의 폭(표준편차)과 VWAP 은 VM 에 그 계산이 없어서 언제나 여기서 계산한다.
+ */
+export function computeStudy(study: Study, { bars, closes, days, tf }: StudyData, vm?: readonly Float64Array[]): { layer: Layer; pane?: Omit<Pane, 'layers'> } {
   const { kind, color, id } = study;
   const p = (key: string) => study.params[key] ?? STUDIES[kind].params.find((x) => x.key === key)!.initial;
   const line = (values: Float64Array, name = '', look: Line['look'] = 'line', c: Color = color): Line => ({ name, values, look, color: c });
@@ -183,29 +187,29 @@ export function computeStudy(study: Study, { bars, closes, days, tf }: StudyData
 
   switch (kind) {
     case 'sma':
-      return { layer: layer([line(maths.sma(closes, p('length')))], num) };
+      return { layer: layer([line(vm?.[0] ?? maths.sma(closes, p('length')))], num) };
     case 'ema':
-      return { layer: layer([line(maths.ema(closes, p('length')))], num) };
+      return { layer: layer([line(vm?.[0] ?? maths.ema(closes, p('length')))], num) };
     case 'vwap':
       return { layer: layer([{ ...line(maths.vwap(bars, days, tf)), daily: true }], num) };
     case 'bollinger': {
-      const band = maths.bollinger(closes, p('length'), p('width'));
+      const band = maths.bollinger(closes, p('length'), p('width'), vm?.[0]);
       return { layer: layer([line(band.upper, '상단', 'thin'), line(band.middle, '가운데', 'thin'), line(band.lower, '하단', 'thin')], num, true) };
     }
     case 'volume': {
       const volume = column(bars, VOLUME);
       return {
-        layer: { ...layer([line(volume, '', 'volume'), line(maths.sma(volume, p('length')), '평균')], num), label: STUDIES.volume.label },
+        layer: { ...layer([line(volume, '', 'volume'), line(vm?.[0] ?? maths.sma(volume, p('length')), '평균')], num), label: STUDIES.volume.label },
         pane: { id, unit: 'quantity', fromZero: true, guides: [], axis: short },
       };
     }
     case 'rsi':
       return {
-        layer: layer([line(maths.rsi(closes, p('length')))], (v) => v.toFixed(1)),
+        layer: layer([line(vm?.[0] ?? maths.rsi(closes, p('length')))], (v) => v.toFixed(1)),
         pane: { id, unit: 'rsi', fixed: { min: 0, max: 100 }, guides: [30, 70], axis: (v) => v.toFixed(0) },
       };
     case 'macd': {
-      const m = maths.macd(closes, p('fast'), p('slow'), p('signal'));
+      const m = vm?.length === 3 ? { line: vm[0]!, signal: vm[1]!, gap: vm[2]! } : maths.macd(closes, p('fast'), p('slow'), p('signal'));
       return {
         layer: layer([line(m.gap, '차이', 'bars', 'gray'), line(m.line, 'MACD'), line(m.signal, '신호', 'dash', 'orange')], decimal),
         pane: { id, unit: 'macd', guides: [0], axis: decimal },

@@ -1,6 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { compileSource, trades, usesLeader } from './compile';
 
+vi.mock('./vm', () => import('./testVm'));
+
 afterEach(() => vi.unstubAllGlobals());
 
 /** 주소마다 정해 둔 답을 주는 가짜 시세 서버 */
@@ -14,21 +16,19 @@ function server(answers: Record<string, unknown>) {
   return asked;
 }
 
-it('코드를 /strategy/check 에 보내고, 틀린 곳을 편집기의 모양으로 바꾼다', async () => {
+it('코드를 브라우저의 VM 으로 검사하고, 틀린 곳을 편집기의 모양으로 바꾼다', async () => {
   const source = 'on candle(1m) {\n    x = \n}';
-  const asked = server({
-    '/strategy/check': { ok: false, interval: null, errors: [{ line: 2, column: 7, type: 'E_SYNTAX', message: '수식이 필요합니다.' }] },
-    '/stocks': { stocks: [{ code: '000660', name: 'SK하이닉스', market: 'KOSPI' }] },
-  });
+  const asked = server({ '/stocks': { stocks: [{ code: '000660', name: 'SK하이닉스', market: 'KOSPI' }] } });
   const out = await compileSource(source, '000660');
-  expect(asked.find((a) => a.url.includes('/strategy/check'))!.body).toEqual({ source });
+  expect(asked.some((a) => a.url.includes('/strategy/check'))).toBe(false);
   expect(out).toMatchObject({ ok: false, interval: 1, cards: [], checks: [{ id: 'syntax', ok: false }] });
-  expect(out.diagnostics).toMatchObject([{ code: 'E_SYNTAX', message: '수식이 필요합니다.', check: 'syntax', span: { line: 2, col: 7 } }]);
+  expect(out.diagnostics).toMatchObject([{ check: 'syntax', span: { line: 2 } }]);
+  expect(out.diagnostics[0]!.message).not.toBe('');
   expect(out.symbols).toEqual([{ symbol: '000660', name: 'SK하이닉스', market: 'KOSPI', role: 'watch' }]);
 });
 
 it('통과한 코드는 봉의 길이와, 사고파는 코드인지를 알려 준다', async () => {
-  server({ '/strategy/check': { ok: true, interval: '5m', errors: [] }, '/stocks': { stocks: [] } });
+  server({ '/stocks': { stocks: [] } });
   const out = await compileSource('guard { stop_loss = 3% }\non candle(5m) { if close > open { buy(1주) } }', '000660');
   expect(out).toMatchObject({ ok: true, interval: 5, diagnostics: [], checks: [{ ok: true }] });
   expect(out.symbols[0]!.role).toBe('trade');

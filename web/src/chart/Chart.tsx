@@ -10,6 +10,7 @@ import { kindFor, type ChartKind } from './frame';
 import { attachGestures } from './gestures';
 import { Legend } from './Legend';
 import { buildModel, filledAt, type Compare } from './model';
+import { useStudyLines } from './useStudyLines';
 import type { Study } from './studies';
 import { barTime, isPeriod } from './time';
 import { Toolbar } from './Toolbar';
@@ -85,9 +86,10 @@ export function Chart(props: ChartProps) {
   const [engine, setEngine] = useState<Engine | null>(null);
   const about = useId();
 
+  const lines = useStudyLines(`${symbol} ${tf}`, bars, studies);
   const model = useMemo(
-    () => buildModel({ symbol, tf, bars, prevClose, studies, drawings, orders, compare, cursor, hideAfterCursor }),
-    [symbol, tf, bars, prevClose, studies, drawings, orders, compare, cursor, hideAfterCursor],
+    () => buildModel({ symbol, tf, bars, prevClose, studies, drawings, orders, compare, cursor, hideAfterCursor, lines }),
+    [symbol, tf, bars, prevClose, studies, drawings, orders, compare, cursor, hideAfterCursor, lines],
   );
 
   useLayoutEffect(() => {

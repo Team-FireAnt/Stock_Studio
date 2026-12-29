@@ -4,7 +4,8 @@ import { startsAtOpen, VALUE, VOLUME } from './bars';
 import { spansDays } from './time';
 
 /**
- * 지표 계산. 정의는 언어의 sma, ema, stdev, rsi, vwap 과 같다. 그래야 차트에서 켠 지표와 코드로 그린 선이 겹친다.
+ * 지표 계산. 차트는 지표를 브라우저의 VM 으로 계산하고(studyCode.ts, #139), 여기 것은 VM 에 없는 계산(표준편차, vwap)과
+ * VM 을 쓸 수 없을 때에 쓴다. sma, ema, rsi 의 정의는 언어의 것과 같다. 그래야 어느 쪽으로 계산해도 선이 겹친다.
  * 결과는 봉마다 하나이고, 이력이 모자라 계산할 수 없는 봉은 NaN 이다.
  */
 type Values = ArrayLike<number>;
@@ -52,8 +53,8 @@ export function stdev(x: Values, n: number): Float64Array {
   return out;
 }
 
-export function bollinger(x: Values, n: number, width: number): { upper: Float64Array; middle: Float64Array; lower: Float64Array } {
-  const middle = sma(x, n);
+/** 가운데 선(n봉 평균)을 이미 계산해 두었으면 middle 로 준다. 폭은 언제나 여기서 계산한다 */
+export function bollinger(x: Values, n: number, width: number, middle: Float64Array = sma(x, n)): { upper: Float64Array; middle: Float64Array; lower: Float64Array } {
   const spread = stdev(x, n);
   return { upper: middle.map((m, i) => m + width * spread[i]!), middle, lower: middle.map((m, i) => m - width * spread[i]!) };
 }

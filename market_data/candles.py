@@ -238,6 +238,10 @@ def read_recent_candles(since: datetime, until: datetime, total_from: datetime, 
 
 
 def query(sql: str, codes: list[str], **parameters: str | int) -> Iterator[dict]:
+    return map(json.loads, query_lines(sql, codes, **parameters))
+
+
+def query_lines(sql: str, codes: list[str], **parameters: str | int) -> Iterator[bytes]:
     for code in codes:
         if not re.fullmatch(r"[0-9A-Z]{6}", code):
             raise ValueError(f"code: expected 6 characters but got {code!r}")
@@ -257,8 +261,7 @@ def query(sql: str, codes: list[str], **parameters: str | int) -> Iterator[dict]
     )
     try:
         with urllib.request.urlopen(request, timeout=60) as response:
-            for line in response:
-                yield json.loads(line)
+            yield from response
     except urllib.error.HTTPError as error:  # ClickHouse는 실패한 이유를 응답 본문에 적어 준다
         raise RuntimeError(f"ClickHouse 조회 실패: {error.read().decode('utf-8', 'replace').strip()}") from error
 

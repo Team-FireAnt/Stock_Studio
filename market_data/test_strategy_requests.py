@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import history
+import stored_candles
 import strategy_requests
 from candles import TSV_COLUMNS
 from live import Live
@@ -15,13 +16,15 @@ import json, sys, time
 source = open(sys.argv[1], encoding="utf-8").read()
 def tell(**new):
     print(json.dumps({{"ok": True, "code": None, "interval": "1m", "return_pct": None, "trade_count": 0, "plots": [], "markers": [],
-                       "hlines": [], "signals": [], "fills": [], "unfilled": [], "equity": [], "trace": [], "errors": []}} | new), flush=True)
+                       "hlines": [], "signals": [], "fills": [], "unfilled": [], "equity": [], "trace": [], "errors": []}} | new, separators=(",", ":")), flush=True)
 if source == "틀린 전략":
     tell(ok=False, trade_count=None, interval=None,
          errors=[{{"line": 3, "column": 5, "type": "E_PARSE", "message": "괄호가 닫히지 않았어요"}}])
     sys.exit(1)
 if source == "꺼지는 전략":
     sys.exit(1)
+if source == "5분봉 전략":
+    tell = lambda tell=tell, **new: tell(**{{"interval": "5m"}} | new)
 if source == "끝나지 않는 전략":
     time.sleep(60)
 if sys.argv[2] == "--stream":
@@ -112,7 +115,7 @@ def test_run_tells_what_is_wrong_in_the_same_shape(client, asked, monkeypatch):
     assert "봉이 없는 종목" in empty["errors"][0]["message"]
 
 
-@pytest.mark.parametrize("change", [{"from": "2026-12-10"}, {"to": "2026-12-21"}, {"to": "2027-02-01"}, {"codes": ["42700"]}, {"codes": []},
+@pytest.mark.parametrize("change", [{"from": "2026-01-01"}, {"from": "2026-12-10", "to": "2026-12-28"}, {"to": "2026-12-21"}, {"to": "2027-02-01"}, {"codes": ["42700"]}, {"codes": []},
                                     {"codes": ["042700", "042700"]}, {"codes": [f"{n:06}" for n in range(10)], "to": "2026-12-30"},
                                     {"trace": {"code": "000660", "from": "2026-12-24T09:01:00", "to": "2026-12-24T09:02:00"}},
                                     {"trace": {"code": "042700", "from": "2026-12-24T09:02:00", "to": "2026-12-24T09:01:00"}},
@@ -140,3 +143,69 @@ def test_needs_the_key_and_lets_the_browser_ask(client):
     allowed = client.options("/strategy/run", headers={
         "Origin": "http://localhost:5173", "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type"})
     assert allowed.status_code == 200
+
+
+@pytest.fixture
+def stored(monkeypatch):
+    """저장된 1분봉을 읽는 데이터베이스 대신, 묻는 달마다 종목마다 봉 하나를 준다."""
+    asked = []
+
+    def query_lines(sql, codes, **parameters):
+        asked.append(parameters)
+        opened = parameters["param_since"] + 9 * 3600
+        for place, code in enumerate(codes):
+            row = [opened, opened + 60 * parameters["param_minutes"], 1, 2, 1, 100 + place, 5, 500, 90 + place, code]
+            yield ("\t".join(map(str, row)) + "\n").encode()
+
+    monkeypatch.setattr(stored_candles, "query_lines", query_lines)
+    monkeypatch.setattr(stored_candles, "query", lambda sql, codes, **_: iter([{"code": code} for code in codes if code == "000001"]))
+    return asked
+
+
+def test_a_long_run_reads_stored_candles_and_drops_the_lines(client, asked, stored):
+    result = post(client, "/strategy/run", **RUN | {"from": "2026-01-02"}).json()
+    assert result["ok"] and result["plots"] == [] and result["signals"][0] == "--json"
+    assert asked == [] and len(stored) == 12
+    for before, after in zip(stored, stored[1:]):  # 달 사이에 빠지거나 겹치는 날이 없다
+        assert before["param_until"] == after["param_since"]
+
+
+def test_an_old_day_keeps_the_lines_and_adds_the_leader(client, asked, stored):
+    day = {"codes": ["095610", "042700"], "leader": "000660", "from": "2026-03-05", "to": "2026-03-05"}
+    rows = post(client, "/strategy/run", **RUN | day).json()["plots"]
+    assert rows[0][-3:] == ["leader.ticker", "leader.close", "leader.prev_day_close"]
+    assert [row[9:] for row in rows[1:]] == [["095610", "000660", "102", "92"], ["042700", "000660", "102", "92"]]
+
+
+def test_a_leader_can_be_traded_too(client, stored):
+    day = {"codes": ["095610", "000660"], "leader": "000660", "from": "2026-03-05", "to": "2026-03-05"}
+    assert [row[9:] for row in post(client, "/strategy/run", **RUN | day).json()["plots"][1:]] == [
+        ["095610", "000660", "101", "91"], ["000660", "000660", "101", "91"]]
+
+
+def test_the_strategy_chooses_the_length_of_candles(client, stored, monkeypatch):
+    many = {"codes": [f"{n:06}" for n in range(10, 30)], "from": "2026-01-02"}
+    assert post(client, "/strategy/run", **RUN | many | {"source": "5분봉 전략"}).json()["ok"]
+    assert {parameters["param_minutes"] for parameters in stored} == {5}
+    assert "10개까지" in post(client, "/strategy/run", **RUN | many).json()["errors"][0]["message"]
+
+
+def test_refuses_a_stock_that_was_split(client, stored):
+    result = post(client, "/strategy/run", **RUN | {"codes": ["042700", "000001"], "from": "2026-01-02"}).json()
+    assert not result["ok"] and "000001" in result["errors"][0]["message"] and stored == []
+
+
+def test_a_long_run_tells_when_there_are_no_candles_or_no_database(client, stored, monkeypatch):
+    monkeypatch.setattr(stored_candles, "query_lines", lambda *_, **__: iter(()))
+    assert "봉이 없는 종목" in post(client, "/strategy/run", **RUN | {"from": "2026-01-02"}).json()["errors"][0]["message"]
+
+    def fail(*_, **__):
+        raise RuntimeError("ClickHouse 조회 실패")
+    monkeypatch.setattr(stored_candles, "query_lines", fail)
+    assert post(client, "/strategy/run", **RUN | {"from": "2026-01-02"}).status_code == 502
+
+
+def test_run_leaves_out_the_drawings_when_asked(client, asked):
+    whole = post(client, "/strategy/run", **RUN).json()
+    small = post(client, "/strategy/run", **RUN | {"drawings": False}).json()
+    assert whole["plots"] and small == whole | {"plots": [], "markers": [], "hlines": []}

@@ -264,7 +264,7 @@ router = APIRouter()
 reading = asyncio.Semaphore(2)  # 수집기와 같은 서버라서, 한꺼번에 많이 물어도 두 개씩만 읽는다
 
 
-async def _read[Result](read: Callable[..., Result], *arguments: object) -> Result:
+async def read_safely[Result](read: Callable[..., Result], *arguments: object) -> Result:
     async with reading:
         try:
             return await asyncio.to_thread(read, *arguments)
@@ -273,20 +273,20 @@ async def _read[Result](read: Callable[..., Result], *arguments: object) -> Resu
             raise HTTPException(502, "시세를 읽지 못했습니다. 서버 로그를 보세요.") from error
 
 
-async def read_days(days: list[date], codes: list[str]) -> list[dict]:
-    """여러 날의 1분봉. 전략을 지난 며칠에 돌릴 때 쓴다."""
+async def read_days(days: list[date], minutes: int, codes: list[str]) -> list[dict]:
+    """여러 날의 분봉. 전략을 지난 며칠에 돌릴 때 쓴다."""
     candles: list[dict] = []
     for day in days:
         if day.weekday() < 5 and day <= datetime.now(SEOUL).date():
             for code in codes:
-                candles += await _read(_read_day, day, 1, code)
+                candles += await read_safely(_read_day, day, minutes, code)
     return candles
 
 
 @router.get("/candles")
 async def get_candles(code: Code, interval: Literal["1m", "5m", "15m", "30m", "1h", "1d"] = "1m",
                       before: Moment | None = None, count: Annotated[int, Query(ge=1, le=MAX_COUNT)] = 600) -> dict:
-    return await _read(read_past_candles, code, interval, before or datetime.now(SEOUL).replace(microsecond=0), count)
+    return await read_safely(read_past_candles, code, interval, before or datetime.now(SEOUL).replace(microsecond=0), count)
 
 
 @router.get("/stocks")
@@ -295,15 +295,15 @@ async def get_stocks(codes: str = "", search: Annotated[str, Query(max_length=30
         wanted = codes.split(",")
         if len(wanted) > MAX_CODES or not all(len(code) == 6 and code.isascii() and code.isalnum() for code in wanted):
             raise HTTPException(422, f"codes: 종목코드 여섯 자리를 쉼표로 이어 {MAX_CODES}개까지 넣으세요.")
-        return {"stocks": await _read(read_stocks, wanted)}
-    return {"stocks": await _read(search_stocks, search)}
+        return {"stocks": await read_safely(read_stocks, wanted)}
+    return {"stocks": await read_safely(search_stocks, search)}
 
 
 @router.get("/indices")
 async def get_indices() -> dict:
-    return {"indices": await _read(read_indices)}
+    return {"indices": await read_safely(read_indices)}
 
 
 @router.get("/orderbook")
 async def get_orderbook(code: Code, at: Moment) -> dict:
-    return {"book": await _read(read_orderbook_at, code, at)}
+    return {"book": await read_safely(read_orderbook_at, code, at)}

@@ -5,7 +5,7 @@
 
 import asyncio
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta
 from typing import Annotated
@@ -13,16 +13,20 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from history import FIRST_TICK_DAY, SEOUL, Moment, read_days
+from candles import ALLOWED_MINUTES
+from history import FIRST_TICK_DAY, SEOUL, Moment, read_days, read_safely
 from messages import Code
 from relations import ask_graph_server
-from strategy import Account, StrategyError, open_strategy, run_backtest
+from stored_candles import FIRST_STORED_DAY, LAST_STORED_DAY, find_split_codes, read_rows
+from strategy import Account, StrategyError, create_rows, open_strategy, run_backtest
 
 logger = logging.getLogger("uvicorn.error")
 
-MAX_DAYS = 31
+# 체결로 봉을 만들어 돌리는 양. 이보다 길거나 많으면 저장된 1분봉을 읽고 결과에서 그린 것을 뺀다
+MAX_TICK_DAYS = 31
+MAX_TICK_CODE_DAYS = 60  # 종목 수 × 평일 수
 MAX_CODES = 10
-MAX_CODE_DAYS = 60  # 종목 수 × 평일 수. 더 많으면 메모리가 모자라 시세까지 멈출 수 있다
+MAX_RUN_CODES = 20  # 5분봉처럼 1분봉보다 긴 봉으로 지난 날을 돌릴 때
 MAX_CASH = 1_000_000_000_000  # VM이 셀 수 있는 돈의 한도(약 9조 원)보다 작게 둔다
 TIMEOUT_SECONDS = 60
 LISTS = ("plots", "markers", "hlines", "signals", "fills", "unfilled", "equity", "trace")
@@ -70,23 +74,44 @@ class Trace(BaseModel):
 
 
 class RunRequest(AccountRequest):
+    codes: Annotated[list[Code], Field(min_length=1, max_length=MAX_RUN_CODES)]
     first: Annotated[date, Field(alias="from")]
     last: Annotated[date, Field(alias="to")]
+    drawings: bool = True  # 거짓이면 plots, markers, hlines를 비워서 준다(이슈 #136)
     trace: Trace | None = None
 
     @model_validator(mode="after")
     def check_values(self) -> "RunRequest":
-        if self.first < FIRST_TICK_DAY:
-            raise ValueError(f"from: {FIRST_TICK_DAY}부터 돌릴 수 있습니다.")
-        if not 0 <= (self.last - self.first).days < MAX_DAYS:
-            raise ValueError(f"to: from과 같거나 뒤여야 하고, {MAX_DAYS}일까지 돌릴 수 있습니다.")
-        if len(self.codes) * len(self.list_weekdays()) > MAX_CODE_DAYS:
-            raise ValueError(f"codes: 종목 수와 평일 수를 곱해 {MAX_CODE_DAYS}까지 돌릴 수 있습니다.")
+        if self.first < FIRST_STORED_DAY:
+            raise ValueError(f"from: {FIRST_STORED_DAY}부터 돌릴 수 있습니다.")
+        if self.last < self.first:
+            raise ValueError("to: from과 같거나 뒤여야 합니다.")
+        if self.reads_stored and self.last > LAST_STORED_DAY:
+            raise ValueError(f"to: {FIRST_TICK_DAY} 전부터 돌리거나, {MAX_TICK_DAYS}일을 넘거나, 종목 수와 평일 수를 곱해 "
+                             f"{MAX_TICK_CODE_DAYS}을 넘으면 {LAST_STORED_DAY}까지 돌릴 수 있습니다.")
         if self.trace and self.trace.code not in self.codes:
             raise ValueError("trace: codes에 있는 종목이어야 합니다.")
         if self.trace and self.trace.first > self.trace.last:
             raise ValueError("trace: to는 from과 같거나 뒤여야 합니다.")
         return self
+
+    @property
+    def is_long(self) -> bool:
+        return ((self.last - self.first).days >= MAX_TICK_DAYS
+                or len(self.codes) * len(self.list_weekdays()) > MAX_TICK_CODE_DAYS)
+
+    @property
+    def reads_stored(self) -> bool:
+        """한 번의 실행에 두 가지 봉이 섞이지 않게, 저장된 봉을 읽으면 처음부터 끝까지 그것만 읽는다."""
+        return self.is_long or self.first < FIRST_TICK_DAY
+
+    @property
+    def has_drawings(self) -> bool:
+        return self.drawings and not self.is_long
+
+    def list_codes(self) -> list[str]:
+        """기준 종목까지 봉을 읽을 종목."""
+        return list(dict.fromkeys(code for code in (*self.codes, self.leader) if code))
 
     def list_weekdays(self) -> list[date]:
         days = (self.first + timedelta(days=count) for count in range((self.last - self.first).days + 1))
@@ -107,15 +132,44 @@ async def check(source: str) -> dict:
         return {"ok": False, "interval": None, "errors": create_failure(error.errors)["errors"]}
 
 
-async def run(request: RunRequest, candles: list[dict]) -> dict | bytes:
-    traded = {candle["code"] for candle in candles}
-    if missing := [code for code in request.codes if code not in traded]:
-        return create_failure([{"message": f"이 기간에는 봉이 없는 종목입니다: {', '.join(missing)}"}])
+async def run(request: RunRequest) -> dict | bytes:
+    async with open_strategy(request.source, [SAMPLE_CODE], SAMPLE_CODE) as strategy:
+        minutes = int(strategy.started["interval"].removesuffix("m"))
+    if minutes not in ALLOWED_MINUTES:
+        raise StrategyError([{"message": f"{minutes}분봉은 돌릴 수 없습니다. {ALLOWED_MINUTES} 가운데 하나로 적어 주세요."}])
+    if minutes == 1 and len(request.codes) > MAX_CODES:
+        raise StrategyError([{"message": f"1분봉 전략은 종목을 {MAX_CODES}개까지 돌릴 수 있습니다."}])
     options = [*request.to_options(), *(request.trace.to_options() if request.trace else ())]
-    try:
-        return await run_backtest(request.source, request.codes, request.leader, candles, options)
-    except StrategyError as error:
-        return create_failure(error.errors)
+    run_period = run_stored if request.reads_stored else run_ticks
+    return await run_period(request, minutes, options)
+
+
+async def run_ticks(request: RunRequest, minutes: int, options: list[str]) -> bytes:
+    candles = await read_days(request.list_weekdays(), minutes, request.list_codes())
+    require_candles(request, {candle["code"] for candle in candles})
+    return await run_backtest(request.source, create_rows(request.codes, request.leader, candles), options,
+                              request.has_drawings)
+
+
+async def run_stored(request: RunRequest, minutes: int, options: list[str]) -> bytes:
+    if split := await read_safely(find_split_codes, request.first, request.last, request.list_codes()):
+        raise StrategyError([{"message": "이 기간에 액면분할처럼 주식 수가 바뀌어 가격이 이어지지 않는 종목이라 "
+                                         f"돌릴 수 없습니다: {', '.join(split)}"}])
+
+    def read() -> Iterator[str]:
+        found: set[str] = set()
+        try:
+            yield from read_rows(request.first, request.last, minutes, request.codes, request.leader, found)
+        except (RuntimeError, OSError) as error:
+            logger.exception("저장된 분봉을 읽지 못했습니다")
+            raise HTTPException(502, "시세를 읽지 못했습니다. 서버 로그를 보세요.") from error
+        require_candles(request, found)
+    return await run_backtest(request.source, read(), options, request.has_drawings)
+
+
+def require_candles(request: RunRequest, found: set[str]) -> None:
+    if missing := [code for code in request.codes if code not in found]:
+        raise StrategyError([{"message": f"이 기간에는 봉이 없는 종목입니다: {', '.join(missing)}"}])
 
 
 @router.post("/strategy/check")
@@ -126,11 +180,13 @@ async def check_strategy(request: CheckRequest) -> dict:
 
 @router.post("/strategy/run")
 async def run_strategy(request: RunRequest):
-    """며칠을 계좌 하나로 이어서 돌리고 결과를 하나로 준다. 산 주식도 다음 날로 이어진다."""
-    codes = list(dict.fromkeys(code for code in (*request.codes, request.leader) if code))
+    """지난 봉을 계좌 하나로 이어서 돌리고 결과를 하나로 준다. 산 주식도 다음 날로 이어진다."""
     async with running, give_up_when_late("실행이"):
         await require_graph_server(request)
-        result = await run(request, await read_days(request.list_weekdays(), codes))
+        try:
+            result = await run(request)
+        except StrategyError as error:
+            result = create_failure(error.errors)
     return Response(result, media_type="application/json") if isinstance(result, bytes) else result
 
 

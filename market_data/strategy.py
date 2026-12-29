@@ -12,6 +12,7 @@ import json
 import logging
 import os
 import sys
+import threading
 from asyncio.subprocess import PIPE, Process
 from bisect import bisect_right
 from collections.abc import AsyncIterator, Iterable, Iterator
@@ -30,13 +31,22 @@ from loaders import (
     load_from_server,
     load_orderbooks_from_server,
 )
+from stored_candles import LEADER_COLUMNS
+
+if sys.platform == "linux":
+    import resource
 
 logger = logging.getLogger("uvicorn.error")
 
-LEADER_COLUMNS = ("leader.ticker", "leader.close", "leader.prev_day_close")
 # 결과 한 줄이 기본 한도(64KB)를 넘으면 읽다가 실패한다
 MAX_RESULT_BYTES = 4 * 1024 * 1024
 NO_RESULT = "VM이 결과를 내지 않고 꺼졌습니다."
+TOO_BIG = "결과가 너무 커서 끝까지 돌리지 못했습니다. 종목이나 기간, plot으로 그리는 선을 줄여 주세요."
+# 지난 봉을 돌리는 VM이 이보다 많이 쓰면 VM만 꺼진다. 시세 서버의 한도(docker-compose.yml)보다 작아야 실시간 시세가 안전하다
+MAX_VM_MEMORY_BYTES = 900 * 1024 * 1024
+# 결과에서 plots, markers, hlines는 이 순서로 이어져 있다(alchemy/vm/src/report.rs)
+DRAWINGS_START, DRAWINGS_END = b'"plots":[', b'],"signals":['
+NO_DRAWINGS = b'],"markers":[],"hlines":['
 
 
 class StrategyError(Exception):
@@ -159,29 +169,76 @@ async def open_strategy(source: str, codes: list[str], leader: str | None = None
             await _turn_off(process)
 
 
-async def run_backtest(source: str, codes: list[str], leader: str | None, candles: list[dict],
-                       options: Iterable[str]) -> bytes:
+async def run_backtest(source: str, rows: Iterable[str], options: Iterable[str], has_drawings: bool = True) -> bytes:
     """여러 종목을 계좌 하나로 지난 봉에 돌리고, VM이 낸 JSON을 그대로 준다. 전략이 틀려도 같은 모양이다.
 
-    결과가 수십 MB일 수 있어 풀어 보지 않는다. 쓰는 법은 alchemy/spec/backtest.md에 있다.
+    rows는 머리글부터 시작하는 TSV다. 결과가 수십 MB일 수 있어 풀어 보지 않는다. has_drawings가 거짓이면
+    전략이 그린 것(plots, markers, hlines)을 비운다.
+    쓰는 법은 alchemy/spec/backtest.md에 있다.
     """
     with TemporaryDirectory() as folder:
-        strategy, bars = Path(folder) / "strategy.alc", Path(folder) / "bars.tsv"
+        strategy = Path(folder) / "strategy.alc"
         strategy.write_text(source, encoding="utf-8")
-        with bars.open("w", encoding="utf-8") as file:
-            file.writelines(f"{row}\n" for row in _create_rows(codes, leader, candles))
-        process = await asyncio.create_subprocess_exec(
-            _find_vm(), str(strategy), str(bars), "--json", *options, *_create_graph_options(), stdout=PIPE)
+        reading, writing = os.pipe()
         try:
-            result, _ = await process.communicate()
+            process = await asyncio.create_subprocess_exec(
+                _find_vm(), str(strategy), "/dev/stdin", "--json", *options, *_create_graph_options(), stdin=reading, stdout=PIPE)
+        except OSError:
+            os.close(writing)
+            raise
         finally:
+            os.close(reading)
+        _limit_memory(process)
+        is_stopped = threading.Event()
+        rows_written = asyncio.create_task(asyncio.to_thread(_write_rows, writing, rows, is_stopped))
+        try:
+            result = await (process.stdout.read() if has_drawings else _read_without_drawings(process.stdout))
+            code = await process.wait()
+            await rows_written  # 봉을 읽다가 실패했으면 여기서 오류가 난다
+        finally:
+            is_stopped.set()
             await _turn_off(process)
     if not result:
-        raise StrategyError([{"message": NO_RESULT}])
+        raise StrategyError([{"message": TOO_BIG if code < 0 else NO_RESULT}])
     return result
 
 
-def _create_rows(codes: list[str], leader: str | None, candles: list[dict]) -> Iterator[str]:
+def _write_rows(writing: int, rows: Iterable[str], is_stopped: threading.Event) -> None:
+    """봉을 읽는 대로 VM에 넘겨서, 읽는 동안 VM도 함께 돈다. 시세를 보내는 일을 막지 않게 다른 스레드에서 돌린다."""
+    try:
+        with open(writing, "w", encoding="utf-8") as pipe:
+            for row in rows:
+                if is_stopped.is_set():
+                    return
+                pipe.write(f"{row}\n")
+    except BrokenPipeError:
+        pass  # VM이 먼저 꺼졌다. 이유는 VM의 결과에 있다
+
+
+def _limit_memory(process: Process) -> None:
+    if sys.platform == "linux":
+        try:
+            resource.prlimit(process.pid, resource.RLIMIT_AS, (MAX_VM_MEMORY_BYTES, MAX_VM_MEMORY_BYTES))
+        except ProcessLookupError:
+            pass  # 벌써 끝났다
+
+
+async def _read_without_drawings(output: asyncio.StreamReader) -> bytes:
+    """선이 결과의 대부분이라, 읽으면서 버린다. JSON의 글자 안에 있는 따옴표에는 역슬래시가 붙어 DRAWINGS_END와 같을 수 없다."""
+    try:
+        head = await output.readuntil(DRAWINGS_START)
+    except asyncio.IncompleteReadError as error:
+        return error.partial
+    tail = b""
+    while chunk := await output.read(MAX_RESULT_BYTES):
+        tail += chunk
+        if (end := tail.find(DRAWINGS_END)) >= 0:
+            return head + NO_DRAWINGS + tail[end:] + await output.read()
+        tail = tail[-len(DRAWINGS_END):]
+    return b""
+
+
+def create_rows(codes: list[str], leader: str | None, candles: list[dict]) -> Iterator[str]:
     """VM은 넣은 순서대로 사고판다."""
     prices = LeaderPrices(leader)
     prices.add(candles)

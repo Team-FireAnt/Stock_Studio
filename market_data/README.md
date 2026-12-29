@@ -33,6 +33,8 @@ LS증권 → 수집기 → ClickHouse → 시세 서버(이 폴더) → 화면
 | `relations.py` | 공급 관계를 그래프 서버에 묻는다(`/relations`) |
 | `strategy.py` | VM을 켜고 봉을 넣어 결과를 받는다. 장중에는 한 봉씩, 지난 봉은 여러 종목을 한 번에 |
 | `strategy_requests.py` | 화면이 보낸 전략을 검사하고 돌린다(`/strategy/check`, `/strategy/run`) |
+| `stored_candles.py` | 긴 백테스트에 쓸 저장된 1분봉을 읽는다 |
+| `save_candles.py` | 끝난 날의 1분봉을 체결로 만들어 표에 저장한다. 아직 서버에서 돌리지 않는다 |
 | `strategy_live.py` | 화면에서 켠 전략을 장중에 계속 돌린다(`/strategy/live`) |
 | `loaders.py` | 재생기와 전략이 함께 쓰는, 하루치 봉을 읽는 코드 |
 | `messages.py` | 화면이 보낸 말의 모양을 검사한다 |
@@ -117,6 +119,8 @@ sudo docker compose --env-file ../.env run --rm --no-deps tick python -m tick_ba
 
 | 할 일 | 참고 |
 |---|---|
+| 저장된 분봉을 차트와 짧은 백테스트에서도 읽기. 12월 28일부터는 `save_candles.py`로 매일 저녁 만든다 | [#120](https://github.com/Team-FireAnt/Stock_Studio/issues/120) |
+| 액면분할을 전략과 백테스트에서 계산하기. 지금은 기간 안에 분할한 종목을 돌리지 않는다. 분할 전 가격과 거래량을 지금 기준으로 고치고, 갖고 있던 주식 수와 산 가격도 분할한 날 함께 바꿔야 한다 | [#89](https://github.com/Team-FireAnt/Stock_Studio/issues/89) |
 | 저녁 채우기를 저절로 돌게 하기 | 위의 "매일 저녁에 할 일" |
 | LS증권 뉴스를 받을지 정하기. 12월 28일 밤 8분 동안 받은 19건에는 종목 코드가 없었다. 아침 뉴스를 보고 정한다 | [#97](https://github.com/Team-FireAnt/Stock_Studio/issues/97) |
 | 시세 서버를 다시 켜도 켜 둔 전략을 이어 가기. 방법은 `alchemy/spec/stream.md`의 "VM이 중간에 꺼지면"에 있다 | [#115](https://github.com/Team-FireAnt/Stock_Studio/issues/115) |

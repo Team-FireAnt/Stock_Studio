@@ -8,7 +8,7 @@
 - 그래프 서버(Rust) 시험: `graph_server/`에서 `cargo test`. DB까지 시험하려면 `TEST_DATABASE_URL`을 넣는다. 없으면 그 시험 12건은 건너뛴다.
 - 모든 종목의 답을 파이썬과 그래프 서버로 구해 비교: 서버에서 `extract`를 돌린 뒤 `sh compare.sh` (`print_answers.py`와 `graph-server --all`을 쓴다)
 - 그래프 서버 실행: `GRAPH_DATABASE_URL`을 넣고 `graph-server 종목코드 [Unix 초]`. 관계를 메모리에 올리고 그 종목의 공급사와 고객사를 보여 준다.
-- 거래가 끊긴 회사 다시 확인하기: 서버에서 `sh check_trading.sh`. 저장하지 않고 보려면 뒤에 `--dry-run`을 붙인다. 평일 9시 10분과 15시 40분에 저절로 돌게 등록할 것이다(아직 안 함).
+- 거래가 끊긴 회사 다시 확인하기: 서버에서 `sh check_trading.sh`. 저장하지 않고 보려면 뒤에 `--dry-run`을 붙인다. 평일 9시 10분과 15시 40분에 저절로 돈다. 서버의 `/etc/cron.d/knowledge-graph-trading`에 등록했고, 결과는 `/var/log/knowledge-graph-trading.log`에 쌓인다.
 - **처음 넣을 때의 순서:** `trading_gaps` 표가 없으면 새 그래프 서버가 켜지지 않는다. `extract` 이미지를 새로 빌드하고 `sh check_trading.sh`로 표를 만든 뒤에 그래프 서버를 바꾼다.
 - 켜 두고 다른 프로그램의 질문에 답하기: `graph-server --serve 주소:포트`. 관계를 다시 저장하면 DB의 신호를 받아 바로 새 관계로 바뀐다.
 - AWS에서 켜 두기: `sudo docker compose up -d --build graph-server`. 꺼지면 자동으로 다시 켜진다.

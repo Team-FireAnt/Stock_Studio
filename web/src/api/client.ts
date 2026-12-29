@@ -3,6 +3,7 @@ import { fetchIndices } from './indices';
 import { onReconnect } from './live';
 import { localBacktests } from './localBacktests';
 import { LocalRefusal, localStrategies } from './localStrategies';
+import { fetchRanking } from './ranking';
 
 /** 서버가 돌려준 오류. message 는 그대로 화면에 보여 줄 수 있는 한국어 문장이다. */
 export class ApiError extends Error {
@@ -26,11 +27,12 @@ export const isUnlinked = (error: unknown): boolean => error instanceof ApiError
 
 /**
  * 시세 서버가 주지 않는 값은 받을 곳이 없다. 보내지 않고 곧바로 "아직 연결되지 않았어요"로 답한다.
- * 봉, 종목 정보, 호가는 여기를 거치지 않고 시세 서버에 묻는다(candles.ts, stocks.ts, orderbook.ts). 지수만 여기서 시세 서버로 넘긴다(indices.ts).
+ * 봉, 종목 정보, 호가는 여기를 거치지 않고 시세 서버에 묻는다(candles.ts, stocks.ts, orderbook.ts). 지수와 순위만 여기서 시세 서버로 넘긴다(indices.ts, ranking.ts).
  * 전략은 서버 대신 이 브라우저에 저장한다(localStrategies.ts).
  */
 async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   if (method === 'GET' && path === '/indices') return (await fetchIndices(signal)) as T;
+  if (method === 'GET' && /^\/ranking(\?|$)/.test(path)) return (await fetchRanking(path.slice('/ranking'.length), signal)) as T;
   let answer: unknown;
   try {
     answer = localStrategies(method, path, body);

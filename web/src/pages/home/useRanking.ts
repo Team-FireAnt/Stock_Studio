@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { query, useApi } from '../../api/client';
+import { ALL, narrows } from '../../api/ranking';
 import type { Ranking } from '../../api/types';
 import type { View } from './view';
 
-/** 순서를 새로 읽는 간격(초). 가격은 채널로 따로 받는다 */
-export const EVERY_S = 5;
-const ALL = 3_000; // 서버가 한 번에 주는 가장 많은 수. 따로 적지 않으면 100종목에서 잘린다
+/** 순서를 새로 읽는 간격(초). 서버가 10초에 한 번만 새로 센다(#97) */
+export const EVERY_S = 10;
+/** 거르지 않을 때 보여 주는 종목 수. 모두 받으면 답이 500KB 를 넘어서, 등락률이나 가격으로 거를 때만 모두 받는다 */
+const TOP = 100;
 
 interface Shown {
   path: string;
@@ -14,7 +16,8 @@ interface Shown {
 
 /** 고른 기준과 조건의 순위. 다른 순위를 읽는 동안에는 빈 표 대신 보던 표를 준다 */
 export function useRanking({ sort, filters }: Pick<View, 'sort' | 'filters'>) {
-  const path = `/ranking${query({ sort, ...filters, limit: ALL })}`;
+  const asked = query({ sort, ...filters });
+  const path = `/ranking${query({ sort, ...filters, limit: narrows(new URLSearchParams(asked)) ? ALL : TOP })}`;
   const { data, error, reload } = useApi<Ranking>(path, { every: EVERY_S * 1_000 });
   const [last, setLast] = useState<Shown | null>(null);
   const shown = data ? { path, ranking: data } : last;

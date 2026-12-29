@@ -14,7 +14,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta
+from http.client import HTTPResponse
 
 ALLOWED_MINUTES = (1, 5, 15, 30, 60)
 TSV_COLUMNS = ("bar_open_time", "bar_close_time", "open", "high", "low", "close", "volume",
@@ -242,6 +244,18 @@ def query(sql: str, codes: list[str], **parameters: str | int) -> Iterator[dict]
 
 
 def query_lines(sql: str, codes: list[str], **parameters: str | int) -> Iterator[bytes]:
+    with _open_query(sql, codes, parameters) as response:
+        yield from response
+
+
+def query_text(sql: str, codes: list[str], **parameters: str | int) -> str:
+    """결과를 한 번에 읽는다. 줄이 수십만 개면 한 줄씩 읽는 것보다 훨씬 빠르다."""
+    with _open_query(sql, codes, parameters) as response:
+        return response.read().decode()
+
+
+@contextmanager
+def _open_query(sql: str, codes: list[str], parameters: dict[str, str | int]) -> Iterator[HTTPResponse]:
     for code in codes:
         if not re.fullmatch(r"[0-9A-Z]{6}", code):
             raise ValueError(f"code: expected 6 characters but got {code!r}")
@@ -261,7 +275,7 @@ def query_lines(sql: str, codes: list[str], **parameters: str | int) -> Iterator
     )
     try:
         with urllib.request.urlopen(request, timeout=60) as response:
-            yield from response
+            yield response
     except urllib.error.HTTPError as error:  # ClickHouse는 실패한 이유를 응답 본문에 적어 준다
         raise RuntimeError(f"ClickHouse 조회 실패: {error.read().decode('utf-8', 'replace').strip()}") from error
 

@@ -151,14 +151,16 @@ def stored(monkeypatch):
     """저장된 1분봉을 읽는 데이터베이스 대신, 묻는 달마다 종목마다 봉 하나를 준다."""
     asked = []
 
-    def query_lines(sql, codes, **parameters):
+    def query_text(sql, codes, **parameters):
         asked.append(parameters)
         opened = parameters["param_since"] + 9 * 3600
+        text = ""
         for place, code in enumerate(codes):
             row = [opened, opened + 60 * parameters["param_minutes"], 1, 2, 1, 100 + place, 5, 500, 90 + place, code]
-            yield ("\t".join(map(str, row)) + "\n").encode()
+            text += "\t".join(map(str, row)) + "\n"
+        return text
 
-    monkeypatch.setattr(stored_candles, "query_lines", query_lines)
+    monkeypatch.setattr(stored_candles, "query_text", query_text)
     monkeypatch.setattr(stored_candles, "query", lambda sql, codes, **_: iter([{"code": code} for code in codes if code == "000001"]))
     return asked
 
@@ -207,12 +209,12 @@ def test_refuses_a_stock_that_was_split(client, stored):
 
 
 def test_a_long_run_tells_when_there_are_no_candles_or_no_database(client, stored, monkeypatch):
-    monkeypatch.setattr(stored_candles, "query_lines", lambda *_, **__: iter(()))
+    monkeypatch.setattr(stored_candles, "query_text", lambda *_, **__: "")
     assert "봉이 없는 종목" in post(client, "/strategy/run", **RUN | {"from": "2026-01-02", "to": "2026-12-24"}).json()["errors"][0]["message"]
 
     def fail(*_, **__):
         raise RuntimeError("ClickHouse 조회 실패")
-    monkeypatch.setattr(stored_candles, "query_lines", fail)
+    monkeypatch.setattr(stored_candles, "query_text", fail)
     assert post(client, "/strategy/run", **RUN | {"from": "2026-01-02", "to": "2026-12-24"}).status_code == 502
 
 

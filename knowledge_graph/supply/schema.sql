@@ -17,6 +17,15 @@ CREATE TABLE IF NOT EXISTS relations (
     source_url    text NOT NULL
 );
 
+-- 관계의 근거 문장에서 찾은 키워드. contract_keywords.tsv를 바꾸면 관계를
+-- 다시 뽑아야 바뀐다.
+CREATE TABLE IF NOT EXISTS relation_keywords (
+    relation_id text NOT NULL REFERENCES relations (relation_id),
+    position    integer NOT NULL,
+    keyword     text NOT NULL,
+    PRIMARY KEY (relation_id, position)
+);
+
 -- 종목코드가 있는 회사. 여기 없는 종목의 공급사는 "없음"이 아니라 "모름"이다.
 CREATE TABLE IF NOT EXISTS stocks (
     stock_code   text PRIMARY KEY,

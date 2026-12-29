@@ -8,12 +8,21 @@ import psycopg
 
 from knowledge_graph.supply.build_result import BuildResult
 from knowledge_graph.supply.disclosure import Disclosure
+from knowledge_graph.supply.keyword_finder import (
+    KEYWORD_PATH,
+    find_keywords,
+    read_keyword_rules,
+)
 from knowledge_graph.supply.relation import Relation
+from knowledge_graph.supply.relation_lines import find_content
 from knowledge_graph.supply.supply_graph import SupplyGraph
 
 # ---------------------------------------------------------------------------
 # 공개: 다른 모듈이 가져다 쓴다. 모양을 바꾸려면 팀과 먼저 정한다.
 # ---------------------------------------------------------------------------
+
+# graph_server/src/watcher.rs가 같은 이름으로 기다린다.
+CHANGE_CHANNEL = "graph_changed"
 
 Results = Sequence[tuple[Disclosure, BuildResult]]
 
@@ -53,7 +62,7 @@ def append_results(
     for table, table_rows in rows.items():
         _copy_rows(connection, table, table_rows)
     if rows["relations"]:
-        connection.execute(f"NOTIFY {_CHANGE_CHANNEL}")
+        connection.execute(f"NOTIFY {CHANGE_CHANNEL}")
 
 
 def replace_graph(
@@ -71,19 +80,16 @@ def replace_graph(
         for table, rows in _create_rows(graph, saved_times).items():
             _copy_rows(connection, table, rows)
         # 신호는 저장이 끝나야 나간다.
-        connection.execute(f"NOTIFY {_CHANGE_CHANNEL}")
+        connection.execute(f"NOTIFY {CHANGE_CHANNEL}")
 
 
 # ---------------------------------------------------------------------------
 # 도우미: 이 파일 안에서만 쓴다. 이름 앞에 _를 붙인다.
 # ---------------------------------------------------------------------------
 
-# graph_server/src/watcher.rs가 같은 이름으로 기다린다.
-_CHANGE_CHANNEL = "graph_changed"
-
 _SCHEMA_PATH = Path(__file__).with_name("schema.sql")
 
-# 표와 칸. 다른 표가 가리키는 processed_disclosures를 먼저 넣는다.
+# 표와 칸. 다른 표가 가리키는 표를 먼저 넣는다.
 _COLUMNS = {
     "graph_info": "data_start",
     "stocks": "stock_code, company_name",
@@ -96,6 +102,7 @@ _COLUMNS = {
         "relation_id, relation_type, from_id, to_id, contract_id, status,"
         " known_at, valid_until, evidence, source_url"
     ),
+    "relation_keywords": "relation_id, position, keyword",
 }
 
 
@@ -120,6 +127,9 @@ def _create_rows(
 def _create_result_rows(
     results: Results, saved_times: Mapping[str, datetime | None]
 ) -> dict[str, list[tuple]]:
+    relations = [
+        relation for _, result in results for relation in result.relations
+    ]
     return {
         "processed_disclosures": [
             (item.disclosure_id, item.disclosed_on, result.contract_id,
@@ -134,10 +144,8 @@ def _create_result_rows(
             (item.disclosure_id, name.written_name, name.reason.value)
             for item, result in results for name in result.unmatched
         ],
-        "relations": [
-            _create_relation_row(relation)
-            for _, result in results for relation in result.relations
-        ],
+        "relations": [_create_relation_row(item) for item in relations],
+        "relation_keywords": _create_keyword_rows(relations),
     }
 
 
@@ -154,6 +162,17 @@ def _create_relation_row(relation: Relation) -> tuple:
         relation.evidence,
         relation.source_url,
     )
+
+
+def _create_keyword_rows(relations: Iterable[Relation]) -> list[tuple]:
+    rules = read_keyword_rules(KEYWORD_PATH)
+    return [
+        (relation.relation_id, position, keyword)
+        for relation in relations
+        for position, keyword in enumerate(
+            find_keywords(find_content(relation) or "", rules)
+        )
+    ]
 
 
 def _copy_rows(

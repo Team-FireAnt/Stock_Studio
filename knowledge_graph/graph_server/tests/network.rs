@@ -22,6 +22,7 @@ fn create_line(seller: &str, buyer: &str, contract: &str, day: i64, content: &st
         valid_until: "2027-01-01".into(),
         evidence: format!("2026-12-01 공시, 파는 회사: 가, 사는 회사: 나{content}"),
         source_url: format!("https://example.com/{contract}/{day}"),
+        keywords: vec![],
     }
 }
 
@@ -44,7 +45,9 @@ fn v11_shape_is_the_one_the_screen_asked_for() {
         r#"{"code":"042700","name":"한미반도체"}],"#,
         r#""edges":[{"from":"042700","to":"000660","kind":"supplies","#,
         r#""label":"장비 납품","source":"공시","#,
-        r#""link":"https://example.com/C1/20","since":"2026-12-20"}]}"#
+        r#""link":"https://example.com/C1/20","since":"2026-12-20"}],"#,
+        // 여기부터는 뒤에 덧붙인 칸이다. 모르는 화면은 그냥 넘긴다.
+        r#""keywords":[],"co_movement":null}"#
     );
     assert_eq!(text, expected);
 }

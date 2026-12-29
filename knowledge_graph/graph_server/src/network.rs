@@ -7,6 +7,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::Serialize;
 
 use crate::graph::Graph;
+use crate::network_details::{
+    create_co_movement, create_keywords, CoMovement, ContractLines, Keyword,
+};
 use crate::relation::Relation;
 
 // ---------------------------------------------------------------------------
@@ -18,12 +21,19 @@ use crate::relation::Relation;
 /// 그때 거래가 끊긴 회사는 뺀다. `center`가 끊겼으면 "없음"이 아니라 `null`이다.
 pub fn write_network(graph: &Graph, center: &str, at: i64) -> serde_json::Result<String> {
     let is_shown = graph.is_known(center, at) && graph.is_trading(center, at);
-    let edges = is_shown.then(|| create_edges(graph, center, at));
+    let contracts = is_shown.then(|| find_shown_contracts(graph, center, at));
+    let edges = contracts.as_deref().map(create_edges);
     let nodes = create_nodes(graph, center, edges.as_deref().unwrap_or_default());
+    let pairs = edges
+        .as_ref()
+        .map(|edges| edges.iter().map(|edge| (edge.from, edge.to)).collect());
+    let co_movement = pairs.and_then(|pairs: Vec<_>| create_co_movement(graph, center, &pairs, at));
     serde_json::to_string(&Network {
         center,
         nodes,
         edges,
+        keywords: contracts.as_deref().map(create_keywords),
+        co_movement,
     })
 }
 
@@ -36,6 +46,8 @@ struct Network<'a> {
     center: &'a str,
     nodes: Vec<Node<'a>>,
     edges: Option<Vec<Edge<'a>>>,
+    keywords: Option<Vec<Keyword<'a>>>,
+    co_movement: Option<CoMovement<'a>>,
 }
 
 #[derive(Serialize)]
@@ -57,12 +69,18 @@ struct Edge<'a> {
 
 const NO_CONTENT: &str = "공급 계약";
 
+fn find_shown_contracts<'a>(graph: &'a Graph, center: &str, at: i64) -> Vec<ContractLines<'a>> {
+    let contracts = graph.find_contracts(center, at).into_iter();
+    contracts
+        .filter(|(_, line)| is_pair_trading(graph, line, at))
+        .collect()
+}
+
 /// 회사 한 쌍에 선은 하나다. 계약이 여럿이면 내용과 링크는 가장 최근 계약,
 /// `since`는 가장 먼저 알려진 계약의 것이다.
-fn create_edges<'a>(graph: &'a Graph, center: &str, at: i64) -> Vec<Edge<'a>> {
-    let mut pairs: BTreeMap<_, Vec<(&Relation, &Relation)>> = BTreeMap::new();
-    let contracts = graph.find_contracts(center, at).into_iter();
-    for (first, latest) in contracts.filter(|(_, line)| is_pair_trading(graph, line, at)) {
+fn create_edges<'a>(contracts: &[ContractLines<'a>]) -> Vec<Edge<'a>> {
+    let mut pairs: BTreeMap<_, Vec<ContractLines>> = BTreeMap::new();
+    for &(first, latest) in contracts {
         let pair = (latest.seller.as_str(), latest.buyer.as_str());
         pairs.entry(pair).or_default().push((first, latest));
     }

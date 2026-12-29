@@ -65,12 +65,12 @@ def check_links(
 
 
 def count_hits(
-    seller: StockMoves, buyer: StockMoves, days: range
+    follower: StockMoves, leader: StockMoves, days: range
 ) -> HitCount:
-    """고객사가 오른 날만 센다."""
+    """leader가 오른 날만 센다."""
     excesses = [
-        seller.excesses[i] for i in days
-        if _has_risen(buyer.returns[i]) and seller.excesses[i] is not None
+        follower.excesses[i] for i in days
+        if _has_risen(leader.returns[i]) and follower.excesses[i] is not None
     ]
     return HitCount(sum(excess > 0 for excess in excesses), len(excesses))
 

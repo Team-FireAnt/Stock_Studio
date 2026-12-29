@@ -4,6 +4,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, time
 
+from knowledge_graph.co_movement.link_check import HitCount, count_hits
 from knowledge_graph.co_movement.link_score import Link
 from knowledge_graph.co_movement.monthly_links import create_monthly_links
 from knowledge_graph.co_movement.parameter_history import (
@@ -21,11 +22,25 @@ from knowledge_graph.supply.relation import Relation
 
 
 @dataclass(frozen=True)
+class SavedLink:
+    """점수를 매긴 기간 동안 센 횟수를 함께 담는다.
+
+    seller_hits는 사는 회사가 오른 날 중 파는 회사가 시장 평균보다 더 오른
+    횟수이고, buyer_hits는 그 반대다. 화면에서 어느 쪽을 가운데에 놓아도
+    보여 줄 수 있어야 한다.
+    """
+
+    link: Link
+    seller_hits: HitCount
+    buyer_hits: HitCount
+
+
+@dataclass(frozen=True)
 class SavedMonth:
     """is_backfilled면 그때 자료로 고른 값으로 나중에 계산한 것이다."""
 
     started_on: date
-    links: list[Link]
+    links: list[SavedLink]
     known_at: datetime
     is_backfilled: bool
     parameter_no: int
@@ -40,6 +55,7 @@ def create_saved_months(
     now: datetime,
 ) -> list[SavedMonth]:
     """달마다 그 달의 첫 거래일에 쓰던 값으로 긋는다."""
+    starts = {day: i for i, day in enumerate(trading_days)}
     months = []
     # 값이 같은 해가 많아서 값마다 한 번만 긋는다.
     for parameters in {record.parameters for record in history}:
@@ -48,9 +64,12 @@ def create_saved_months(
         ):
             record = find_record(history, month.started_on)
             if record.parameters == parameters:
-                months.append(_create_month(
-                    month.started_on, month.links, record, now
-                ))
+                start = starts[month.started_on]
+                days = range(start - parameters.window, start)
+                links = [_count_link(link, moves, days) for link in month.links]
+                months.append(
+                    _create_month(month.started_on, links, record, now)
+                )
     return sorted(months, key=lambda month: month.started_on)
 
 
@@ -74,11 +93,11 @@ def check_months(
         shares.append(share)
 
 
-def calculate_unknown_share(links: Sequence[Link]) -> float:
+def calculate_unknown_share(links: Sequence[SavedLink]) -> float:
     """짝이 하나도 없으면 모두 모르는 것으로 본다."""
     if not links:
         return 1.0
-    return sum(link.score is None for link in links) / len(links)
+    return sum(item.link.score is None for item in links) / len(links)
 
 
 # ---------------------------------------------------------------------------
@@ -90,9 +109,21 @@ _RECENT_MONTHS = 6
 _LOWEST_LIMIT = 0.2
 
 
+def _count_link(
+    link: Link, moves: Mapping[str, StockMoves], days: range
+) -> SavedLink:
+    # 점수를 모르면 센 날도 모자라서 횟수를 보여 주지 않는다.
+    if link.score is None:
+        return SavedLink(link, HitCount(), HitCount())
+    seller, buyer = moves[link.seller], moves[link.buyer]
+    return SavedLink(
+        link, count_hits(seller, buyer, days), count_hits(buyer, seller, days)
+    )
+
+
 def _create_month(
     started_on: date,
-    links: list[Link],
+    links: list[SavedLink],
     record: ParameterRecord,
     now: datetime,
 ) -> SavedMonth:

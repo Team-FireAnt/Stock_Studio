@@ -3,10 +3,10 @@
 ## 시험하고 실행하기
 
 - 시험: 저장소 맨 위 폴더에서 `python -m pytest` (pytest가 없으면 `python -m pip install pytest`)
-- PostgreSQL까지 시험하려면 `TEST_DATABASE_URL`을 넣고 돌린다. 없으면 그 시험 28건은 건너뛴다. `python -m pip install -r knowledge_graph/requirements.txt`도 필요하다.
+- PostgreSQL까지 시험하려면 `TEST_DATABASE_URL`을 넣고 돌린다. 없으면 그 시험 29건은 건너뛴다. `python -m pip install -r knowledge_graph/requirements.txt`도 필요하다.
 - 실행: 서버에서 `sh export.sh`로 공시를 꺼내고 `sudo docker compose run --rm extract`로 뽑아 저장한다. `data/disclosure_times.tsv`(공시가 나온 시각)가 없으면 멈춘다. 옛 `export.sh`로 꺼낸 파일에는 받은 시각(`received_at`)이 없어서 못 읽으니 다시 꺼낸다. 저장하지 않고 보려면 뒤에 `/data/disclosures.jsonl /data/companies.jsonl --dry-run`을 붙인다.
 - 새 공시 바로 더하기: `extract`를 한 번 돌린 뒤 서버에서 `sudo docker compose up -d graph-watch`. `.env`에 `CLICKHOUSE_USER`와 `CLICKHOUSE_PASSWORD`가 있어야 한다. 잘 도는지는 `sudo docker logs --tail 20 graph-watch`로 본다.
-- 그래프 서버(Rust) 시험: `graph_server/`에서 `cargo test`. DB까지 시험하려면 `TEST_DATABASE_URL`을 넣는다. 없으면 그 시험 12건은 건너뛴다.
+- 그래프 서버(Rust) 시험: `graph_server/`에서 `cargo test`. DB까지 시험하려면 `TEST_DATABASE_URL`을 넣는다. 없으면 그 시험 14건은 건너뛴다.
 - 모든 종목의 답을 파이썬과 그래프 서버로 구해 비교: 서버에서 `extract`를 돌린 뒤 `sh compare.sh` (`print_answers.py`와 `graph-server --all`을 쓴다)
 - 그래프 서버 실행: `GRAPH_DATABASE_URL`을 넣고 `graph-server 종목코드 [Unix 초]`. 관계를 메모리에 올리고 그 종목의 공급사와 고객사를 보여 준다.
 - 거래가 끊긴 회사 다시 확인하기: 서버에서 `sh check_trading.sh`. 저장하지 않고 보려면 뒤에 `--dry-run`을 붙인다. 평일 9시 10분과 15시 40분에 저절로 돈다. 서버의 `/etc/cron.d/knowledge-graph-trading`에 등록했고, 결과는 `/var/log/knowledge-graph-trading.log`에 쌓인다.
@@ -61,6 +61,8 @@
 | PostgreSQL에서 읽어 메모리에 올리기 | `graph_server/src/store.rs` (표를 바꾸면 여기도 고친다) |
 | VM의 질문에 답하기, 새 명령 더하기 | `graph_server/src/commands.rs` (모양은 `vm-guide.md`) |
 | 화면이 그림을 그릴 때 쓰는 JSON (`RELATIONS`) | `graph_server/src/network.rs` (모양은 #88의 5번) |
+| 그 JSON에 덧붙인 키워드와 함께 움직인 점수 | `graph_server/src/network_details.rs`, `co_movement.rs` (모양은 `data.md`) |
+| 계약 하나에서 그때 맞는 줄 고르기 | `graph_server/src/contract.rs` |
 | Redis와 같은 글자 모양으로 읽고 쓰기 | `graph_server/src/resp.rs` |
 | DB의 신호를 받아 관계 바꾸기, 끊기면 다시 연결하기 | `graph_server/src/watcher.rs`, `live_graph.rs` (신호는 `postgres_store.py`가 보낸다) |
 | 언어 팀에 준 테스트 데이터와 정답 표 | `graph_server/test_server/` |

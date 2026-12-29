@@ -2,10 +2,12 @@
 //!
 //! 표의 모양은 `knowledge_graph/supply/schema.sql`에 있다.
 
+use std::collections::HashMap;
 use std::error::Error;
 
 use postgres::{Client, IsolationLevel, NoTls, Row, Transaction};
 
+use crate::co_movement::{CoMovementLine, HitCount};
 use crate::graph::Graph;
 use crate::relation::Relation;
 use crate::trading::TradingGap;
@@ -33,13 +35,17 @@ pub fn read_graph(client: &mut Client) -> Result<Graph, String> {
         .query("SELECT stock_code, company_name FROM stocks", &[])
         .map_err(describe)?;
     let relations = transaction.query(RELATION_QUERY, &[]).map_err(describe)?;
+    let keywords = read_optional(&mut transaction, "relation_keywords", KEYWORD_QUERY)?;
+    let co_movements = read_optional(&mut transaction, "co_movements", CO_MOVEMENT_QUERY)?;
     let gaps = transaction.query(GAP_QUERY, &[]).map_err(describe)?;
     let graph = Graph::new(
         data_start,
         stocks.iter().map(|row| (row.get(0), row.get(1))),
-        relations.iter().map(create_relation),
+        create_relations(&relations, &keywords),
     );
-    Ok(graph.with_gaps(gaps.iter().map(create_gap)))
+    Ok(graph
+        .with_gaps(gaps.iter().map(create_gap))
+        .with_co_movements(co_movements.iter().map(create_co_movement)))
 }
 
 // ---------------------------------------------------------------------------
@@ -54,10 +60,19 @@ const RELATION_QUERY: &str = "
            extract(epoch FROM
                (valid_until + 1)::timestamp AT TIME ZONE 'Asia/Seoul')::bigint,
            to_char(valid_until, 'YYYY-MM-DD'), evidence, source_url,
-           to_char(known_at AT TIME ZONE 'Asia/Seoul', 'YYYY-MM-DD')
+           to_char(known_at AT TIME ZONE 'Asia/Seoul', 'YYYY-MM-DD'), relation_id
     FROM relations
     WHERE relation_type = 'supply'
     ORDER BY line_no";
+
+const KEYWORD_QUERY: &str = "
+    SELECT relation_id, keyword FROM relation_keywords ORDER BY relation_id, position";
+
+const CO_MOVEMENT_QUERY: &str = "
+    SELECT to_char(started_on, 'YYYY-MM-DD'), window_days, threshold,
+           ceil(extract(epoch FROM known_at))::bigint, seller, buyer, score,
+           buyer_rises, seller_hits, seller_rises, buyer_hits
+    FROM co_movements JOIN co_movement_parameters USING (parameter_no)";
 
 /// 끊긴 날과 다시 열린 날도 한국 시간 0시다.
 const GAP_QUERY: &str = "
@@ -79,7 +94,54 @@ fn read_data_start(transaction: &mut Transaction) -> Result<i64, String> {
         .ok_or_else(|| "expected a saved graph but graph_info is empty".into())
 }
 
-fn create_relation(row: &Row) -> Relation {
+/// 화면에만 쓰는 표다. 아직 안 만든 서버에서도 켜지게, 없으면 빈 것으로 본다.
+fn read_optional(
+    transaction: &mut Transaction,
+    table: &str,
+    query: &str,
+) -> Result<Vec<Row>, String> {
+    let found = transaction
+        .query_one("SELECT to_regclass($1) IS NOT NULL", &[&table])
+        .map_err(describe)?;
+    if !found.get::<_, bool>(0) {
+        return Ok(Vec::new());
+    }
+    transaction.query(query, &[]).map_err(describe)
+}
+
+fn create_relations(relations: &[Row], keywords: &[Row]) -> Vec<Relation> {
+    let mut found: HashMap<&str, Vec<String>> = HashMap::new();
+    for row in keywords {
+        found.entry(row.get(0)).or_default().push(row.get(1));
+    }
+    let relations = relations.iter().map(|row| {
+        let keywords = found.remove(row.get::<_, &str>(10)).unwrap_or_default();
+        create_relation(row, keywords)
+    });
+    relations.collect()
+}
+
+fn create_co_movement(row: &Row) -> CoMovementLine {
+    CoMovementLine {
+        started_on: row.get(0),
+        window_days: row.get(1),
+        threshold: row.get(2),
+        known_at: row.get(3),
+        seller: row.get(4),
+        buyer: row.get(5),
+        score: row.get(6),
+        when_buyer_rose: HitCount {
+            rises: row.get(7),
+            hits: row.get(8),
+        },
+        when_seller_rose: HitCount {
+            rises: row.get(9),
+            hits: row.get(10),
+        },
+    }
+}
+
+fn create_relation(row: &Row, keywords: Vec<String>) -> Relation {
     Relation {
         seller: row.get(0),
         buyer: row.get(1),
@@ -91,6 +153,7 @@ fn create_relation(row: &Row) -> Relation {
         evidence: row.get(7),
         source_url: row.get(8),
         known_on: row.get(9),
+        keywords,
     }
 }
 

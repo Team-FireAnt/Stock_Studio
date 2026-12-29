@@ -103,7 +103,8 @@ def _append_new_months(
     shares = read_unknown_shares(connection)
     added = [month for month in months if month.started_on not in shares]
     check_months(added, shares.values())
-    append_months(connection, added)
+    if added:
+        append_months(connection, added)
     return added
 
 

@@ -158,6 +158,17 @@ def _find_signals(database):
 
 
 @needs_database
+def test_v66_saves_keywords_in_list_order(input_files, database):
+    row = create_disclosure_row(detail="HBM 제조용 'TC BONDER' 장비 수주")
+    for _ in range(2):
+        program.main(input_files(row, UNKNOWN))
+        keywords = database.execute(
+            "SELECT position, keyword FROM relation_keywords ORDER BY 1"
+        ).fetchall()
+        assert keywords == [(0, "반도체 제조장비"), (1, "HBM")]
+
+
+@needs_database
 def test_saving_sends_one_signal(input_files, database):
     database.execute("LISTEN graph_changed")
     program.main(input_files(create_disclosure_row()))

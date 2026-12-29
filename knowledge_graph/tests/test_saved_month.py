@@ -2,8 +2,10 @@ from datetime import date, datetime
 
 import pytest
 
+from knowledge_graph.co_movement.link_check import HitCount
 from knowledge_graph.co_movement.link_score import Link
 from knowledge_graph.co_movement.saved_month import (
+    SavedLink,
     SavedMonth,
     check_months,
     create_saved_months,
@@ -59,9 +61,24 @@ def test_v59_month_before_first_value_is_an_error():
         find_month(DAYS[-1])
 
 
+def test_v60_counts_days_of_same_window_for_both_sides():
+    # 창은 1월 첫 거래일 바로 앞 20일이고, 그날부터의 가격은 쓰지 않는다.
+    same, opposite = (
+        {item.link.seller: item for item in find_month(START).links}[seller]
+        for seller in ("042700", "005960")
+    )
+    risen = sum(i % 2 for i in range(JANUARY - 19, JANUARY))
+    assert same.seller_hits == HitCount(risen, risen)
+    assert same.buyer_hits == HitCount(risen, risen)
+    assert opposite.seller_hits == HitCount(0, risen)
+
+
 def create_month(unknown, total=10):
     links = [
-        Link(f"S{i}", "B", None if i < unknown else 0.5)
+        SavedLink(
+            Link(f"S{i}", "B", None if i < unknown else 0.5),
+            HitCount(), HitCount(),
+        )
         for i in range(total)
     ]
     return SavedMonth(START, links, NOW, False, 1)

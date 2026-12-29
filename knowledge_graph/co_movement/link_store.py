@@ -14,6 +14,7 @@ from knowledge_graph.co_movement.link_score import Link
 from knowledge_graph.co_movement.parameter_history import ParameterRecord
 from knowledge_graph.co_movement.saved_month import SavedMonth
 from knowledge_graph.price_reaction.errors import PriceError
+from knowledge_graph.supply.postgres_store import CHANGE_CHANNEL
 
 # ---------------------------------------------------------------------------
 # 공개: 다른 모듈이 가져다 쓴다. 모양을 바꾸려면 팀과 먼저 정한다.
@@ -59,11 +60,16 @@ def append_months(
 ) -> None:
     _insert_rows(connection, "co_movements", [
         (
-            month.started_on, link.seller, link.buyer, link.score,
+            month.started_on,
+            item.link.seller, item.link.buyer, item.link.score,
+            item.seller_hits.total, item.seller_hits.hits,
+            item.buyer_hits.total, item.buyer_hits.hits,
             month.known_at, month.is_backfilled, month.parameter_no,
         )
-        for month in months for link in month.links
+        for month in months for item in month.links
     ])
+    # 새 선이 있으면 그래프 서버가 다시 읽게 한다.
+    connection.execute(f"NOTIFY {CHANGE_CHANNEL}")
 
 
 def read_unchecked_months(

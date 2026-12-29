@@ -13,10 +13,12 @@ use Value::{Bool, Missing, Number};
 pub const SCALE: i128 = 1_000_000;
 pub type Bar = HashMap<String, Value>;
 
-/// 그날 첫 봉이라서 사지 않은 주문의 이유. 밤사이 벌어진 가격 때문에 사는 것을 막는다.
+/// 장이 열린 뒤 첫 봉이라서 사지 않은 주문의 이유. 쉬는 동안 벌어진 가격 때문에 사는 것을 막는다.
 const FIRST_BAR: &str = "first_bar";
 const SEOUL_OFFSET_SECONDS: i64 = 9 * 60 * 60;
 const DAY_SECONDS: i64 = 24 * 60 * 60;
+/// 정규장이 열리는 09:00.
+const REGULAR_OPEN_SECONDS: i64 = 9 * 60 * 60;
 
 pub fn rounded(numerator: i128, denominator: i128) -> Result<i64> {
     if denominator == 0 {
@@ -250,13 +252,13 @@ impl Position {
     fn fill(
         &mut self,
         open: &Value,
-        is_first_of_day: bool,
+        is_first_of_session: bool,
         account: &mut Account,
     ) -> Result<Option<Event>> {
         let Some(order) = self.pending.take() else {
             return Ok(None);
         };
-        if is_first_of_day && matches!(order.side, Side::Buy) {
+        if is_first_of_session && matches!(order.side, Side::Buy) {
             return Ok(Some(order.unfilled(FIRST_BAR)));
         }
         let &Number(price) = open else {
@@ -347,6 +349,24 @@ fn read_close_time(bar: &Bar) -> Option<i64> {
     }
 }
 
+/// 봉이 속한 장. 프리장과 정규장은 따로 열리므로 첫 봉도 따로 있다.
+#[derive(Clone, Copy, PartialEq)]
+struct Session {
+    /// 1970년부터 센 한국 날짜.
+    day: i64,
+    is_premarket: bool,
+}
+
+impl Session {
+    fn new(open_time: i64) -> Self {
+        let seoul_time = open_time + SEOUL_OFFSET_SECONDS;
+        Self {
+            day: seoul_time.div_euclid(DAY_SECONDS),
+            is_premarket: seoul_time.rem_euclid(DAY_SECONDS) < REGULAR_OPEN_SECONDS,
+        }
+    }
+}
+
 pub struct Engine<'a> {
     module: &'a Module,
     cache: Vec<Option<Value>>,
@@ -358,9 +378,8 @@ pub struct Engine<'a> {
     position: Position,
     account: Rc<RefCell<Account>>,
     is_first_bar: bool,
-    /// 마지막 봉의 날짜. 1970년부터 센 한국 날짜다.
-    last_day: Option<i64>,
-    is_first_of_day: bool,
+    last_session: Option<Session>,
+    is_first_of_session: bool,
     /// 이 시각부터 끝난 봉에서만 주문한다. 없으면 처음부터 주문한다.
     trade_from: Option<i64>,
     /// 조건 값을 모두 남길 봉의 마감 시각.
@@ -392,8 +411,8 @@ impl<'a> Engine<'a> {
             position: Position::default(),
             account,
             is_first_bar: true,
-            last_day: None,
-            is_first_of_day: false,
+            last_session: None,
+            is_first_of_session: false,
             trade_from: None,
             trace_times: None,
         }
@@ -527,12 +546,14 @@ impl<'a> Engine<'a> {
 
     pub fn step(&mut self, bar: &Bar) -> Result<Vec<Event>> {
         self.cache.fill(None);
-        self.check_day(bar);
+        self.check_session(bar);
         let mut events = Vec::new();
         let open = bar.get("open").unwrap_or(&Missing);
-        let fill =
-            self.position
-                .fill(open, self.is_first_of_day, &mut self.account.borrow_mut())?;
+        let fill = self.position.fill(
+            open,
+            self.is_first_of_session,
+            &mut self.account.borrow_mut(),
+        )?;
         if let Some(fill) = fill {
             events.push(fill);
         }
@@ -553,7 +574,7 @@ impl<'a> Engine<'a> {
         for output in &module.outputs {
             events.extend(self.run_output(output, bar, is_stopped)?);
         }
-        if self.is_first_of_day && self.has_pending_buy() {
+        if self.is_first_of_session && self.has_pending_buy() {
             events.extend(self.cancel_order(FIRST_BAR));
         }
         // 이 봉을 history에 넣은 뒤에는 앞의 봉을 가리키는 조건의 값이 달라진다.
@@ -596,15 +617,15 @@ impl<'a> Engine<'a> {
     }
 
     /// 봉의 시각을 모르거나 하루에 봉이 하나뿐이면 막지 않는다. 막으면 한 번도 살 수 없다.
-    fn check_day(&mut self, bar: &Bar) {
+    fn check_session(&mut self, bar: &Bar) {
         let bar_seconds = i64::from(self.module.minutes) * 60;
         let close_time = match read_close_time(bar) {
             Some(time) if bar_seconds < DAY_SECONDS => time,
             _ => return,
         };
         let open_time = close_time - bar_seconds;
-        let day = (open_time + SEOUL_OFFSET_SECONDS).div_euclid(DAY_SECONDS);
-        self.is_first_of_day = self.last_day.replace(day) != Some(day);
+        let session = Session::new(open_time);
+        self.is_first_of_session = self.last_session.replace(session) != Some(session);
     }
 
     fn has_pending_buy(&self) -> bool {

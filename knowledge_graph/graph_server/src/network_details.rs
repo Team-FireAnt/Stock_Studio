@@ -1,4 +1,4 @@
-//! 화면 그림에 덧붙이는 것. 계약과 공시, 그 키워드, 함께 움직인 정도다.
+//! 화면 그림에 덧붙이는 것. 공시의 키워드와 함께 움직인 정도다.
 //!
 //! 칸 이름과 뜻은 `knowledge_graph/guide/data.md`에 있다.
 
@@ -21,11 +21,10 @@ pub struct Keyword<'a> {
 }
 
 #[derive(Serialize)]
-pub struct Contract<'a> {
+struct Contract<'a> {
     from: &'a str,
     to: &'a str,
-    /// 공시에 적혀 있지 않으면 `None`이다.
-    content: Option<&'a str>,
+    content: &'a str,
     link: &'a str,
     since: &'a str,
 }
@@ -47,13 +46,6 @@ struct Pair<'a> {
     miss_days: Option<Vec<String>>,
 }
 
-/// 키워드가 없는 계약까지 전부. 나중에 알려진 것이 앞이다.
-pub fn create_contracts<'a>(contracts: &[ContractLines<'a>]) -> Vec<Contract<'a>> {
-    let mut lines: Vec<_> = contracts.iter().collect();
-    lines.sort_by_key(|line| create_newest_first_key(line));
-    lines.into_iter().map(create_contract).collect()
-}
-
 /// 계약이 많은 키워드가 앞이고, 계약은 나중에 알려진 것이 앞이다.
 pub fn create_keywords<'a>(contracts: &[ContractLines<'a>]) -> Vec<Keyword<'a>> {
     let mut groups: BTreeMap<&str, Vec<&ContractLines>> = BTreeMap::new();
@@ -65,7 +57,7 @@ pub fn create_keywords<'a>(contracts: &[ContractLines<'a>]) -> Vec<Keyword<'a>> 
     let mut keywords: Vec<_> = groups
         .into_iter()
         .map(|(name, mut lines)| {
-            lines.sort_by_key(|line| create_newest_first_key(line));
+            lines.sort_by_key(|(first, _)| Reverse((first.known_at, &first.contract_id)));
             let contracts = lines.into_iter().map(create_contract).collect();
             Keyword { name, contracts }
         })
@@ -94,15 +86,11 @@ pub fn create_co_movement<'a>(
     })
 }
 
-fn create_newest_first_key<'a>((first, _): &ContractLines<'a>) -> Reverse<(i64, &'a str)> {
-    Reverse((first.known_at, &first.contract_id))
-}
-
 fn create_contract<'a>((first, latest): &ContractLines<'a>) -> Contract<'a> {
     Contract {
         from: &latest.seller,
         to: &latest.buyer,
-        content: latest.find_content(),
+        content: latest.find_content().unwrap_or_default(),
         link: &latest.source_url,
         since: &first.known_on,
     }

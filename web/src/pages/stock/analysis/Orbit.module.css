@@ -97,9 +97,16 @@
   pointer-events: none;
 }
 .centerName {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   color: #fff;
-  font-size: 14px;
   font-weight: 700;
+  /* 긴 이름은 원 안에서 여러 줄로 접는다. 한글 이름에는 띄어쓰기가 없어 글자 사이에서 끊는다 */
+  line-height: 1.25;
+  white-space: normal;
+  word-break: break-all;
+  overflow: hidden;
 }
 .name {
   color: var(--text);

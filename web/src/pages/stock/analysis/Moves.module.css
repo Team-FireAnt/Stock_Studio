@@ -5,17 +5,50 @@
   border-top: 1px solid var(--line);
 }
 .moves > h3 {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   font-size: 14px;
   font-weight: 600;
+}
+.count {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  column-gap: 14px;
+  row-gap: 2px;
+}
+.count > strong {
+  color: var(--text);
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.count > strong > small {
+  margin-left: 2px;
+  font-size: 20px;
+  font-weight: 600;
+}
+.count > p {
+  color: var(--text-2);
+  font-size: 15px;
+}
+.count > p > b {
+  color: var(--text);
+  font-size: 24px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.count > span {
+  grid-column: 1 / -1;
+  color: var(--text-3);
+  font-size: 12px;
 }
 .small {
   color: var(--text-3);
   font-size: 12px;
-}
-.line {
-  color: var(--text-2);
-  font-size: 13px;
-  line-height: 1.6;
 }
 .days {
   display: block;

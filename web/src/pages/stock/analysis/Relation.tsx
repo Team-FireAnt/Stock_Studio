@@ -68,32 +68,46 @@ function Stock({ parts, node, changeOf }: RelationProps) {
 
 function TieItem({ tie: { edge, theme }, parts }: { tie: Tie; parts: Parts }) {
   const nameOf = (id: string) => parts.nodes.find((n) => n.id === id)!.name;
-  return (
-    <li>
-      {theme ? (
+  if (theme) {
+    return (
+      <li>
         <p>둘 다 <b>{theme.name}</b> 테마에 있어요. {nameOf(edge.from)}: {edge.label}</p>
-      ) : (
-        <p>
-          {nameOf(edge.from)}
-          <Icon name="arrow-right" size={14} label="에서" className={styles.arrow} />
-          {nameOf(edge.to)}{' '}
-          <b>{edge.label}</b> 납품
-        </p>
-      )}
-      <Proof edge={edge} />
+        <Proof edge={edge} />
+      </li>
+    );
+  }
+  const body = (
+    <>
+      <p>
+        {nameOf(edge.from)}
+        <Icon name="arrow-right" size={14} label="에서" className={styles.arrow} />
+        {nameOf(edge.to)}{' '}
+        <b>{edge.label}</b> 납품
+      </p>
+      <Proof edge={edge} plain />
+    </>
+  );
+  // 아래의 계약과 같은 카드다. 통째로 누르면 이 관계를 알린 공시가 새 창에 열린다
+  return (
+    <li className={styles.contract}>
+      {canOpen(edge.link) ? (
+        <a href={edge.link} target="_blank" rel="noreferrer" aria-label={`${nameOf(edge.from)}에서 ${nameOf(edge.to)}, ${edge.label} 납품. ${edge.source || '출처'}를 새 창에서 열기`}>
+          {body}
+        </a>
+      ) : <div>{body}</div>}
     </li>
   );
 }
 
-/** 어디서 언제 확인했는지. 확인하지 않은 관계는 그렇다고 먼저 말한다 */
-function Proof({ edge: { source, link, checked, since, verified, kind } }: { edge: GraphEdge }) {
+/** 어디서 언제 확인했는지. 확인하지 않은 관계는 그렇다고 먼저 말한다. plain 이면 출처를 링크 없이 적는다(카드가 통째로 링크일 때) */
+function Proof({ edge: { source, link, checked, since, verified, kind }, plain }: { edge: GraphEdge; plain?: boolean }) {
   const known = [since && `${since}부터 알려진 관계`, verified && checked && `${checked} 확인`].filter(Boolean);
   return (
     <div className={styles.proof}>
       {!verified && kind !== 'event' && (
         <p className={styles.open}><Icon name="info" size={14} /> 아직 사람이 확인하지 않은 관계예요</p>
       )}
-      {source && <p>출처 <Out link={link}>{source}</Out></p>}
+      {source && (plain ? <p>출처 {source}</p> : <p>출처 <Out link={link}>{source}</Out></p>)}
       {kind !== 'event' && known.length > 0 && <p>{known.join(' · ')}</p>}
     </div>
   );
@@ -202,17 +216,25 @@ function Contracts({ parts, contracts }: { parts: Parts; contracts: GraphContrac
 
 function ContractItem({ parts, contract: c }: { parts: Parts; contract: GraphContract }) {
   const nameOf = (id: string) => parts.nodes.find((n) => n.id === id)?.name ?? id;
-  return (
-    <li>
+  const body = (
+    <>
       <p>
         {nameOf(c.from)}
         <Icon name="arrow-right" size={14} label="에서" className={styles.arrow} />
         {nameOf(c.to)}{' '}
         <b>{c.content ?? '내용이 공시에 적혀 있지 않아요'}</b>
       </p>
-      <div className={styles.proof}>
-        <p>{c.since}부터 알려짐 · <Out link={c.link}>공시 원문 보기</Out></p>
-      </div>
+      <p className={styles.proof}>{c.since}부터 알려짐</p>
+    </>
+  );
+  // 계약 한 건을 통째로 누르면 공시 원문이 새 창에 열린다. 열 수 없는 주소면 글로만 둔다
+  return (
+    <li className={styles.contract}>
+      {canOpen(c.link) ? (
+        <a href={c.link} target="_blank" rel="noreferrer" aria-label={`${nameOf(c.from)}에서 ${nameOf(c.to)}, ${c.content ?? '내용 없음'}, ${c.since}부터 알려짐. 공시 원문을 새 창에서 열기`}>
+          {body}
+        </a>
+      ) : <div>{body}</div>}
     </li>
   );
 }
@@ -223,7 +245,7 @@ export function WordPanel({ parts, word }: { parts: Parts; word: GraphKeyword })
     <Panel flush aria-label={`선택한 키워드: ${word.name}`} className={styles.panel}>
       <header className={styles.head}><h2>{word.name}</h2></header>
       <p className={styles.about}>공시에 이 내용이 적힌 계약이에요. 같은 분야라는 뜻이고, 같은 물건이라는 뜻은 아니에요.</p>
-      <ul className={styles.ties}>
+      <ul className={`${styles.ties} ${styles.cards}`}>
         {word.contracts.map((c) => <ContractItem key={`${c.from} ${c.to} ${c.link} ${c.since}`} parts={parts} contract={c} />)}
       </ul>
     </Panel>

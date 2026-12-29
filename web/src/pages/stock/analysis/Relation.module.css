@@ -28,7 +28,7 @@
 
 .ties {
   display: grid;
-  gap: 12px;
+  gap: 4px;
   padding: 0 20px 16px;
 }
 .contracts {
@@ -41,9 +41,29 @@
   font-size: 14px;
   font-weight: 600;
 }
-.contracts > ul {
+.contracts > ul,
+.cards {
   display: grid;
-  gap: 12px;
+  gap: 2px;
+}
+/* 계약 한 건. 글의 왼쪽 줄은 그대로 두고 바탕만 밖으로 넓힌다 */
+.contract > * {
+  display: block;
+  margin: 0 -10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+.contract > a {
+  transition: background 120ms, box-shadow 120ms;
+}
+.contract > a:hover,
+.contract > a:focus-visible {
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+.contract > a:focus-visible {
+  outline: 2px solid var(--c-blue);
+  outline-offset: -2px;
 }
 .keywords {
   display: flex;

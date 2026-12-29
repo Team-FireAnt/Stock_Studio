@@ -52,6 +52,8 @@ pub enum Event {
         side: Side,
         shares: i64,
         reason: &'static str,
+        /// 주문을 낸 봉의 종가. 탭 출력에는 나오지 않는다.
+        signal_price: Option<i64>,
         /// 탭 출력에는 나오지 않는다.
         conditions: Vec<Condition>,
     },
@@ -59,7 +61,10 @@ pub enum Event {
         side: Side,
         shares: i64,
         price: i64,
-        /// 매도에만 있다.
+        /// 수수료와 세금(원). 탭 출력에는 나오지 않는다.
+        fee: i64,
+        tax: i64,
+        /// 매도에만 있다. 수수료와 세금을 뺀 값이다.
         profit: Option<i64>,
         /// 주문을 낸 이유. 탭 출력에서는 같은 주문의 `intent` 줄에 있다.
         reason: &'static str,
@@ -69,15 +74,32 @@ pub enum Event {
         shares: i64,
         reason: &'static str,
     },
+    /// 주문이 없어도 남기는 봉 하나의 조건 값과, 그 봉이 끝났을 때 가진 주식.
+    Trace {
+        conditions: Vec<Condition>,
+        shares: i64,
+        entry: Option<i64>,
+        return_pct: Value,
+    },
 }
 
-/// 주문을 낸 봉에서 조건 하나가 가졌던 값.
+/// 한 봉에서 조건 하나가 가졌던 값.
 pub struct Condition {
     pub text: String,
     pub unit: Unit,
     /// 왼쪽과 오른쪽 값. 두 값을 견주는 조건이 아니면 없다.
     pub compared: Option<(Value, Value)>,
     pub passed: Value,
+}
+
+impl Event {
+    /// 차트에 그리기만 하는 사건인지. 사고파는 결과와는 상관없다.
+    pub fn is_drawing(&self) -> bool {
+        matches!(
+            self,
+            Event::Plot { .. } | Event::Marker { .. } | Event::Hline { .. }
+        )
+    }
 }
 
 impl Display for Event {
@@ -134,6 +156,7 @@ impl Display for Event {
                 shares,
                 reason,
             } => write!(output, "unfilled\t{}\t{shares}\t{reason}", side.name()),
+            Event::Trace { shares, .. } => write!(output, "trace\t{shares}"),
         }
     }
 }

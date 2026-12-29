@@ -1,5 +1,9 @@
+use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
+use std::ops::RangeInclusive;
+use std::rc::Rc;
 
+use crate::account::Account;
 use crate::event::{format_value, Condition, Event, Side};
 use crate::module::{
     Binary, Level, Marker, Module, Node, Output, Result, Unary, Unit, Value, Window,
@@ -8,6 +12,13 @@ use Value::{Bool, Missing, Number};
 
 pub const SCALE: i128 = 1_000_000;
 pub type Bar = HashMap<String, Value>;
+
+/// 장이 열린 뒤 첫 봉이라서 사지 않은 주문의 이유. 쉬는 동안 벌어진 가격 때문에 사는 것을 막는다.
+const FIRST_BAR: &str = "first_bar";
+const SEOUL_OFFSET_SECONDS: i64 = 9 * 60 * 60;
+const DAY_SECONDS: i64 = 24 * 60 * 60;
+/// 정규장이 열리는 09:00.
+const REGULAR_OPEN_SECONDS: i64 = 9 * 60 * 60;
 
 pub fn rounded(numerator: i128, denominator: i128) -> Result<i64> {
     if denominator == 0 {
@@ -202,6 +213,8 @@ struct Order {
     side: Side,
     shares: i64,
     reason: &'static str,
+    /// 주문을 낸 봉의 종가. 체결 가격과의 차이가 슬리피지다.
+    signal_price: Option<i64>,
 }
 
 impl Order {
@@ -210,6 +223,7 @@ impl Order {
             side: self.side,
             shares: self.shares,
             reason: self.reason,
+            signal_price: self.signal_price,
             conditions,
         }
     }
@@ -227,41 +241,62 @@ impl Order {
 struct Position {
     shares: i64,
     entry: Option<i64>,
+    /// 들고 있는 주식을 살 때 낸 수수료. 팔 때마다 판 만큼 손익에서 뺀다.
+    buy_fee: i64,
+    /// 가장 최근 종가. 봉이 없는 동안에는 이 가격으로 평가한다.
+    last_close: Option<i64>,
     pending: Option<Order>,
 }
 
 impl Position {
-    fn fill(&mut self, open: &Value) -> Result<Option<Event>> {
+    fn fill(
+        &mut self,
+        open: &Value,
+        is_first_of_session: bool,
+        account: &mut Account,
+    ) -> Result<Option<Event>> {
         let Some(order) = self.pending.take() else {
             return Ok(None);
         };
+        if is_first_of_session && matches!(order.side, Side::Buy) {
+            return Ok(Some(order.unfilled(FIRST_BAR)));
+        }
         let &Number(price) = open else {
             return Ok(Some(order.unfilled("no_price")));
         };
         match order.side {
-            Side::Buy if self.shares == 0 => Ok(Some(self.buy(order, price))),
-            Side::Sell if self.shares > 0 => self.sell(order, price).map(Some),
+            Side::Buy if self.shares == 0 => self.buy(order, price, account).map(Some),
+            Side::Sell if self.shares > 0 => self.sell(order, price, account).map(Some),
             _ => Ok(None),
         }
     }
 
-    fn buy(&mut self, order: Order, price: i64) -> Event {
+    /// 돈이 모자라면 살 수 있는 만큼만 사지 않고 주문을 취소한다. 전략에 적힌 수량을 지키기 위해서다.
+    fn buy(&mut self, order: Order, price: i64, account: &mut Account) -> Result<Event> {
+        let Some(fee) = account.pay(i128::from(price) * i128::from(order.shares))? else {
+            return Ok(order.unfilled("no_cash"));
+        };
         self.entry = Some(price);
         self.shares = order.shares;
-        Event::Fill {
+        self.buy_fee = fee;
+        Ok(Event::Fill {
             side: Side::Buy,
             shares: order.shares,
             price,
+            fee,
+            tax: 0,
             profit: None,
             reason: order.reason,
-        }
+        })
     }
 
-    fn sell(&mut self, order: Order, price: i64) -> Result<Event> {
+    fn sell(&mut self, order: Order, price: i64, account: &mut Account) -> Result<Event> {
         let shares = self.shares.min(order.shares);
         let entry = self.entry.ok_or("보유분 매입가가 없습니다.")?;
+        let (fee, tax) = account.receive(i128::from(price) * i128::from(shares))?;
+        let costs = i128::from(self.take_buy_fee(shares)?) + i128::from(fee) + i128::from(tax);
         let profit = rounded(
-            (i128::from(price) - i128::from(entry)) * i128::from(shares),
+            (i128::from(price) - i128::from(entry)) * i128::from(shares) - costs,
             1,
         )?;
         self.shares -= shares;
@@ -272,9 +307,28 @@ impl Position {
             side: Side::Sell,
             shares,
             price,
+            fee,
+            tax,
             profit: Some(profit),
             reason: order.reason,
         })
+    }
+
+    /// 살 때 낸 수수료 중 파는 주식의 몫. 1원이 안 되는 나머지는 마지막에 팔 때 모두 뺀다.
+    fn take_buy_fee(&mut self, sold_shares: i64) -> Result<i64> {
+        let share = i128::from(self.buy_fee) * i128::from(sold_shares) / i128::from(self.shares);
+        let fee = if sold_shares == self.shares {
+            self.buy_fee
+        } else {
+            rounded(share / SCALE * SCALE, 1)?
+        };
+        self.buy_fee -= fee;
+        Ok(fee)
+    }
+
+    fn market_value(&self) -> i128 {
+        let price = self.last_close.or(self.entry).unwrap_or(0);
+        i128::from(price) * i128::from(self.shares)
     }
 
     fn return_pct(&self, close: &Value) -> Result<Value> {
@@ -288,6 +342,31 @@ impl Position {
     }
 }
 
+fn read_close_time(bar: &Bar) -> Option<i64> {
+    match bar.get("bar_close_time") {
+        Some(&Number(time)) => Some(time),
+        _ => None,
+    }
+}
+
+/// 봉이 속한 장. 프리장과 정규장은 따로 열리므로 첫 봉도 따로 있다.
+#[derive(Clone, Copy, PartialEq)]
+struct Session {
+    /// 1970년부터 센 한국 날짜.
+    day: i64,
+    is_premarket: bool,
+}
+
+impl Session {
+    fn new(open_time: i64) -> Self {
+        let seoul_time = open_time + SEOUL_OFFSET_SECONDS;
+        Self {
+            day: seoul_time.div_euclid(DAY_SECONDS),
+            is_premarket: seoul_time.rem_euclid(DAY_SECONDS) < REGULAR_OPEN_SECONDS,
+        }
+    }
+}
+
 pub struct Engine<'a> {
     module: &'a Module,
     cache: Vec<Option<Value>>,
@@ -297,11 +376,24 @@ pub struct Engine<'a> {
     occurrences: HashMap<usize, Occurrence>,
     state_nodes: Vec<usize>,
     position: Position,
+    account: Rc<RefCell<Account>>,
     is_first_bar: bool,
+    last_session: Option<Session>,
+    is_first_of_session: bool,
+    /// 이 시각부터 끝난 봉에서만 주문한다. 없으면 처음부터 주문한다.
+    trade_from: Option<i64>,
+    /// 조건 값을 모두 남길 봉의 마감 시각.
+    trace_times: Option<RangeInclusive<i64>>,
 }
 
 impl<'a> Engine<'a> {
+    /// 돈을 따지지 않고 전략에 적힌 수량대로 사고판다.
     pub fn new(module: &'a Module) -> Self {
+        Self::with_account(module, Rc::default())
+    }
+
+    /// 종목 하나를 맡는다. 여러 종목이 한 계좌를 쓰려면 같은 `account`를 넘긴다.
+    pub fn with_account(module: &'a Module, account: Rc<RefCell<Account>>) -> Self {
         let state_nodes = module
             .nodes
             .iter()
@@ -317,8 +409,23 @@ impl<'a> Engine<'a> {
             occurrences: HashMap::new(),
             state_nodes,
             position: Position::default(),
+            account,
             is_first_bar: true,
+            last_session: None,
+            is_first_of_session: false,
+            trade_from: None,
+            trace_times: None,
         }
+    }
+
+    /// 그 전에 끝난 봉은 지표를 계산하는 데만 쓴다.
+    pub fn set_trade_from(&mut self, close_time: i64) {
+        self.trade_from = Some(close_time);
+    }
+
+    /// 마감 시각이 이 안에 있는 봉마다 `Event::Trace`를 낸다.
+    pub fn set_trace_times(&mut self, close_times: RangeInclusive<i64>) {
+        self.trace_times = Some(close_times);
     }
 
     fn prior(&self, index: usize, lag: usize) -> Value {
@@ -439,9 +546,19 @@ impl<'a> Engine<'a> {
 
     pub fn step(&mut self, bar: &Bar) -> Result<Vec<Event>> {
         self.cache.fill(None);
+        self.check_session(bar);
         let mut events = Vec::new();
-        if let Some(fill) = self.position.fill(bar.get("open").unwrap_or(&Missing))? {
+        let open = bar.get("open").unwrap_or(&Missing);
+        let fill = self.position.fill(
+            open,
+            self.is_first_of_session,
+            &mut self.account.borrow_mut(),
+        )?;
+        if let Some(fill) = fill {
             events.push(fill);
+        }
+        if let Some(&Number(close)) = bar.get("close") {
+            self.position.last_close = Some(close);
         }
         for i in 0..self.state_nodes.len() {
             self.eval(self.state_nodes[i], bar, 0)?;
@@ -457,9 +574,63 @@ impl<'a> Engine<'a> {
         for output in &module.outputs {
             events.extend(self.run_output(output, bar, is_stopped)?);
         }
+        if self.is_first_of_session && self.has_pending_buy() {
+            events.extend(self.cancel_order(FIRST_BAR));
+        }
+        // 이 봉을 history에 넣은 뒤에는 앞의 봉을 가리키는 조건의 값이 달라진다.
+        if self.is_traced(bar) {
+            events.push(self.create_trace(bar)?);
+        }
         self.is_first_bar = false;
         self.save_history(bar)?;
         Ok(events)
+    }
+
+    fn can_trade(&self, bar: &Bar) -> bool {
+        let Some(start) = self.trade_from else {
+            return true;
+        };
+        read_close_time(bar).is_some_and(|time| time >= start)
+    }
+
+    fn is_traced(&self, bar: &Bar) -> bool {
+        let Some(times) = &self.trace_times else {
+            return false;
+        };
+        read_close_time(bar).is_some_and(|time| times.contains(&time))
+    }
+
+    fn create_trace(&mut self, bar: &Bar) -> Result<Event> {
+        let conditions = self
+            .module
+            .find_conditions()
+            .into_iter()
+            .map(|node| self.read_condition(node, bar))
+            .collect();
+        let close = bar.get("close").unwrap_or(&Missing);
+        Ok(Event::Trace {
+            conditions,
+            shares: self.position.shares,
+            entry: self.position.entry,
+            return_pct: self.position.return_pct(close)?,
+        })
+    }
+
+    /// 봉의 시각을 모르거나 하루에 봉이 하나뿐이면 막지 않는다. 막으면 한 번도 살 수 없다.
+    fn check_session(&mut self, bar: &Bar) {
+        let bar_seconds = i64::from(self.module.minutes) * 60;
+        let close_time = match read_close_time(bar) {
+            Some(time) if bar_seconds < DAY_SECONDS => time,
+            _ => return,
+        };
+        let open_time = close_time - bar_seconds;
+        let session = Session::new(open_time);
+        self.is_first_of_session = self.last_session.replace(session) != Some(session);
+    }
+
+    fn has_pending_buy(&self) -> bool {
+        let pending = self.position.pending;
+        pending.is_some_and(|order| matches!(order.side, Side::Buy))
     }
 
     /// 손절이 걸린 봉에서는 다른 주문을 내지 않는다.
@@ -487,7 +658,9 @@ impl<'a> Engine<'a> {
             })),
             Output::Marker(marker) => self.create_marker(marker, bar),
             Output::Level(level) => self.create_hline(level, bar),
-            Output::Order(..) | Output::SellExpr { .. } if is_stopped => Ok(None),
+            Output::Order(..) | Output::SellExpr { .. } if is_stopped || !self.can_trade(bar) => {
+                Ok(None)
+            }
             Output::Order(buy, test, shares) => {
                 let side = if *buy { Side::Buy } else { Side::Sell };
                 if !self.is_true(*test, bar)? {
@@ -629,9 +802,15 @@ impl<'a> Engine<'a> {
             side,
             shares,
             reason,
+            signal_price: self.position.last_close,
         };
         self.position.pending = Some(order);
         Some(order)
+    }
+
+    /// 들고 있는 주식을 가장 최근 종가로 평가한 금액. 팔 때 낼 수수료와 세금은 빼지 않는다.
+    pub fn market_value(&self) -> i128 {
+        self.position.market_value()
     }
 
     /// 더 처리할 봉이 없을 때 부른다. 체결할 다음 봉이 없는 주문을 취소하고 이유를 돌려준다.

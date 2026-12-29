@@ -179,17 +179,24 @@ fn asks_with_the_leader_and_the_close_time_of_each_bar() {
 #[test]
 fn live_run_keeps_the_stop_loss_and_reconnects_after_the_server_drops() {
     let address = start_server(|words| match words[2].as_str() {
-        "120" | "180" | "240" => None,
+        "180" | "240" | "300" => None,
         _ => Some(HYNIX.into()),
     });
-    let bars = create_bars(&[(100, 100), (100, 90), (90, 90), (90, 90), (90, 90)]);
+    let bars = create_bars(&[
+        (100, 100),
+        (100, 100),
+        (100, 90),
+        (90, 90),
+        (90, 90),
+        (90, 90),
+    ]);
     let (results, errors) = run_stream(&address, &bars);
-    assert_eq!(results[1]["pending_order"]["side"], "buy");
-    assert_eq!(results[2]["pending_order"]["side"], "sell");
-    assert_eq!(results[3]["fills"][0]["reason"], "stop_loss");
-    assert!(results[3].get("pending_order").is_none());
+    assert_eq!(results[2]["pending_order"]["side"], "buy");
+    assert_eq!(results[3]["pending_order"]["side"], "sell");
+    assert_eq!(results[4]["fills"][0]["reason"], "stop_loss");
     assert!(results[4].get("pending_order").is_none());
-    assert_eq!(results[5]["pending_order"]["side"], "buy");
+    assert!(results[5].get("pending_order").is_none());
+    assert_eq!(results[6]["pending_order"]["side"], "buy");
     assert_eq!(errors.lines().count(), 1, "{errors}");
 }
 

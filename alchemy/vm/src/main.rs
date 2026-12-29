@@ -6,7 +6,7 @@ use std::env;
 use std::ffi::OsString;
 use std::fmt::{self, Display, Formatter};
 use std::fs::{self, File};
-use std::io::{self, BufRead, BufReader, Lines, Write};
+use std::io::{self, BufRead, BufReader, BufWriter, Lines, Write};
 use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -22,7 +22,7 @@ use alchemy_vm::module::{is_stock_set_field, Module, Node, Output, Result, Value
 use alchemy_vm::report::Report;
 
 const USAGE: &str =
-    "사용법: alchemy-vm <strategy.alc|module.albc> <bars.tsv> [--halts <halts.tsv>] [--graph <address>] [--json] [계좌] [기간]\n        alchemy-vm <strategy.alc|module.albc> --stream [--graph <address>] [계좌] [기간]\n        계좌: --cash <won> [--fee <percent>] [--tax <percent>]\n        기간: [--trade-from <unix seconds>] [--trace <code> <from> <to>]";
+    "사용법: alchemy-vm <strategy.alc|module.albc> <bars.tsv> [--halts <halts.tsv>] [--graph <address>] [--json [--no-drawings]] [계좌] [기간]\n        alchemy-vm <strategy.alc|module.albc> --stream [--no-drawings] [--graph <address>] [계좌] [기간]\n        계좌: --cash <won> [--fee <percent>] [--tax <percent>]\n        기간: [--trade-from <unix seconds>] [--trace <code> <from> <to>]";
 /// 거래가 정지돼 체결되지 않은 주문의 이유.
 const HALTED: &str = "halted";
 const FRACTION_DIGITS: usize = 6;
@@ -38,7 +38,7 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let mut writer = Writer::new(arguments.format);
+    let mut writer = Writer::new(arguments.format, arguments.skips_drawings);
     let result = run(&arguments, &mut writer);
     let exit_code = match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -64,6 +64,8 @@ struct Arguments {
     /// 이 시각부터 끝난 봉에서만 주문한다.
     trade_from: Option<i64>,
     trace: Option<TraceRequest>,
+    /// 결과에서 선, 표식, 기준선을 뺀다.
+    skips_drawings: bool,
     format: Format,
 }
 
@@ -96,6 +98,7 @@ impl Arguments {
             costs: Costs::default(),
             trade_from: None,
             trace: None,
+            skips_drawings: false,
             format: if is_stream {
                 Format::Stream
             } else {
@@ -120,12 +123,16 @@ impl Arguments {
                     arguments.costs.tax_pct = parse_cost(&read_text(inputs.next())?)?;
                     has_costs = true;
                 }
+                Some("--no-drawings") => arguments.skips_drawings = true,
                 Some("--trade-from") => {
                     arguments.trade_from = Some(parse_time(&read_text(inputs.next())?)?);
                 }
                 Some("--trace") => arguments.trace = Some(read_trace(&mut inputs)?),
                 _ => return Err(USAGE.into()),
             }
+        }
+        if arguments.skips_drawings && matches!(arguments.format, Format::Text) {
+            return Err("--no-drawings는 --json이나 --stream과 함께 써야 합니다.".into());
         }
         if has_costs && arguments.cash.is_none() {
             return Err("--fee와 --tax는 --cash와 함께 써야 합니다.".into());
@@ -189,11 +196,15 @@ enum Writer {
 }
 
 impl Writer {
-    fn new(format: Format) -> Self {
+    fn new(format: Format, skips_drawings: bool) -> Self {
+        let mut report = Report::new();
+        if skips_drawings {
+            report.skip_drawings();
+        }
         match format {
             Format::Text => Self::Text,
-            Format::Json => Self::Json(Report::new()),
-            Format::Stream => Self::Stream(Report::new()),
+            Format::Json => Self::Json(report),
+            Format::Stream => Self::Stream(report),
         }
     }
 
@@ -230,7 +241,7 @@ impl Writer {
 
     fn close(self, result: std::result::Result<(), Failure>) -> Result<()> {
         match (self, result) {
-            (Self::Json(report), Ok(())) => write_line(&report.to_json()?),
+            (Self::Json(report), Ok(())) => write_report(&report),
             (Self::Text | Self::Stream(_), Ok(())) => Ok(()),
             (Self::Text, Err(failure)) => {
                 eprintln!("{failure}");
@@ -268,6 +279,14 @@ impl BarResult {
 fn write_line(text: &str) -> Result<()> {
     let mut output = io::stdout().lock();
     writeln!(output, "{text}")
+        .and_then(|()| output.flush())
+        .map_err(|error| error.to_string())
+}
+
+fn write_report(report: &Report) -> Result<()> {
+    let mut output = BufWriter::new(io::stdout().lock());
+    report.write_json(&mut output)?;
+    writeln!(output)
         .and_then(|()| output.flush())
         .map_err(|error| error.to_string())
 }

@@ -94,7 +94,7 @@ def pick_percent(joined):
 async def run(candles, code, percent):
     fills, count = [], 0
     begin = time.monotonic()
-    async with open_strategy(write_strategy(percent), code, LEADER) as strategy:
+    async with open_strategy(write_strategy(percent), [code], LEADER) as strategy:
         async for result in strategy.feed(candles):
             count += 1
             fills += result["fills"]
@@ -151,7 +151,7 @@ async def check_today():
     whole, count, _ = await run(candles, SUPPLIER, percent)
     live = Live(load_from_server, load_finished_from_server, load_forming_from_server, load_orderbooks_from_server)
     fills, received = [], 0
-    async with open_strategy(write_strategy(percent), SUPPLIER, LEADER) as strategy:
+    async with open_strategy(write_strategy(percent), [SUPPLIER], LEADER) as strategy:
         results = follow_live(strategy, live)
         try:
             async with asyncio.timeout(60):

@@ -5,7 +5,7 @@ ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY candles.py history.py live.py loaders.py messages.py orderbook.py relations.py replay.py replay_test.html strategy.py strategy_requests.py ./
+COPY candles.py history.py live.py loaders.py messages.py orderbook.py relations.py replay.py replay_test.html strategy.py strategy_live.py strategy_requests.py ./
 COPY --from=alchemy-vm /alchemy-vm /usr/local/bin/
 USER nobody
 CMD ["python", "replay.py", "--source", "server", "--host", "0.0.0.0"]

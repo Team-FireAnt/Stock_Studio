@@ -46,7 +46,7 @@ async def feed_all(run, candles) -> list[list[str]]:
 
 def test_joins_the_last_finished_leader_candle():
     async def scenario():
-        async with open_strategy("전략", "042700", "000660") as run:
+        async with open_strategy("전략", ["042700"], "000660") as run:
             # 기준 종목은 0분에 봉이 없고, 2분에는 거래가 없었다
             candles = [candle(0, 10), candle(1, 11), candle(2, 12), candle(3, 13),
                        candle(1, 201, "000660"), candle(3, 203, "000660", None)]
@@ -60,7 +60,7 @@ def test_joins_the_last_finished_leader_candle():
 
 def test_does_not_feed_the_same_minute_twice():
     async def scenario():
-        async with open_strategy("전략", "042700") as run:
+        async with open_strategy("전략", ["042700"]) as run:
             first = await feed_all(run, [candle(0, 10), candle(2, 12)])
             corrected_and_late = await feed_all(run, [candle(1, 11), candle(2, 99), candle(3, 13)])
             return first, corrected_and_late
@@ -89,7 +89,7 @@ def test_live_waits_for_every_candle_of_the_minute():
 
     async def scenario():
         live, rows = FakeLive(), []
-        async with open_strategy("전략", "042700", "000660") as run:
+        async with open_strategy("전략", ["042700"], "000660") as run:
             results = follow_live(run, live)
             async for result in results:
                 rows.append(result["cells"])
@@ -108,7 +108,7 @@ def test_gives_the_graph_server_address(monkeypatch):
     monkeypatch.setenv("GRAPH_SERVER", "graph-server:6379")
 
     async def scenario():
-        async with open_strategy("전략", "042700") as run:
+        async with open_strategy("전략", ["042700"]) as run:
             return [result async for result in run.feed([candle(0, 10)])]
 
     assert asyncio.run(scenario())[0]["options"] == ["--stream", "--graph", "redis://graph-server:6379"]
@@ -116,16 +116,16 @@ def test_gives_the_graph_server_address(monkeypatch):
 
 def test_finish_gives_the_cancelled_order():
     async def scenario(source):
-        async with open_strategy(source, "042700") as run:
+        async with open_strategy(source, ["042700"]) as run:
             return await run.finish()
 
-    assert asyncio.run(scenario("주문이 남는 전략"))["unfilled"] == ["end_of_data"]
-    assert asyncio.run(scenario("전략")) is None
+    assert [result["unfilled"] for result in asyncio.run(scenario("주문이 남는 전략"))] == [["end_of_data"]]
+    assert asyncio.run(scenario("전략")) == []
 
 
 def test_tells_why_the_vm_stopped():
     async def scenario(source):
-        async with open_strategy(source, "042700") as run:
+        async with open_strategy(source, ["042700"]) as run:
             await feed_all(run, [candle(0, 0)])
 
     with pytest.raises(StrategyError, match="괄호가 닫히지 않았어요"):
@@ -136,7 +136,7 @@ def test_tells_why_the_vm_stopped():
 
 def test_turns_off_the_vm_when_the_viewer_leaves():
     async def scenario():
-        async with open_strategy("전략", "042700") as run:
+        async with open_strategy("전략", ["042700"]) as run:
             process = run._process
         return process.returncode
 
@@ -145,7 +145,7 @@ def test_turns_off_the_vm_when_the_viewer_leaves():
 
 def test_results_can_be_long(monkeypatch):
     async def scenario():
-        async with open_strategy("전략", "042700") as run:
+        async with open_strategy("전략", ["042700"]) as run:
             return await feed_all(run, [candle(0, 10) | {"volume": "1" * 200_000}])
 
     assert len(json.dumps(asyncio.run(scenario()))) > 200_000

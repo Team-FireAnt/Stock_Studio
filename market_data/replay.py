@@ -38,6 +38,8 @@ from loaders import (
 )
 from messages import Codes, to_error_message
 from relations import router as relations
+from strategy_live import LiveStrategies
+from strategy_live import router as live_strategies
 from strategy_requests import router as strategies
 
 logger = logging.getLogger("uvicorn.error")
@@ -220,7 +222,8 @@ def create_app(load: CandleLoader, live: Live | None = None, key: str | None = N
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         reading = asyncio.create_task(live.run()) if live else None
         yield
-        if reading:
+        if live:
+            await app.state.live_strategies.close()
             reading.cancel()
 
     def check_key(given: Annotated[str, Query(alias="key")] = "") -> None:
@@ -229,11 +232,13 @@ def create_app(load: CandleLoader, live: Live | None = None, key: str | None = N
 
     app = FastAPI(title="재생기", lifespan=lifespan)
     # 화면은 다른 주소에서 켜지므로, 브라우저가 답을 읽게 하려면 허락해야 한다
-    app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
+    app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST", "DELETE"], allow_headers=["Content-Type"])
     if live:
         app.include_router(history, dependencies=[Depends(check_key)])
         app.include_router(relations, dependencies=[Depends(check_key)])
         app.include_router(strategies, dependencies=[Depends(check_key)])
+        app.include_router(live_strategies, dependencies=[Depends(check_key)])
+        app.state.live_strategies = LiveStrategies(live)
 
     @app.get("/")
     def test_page() -> FileResponse:

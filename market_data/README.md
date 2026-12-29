@@ -28,11 +28,12 @@ LS증권 → 수집기 → ClickHouse → 시세 서버(이 폴더) → 화면
 | `replay.py` | 서버를 켜는 곳. 열쇠를 확인하고, 지난 하루를 재생한다(`/replay`) |
 | `live.py` | 장중 1분봉과 호가를 보낸다(`/live`) |
 | `candles.py` | 체결로 분봉을 만드는 SQL. 화면과 전략이 모두 이 봉을 쓴다 |
-| `history.py` | 지난 봉, 종목 정보, 그때의 호가(`/candles`, `/stocks`, `/orderbook`) |
+| `history.py` | 지난 봉, 종목 정보, 그때의 호가과 지수(`/candles`, `/stocks`, `/orderbook`, `/indices`) |
 | `orderbook.py` | 가장 최근 호가를 읽는다 |
 | `relations.py` | 공급 관계를 그래프 서버에 묻는다(`/relations`) |
 | `strategy.py` | VM을 켜고 봉을 넣어 결과를 받는다. 장중에는 한 봉씩, 지난 봉은 여러 종목을 한 번에 |
 | `strategy_requests.py` | 화면이 보낸 전략을 검사하고 돌린다(`/strategy/check`, `/strategy/run`) |
+| `strategy_live.py` | 화면에서 켠 전략을 장중에 계속 돌린다(`/strategy/live`) |
 | `loaders.py` | 재생기와 전략이 함께 쓰는, 하루치 봉을 읽는 코드 |
 | `messages.py` | 화면이 보낸 말의 모양을 검사한다 |
 | `replay_test.html` | 눈으로 확인하는 시험 화면 |
@@ -109,16 +110,15 @@ sudo docker compose --env-file ../.env run --rm --no-deps tick python -m tick_ba
 
 - 화면은 `DB에 저장 → 다시 읽기`로 봉을 받는다. 그래서 1초마다 바뀌고, 체결마다 바뀌지는 않는다.
 - 장중 봉은 빠진 체결 때문에 저녁에 채운 봉과 조금 다를 수 있다.
-- 전략은 한 번에 하나만 돌린다. 수집기와 같은 서버(CPU 2개)를 쓰기 때문이다.
-- 화면에서 장중 실행을 요청하는 주소는 없다. 지금은 `strategy.py`를 직접 돌려야 한다.
+- 지난 며칠 실행은 한 번에 하나만 돌린다. 수집기와 같은 서버(CPU 2개)를 쓰기 때문이다. 장중에 켜 두는 전략은 차트 하나, 매매 하나다.
+- 켜 둔 전략은 메모리에만 있어서 시세 서버를 다시 켜면 꺼진다.
 
 ## 남은 일
 
 | 할 일 | 참고 |
 |---|---|
 | 저녁 채우기를 저절로 돌게 하기 | 위의 "매일 저녁에 할 일" |
-| 코스피·코스닥 지수를 화면에 주는 주소. 수집은 12월 28일 밤에 넣었고(`market_index` 표), 장중에 값이 들어오는지 확인해야 한다. 수집 코드는 Collector 저장소의 `main`에 있다 | [#97](https://github.com/Team-FireAnt/Stock_Studio/issues/97) |
 | LS증권 뉴스를 받을지 정하기. 12월 28일 밤 8분 동안 받은 19건에는 종목 코드가 없었다. 아침 뉴스를 보고 정한다 | [#97](https://github.com/Team-FireAnt/Stock_Studio/issues/97) |
-| 화면에서 장중 실행을 요청하는 주소 | [#89](https://github.com/Team-FireAnt/Stock_Studio/issues/89) |
+| 시세 서버를 다시 켜도 켜 둔 전략을 이어 가기. 방법은 `alchemy/spec/stream.md`의 "VM이 중간에 꺼지면"에 있다 | [#115](https://github.com/Team-FireAnt/Stock_Studio/issues/115) |
 | 체결마다 바로 보내기(틱 단위) | 큐를 두고 화면, VM, 데이터베이스가 함께 받는 구조를 생각하고 있다. 정한 것은 아니다 |
 | 다른 팀과 정할 것 | [market-data.md](market-data.md)의 "안 정한 것" |

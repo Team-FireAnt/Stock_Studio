@@ -193,6 +193,41 @@ async def check_account():
     say(status == 200 and result["ok"], f"가장 많이 돌리는 양(10종목 6일): {status}, {took:.1f}초 (60초를 넘으면 멈춰요)")
 
 
+async def check_live_strategy():
+    """차트 전략을 켜서 오늘 끝난 봉을 모두 받는지 보고 끈다. 사고팔지 않는다. 디버거 값과 지수도 함께 본다."""
+    print("  --- 전략 켜기, 디버거, 지수 ---", flush=True)
+    source = "on candle(1m) {\n    average = sma(close, 1)\n    signal up = close > average[1]\n    plot(average)\n}\n"
+    body = {"source": source, "codes": ["042700", "095610"], "cash": 10_000_000}
+    status, started, _ = await asyncio.to_thread(post, "/strategy/live", body, "")
+    say(status == 403, "열쇠가 없으면 막음")
+    status, started, took = await asyncio.to_thread(post, "/strategy/live", body)
+    say(status == 200 and started["ok"], f"차트 전략 켜기: {status} {started} ({took:.1f}초)")
+    if status == 200 and started["ok"]:
+        path = f"/strategy/live/{started['id']}"
+        status, again, _ = await asyncio.to_thread(post, "/strategy/live", body)
+        say(status == 409, f"같은 종류를 또 켜면 막음: {status}")
+        today = datetime.now(timezone(timedelta(hours=9))).date()
+        whole = await asyncio.to_thread(lambda: list(candles.read_candles(today, 1, body["codes"])))
+        for _ in range(20):
+            answer = json.loads((await asyncio.to_thread(get, path))[1])
+            count = sum(len(plot["points"]) for plot in answer["result"]["plots"])
+            if count >= len(whole) or answer["state"] != "on":
+                break
+            await asyncio.sleep(1)
+        say(answer["state"] == "on" and count >= len(whole) and not answer["result"]["fills"],
+            f"오늘 끝난 봉 {len(whole)}개 가운데 {count}개를 받음 {answer['errors']} (장이 쉬는 날은 0개가 맞아요)")
+        url = f"http://127.0.0.1:8100{path}?key={urllib.parse.quote(KEY)}"
+        with urllib.request.urlopen(urllib.request.Request(url, method="DELETE"), timeout=60) as response:
+            say(json.load(response)["state"] == "off", "끄기")
+    trace = {"code": "042700", "from": f"{DAY}T10:00:00+09:00", "to": f"{DAY}T10:10:00+09:00"}
+    status, result, _ = await asyncio.to_thread(post, "/strategy/run", body | {"from": DAY, "to": DAY, "trace": trace})
+    rows = result.get("trace", [])
+    say(status == 200 and bool(rows) and all(row["conditions"] for row in rows), f"디버거: 10:00~10:10의 봉 {len(rows)}개에 조건 값이 있음")
+    status, answer, _ = await asyncio.to_thread(get, "/indices")
+    indices = json.loads(answer).get("indices", []) if status == 200 else []
+    say([index["name"] for index in indices] == ["KOSPI", "KOSDAQ"], f"지수: {status} {indices}")
+
+
 async def main():
     print("=== 시세 서버 확인 ===", flush=True)
     grants = ask("SHOW GRANTS")
@@ -218,6 +253,7 @@ async def main():
     await watch_forming(busy)
     await check_relations()
     await check_strategy_requests(whole)
+    await check_live_strategy()
 
 
 asyncio.run(main())

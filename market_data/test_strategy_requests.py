@@ -15,7 +15,7 @@ import json, sys, time
 source = open(sys.argv[1], encoding="utf-8").read()
 def tell(**new):
     print(json.dumps({{"ok": True, "code": None, "interval": "1m", "return_pct": None, "trade_count": 0, "plots": [], "markers": [],
-                       "hlines": [], "signals": [], "fills": [], "unfilled": [], "equity": [], "errors": []}} | new), flush=True)
+                       "hlines": [], "signals": [], "fills": [], "unfilled": [], "equity": [], "trace": [], "errors": []}} | new), flush=True)
 if source == "틀린 전략":
     tell(ok=False, trade_count=None, interval=None,
          errors=[{{"line": 3, "column": 5, "type": "E_PARSE", "message": "괄호가 닫히지 않았어요"}}])
@@ -94,6 +94,12 @@ def test_run_gives_the_account_to_the_vm(client, asked):
     assert result["signals"] == ["--json", "--cash", "1000", "--fee", "0.015000", "--tax", "0.000010"]
 
 
+def test_run_asks_the_vm_for_conditions_of_each_candle(client, asked):
+    trace = {"code": "042700", "from": "2026-12-24T09:01:00+09:00", "to": "2026-12-24T09:02:00"}  # 시간대를 빼면 한국 시각
+    result = post(client, "/strategy/run", **RUN | {"trace": trace}).json()
+    assert result["signals"][-4:] == ["--trace", "042700", "1798070460", "1798070520"]
+
+
 def test_run_tells_what_is_wrong_in_the_same_shape(client, asked, monkeypatch):
     good = post(client, "/strategy/run", **RUN).json()
     wrong = post(client, "/strategy/run", **RUN | {"source": "틀린 전략"}).json()
@@ -108,6 +114,8 @@ def test_run_tells_what_is_wrong_in_the_same_shape(client, asked, monkeypatch):
 
 @pytest.mark.parametrize("change", [{"from": "2026-12-10"}, {"to": "2026-12-21"}, {"to": "2027-02-01"}, {"codes": ["42700"]}, {"codes": []},
                                     {"codes": ["042700", "042700"]}, {"codes": [f"{n:06}" for n in range(10)], "to": "2026-12-30"},
+                                    {"trace": {"code": "000660", "from": "2026-12-24T09:01:00", "to": "2026-12-24T09:02:00"}},
+                                    {"trace": {"code": "042700", "from": "2026-12-24T09:02:00", "to": "2026-12-24T09:01:00"}},
                                     {"cash": 0}, {"cash": 10**15}, {"fee_pct": -1}, {"tax_pct": 100}])
 def test_run_refuses_wrong_requests(client, asked, change):
     assert post(client, "/strategy/run", **RUN | change).status_code == 422

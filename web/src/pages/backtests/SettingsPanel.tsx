@@ -8,7 +8,7 @@ import type { useStrategyList } from '../../state/strategies';
 import { Button, ButtonLink, ChipButton, Empty, Field, Loaded, NumberField, Panel, Select, Skeleton } from '../../ui';
 import { readable } from '../../ui/number';
 import { DayPicker } from './DayPicker';
-import { CASH, daysIn, FEE, MOST_STOCKS, TAX, quickOf, quickRange, quicksFor, requestOf, troubleOf, type Settings } from './settings';
+import { CASH, daysIn, FEE, MOST_RUN_STOCKS, TAX, quickOf, quickRange, quicksFor, requestOf, troubleOf, type Settings } from './settings';
 import s from './SettingsPanel.module.css';
 
 export interface SettingsPanelProps {
@@ -115,7 +115,7 @@ function Form({ strategies, days, settings, onChange, running, onStarted }: Form
 
       <Field
         label="사고팔 종목" error={shown('symbols')}
-        hint={`코드에는 종목이 적혀 있지 않아서 여기서 골라요. ${MOST_STOCKS}개까지 한 계좌의 돈으로 사고팔아요.`}
+        hint={`코드에는 종목이 적혀 있지 않아서 여기서 골라요. ${MOST_RUN_STOCKS}개까지 한 계좌의 돈으로 사고팔아요.`}
       >
         {({ className: _, ...control }) => (
           <div className={s.picked}>
@@ -127,7 +127,7 @@ function Form({ strategies, days, settings, onChange, running, onStarted }: Form
                 {names.get(symbol) ?? symbol}
               </ChipButton>
             ))}
-            {settings.symbols.length < MOST_STOCKS && <Button size="s" icon="plus" {...control} onClick={add}>종목 더하기</Button>}
+            {settings.symbols.length < MOST_RUN_STOCKS && <Button size="s" icon="plus" {...control} onClick={add}>종목 더하기</Button>}
           </div>
         )}
       </Field>

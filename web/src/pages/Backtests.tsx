@@ -71,7 +71,7 @@ export default function Backtests() {
     navigate(`/backtests/${made.id}`);
   };
   const run = (request: BacktestRequest) => api.post<Backtest>('/backtests', request).then(show, toastError);
-  // 거래가 없었을 때 넓혀 볼 기간. 한 번에 돌릴 수 있는 만큼인 최근 20거래일이다
+  // 거래가 없었을 때 넓혀 볼 기간. 빠른 버튼 가운데 가장 긴 최근 20거래일이다
   const all = days && quickRange(days, '20');
   const shorter = all && backtest && daysIn(days, backtest.request) < daysIn(days, all);
 

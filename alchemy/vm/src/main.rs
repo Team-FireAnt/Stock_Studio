@@ -17,6 +17,10 @@ use alchemy_vm::module::{is_stock_set_field, Module, Result, Value};
 use alchemy_vm::replay::{parse_cash, parse_cost, BarResult, Portfolio, Settings, TraceRequest};
 use alchemy_vm::report::Report;
 
+#[cfg(target_env = "musl")]
+#[global_allocator]
+static ALLOCATOR: dlmalloc::GlobalDlmalloc = dlmalloc::GlobalDlmalloc;
+
 const USAGE: &str =
     "사용법: alchemy-vm <strategy.alc|module.albc> <bars.tsv> [--halts <halts.tsv>] [--graph <address>] [--json [--no-drawings]] [계좌] [기간]\n        alchemy-vm <strategy.alc|module.albc> --stream [--no-drawings] [--graph <address>] [계좌] [기간]\n        계좌: --cash <won> [--fee <percent>] [--tax <percent>]\n        기간: [--trade-from <unix seconds>] [--trace <code> <from> <to>]";
 

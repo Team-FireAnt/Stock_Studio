@@ -255,6 +255,28 @@ async def check_live_strategy():
     say([index["name"] for index in indices] == ["KOSPI", "KOSDAQ"], f"지수: {status} {indices}")
 
 
+async def check_ranking():
+    """순위의 순서와, 순위에 실린 값이 종목 정보와 같은지 본다."""
+    print("  --- 순위 ---", flush=True)
+    status, _, _ = await asyncio.to_thread(get, "/ranking", "")
+    say(status == 403, "열쇠가 없으면 막음")
+    answers = {}
+    for name in ("traded_value", "volume", "up", "down"):
+        status, body, took = await asyncio.to_thread(get, "/ranking", sort=name, count=3000)
+        rows = answers[name] = json.loads(body)["rows"] if status == 200 else []
+        values = [row["change_pct" if name in ("up", "down") else name] for row in rows]
+        first = ", ".join(f"{row['name']} {value:,}" for row, value in zip(rows[:3], values))
+        say(bool(rows) and values == sorted(values, reverse=name != "down"), f"{name}: {status}, {len(rows):,}종목 ({took:.2f}초) {first}")
+    in_market = datetime.now(history.SEOUL).weekday() < 5 and 8 <= datetime.now(history.SEOUL).hour < 20
+    ranked = {row["code"]: {key: value for key, value in row.items() if key != "rank"} for row in answers["traded_value"]}
+    codes = list(ranked)[:20]
+    _, body, took = await asyncio.to_thread(get, "/stocks", codes=",".join(codes))
+    different = [stock["code"] for stock in json.loads(body)["stocks"] if stock != ranked[stock["code"]]]
+    say(bool(codes) and (in_market or not different), f"거래대금 상위 {len(codes)}종목이 종목 정보와 다른 것 {len(different)}개 {different[:5]} (장중에는 다를 수 있어요)")
+    unknown = [code for code, row in ranked.items() if row["prev_close"] is None]
+    print(f"        전일 종가를 모르는 종목 {len(unknown)}개 {unknown[:10]}")
+
+
 async def main():
     print("=== 시세 서버 확인 ===", flush=True)
     grants = ask("SHOW GRANTS")
@@ -281,6 +303,7 @@ async def main():
     await check_relations()
     await check_strategy_requests(whole)
     await check_live_strategy()
+    await check_ranking()
 
 
 asyncio.run(main())

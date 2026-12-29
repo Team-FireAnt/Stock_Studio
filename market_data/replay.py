@@ -37,6 +37,7 @@ from loaders import (
     load_orderbooks_from_server,
 )
 from messages import Codes, to_error_message
+from ranking import router as ranking
 from relations import router as relations
 from strategy_live import LiveStrategies
 from strategy_live import router as live_strategies
@@ -235,6 +236,7 @@ def create_app(load: CandleLoader, live: Live | None = None, key: str | None = N
     app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST", "DELETE"], allow_headers=["Content-Type"])
     if live:
         app.include_router(history, dependencies=[Depends(check_key)])
+        app.include_router(ranking, dependencies=[Depends(check_key)])
         app.include_router(relations, dependencies=[Depends(check_key)])
         app.include_router(strategies, dependencies=[Depends(check_key)])
         app.include_router(live_strategies, dependencies=[Depends(check_key)])

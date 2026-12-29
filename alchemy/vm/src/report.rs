@@ -42,6 +42,8 @@ pub struct Report {
     waiting_orders: HashMap<Option<String>, PendingOrder>,
     #[serde(skip)]
     sales: Sales,
+    #[serde(skip)]
+    skips_drawings: bool,
 }
 
 impl Report {
@@ -65,7 +67,13 @@ impl Report {
             stock: None,
             waiting_orders: HashMap::new(),
             sales: Sales::default(),
+            skips_drawings: false,
         }
+    }
+
+    /// 선, 표식, 기준선을 모으지 않는다. 화면이 그리지 않을 때 결과의 크기와 메모리를 줄인다.
+    pub fn skip_drawings(&mut self) {
+        self.skips_drawings = true;
     }
 
     pub fn set_interval(&mut self, minutes: u16) {
@@ -115,6 +123,9 @@ impl Report {
         let time = format_seoul_time(close_time)?;
         let mut plot_index = 0;
         for event in events {
+            if self.skips_drawings && event.is_drawing() {
+                continue;
+            }
             match event {
                 Event::Plot {
                     name,

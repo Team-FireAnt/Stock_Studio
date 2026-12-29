@@ -1,8 +1,7 @@
 use std::cell::RefCell;
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::ops::RangeInclusive;
 use std::rc::Rc;
-use std::sync::Arc;
 
 use crate::account::Account;
 use crate::event::{format_value, Condition, Event, Side};
@@ -12,43 +11,7 @@ use crate::module::{
 use Value::{Bool, Missing, Number};
 
 pub const SCALE: i128 = 1_000_000;
-
-/// 봉 하나의 값. 열이 열 개쯤이라 해시로 찾는 것보다 앞에서부터 견주는 쪽이 빠르다.
-#[derive(Clone, Default)]
-pub struct Bar(Vec<(Arc<str>, Value)>);
-
-impl Bar {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    pub fn with_capacity(count: usize) -> Self {
-        Self(Vec::with_capacity(count))
-    }
-
-    pub fn get(&self, name: &str) -> Option<&Value> {
-        self.0
-            .iter()
-            .find_map(|(other, value)| (other.as_ref() == name).then_some(value))
-    }
-
-    pub fn insert(&mut self, name: Arc<str>, value: Value) {
-        match self.0.iter_mut().find(|(other, _)| *other == name) {
-            Some((_, existing)) => *existing = value,
-            None => self.0.push((name, value)),
-        }
-    }
-}
-
-impl<const COUNT: usize> From<[(String, Value); COUNT]> for Bar {
-    fn from(values: [(String, Value); COUNT]) -> Self {
-        let mut bar = Self::new();
-        for (name, value) in values {
-            bar.insert(name.into(), value);
-        }
-        bar
-    }
-}
+pub type Bar = HashMap<String, Value>;
 
 /// 장이 열린 뒤 첫 봉이라서 사지 않은 주문의 이유. 쉬는 동안 벌어진 가격 때문에 사는 것을 막는다.
 const FIRST_BAR: &str = "first_bar";

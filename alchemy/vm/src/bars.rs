@@ -2,7 +2,6 @@
 
 use std::collections::{HashMap, HashSet};
 use std::io::BufRead;
-use std::sync::Arc;
 
 use crate::engine::{Bar, SCALE};
 use crate::module::{is_stock_set_field, Module, Node, Output, Result, Value};
@@ -19,7 +18,7 @@ pub struct InputBar {
 }
 
 struct Column {
-    name: Arc<str>,
+    name: String,
     /// 전략이 쓰지 않아도 봉을 확인하는 데 필요한 열은 읽는다.
     is_used: bool,
 }
@@ -65,7 +64,7 @@ impl BarReader {
             .into_iter()
             .map(|name| Column {
                 is_used: is_used(&name, &required),
-                name: name.into(),
+                name,
             })
             .collect();
         Ok(Self {
@@ -82,7 +81,7 @@ impl BarReader {
     }
 
     pub fn has_column(&self, name: &str) -> bool {
-        self.columns.iter().any(|column| &*column.name == name)
+        self.columns.iter().any(|column| column.name == name)
     }
 
     pub fn read_next(&mut self) -> Result<Option<InputBar>> {
@@ -103,12 +102,12 @@ impl BarReader {
         if tab_count + 1 != self.columns.len() {
             return Err(format!("입력 {row}행의 열 개수가 다릅니다."));
         }
-        let mut bar = Bar::with_capacity(self.columns.len());
+        let mut bar = Bar::new();
         for (column, cell) in self.columns.iter().zip(self.line.split('\t')) {
             if column.is_used {
                 let value = parse_value(&column.name, cell)
                     .map_err(|error| format!("입력 {row}행: {error}"))?;
-                bar.insert(Arc::clone(&column.name), value);
+                bar.insert(column.name.clone(), value);
             }
         }
         Ok(bar)

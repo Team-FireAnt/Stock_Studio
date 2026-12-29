@@ -27,10 +27,10 @@
   stroke: var(--chart-cross);
 }
 
-/* 지금 보는 결과는 먹색 굵은 선, 견준 백테스트는 주황, 배경이 되는 코스피는 회색 점선이다. 색을 못 알아봐도 굵기와 점선으로 갈린다 */
+/* 지금 보는 결과는 진한 회색 굵은 선, 견준 백테스트는 주황, 배경이 되는 코스피는 회색 점선이다. 색을 못 알아봐도 굵기와 점선으로 갈린다 */
 .mine {
   fill: none;
-  stroke: var(--ink);
+  stroke: var(--chart-result);
   stroke-width: 2;
   stroke-linejoin: round;
 }

@@ -13,8 +13,8 @@
   --surface: #ffffff;
   --surface-2: #f7f8fa;
   --surface-3: #eceff2;
-  --line: #e4e8ec;
-  --line-strong: #cdd3da;
+  --line: #d9dee4;
+  --line-strong: #c1c8d0;
   --edge: #828b96;
   --text: #191f28;
   --text-2: #465160;
@@ -48,6 +48,8 @@
   --chart-cross: #7c8794;
   --chart-label: #191f28;
   --chart-label-text: #ffffff;
+  /* 백테스트 결과의 선(자산 곡선, 종목의 종가 선). 사고판 빨강·파랑 점이 묻히지 않는 진한 회색이다 */
+  --chart-result: #4a5361;
 
   /* 전략 코드의 color= 이름 */
   --c-red: #dc2b3c;
@@ -112,6 +114,7 @@
   --chart-cross: #7c8794;
   --chart-label: #eceff3;
   --chart-label-text: #16181d;
+  --chart-result: #a3acb8;
 
   --c-red: #ff6270;
   --c-blue: #5a9dff;

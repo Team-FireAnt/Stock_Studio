@@ -25,6 +25,11 @@ div.line:has([role='progressbar']) {
   flex: 1;
   min-width: 240px;
 }
+/* 수익률의 빨강·파랑과 헷갈리지 않는 색 */
+.trades {
+  color: var(--c-orange);
+  font-weight: 800;
+}
 
 /* 사실과 주의할 점은 보통 이 높이를 채운다. 도는 동안에도 잡아 두어 결과가 나올 때 아래가 밀리지 않는다 */
 .more {

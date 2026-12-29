@@ -3,7 +3,7 @@ import type { ColorName } from './studies';
 
 /** 캔버스는 CSS 변수를 모르므로 tokens.css 의 값을 읽어 둔다. 색 값은 여기에도 적지 않는다. */
 const TOKENS = {
-  bg: '--chart-bg', grid: '--chart-grid', axis: '--chart-axis', cross: '--chart-cross', label: '--chart-label', labelText: '--chart-label-text',
+  bg: '--chart-bg', grid: '--chart-grid', axis: '--chart-axis', cross: '--chart-cross', label: '--chart-label', labelText: '--chart-label-text', result: '--chart-result',
   line: '--line-strong', text: '--text', text2: '--text-2', ink: '--ink', onInk: '--on-ink', up: '--up', down: '--down', flat: '--flat', font: '--font',
 } as const;
 const COLORS: ColorName[] = ['red', 'blue', 'green', 'orange', 'yellow', 'purple', 'pink', 'teal', 'gray'];

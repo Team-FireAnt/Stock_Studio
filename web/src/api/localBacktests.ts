@@ -37,11 +37,15 @@ function save(list: Backtest[]) {
 
 /** 지금 이 탭에서 돌고 있는 것. 새로 고치면 사라지므로, 여기에 없는데 도는 중이라고 저장된 것은 멈춘 것이다 */
 const running = new Set<number>();
+/** 도는 것이 어디까지 왔는지. 자주 바뀌므로 저장하지 않고 읽을 때 얹는다 */
+const live = new Map<number, Pick<Backtest, 'stage' | 'progress'>>();
 const settle = (b: Backtest): Backtest =>
-  b.status === 'running' && !running.has(b.id) ? { ...b, status: 'failed', error: '화면을 새로 열어서 멈췄어요. 다시 돌려 주세요.' } : b;
+  b.status !== 'running' ? b
+    : running.has(b.id) ? { ...b, stage: 'computing', ...live.get(b.id) }
+    : { ...b, status: 'failed', error: '화면을 새로 열어서 멈췄어요. 다시 돌려 주세요.' };
 
-const rowOf = ({ id, name, strategy_id, created, status, progress, request, result }: Backtest): BacktestRow => ({
-  id, name, strategy_id, created, status, progress, from: request.from, to: request.to, summary: result?.summary ?? null,
+const rowOf = ({ id, name, strategy_id, created, status, progress, stage, request, result }: Backtest): BacktestRow => ({
+  id, name, strategy_id, created, status, progress, stage, from: request.from, to: request.to, summary: result?.summary ?? null,
 });
 
 function update(id: number, patch: Partial<Backtest>) {
@@ -62,7 +66,9 @@ async function run(made: Backtest) {
   const { symbols = [], leader = null, from, to, cash, fee_pct, tax_pct } = made.request;
   const began = Date.now();
   try {
-    const result = await runOnServer({ source: made.source, codes: symbols, leader, from, to, cash, fee_pct, tax_pct, drawings: false });
+    // 서버는 계산을 마친 뒤에야 답을 보내기 시작한다. 그때부터는 받은 만큼을 안다
+    const watch = (received: number | null) => live.set(made.id, { stage: 'receiving', progress: received ?? 0 });
+    const result = await runOnServer({ source: made.source, codes: symbols, leader, from, to, cash, fee_pct, tax_pct, drawings: false }, undefined, watch);
     if (!result.ok) throw new Error(result.errors.map((e) => e.message).join(' ') || '돌리지 못했어요.');
     const stocks = await stocksOf([...symbols, ...(leader ? [leader] : [])]);
     const bought = new Map<string, number>();
@@ -79,6 +85,7 @@ async function run(made: Backtest) {
     update(made.id, { status: 'failed', error: e instanceof Error ? e.message : String(e) });
   } finally {
     running.delete(made.id);
+    live.delete(made.id);
   }
 }
 

@@ -1,7 +1,10 @@
 .calendar {
   display: grid;
+  align-content: start;
   gap: 8px;
   width: 268px;
+  /* 여섯 주짜리 달의 높이. 날, 달, 연도 화면이 바뀌어도 달력의 자리가 튀지 않는다 */
+  min-height: 356px;
   padding: 12px;
 }
 .head {
@@ -9,6 +12,36 @@
   align-items: center;
   justify-content: space-between;
   font-size: 14px;
+}
+.title {
+  padding: 4px 10px;
+  border: 0;
+  border-radius: var(--r-s);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.title:hover {
+  background: var(--surface-3);
+}
+.title:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.alone {
+  margin: 0 auto;
+  padding: 4px 0;
+}
+/* 달과 연도를 고르는 칸. 한 줄에 셋씩 */
+.cells {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+.cells > .day {
+  height: 44px;
 }
 .grid {
   width: 100%;

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { api, ApiError } from '../../api/client';
 import { stocksOf, usesLeader } from '../../api/compile';
@@ -59,6 +59,7 @@ function Form({ strategies, days, settings, onChange, running, onStarted }: Form
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState('');
+  const range = useRef<HTMLDivElement>(null);
   const set = (patch: Partial<Settings>) => {
     setFailed('');
     onChange({ ...settings, ...patch });
@@ -155,14 +156,14 @@ function Form({ strategies, days, settings, onChange, running, onStarted }: Form
           </div>
         )}
         {none ? <p>아직 정규장의 시세가 없어요. 첫 1분봉이 끝나는 09:01부터 고를 수 있어요.</p> : (
-          <div className={s.range}>
+          <div className={s.range} ref={range}>
             <DayPicker
-              label="첫날" value={settings.from} days={days} range={settings}
+              anchor={range} label="첫날" value={settings.from} days={days} range={settings}
               onChange={(from) => set({ from, to: settings.to < from ? from : settings.to })}
             />
             <span aria-hidden>~</span>
             <DayPicker
-              label="마지막 날" value={settings.to} days={days} min={settings.from} range={settings}
+              anchor={range} label="마지막 날" value={settings.to} days={days} min={settings.from} range={settings}
               onChange={(to) => set({ to })}
             />
           </div>

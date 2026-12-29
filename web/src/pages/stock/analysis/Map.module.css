@@ -1,0 +1,159 @@
+.map {
+  position: relative;
+}
+.lines {
+  position: absolute;
+  inset: 0;
+}
+
+/* ---- 선: 색과 모양이 함께 다르다 ---- */
+.edge {
+  --ink-of: var(--line-strong);
+  color: var(--ink-of);
+  cursor: pointer;
+}
+.edge[data-kind='supplies'] {
+  --ink-of: var(--text-3);
+}
+.edge[data-kind='theme'] {
+  --ink-of: var(--c-teal);
+}
+.edge[data-kind='event'] {
+  --ink-of: var(--c-orange);
+}
+.line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.25;
+  transition: opacity 140ms;
+}
+.edge[data-kind='supplies'] > .line {
+  stroke-width: 1.75;
+}
+.edge[data-kind='theme'] > .line {
+  stroke-dasharray: 0.1 4.5;
+  stroke-linecap: round;
+  stroke-width: 2.25;
+}
+.edge[data-open] > .line {
+  stroke-dasharray: 6 4;
+}
+.head {
+  fill: currentColor;
+  transition: opacity 140ms;
+}
+/* 가는 선도 마우스로 짚을 수 있게 둘레까지 받는다 */
+.touch {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 14;
+}
+.edge.lit {
+  --ink-of: var(--text);
+}
+.edge.lit > .line {
+  stroke-width: 2.5;
+}
+.map[data-pointing] .edge:not(.lit) > :is(.line, .head) {
+  opacity: 0.28;
+}
+
+/* ---- 점 ---- */
+.heading {
+  position: absolute;
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  word-break: normal;
+}
+.node {
+  position: absolute;
+  display: grid;
+  align-content: center;
+  padding: 0 8px;
+  border-radius: var(--r-m);
+  background: var(--surface-2);
+  line-height: 18px;
+  text-align: left;
+  transition:
+    background-color 140ms,
+    opacity 140ms;
+}
+.node small {
+  color: var(--text-3);
+  font-size: 11px;
+  line-height: 15px;
+}
+.row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 5px;
+  min-width: 0;
+  font-size: var(--name);
+}
+.row > :last-child:not(:first-child) {
+  flex: none;
+  font-size: 12px;
+  font-weight: 600;
+}
+/* 이름은 자르지 않고 줄을 나눈다. 상자의 높이는 layout.ts 가 같은 줄 수로 정한다 */
+.row > strong {
+  min-width: 0;
+  font-weight: 600;
+  word-break: normal;
+  text-wrap: balance; /* 둘째 줄에 한 글자만 남지 않게 한다 */
+}
+/* 공시와 뉴스의 제목만 두 줄에서 자른다 */
+.row > strong[data-title] {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+button.node:hover {
+  background: var(--surface-3);
+}
+.map[data-pointing] .node:not(.lit) {
+  opacity: 0.45;
+}
+.node[aria-pressed='true'] {
+  background: var(--surface-3);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.node[data-center] {
+  padding: 0 14px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--line-strong);
+}
+/* 이름이 길어도 되게 등락률을 아래 줄에 둔다 */
+.node[data-center] .row {
+  display: grid;
+  justify-content: stretch; /* Safari 는 등락률이 생길 때 열의 너비를 다시 재지 않아서 이름이 꺾인다 */
+  font-size: 16px;
+  line-height: 24px;
+}
+.node[data-center] .row > strong {
+  font-weight: 700;
+}
+.node[data-center] .row > :last-child:not(:first-child) {
+  font-size: 15px;
+}
+
+/* ---- 선의 뜻 ---- */
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  color: var(--text-2);
+  font-size: 12px;
+}
+.key > li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.key .edge {
+  cursor: auto;
+}

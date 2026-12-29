@@ -1,0 +1,102 @@
+/* 봉 위에 뜨는 글자라서 마우스는 그대로 아래의 캔버스로 지나간다 */
+.legend {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.pane {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.point {
+  align-items: flex-end;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 2px;
+  max-width: 100%;
+  margin-left: -4px;
+}
+/* 글자 뒤만 가려서 그 사이로 봉이 보인다 */
+.row > * {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--chart-bg) 76%, transparent);
+  white-space: nowrap;
+}
+.row b {
+  margin-left: 4px;
+  font-weight: 500;
+  color: var(--text);
+}
+/* 접은 이름표를 펴는 버튼. 봉을 덜 가리게 작게 두고, 누르는 자리는 둘레까지 넓힌다 */
+.fold {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 22px;
+  margin-left: -4px;
+  padding: 0 4px 0 6px;
+  border-radius: var(--r-s);
+  background: var(--surface-3);
+  color: var(--text-2);
+  font-weight: 600;
+  pointer-events: auto;
+}
+.fold::after {
+  position: absolute;
+  inset: -5px -6px;
+  content: '';
+}
+@media (pointer: coarse) {
+  .fold::after {
+    inset: -9px -10px;
+  }
+}
+.name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+.up { color: var(--up); font-weight: 600; }
+.down { color: var(--down); font-weight: 600; }
+.flat { color: var(--flat); font-weight: 600; }
+
+/* 선과 표시의 본보기 */
+.legend i {
+  forced-color-adjust: none;
+  display: inline-block;
+  margin-right: 5px;
+  vertical-align: middle;
+}
+.line { width: 12px; height: 3px; border-radius: 2px; background: currentColor; }
+.dash { width: 13px; border-top: 2px dashed currentColor; }
+.band { width: 10px; height: 10px; border-radius: 2px; background: currentColor; opacity: 0.45; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.part { margin-left: 8px; }
+.part + .part { margin-left: 10px; }
+
+.legend[data-compact] { font-size: 11px; line-height: 16px; }
+.legend[data-compact] .row { flex-wrap: nowrap; }
+.legend[data-compact] .row > * { padding: 0 3px; }
+/* 자리가 모자라면 값 대신 종목 이름을 줄인다 */
+.legend[data-compact] .name {
+  min-width: 3em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+}
+
+@container chart (max-width: 620px) {
+  .detail { display: none; }
+}

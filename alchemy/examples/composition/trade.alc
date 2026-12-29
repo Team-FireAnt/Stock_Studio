@@ -1,0 +1,10 @@
+guard { stop_loss = 3% }
+on candle(1m) {
+    moving = sma(close, 3)
+    average = moving[1]
+    above = close > average
+    below = close < average
+    plot(average)
+    if above { buy(5주) }
+    if below { sell(2주) }
+}

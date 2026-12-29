@@ -1,0 +1,61 @@
+/* ui 의 Segmented 와 같은 모양이다. 고른 것을 한 번 더 누를 수 있어야 해서 라디오가 아니라 버튼으로 만든다 */
+.group {
+  display: inline-flex;
+  flex: none;
+  padding: 3px;
+  border-radius: var(--r-m);
+  background: var(--surface-3);
+}
+.group > button {
+  position: relative;
+  width: 28px;
+  height: 26px;
+  border-radius: 7px;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 140ms;
+}
+/* 누르는 자리는 바깥 상자의 높이까지 넓힌다 */
+.group > button::after {
+  position: absolute;
+  inset: -3px 0;
+  content: '';
+}
+.group > button:hover {
+  color: var(--text);
+}
+.group > button:focus-visible {
+  outline-offset: 1px;
+}
+.group > button[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 700;
+}
+/* 어두운 테마에서는 --surface 가 바탕보다 어두워서 고른 것이 가라앉아 보인다 */
+:global([data-theme='dark']) .group > button[aria-pressed='true'] {
+  background: var(--line-strong);
+}
+
+/* "분"과 "240분"의 폭을 같게 두어, 단위를 바꿔도 옆의 버튼이 밀리지 않고 같은 자리를 다시 누를 수 있다 */
+.group > .minutes {
+  width: 46px;
+}
+.group > .minutes[aria-pressed='true'] {
+  padding-bottom: 5px;
+}
+.minutes > svg {
+  position: absolute;
+  bottom: 3px;
+  left: calc(50% - 3.5px);
+  fill: currentColor;
+}
+
+/* 손가락으로 누르기 좋은 높이. 폭까지 넓히면 전화기에서 도구가 두 줄이 된다 */
+@media (pointer: coarse) {
+  .group > button {
+    height: 34px;
+  }
+}

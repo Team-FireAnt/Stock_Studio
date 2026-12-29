@@ -35,7 +35,7 @@ def server(monkeypatch):
     def query(sql, codes, **parameters):
         reads.append(parameters)
         if sql is history.LS_MINUTE_QUERY:
-            until = min(datetime.fromtimestamp(parameters["param_before"], SEOUL), datetime(2026, 12, 11, tzinfo=SEOUL))
+            until = min(datetime.fromtimestamp(parameters["param_before"], SEOUL), datetime(2026, 12, 24, 20, tzinfo=SEOUL))
             return iter([bar(until - timedelta(minutes=ago)) for ago in range(parameters["param_count"], 0, -1)])
         assert sql is history.LS_DAILY_QUERY
         return iter([{"day": day, "code": "000660", "open": 1, "high": 9, "low": 1, "close": close, "volume": 5, "traded_value": 25}
@@ -54,18 +54,18 @@ def times(answer):
 
 def test_goes_back_over_days_without_trades():
     answer = history.read_past_candles("000660", "1m", TODAY, 5)
-    assert times(answer) == ["12-24T09:01", "12-28T09:00", "12-28T09:01", "12-29T09:00", "12-29T09:01"]
+    assert times(answer) == ["12-24T19:59", "12-28T09:00", "12-28T09:01", "12-29T09:00", "12-29T09:01"]
     assert answer["more"]
 
 
 def test_before_is_not_included():
     before = datetime(2026, 12, 28, 9, 1, tzinfo=SEOUL)
-    assert times(history.read_past_candles("000660", "1m", before, 2)) == ["12-24T09:01", "12-28T09:00"]
+    assert times(history.read_past_candles("000660", "1m", before, 2)) == ["12-24T19:59", "12-28T09:00"]
 
 
 def test_continues_into_ls_candles_without_a_gap_or_overlap():
-    answer = history.read_past_candles("000660", "1m", datetime(2026, 12, 11, 9, 1, tzinfo=SEOUL), 3)
-    assert times(answer) == ["12-10T23:58", "12-10T23:59", "12-11T09:00"]
+    answer = history.read_past_candles("000660", "1m", datetime(2026, 12, 28, 9, 1, tzinfo=SEOUL), 3)
+    assert times(answer) == ["12-24T19:58", "12-24T19:59", "12-28T09:00"]
 
 
 def test_finished_days_are_read_once_but_today_every_time(server):
@@ -112,3 +112,12 @@ def test_database_failure(client, monkeypatch):
 
     monkeypatch.setattr(history, "read_candles", fail)
     assert client.get("/candles?key=right&code=000660").status_code == 502
+
+
+def test_indices(monkeypatch):
+    rows = [{"name": "KOSPI", "value": 2650.12, "change_pct": 0.42, "time": "2026-12-29T10:00:00+09:00"}]
+    monkeypatch.setattr(history, "query", lambda sql, codes: iter(rows))
+    nothing = lambda *_: []  # noqa: E731
+    client = TestClient(create_app(nothing, Live(nothing, nothing, nothing, nothing), key="열쇠"))
+    assert client.get("/indices", params={"key": "열쇠"}).json() == {"indices": rows}
+    assert client.get("/indices").status_code == 403

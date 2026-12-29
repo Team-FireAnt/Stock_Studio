@@ -1,0 +1,105 @@
+.tools {
+  --control: var(--surface-3);
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: var(--r-m);
+  background: var(--surface);
+}
+.tight > label {
+  padding: 0 7px;
+}
+.glyph {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+label:has(:checked) > .glyph {
+  fill: color-mix(in srgb, currentColor 22%, transparent);
+}
+/* 도구가 한 줄에 들어가게 줄인다. 글자는 화면 낭독기와 도움말에 남는다 */
+@container page (min-width: 640px) and (max-width: 1023px) {
+  .tight > label {
+    padding: 0 5px;
+  }
+  .tools > button[aria-haspopup] > svg {
+    display: none;
+  }
+  .word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+.toggle[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+.code {
+  max-width: 168px;
+}
+.end {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+.end > button {
+  max-width: 160px;
+}
+
+.layouts {
+  width: 320px;
+}
+.saved {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.saved > button:first-child {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  margin-left: -8px;
+  padding: 6px 8px;
+  border-radius: var(--r-s);
+  line-height: 1.4;
+  text-align: left;
+}
+.saved > button:first-child:hover,
+.saved > button[aria-current] {
+  background: var(--surface-2);
+}
+.saved small {
+  color: var(--text-3);
+  font-size: 12px;
+}
+.asking {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 50px;
+}
+.asking > p {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+}
+.save {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 6px;
+}
+.save > button {
+  margin-top: 26px;
+}
+.layouts ul + .save {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}

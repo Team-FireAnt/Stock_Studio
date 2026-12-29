@@ -1,0 +1,93 @@
+.table td {
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.time {
+  color: var(--text-2);
+}
+
+/* 가격, 이유, 손익 아래에 흐리게 붙는 줄 */
+.second {
+  display: block;
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 450;
+}
+.pnl {
+  font-weight: 700;
+}
+.pnl > .second {
+  color: inherit;
+}
+
+/* 막힌 까닭은 끝까지 읽을 수 있어야 해서 이 칸만 줄을 바꾼다 */
+.table .why {
+  min-width: 190px;
+  max-width: 360px;
+  white-space: normal;
+}
+.line {
+  position: relative;
+  border-radius: var(--r-s);
+  text-decoration: underline 1px var(--line-strong);
+  text-underline-offset: 3px;
+}
+.line:hover {
+  text-decoration-color: currentColor;
+}
+/* 글자는 작아도 누르는 자리는 32px, 손가락으로 누르는 화면에서는 40px 이다 */
+.line::after {
+  position: absolute;
+  inset: -6px -8px;
+  content: '';
+}
+@media (pointer: coarse) {
+  .line::after {
+    inset: -10px -8px;
+  }
+}
+
+/* 주식을 사거나 팔지 못하고 끝난 주문 */
+.table tr:is([data-status='cancelled'], [data-status='rejected']) :is(a, b, td) {
+  color: var(--text-3);
+}
+.table tr:is([data-status='cancelled'], [data-status='rejected']) .side {
+  background: var(--surface-3);
+  color: var(--text-3);
+}
+.table tr[aria-current] {
+  background: var(--surface-3);
+}
+
+/* 자리가 좁으면 열 사이를 좁히고 비용 열을 뺀다. 손익에 이미 들어 있는 값이다. 휴대폰에서는 어차피 옆으로 밀어서 보므로 남긴다 */
+@container (max-width: 860px) {
+  .table :is(th, td) {
+    padding-inline: 6px;
+  }
+  .table :is(th, td):first-child {
+    padding-left: 16px;
+  }
+  .table :is(th, td):last-child {
+    padding-right: 16px;
+  }
+  .table .why {
+    min-width: 116px;
+  }
+}
+@container (440px < width <= 860px) {
+  .table .cost {
+    display: none;
+  }
+  /* 비용 열이 빠져서 맨 끝이 된 손익이 상자의 가장자리에 붙지 않게 한다 */
+  .table :is(th, td):has(+ .cost:last-child) {
+    padding-right: 12px;
+  }
+}
+@container (max-width: 620px) {
+  .table :is(th, td) {
+    padding-inline: 4px;
+  }
+  .table .why {
+    min-width: 92px;
+  }
+}

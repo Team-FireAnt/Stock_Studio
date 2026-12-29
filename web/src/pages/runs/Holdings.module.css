@@ -1,0 +1,11 @@
+.table td {
+  height: 44px;
+  white-space: nowrap;
+}
+.pnl {
+  font-weight: 700;
+}
+.table tfoot td {
+  height: 40px;
+  color: var(--text-2);
+}

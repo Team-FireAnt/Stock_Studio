@@ -1,0 +1,5 @@
+on bar_close(1m) {
+    prior_avg_close = sma(close[1], 3)
+    signal above_avg_close = close > prior_avg_close
+    plot(prior_avg_close)
+}

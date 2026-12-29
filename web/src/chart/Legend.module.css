@@ -71,6 +71,7 @@
 .up { color: var(--up); font-weight: 600; }
 .down { color: var(--down); font-weight: 600; }
 .flat { color: var(--flat); font-weight: 600; }
+.within { margin-left: 4px; }
 
 /* 선과 표시의 본보기 */
 .legend i {

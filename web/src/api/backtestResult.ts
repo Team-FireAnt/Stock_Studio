@@ -123,6 +123,20 @@ export function summaryOf(
   };
 }
 
+/** 자산 곡선에 점을 찍는 간격(초) */
+export const EVERY = 300;
+
+/** 5분마다 하나씩만 남긴다. 그 5분 안의 마지막 기록이 그 칸의 값이다. 서버는 봉마다 적어서 1분봉 전략이면 1분마다 온다 */
+export function everyFive(equity: BacktestResult['equity']): BacktestResult['equity'] {
+  const last = new Map<number, BacktestResult['equity'][number]>();
+  for (const row of equity) last.set(Math.ceil(row[0] / EVERY), row);
+  return [...last.values()];
+}
+
+/**
+ * 서버의 답을 결과 화면이 쓰는 모양으로. 요약 숫자(최대 낙폭 등)는 봉마다의 자산 곡선으로 세고,
+ * 곡선 자체는 화면이 그리는 5분 간격으로 줄여 담는다. 결과를 브라우저에 저장하는데 곡선이 그 크기의 거의 전부이기 때문이다.
+ */
 export function backtestResultOf(result: TeamResult, given: Given): BacktestResult {
   const { cash, interval, stocks, leader } = given;
   const names = new Map([...stocks, ...(leader ? [leader] : [])].map((s) => [s.symbol, s.name]));
@@ -143,7 +157,7 @@ export function backtestResultOf(result: TeamResult, given: Given): BacktestResu
     open > 0 && `${count(open)}종목은 끝까지 팔지 않았어요. 마지막 종가로 셈했어요.`,
   ].filter((text): text is string => Boolean(text));
   return {
-    summary, line: `거래일 ${summary.days}일 동안 ${count(sides('buy'))}번 사고 ${count(sides('sell'))}번 팔았어요.`, facts, equity, index: [], trades,
+    summary, line: `거래일 ${summary.days}일 동안 ${count(sides('buy'))}번 사고 ${count(sides('sell'))}번 팔았어요.`, facts, equity: everyFive(equity), index: [], trades,
     orders: ordersOf(result, interval, nameOf),
     symbols: [...stocks.map((s) => role(s, 'trade')), ...(leader && !traded.has(leader.symbol) ? [role(leader, 'watch')] : [])],
     watches: [], watch_hits: { bars: equity.length, on: {} }, digest: '',

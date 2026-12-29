@@ -75,3 +75,18 @@ it('결과 하나를 백테스트 화면의 모양으로 바꾼다', () => {
   expect(made.trades).toMatchObject([{ name: 'SK하이닉스', exit: 'open', pnl: 5 }]);
   expect(made.summary).toMatchObject({ pnl: 5, trades: 0, win_rate_pct: null, blocked: 1 });
 });
+
+it('자산 곡선은 5분마다 하나씩만 담고, 낙폭은 줄이기 전의 곡선으로 센다', () => {
+  const minute = (n: number) => `2026-12-24T09:${String(n).padStart(2, '0')}:00+09:00`;
+  const values = [1_000, 1_010, 900, 1_020, 1_030, 1_040, 1_050, 1_060, 1_070, 1_080, 1_090, 1_100];
+  const result = {
+    ok: true, code: null, interval: '1m', return_pct: null, trade_count: 0, plots: [], markers: [], signals: [], errors: [],
+    fills: [], unfilled: [], equity: values.map((value, i) => ({ bar_close_time: minute(i + 1), value })),
+  } satisfies TeamResult;
+  const made = backtestResultOf(result, { cash: 1_000, interval: 1, stocks: [], leader: null, lastClose: new Map(), elapsedMs: 0 });
+  // 봉이 시작한 시각으로 09:00, 09:05, 09:10, 그리고 마지막 기록인 09:11 이 남는다
+  expect(made.equity.map(([, value]) => value)).toEqual([1_000, 1_040, 1_090, 1_100]);
+  // 가장 깊이 내린 900 은 남은 점에 없지만 낙폭에는 들어 있다
+  expect(made.summary.mdd_pct).toBeCloseTo((900 / 1_010 - 1) * 100);
+  expect(made.watch_hits.bars).toBe(12);
+});

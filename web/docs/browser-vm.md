@@ -12,7 +12,7 @@
 | 전략 화면의 차트 미리 보기 | 시세 서버 `POST /strategy/run` | `/candles`로 봉을 읽어 브라우저의 VM `run` |
 | 백테스트 | 시세 서버 `POST /strategy/run` | 다시 시세 서버 `POST /strategy/run`(2026-12-29에 되돌림. 서버가 저장된 봉을 바로 읽어 더 빠르다) |
 | 백테스트 결과의 지표 선(그 하루 다시 돌리기) | 시세 서버 `POST /strategy/run` | 브라우저의 VM `run` |
-| 디버거(봉마다의 조건 값, `trace`) | 시세 서버 `POST /strategy/run` | 브라우저의 VM `run` |
+| 디버거(봉마다의 조건 값, `trace`) | 시세 서버 `POST /strategy/run` | 다시 시세 서버 `POST /strategy/run`(2026-12-29에 되돌림). 기간 전체의 `trace`를 받는다. 2종목 12월 1일~24일은 답 3.5MB에 5.4초(브라우저 9.6초), 3종목 10월 1일~12월 24일은 답 11.4MB에 17.5초(브라우저 42.2초)였고 답은 같았다 |
 | 공급사·고객사를 쓰는 전략 돌리기 | 시세 서버 `POST /strategy/run` | **그대로** 시세 서버 |
 | 켜 둔 전략(실행 상황, #115) | 시세 서버 `/strategy/live` | **그대로** 시세 서버 |
 | 차트의 "지표" 메뉴: 이동평균, 지수이동평균, RSI, MACD, 거래량 평균, 볼린저밴드의 가운데 선 | 화면이 TypeScript로 계산(`src/chart/maths.ts`) | 브라우저의 VM. 7절 참고 |

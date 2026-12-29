@@ -29,6 +29,7 @@ pub struct Report {
     fills: Vec<Fill>,
     unfilled: Vec<Unfilled>,
     equity: Vec<Equity>,
+    trace: Vec<Trace>,
     errors: Vec<ReportError>,
     /// 지금 봉의 종목이 다음 봉을 기다리는 주문. 끝까지 돌린 결과에는 남지 않는다.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -58,6 +59,7 @@ impl Report {
             fills: Vec::new(),
             unfilled: Vec::new(),
             equity: Vec::new(),
+            trace: Vec::new(),
             errors: Vec::new(),
             pending_order: None,
             stock: None,
@@ -160,6 +162,7 @@ impl Report {
         self.fills.clear();
         self.unfilled.clear();
         self.equity.clear();
+        self.trace.clear();
         Ok(text)
     }
 
@@ -273,6 +276,20 @@ impl Report {
                 shares,
                 reason,
                 decision: self.pending_order.take().map(|order| order.decision),
+            }),
+            Event::Trace {
+                conditions,
+                shares,
+                entry,
+                return_pct,
+            } => self.trace.push(Trace {
+                bar_close_time,
+                conditions: create_conditions(conditions)?,
+                position: Holding {
+                    shares,
+                    avg_entry_price: entry.and_then(to_json_number),
+                    return_pct: read_number_in(&return_pct, Unit::Percent),
+                },
             }),
             // 선은 add_bar가 따로 넣는다.
             Event::Plot { .. } => {}
@@ -413,16 +430,32 @@ impl Decision {
         signal_price: Option<i64>,
         conditions: Vec<Condition>,
     ) -> Result<Self> {
-        let conditions = conditions
-            .into_iter()
-            .map(ReportCondition::new)
-            .collect::<Result<_>>()?;
         Ok(Self {
             ordered_at,
             signal_price: signal_price.and_then(to_json_number),
-            conditions,
+            conditions: create_conditions(conditions)?,
         })
     }
+}
+
+/// 봉 하나에서 전략의 조건이 가졌던 값.
+#[derive(Serialize)]
+struct Trace {
+    bar_close_time: String,
+    conditions: Vec<ReportCondition>,
+    position: Holding,
+}
+
+/// 봉이 끝났을 때 가진 주식.
+#[derive(Serialize)]
+struct Holding {
+    shares: i64,
+    avg_entry_price: Option<Number>,
+    return_pct: Option<Number>,
+}
+
+fn create_conditions(conditions: Vec<Condition>) -> Result<Vec<ReportCondition>> {
+    conditions.into_iter().map(ReportCondition::new).collect()
 }
 
 #[derive(Serialize)]

@@ -1,4 +1,4 @@
-//! 그날 첫 봉에서는 사지 않고, 주문을 낸 봉의 가격이 결과에 남는지 확인한다.
+//! 프리장과 정규장의 첫 봉에서는 사지 않고, 주문을 낸 봉의 가격이 결과에 남는지 확인한다.
 
 use std::process::Command;
 
@@ -80,6 +80,35 @@ fn first_bar_of_each_stock_does_not_buy() {
     assert_eq!(
         pick(&result["fills"], "price"),
         json!([["A", "buy", 210, 215]])
+    );
+}
+
+#[test]
+fn premarket_and_regular_market_each_have_a_first_bar() {
+    // 0초가 09:00이므로 그 전에 끝난 봉은 프리장이다.
+    let result = run(
+        "premarket",
+        "1m",
+        &[
+            (-3540, "A", 200, 200),
+            (-600, "A", 200, 210),
+            (60, "A", 260, 250),
+            (120, "A", 255, 255),
+            (180, "A", 256, 256),
+        ],
+    );
+    // 프리장 첫 봉, 프리장에서 내서 09:00에 체결될 주문, 정규장 첫 봉에서 낸 주문을 모두 막는다.
+    assert_eq!(
+        pick(&result["unfilled"], "reason"),
+        json!([
+            ["A", "buy", 200, "first_bar"],
+            ["A", "buy", 210, "first_bar"],
+            ["A", "buy", 250, "first_bar"]
+        ])
+    );
+    assert_eq!(
+        pick(&result["fills"], "price"),
+        json!([["A", "buy", 255, 256]])
     );
 }
 

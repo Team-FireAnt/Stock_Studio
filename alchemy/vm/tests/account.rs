@@ -16,16 +16,16 @@ on candle(1m) {
 /// A는 사서 나눠 팔고, B는 10주에 500만 원이라 살 수 없다.
 /// 그날 첫 봉에서는 사지 않으므로 조건이 맞지 않는 봉으로 시작한다.
 const BARS: [&str; 10] = [
-    "0\tA\t9000\t9000",
-    "0\tB\t9000\t9000",
-    "60\tA\t10000\t10000",
-    "60\tB\t500000\t500000",
-    "120\tA\t10000\t12000",
-    "120\tB\t500000\t400000",
-    "180\tA\t12500\t11000",
-    "240\tA\t11000\t5000",
-    "240\tB\t400000\t400000",
-    "300\tA\t5000\t5000",
+    "60\tA\t9000\t9000",
+    "60\tB\t9000\t9000",
+    "120\tA\t10000\t10000",
+    "120\tB\t500000\t500000",
+    "180\tA\t10000\t12000",
+    "180\tB\t500000\t400000",
+    "240\tA\t12500\t11000",
+    "300\tA\t11000\t5000",
+    "300\tB\t400000\t400000",
+    "360\tA\t5000\t5000",
 ];
 
 fn run(name: &str, options: &[&str], bars: &[&str]) -> Output {
@@ -161,13 +161,13 @@ fn pending_order_belongs_to_the_stock_of_the_bar() {
 #[test]
 fn money_from_one_stock_buys_another() {
     let bars = [
-        "0\tA\t9000\t9000",
-        "0\tB\t9000\t9000",
-        "60\tA\t10000\t10000",
-        "120\tA\t10000\t5000",
-        "120\tB\t10000\t10000",
-        "180\tA\t5000\t5000",
+        "60\tA\t9000\t9000",
+        "60\tB\t9000\t9000",
+        "120\tA\t10000\t10000",
+        "180\tA\t10000\t5000",
         "180\tB\t10000\t10000",
+        "240\tA\t5000\t5000",
+        "240\tB\t10000\t10000",
     ];
     let buys_b = |cash| {
         let result = run_file(cash, &["--cash", cash], &bars);
@@ -181,9 +181,9 @@ fn money_from_one_stock_buys_another() {
 #[test]
 fn exact_cash_is_enough_only_with_the_fee() {
     let bars = [
-        "0\tA\t9000\t9000",
-        "60\tA\t10000\t10000",
+        "60\tA\t9000\t9000",
         "120\tA\t10000\t10000",
+        "180\tA\t10000\t10000",
     ];
     let count_fills = |cash| {
         let result = run_file(cash, &["--cash", cash, "--fee", "0.015"], &bars);
@@ -206,7 +206,7 @@ fn wrong_options_and_bars_are_explained() {
     }
     let results = run_stream("blank", &COSTS, &["60\t\t100\t100"]);
     assert!(read_error(&results).contains("stock.ticker"));
-    let results = run_stream("order", &COSTS, &["120\tA\t100\t100", "60\tB\t100\t100"]);
+    let results = run_stream("order", &COSTS, &["180\tA\t100\t100", "120\tB\t100\t100"]);
     assert!(read_error(&results).contains("시각 순서"));
     let results = run_stream("many", &[], &BARS);
     assert!(read_error(&results).contains("같은 종목"));

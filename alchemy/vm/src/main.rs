@@ -7,6 +7,7 @@ use std::ffi::OsString;
 use std::fmt::{self, Display, Formatter};
 use std::fs::{self, File};
 use std::io::{self, BufRead, BufReader, Lines, Write};
+use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::rc::Rc;
@@ -21,7 +22,7 @@ use alchemy_vm::module::{is_stock_set_field, Module, Node, Output, Result, Value
 use alchemy_vm::report::Report;
 
 const USAGE: &str =
-    "사용법: alchemy-vm <strategy.alc|module.albc> <bars.tsv> [--halts <halts.tsv>] [--graph <address>] [--json] [계좌]\n        alchemy-vm <strategy.alc|module.albc> --stream [--graph <address>] [계좌]\n        계좌: --cash <won> [--fee <percent>] [--tax <percent>]";
+    "사용법: alchemy-vm <strategy.alc|module.albc> <bars.tsv> [--halts <halts.tsv>] [--graph <address>] [--json] [계좌] [기간]\n        alchemy-vm <strategy.alc|module.albc> --stream [--graph <address>] [계좌] [기간]\n        계좌: --cash <won> [--fee <percent>] [--tax <percent>]\n        기간: [--trade-from <unix seconds>] [--trace <code> <from> <to>]";
 /// 거래가 정지돼 체결되지 않은 주문의 이유.
 const HALTED: &str = "halted";
 const FRACTION_DIGITS: usize = 6;
@@ -60,7 +61,16 @@ struct Arguments {
     /// 처음에 가진 돈. 없으면 돈을 따지지 않고 종목 하나만 돌린다.
     cash: Option<i64>,
     costs: Costs,
+    /// 이 시각부터 끝난 봉에서만 주문한다.
+    trade_from: Option<i64>,
+    trace: Option<TraceRequest>,
     format: Format,
+}
+
+/// 조건 값을 봉마다 볼 종목과 봉의 마감 시각.
+struct TraceRequest {
+    stock_code: String,
+    close_times: RangeInclusive<i64>,
 }
 
 #[derive(Clone, Copy)]
@@ -84,6 +94,8 @@ impl Arguments {
             graph: None,
             cash: None,
             costs: Costs::default(),
+            trade_from: None,
+            trace: None,
             format: if is_stream {
                 Format::Stream
             } else {
@@ -108,6 +120,10 @@ impl Arguments {
                     arguments.costs.tax_pct = parse_cost(&read_text(inputs.next())?)?;
                     has_costs = true;
                 }
+                Some("--trade-from") => {
+                    arguments.trade_from = Some(parse_time(&read_text(inputs.next())?)?);
+                }
+                Some("--trace") => arguments.trace = Some(read_trace(&mut inputs)?),
                 _ => return Err(USAGE.into()),
             }
         }
@@ -129,6 +145,24 @@ fn read_text(input: Option<OsString>) -> Result<String> {
     input
         .and_then(|text| text.into_string().ok())
         .ok_or_else(|| USAGE.into())
+}
+
+fn read_trace(inputs: &mut impl Iterator<Item = OsString>) -> Result<TraceRequest> {
+    let stock_code = read_text(inputs.next())?;
+    let from = parse_time(&read_text(inputs.next())?)?;
+    let to = parse_time(&read_text(inputs.next())?)?;
+    if from > to {
+        return Err(format!("--trace의 시작이 끝보다 늦습니다: {from}, {to}"));
+    }
+    Ok(TraceRequest {
+        stock_code,
+        close_times: from..=to,
+    })
+}
+
+fn parse_time(text: &str) -> Result<i64> {
+    text.parse()
+        .map_err(|_| format!("시각은 Unix 초로 적어야 합니다: {text}"))
 }
 
 fn parse_cash(text: &str) -> Result<i64> {
@@ -278,14 +312,14 @@ fn load_strategy(path: &Path) -> std::result::Result<Module, Failure> {
     }
 }
 
-fn replay(module: &Module, arguments: &Arguments, writer: &mut Writer) -> Result<()> {
+fn replay<'a>(module: &'a Module, arguments: &'a Arguments, writer: &mut Writer) -> Result<()> {
     let mut relations = RelationReader::open(arguments, module)?;
     let input = open_bars(arguments.bars.as_deref())?;
     let mut bars = BarReader::new(input, module, relations.is_some(), arguments.cash.is_some())?;
     let halts = load_halts(arguments.halts.as_deref(), &bars)?;
     writer.set_interval(module.minutes);
     writer.write_ready()?;
-    let mut portfolio = Portfolio::new(module, halts, arguments.create_account());
+    let mut portfolio = Portfolio::new(module, halts, arguments);
     while let Some(mut input) = bars.read_next()? {
         if let Some(relations) = &mut relations {
             relations.fill(&mut input.bar, input.time)?;
@@ -308,6 +342,7 @@ struct Portfolio<'a> {
     bar_seconds: i64,
     account: Rc<RefCell<Account>>,
     traders: BTreeMap<Option<String>, Trader<'a>>,
+    arguments: &'a Arguments,
 }
 
 /// 종목 하나를 맡는다.
@@ -318,23 +353,28 @@ struct Trader<'a> {
 }
 
 impl<'a> Portfolio<'a> {
-    fn new(module: &'a Module, halts: Halts, account: Account) -> Self {
+    fn new(module: &'a Module, halts: Halts, arguments: &'a Arguments) -> Self {
         Self {
             module,
             halts,
             bar_seconds: i64::from(module.minutes) * 60,
-            account: Rc::new(RefCell::new(account)),
+            account: Rc::new(RefCell::new(arguments.create_account())),
             traders: BTreeMap::new(),
+            arguments,
         }
     }
 
     fn step(&mut self, input: InputBar) -> Result<BarResult> {
         let InputBar { row, time, bar } = input;
         let stock = read_stock_code(&bar);
-        let trader = self.traders.entry(stock.clone()).or_insert_with(|| Trader {
-            engine: Engine::with_account(self.module, Rc::clone(&self.account)),
-            last_bar: None,
-        });
+        if !self.traders.contains_key(&stock) {
+            let trader = self.create_trader(stock.as_deref());
+            self.traders.insert(stock.clone(), trader);
+        }
+        let trader = self
+            .traders
+            .get_mut(&stock)
+            .ok_or("종목을 찾지 못했습니다.")?;
         let mut events = Vec::new();
         if let Some((_, ordered_at)) = trader.last_bar {
             let next_open = Some(time - self.bar_seconds);
@@ -356,6 +396,22 @@ impl<'a> Portfolio<'a> {
             events,
             equity: self.calculate_equity(),
         })
+    }
+
+    fn create_trader(&self, stock: Option<&str>) -> Trader<'a> {
+        let mut engine = Engine::with_account(self.module, Rc::clone(&self.account));
+        if let Some(time) = self.arguments.trade_from {
+            engine.set_trade_from(time);
+        }
+        if let Some(trace) = &self.arguments.trace {
+            if stock == Some(trace.stock_code.as_str()) {
+                engine.set_trace_times(trace.close_times.clone());
+            }
+        }
+        Trader {
+            engine,
+            last_bar: None,
+        }
     }
 
     /// 다음 봉이 없어 체결되지 못한 주문을 취소한다. 취소할 것이 없으면 비어 있다.

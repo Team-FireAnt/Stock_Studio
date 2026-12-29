@@ -29,6 +29,7 @@ LS증권 → 수집기 → ClickHouse → 시세 서버(이 폴더) → 화면
 | `live.py` | 장중 1분봉과 호가를 보낸다(`/live`) |
 | `candles.py` | 체결로 분봉을 만드는 SQL. 화면과 전략이 모두 이 봉을 쓴다 |
 | `history.py` | 지난 봉, 종목 정보, 그때의 호가과 지수(`/candles`, `/stocks`, `/orderbook`, `/indices`) |
+| `ranking.py` | 거래대금, 거래량, 등락률 순위(`/ranking`) |
 | `orderbook.py` | 가장 최근 호가를 읽는다 |
 | `relations.py` | 공급 관계를 그래프 서버에 묻는다(`/relations`) |
 | `strategy.py` | VM을 켜고 봉을 넣어 결과를 받는다. 장중에는 한 봉씩, 지난 봉은 여러 종목을 한 번에 |

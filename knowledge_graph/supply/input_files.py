@@ -2,12 +2,13 @@
 
 import json
 import re
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
-from datetime import date, time
+from datetime import date, datetime, time
 from pathlib import Path
 
 from knowledge_graph.supply.company_lookup import Company
+from knowledge_graph.supply.contract_period import KOREA_TIME
 from knowledge_graph.supply.disclosure import Disclosure, DisclosureKind
 from knowledge_graph.supply.errors import SupplyError
 
@@ -34,9 +35,16 @@ def read_disclosures(path: Path) -> DisclosureFile:
     없는데 그냥 돌리면 모든 known_at이 말없이 다음 날 0시로 돌아간다.
     """
     times = _read_times(path.with_name(TIME_FILE_NAME))
+    return parse_disclosures(_read_lines(path), times)
+
+
+def parse_disclosures(
+    lines: Iterable[tuple[str, str]], times: Mapping[str, time]
+) -> DisclosureFile:
+    """lines는 (어디의 몇 번째 줄인지, JSON)이다."""
     disclosures: list[Disclosure] = []
     failures: list[str] = []
-    for place, line in _read_lines(path):
+    for place, line in lines:
         try:
             disclosures.append(_parse_disclosure(line, place, times))
         except SupplyError as error:
@@ -46,9 +54,11 @@ def read_disclosures(path: Path) -> DisclosureFile:
 
 def read_companies(path: Path) -> list[Company]:
     """한 줄이라도 틀리면 SupplyError. 빠진 회사는 틀린 연결을 만든다."""
-    return [
-        _parse_company(line, place) for place, line in _read_lines(path)
-    ]
+    return parse_companies(_read_lines(path))
+
+
+def parse_companies(lines: Iterable[tuple[str, str]]) -> list[Company]:
+    return [_parse_company(line, place) for place, line in lines]
 
 
 # ---------------------------------------------------------------------------
@@ -104,6 +114,7 @@ def _parse_disclosure(
             corrected_on=_parse_date(row["origin_dt"]),
             related_on=_parse_related_days(row["related"]),
             disclosed_time=times.get(row["rcept_no"]),
+            received_at=_parse_moment(row["received_at"]),
         )
     except (ValueError, KeyError, TypeError) as error:
         raise SupplyError(
@@ -113,6 +124,12 @@ def _parse_disclosure(
 
 def _parse_date(value: str | None) -> date | None:
     return None if value is None else date.fromisoformat(value)
+
+
+def _parse_moment(seconds: int | None) -> datetime | None:
+    if seconds is None:
+        return None
+    return datetime.fromtimestamp(seconds, KOREA_TIME)
 
 
 def _parse_related_days(text: str) -> tuple[date, ...]:

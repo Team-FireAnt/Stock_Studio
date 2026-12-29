@@ -29,6 +29,8 @@ CREATE TABLE IF NOT EXISTS processed_disclosures (
     disclosed_on  date NOT NULL,
     contract_id   text
 );
+-- 나오자마자 처리한 공시만 저장된 시각이 있다. 전체를 다시 뽑아도 지킨다.
+ALTER TABLE processed_disclosures ADD COLUMN IF NOT EXISTS saved_at timestamptz;
 
 -- 관계로 못 만든 이유. 사람이 확인한다.
 CREATE TABLE IF NOT EXISTS disclosure_issues (

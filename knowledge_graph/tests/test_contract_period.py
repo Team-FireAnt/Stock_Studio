@@ -47,6 +47,21 @@ def test_v8_known_time_is_used_a_minute_later(disclosed_time, expected):
     assert known_at.isoformat() == expected
 
 
+def test_v8_received_moment_is_used_when_the_time_is_unknown():
+    received_at = datetime(2026, 12, 29, 10, 0, 40, tzinfo=KOREA_TIME)
+    known_at = calculate_known_at(date(2026, 12, 29), None, received_at)
+    assert known_at.isoformat() == "2026-12-29T10:01:40+09:00"
+
+
+def test_v8_received_moment_comes_before_the_disclosed_time():
+    """둘 다 알면 우리가 실제로 받은 시각을 쓴다."""
+    received_at = datetime(2026, 12, 29, 10, 0, 40, tzinfo=KOREA_TIME)
+    known_at = calculate_known_at(
+        date(2026, 12, 29), time(10, 0), received_at
+    )
+    assert known_at.isoformat() == "2026-12-29T10:01:40+09:00"
+
+
 def test_v8_hides_relation_on_disclosure_day(hynix_period):
     disclosure_day = datetime(2026, 1, 14, 15, 30, tzinfo=KOREA_TIME)
     assert not is_visible(hynix_period, disclosure_day)

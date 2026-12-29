@@ -4,10 +4,16 @@ TEST_DATABASE_URL이 없으면 건너뛴다.
 """
 
 import os
+from pathlib import Path
 
 import pytest
 
 from knowledge_graph.supply import __main__ as program
+from knowledge_graph.supply.input_files import (
+    TIME_FILE_NAME,
+    read_disclosures,
+)
+from knowledge_graph.supply.supply_graph import create_supply_graph
 from knowledge_graph.tests.helpers import create_disclosure_row
 
 needs_database = pytest.mark.skipif(
@@ -34,6 +40,40 @@ def test_summary_shows_counts_without_saving(input_files, capsys):
     assert "관계 줄: 2줄, 회사 짝: 1쌍" in output
     assert "종료일이 빈 공시: 1건" in output
     assert "1  ABC Trading (목록에 없음)" in output
+
+
+def test_v8_new_disclosure_is_known_from_the_received_moment(
+    input_files, companies
+):
+    """파일을 읽어 관계를 만들 때까지 받은 시각이 이어지는지 본다."""
+    row = create_disclosure_row(
+        rcept_no="20261229800001", rcept_dt="2026-12-29",
+        end_dt="2027-12-31", received_at=1798506040,
+    )
+    path, _ = input_files(row)
+    graph = create_supply_graph(
+        read_disclosures(Path(path)).disclosures, companies, {}
+    )
+    (line,) = graph.relations
+    assert line.known_at.isoformat() == "2026-12-29T10:01:40+09:00"
+
+
+def test_v8_summary_counts_where_the_time_came_from(input_files, capsys):
+    received = create_disclosure_row(
+        rcept_no="20261229800001", rcept_dt="2026-12-29",
+        received_at=1798506040,
+    )
+    timed = create_disclosure_row(rcept_no="20260114800029")
+    files = input_files(create_disclosure_row(), timed, received)
+    times = "20260114800029\t14:33\n20261229800001\t10:00\n"
+    Path(files[0]).with_name(TIME_FILE_NAME).write_text(
+        times, encoding="utf-8"
+    )
+    assert program.main([*files, "--dry-run"]) == 0
+    output = capsys.readouterr().out
+    assert "받은 시각을 쓴 공시: 1건" in output
+    assert "나온 시각을 쓴 공시: 1건" in output
+    assert "시각을 몰라 다음 날 0시로 둔 공시: 1건" in output
 
 
 def test_v6_missed_name_of_checked_stock_is_shown(input_files, capsys):

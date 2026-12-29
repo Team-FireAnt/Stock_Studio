@@ -2,7 +2,7 @@
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 
 from knowledge_graph.supply.build_result import BuildResult
 from knowledge_graph.supply.company_lookup import (
@@ -40,7 +40,9 @@ def create_supply_graph(
     disclosures: Iterable[Disclosure],
     companies: Iterable[Company],
     aliases: Mapping[str, str],
+    saved_times: Mapping[str, datetime | None] | None = None,
 ) -> SupplyGraph:
+    """saved_times는 공시 번호 → 저장된 시각이다. 있으면 그때부터 안다."""
     disclosures = list(disclosures)
     companies = list(companies)
     if not disclosures:
@@ -48,7 +50,7 @@ def create_supply_graph(
     data_start = min(item.disclosed_on for item in disclosures)
     index = create_company_index(companies, aliases)
     results = process_disclosures(
-        RelationBuilder(index, data_start), disclosures
+        RelationBuilder(index, data_start), disclosures, saved_times
     )
     listed = tuple(item for item in companies if item.stock_code)
     return SupplyGraph(data_start, listed, tuple(results))

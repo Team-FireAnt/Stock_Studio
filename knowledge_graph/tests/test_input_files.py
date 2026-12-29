@@ -1,5 +1,7 @@
 import json
+import re
 from datetime import date, time
+from pathlib import Path
 
 import pytest
 
@@ -11,6 +13,8 @@ from knowledge_graph.supply.input_files import (
     read_disclosures,
 )
 from knowledge_graph.tests.helpers import create_disclosure_row
+
+QUERY_PATH = Path(__file__).parents[1] / "supply" / "disclosures.sql"
 
 
 def _write(tmp_path, *rows):
@@ -103,3 +107,28 @@ def test_v8_bad_time_row_is_an_error(tmp_path, line):
     (tmp_path / TIME_FILE_NAME).write_text(line, encoding="utf-8")
     with pytest.raises(SupplyError, match=f"{TIME_FILE_NAME}:1"):
         read_disclosures(path)
+
+
+def test_v8_reads_the_received_moment_in_korean_time(tmp_path):
+    path = _write(tmp_path, create_disclosure_row(received_at=1798506040),
+                  create_disclosure_row(received_at=None))
+    first, second = read_disclosures(path).disclosures
+    assert first.received_at.isoformat() == "2026-12-29T10:00:40+09:00"
+    assert second.received_at is None
+
+
+def test_v8_old_export_without_received_at_is_reported(tmp_path):
+    """옛 export.sh로 꺼낸 파일이면 말없이 다음 날 0시가 되지 않게 한다."""
+    row = create_disclosure_row()
+    del row["received_at"]
+    file = read_disclosures(_write(tmp_path, row))
+    assert file.disclosures == ()
+    assert "received_at" in file.failures[0]
+
+
+def test_v1_export_has_every_column_we_read():
+    """꺼내지 않는 칸을 시험용 공시에만 넣어 두면 여기서 걸린다."""
+    query = QUERY_PATH.read_text(encoding="utf-8")
+    selected = query.split("SELECT", 1)[1].split("FORMAT", 1)[0]
+    words = set(re.findall(r"\w+", selected))
+    assert set(create_disclosure_row()) <= words

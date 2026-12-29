@@ -86,6 +86,7 @@ function PriceRow({ model, name, index, brief }: Omit<RowProps, 'name'> & { name
           )}
           <span>{trade ? '체결가' : '종'}<b>{num(bar[CLOSE])}</b></span>
           {!brief && <Change model={model} index={index} won />}
+          {!trade && <Within from={model.bars[index - 1]?.[CLOSE] ?? bar[OPEN]} close={bar[CLOSE]} />}
           {!brief && <span className={s.detail}>{trade ? '수량' : '거래량'}<b>{num(bar[VOLUME])}</b></span>}
         </>
       )}
@@ -108,6 +109,17 @@ function SmallRow({ model, name, index, pointed }: RowProps & { pointed: boolean
 function PointRow({ model, index }: { model: Model; index: number }) {
   const bar = model.bars[index];
   return bar && <div aria-hidden className={s.row}><span><b>{num(bar[CLOSE])}</b></span><Change model={model} index={index} /></div>;
+}
+
+/** 그 봉 하나가 오르내린 정도: 바로 앞 봉의 종가에서 이 봉의 종가까지. 앞 봉이 없으면 시가에서 센다. 분봉의 Change 는 전일 종가와 견준 것이라 따로 적는다 */
+function Within({ from, close }: { from: number; close: number }) {
+  if (!from) return null;
+  const change = close - from;
+  return (
+    <span className={s.detail}>
+      봉<span className={`${s.within} ${change > 0 ? s.up : change < 0 ? s.down : s.flat}`}>{pct((change / from) * 100)}</span>
+    </span>
+  );
 }
 
 /** 견주는 앞의 종가와의 차이. 분봉이면 전일 종가다 */

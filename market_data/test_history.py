@@ -112,3 +112,12 @@ def test_database_failure(client, monkeypatch):
 
     monkeypatch.setattr(history, "read_candles", fail)
     assert client.get("/candles?key=right&code=000660").status_code == 502
+
+
+def test_indices(monkeypatch):
+    rows = [{"name": "KOSPI", "value": 2650.12, "change_pct": 0.42, "time": "2026-12-29T10:00:00+09:00"}]
+    monkeypatch.setattr(history, "query", lambda sql, codes: iter(rows))
+    nothing = lambda *_: []  # noqa: E731
+    client = TestClient(create_app(nothing, Live(nothing, nothing, nothing, nothing), key="열쇠"))
+    assert client.get("/indices", params={"key": "열쇠"}).json() == {"indices": rows}
+    assert client.get("/indices").status_code == 403

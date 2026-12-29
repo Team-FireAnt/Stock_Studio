@@ -147,6 +147,21 @@ FORMAT JSONEachRow
 """
 
 
+# 지수는 약 10초에 한 번 들어온다. 장이 끝난 뒤나 쉬는 날에는 마지막 거래일의 값을 준다.
+INDEX_QUERY = """
+SELECT
+    transform(code, ['001', '301'], ['KOSPI', 'KOSDAQ'], '') AS name,
+    argMax(price, (market_index.ts, recv_ts)) AS value,
+    round(argMax(change_rate, (market_index.ts, recv_ts)), 2) AS change_pct,
+    formatDateTime(max(market_index.ts), '%Y-%m-%dT%H:%i:%S+09:00', 'Asia/Seoul') AS time
+FROM market_index
+WHERE code IN ('001', '301') AND market_index.ts >= now() - INTERVAL 14 DAY
+GROUP BY code
+ORDER BY code
+FORMAT JSONEachRow
+"""
+
+
 @lru_cache(maxsize=64)
 def _read_finished_day(day: date, minutes: int, code: str) -> tuple[dict, ...]:
     return tuple(read_candles(day, minutes, [code]))
@@ -215,6 +230,11 @@ def read_stocks(codes: list[str]) -> list[dict]:
     return list(query(STOCK_QUERY, codes, param_day=day, param_first_realtime_day=FIRST_REALTIME_DAY))
 
 
+def read_indices() -> list[dict]:
+    """코스피와 코스닥의 가장 최근 값. 값이 없으면 빠진다."""
+    return list(query(INDEX_QUERY, []))
+
+
 def search_stocks(text: str) -> list[dict]:
     """이름에 text가 들어 있거나 코드가 text로 시작하는 종목."""
     text = text.replace("\\", "").strip()
@@ -277,6 +297,11 @@ async def get_stocks(codes: str = "", search: Annotated[str, Query(max_length=30
             raise HTTPException(422, f"codes: 종목코드 여섯 자리를 쉼표로 이어 {MAX_CODES}개까지 넣으세요.")
         return {"stocks": await _read(read_stocks, wanted)}
     return {"stocks": await _read(search_stocks, search)}
+
+
+@router.get("/indices")
+async def get_indices() -> dict:
+    return {"indices": await _read(read_indices)}
 
 
 @router.get("/orderbook")

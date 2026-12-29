@@ -7,7 +7,7 @@ import { periodCandles } from './vmCandles';
 
 /**
  * 전략을 쓰고, 검사하고, 실행해 달라는 요청의 모양(#89).
- * 검사와 미리 보기, 디버거는 브라우저 안의 VM 이 한다(#139). 백테스트와, 공급사나 고객사를 쓰는 전략은 시세 서버가 돌린다.
+ * 검사와 미리 보기는 브라우저 안의 VM 이 한다(#139). 백테스트와 디버거, 공급사나 고객사를 쓰는 전략은 시세 서버가 돌린다.
  * 한국어를 코드로 바꾸는 요청은 받을 곳이 정해지지 않아 모양만 적어 두었다.
  */
 
@@ -59,7 +59,7 @@ export interface TeamRunRequest {
   tax_pct: number;
   /**
    * 적으면 그 종목의 봉마다 조건 값을 함께 받는다(#117). codes 에 있는 종목이어야 한다.
-   * from 과 to 는 봉이 끝난 시각("2026-12-24T10:00:00+09:00")이고 둘 다 포함한다. 답이 커지므로 거래 하나의 앞뒤만 묻는다
+   * from 과 to 는 봉이 끝난 시각("2026-12-24T10:00:00+09:00")이고 둘 다 포함한다. 디버거는 기간 전체를 묻는다. 석 달이면 답이 11MB 쯤 된다
    */
   trace?: { code: string; from: string; to: string };
   /** false 면 plots, markers, hlines 가 빈 목록으로 온다(#136). 적지 않으면 모두 온다 */
@@ -97,7 +97,7 @@ export function checkStrategy(source: string, signal?: AbortSignal): Promise<Tea
 }
 
 /**
- * 시세 서버에서 돌린다(#89). 백테스트와, 공급사나 고객사를 쓰는 전략이 쓴다.
+ * 시세 서버에서 돌린다(#89). 백테스트와 디버거, 공급사나 고객사를 쓰는 전략이 쓴다.
  * 서버는 저장된 봉을 바로 읽으므로 긴 기간도 브라우저가 봉을 읽어 오는 것보다 빠르다. 한 번에 하나만 돌려서 앞의 것이 끝날 때까지 기다린다.
  */
 export const runOnServer = (request: TeamRunRequest, signal?: AbortSignal): Promise<TeamResult> =>

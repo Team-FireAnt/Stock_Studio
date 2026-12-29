@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError, type ApiState } from '../../api/client';
 import { minutesOf } from '../../api/compile';
-import { checkStrategy, runStrategy, type TeamRunRequest } from '../../api/strategyRequests';
+import { checkStrategy, runOnServer, type TeamRunRequest } from '../../api/strategyRequests';
 import type { TeamResult } from '../../api/strategyResult';
 import type { Backtest, DebugSession } from '../../api/types';
 import { askFor, sessionOf } from './session';
@@ -9,13 +9,13 @@ import { askFor, sessionOf } from './session';
 /** 거래를 오갈 때마다 다시 돌리지 않게 기억한다. 백테스트는 끝난 뒤에 바뀌지 않는다 */
 const made = new Map<string, Promise<DebugSession>>();
 
-/** 다시 돌린 답. 기간 전체를 받으므로 같은 백테스트의 같은 종목이면 거래가 달라도 함께 쓴다 */
+/** 시세 서버가 다시 돌린 답(#117). 기간 전체를 받으므로 같은 백테스트의 같은 종목이면 거래가 달라도 함께 쓴다 */
 const ran = new Map<string, Promise<TeamResult>>();
 
 function run(key: string, request: TeamRunRequest): Promise<TeamResult> {
   let answer = ran.get(key);
   if (!answer) {
-    answer = runStrategy(request);
+    answer = runOnServer(request);
     answer.catch(() => ran.delete(key));
     ran.set(key, answer);
   }

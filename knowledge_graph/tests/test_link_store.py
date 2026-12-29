@@ -91,9 +91,9 @@ def test_v60_saves_links_with_scores_and_marks(directory, database, capsys):
     # 기준보다 낮은 점수도 그대로 남는다.
     assert first[3] < 0.3 < second[3]
     assert first[8:] == second[8:] == (known_at, True, 1)
-    risen = sum(i % 2 for i in range(JANUARY - 20, JANUARY))
-    assert first[4:6] == (risen, 0)
-    assert second[4:8] == (risen, risen, risen, risen)
+    risen = [DAYS[i] for i in range(JANUARY - 20, JANUARY) if i % 2]
+    assert first[4:6] == ([], risen)
+    assert second[4:8] == (risen, [], risen, [])
 
 
 @needs_database

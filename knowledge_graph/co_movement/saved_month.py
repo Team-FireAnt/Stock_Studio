@@ -1,10 +1,10 @@
 """저장할 선을 고르고, 저장해도 되는지 확인한다. (검증 60, 61)"""
 
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, time
 
-from knowledge_graph.co_movement.link_check import HitCount, count_hits
+from knowledge_graph.co_movement.link_check import find_rise_days
 from knowledge_graph.co_movement.link_score import Link
 from knowledge_graph.co_movement.monthly_links import create_monthly_links
 from knowledge_graph.co_movement.parameter_history import (
@@ -22,17 +22,25 @@ from knowledge_graph.supply.relation import Relation
 
 
 @dataclass(frozen=True)
-class SavedLink:
-    """점수를 매긴 기간 동안 센 횟수를 함께 담는다.
+class RiseDays:
+    """한쪽이 3% 이상 오른 날. 안 맞은 날을 빼면 늘 맞는 것처럼 보인다."""
 
-    seller_hits는 사는 회사가 오른 날 중 파는 회사가 시장 평균보다 더 오른
-    횟수이고, buyer_hits는 그 반대다. 화면에서 어느 쪽을 가운데에 놓아도
-    보여 줄 수 있어야 한다.
+    hits: list[date] = field(default_factory=list)
+    misses: list[date] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class SavedLink:
+    """점수의 근거로, 점수를 매긴 기간의 날짜를 함께 담는다.
+
+    seller_days는 사는 회사가 오른 날을 파는 회사도 시장 평균보다 더 오른
+    날과 아닌 날로 나눈 것이고, buyer_days는 그 반대다. 화면에서 어느 쪽을
+    가운데에 놓아도 보여 줄 수 있어야 한다.
     """
 
     link: Link
-    seller_hits: HitCount
-    buyer_hits: HitCount
+    seller_days: RiseDays
+    buyer_days: RiseDays
 
 
 @dataclass(frozen=True)
@@ -66,7 +74,10 @@ def create_saved_months(
             if record.parameters == parameters:
                 start = starts[month.started_on]
                 days = range(start - parameters.window, start)
-                links = [_count_link(link, moves, days) for link in month.links]
+                links = [
+                    _create_link(link, moves, trading_days, days)
+                    for link in month.links
+                ]
                 months.append(
                     _create_month(month.started_on, links, record, now)
                 )
@@ -109,15 +120,26 @@ _RECENT_MONTHS = 6
 _LOWEST_LIMIT = 0.2
 
 
-def _count_link(
-    link: Link, moves: Mapping[str, StockMoves], days: range
+def _create_link(
+    link: Link,
+    moves: Mapping[str, StockMoves],
+    trading_days: Sequence[date],
+    days: range,
 ) -> SavedLink:
-    # 점수를 모르면 센 날도 모자라서 횟수를 보여 주지 않는다.
+    # 점수를 모르면 본 날도 모자라서 날짜를 보여 주지 않는다.
     if link.score is None:
-        return SavedLink(link, HitCount(), HitCount())
-    seller, buyer = moves[link.seller], moves[link.buyer]
+        return SavedLink(link, RiseDays(), RiseDays())
+
+    def find_days(follower: str, leader: str) -> RiseDays:
+        hits, misses = find_rise_days(moves[follower], moves[leader], days)
+        return RiseDays(
+            [trading_days[i] for i in hits],
+            [trading_days[i] for i in misses],
+        )
+
     return SavedLink(
-        link, count_hits(seller, buyer, days), count_hits(buyer, seller, days)
+        link, find_days(link.seller, link.buyer),
+        find_days(link.buyer, link.seller),
     )
 
 

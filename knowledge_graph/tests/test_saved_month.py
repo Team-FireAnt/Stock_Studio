@@ -2,9 +2,9 @@ from datetime import date, datetime
 
 import pytest
 
-from knowledge_graph.co_movement.link_check import HitCount
 from knowledge_graph.co_movement.link_score import Link
 from knowledge_graph.co_movement.saved_month import (
+    RiseDays,
     SavedLink,
     SavedMonth,
     check_months,
@@ -61,23 +61,36 @@ def test_v59_month_before_first_value_is_an_error():
         find_month(DAYS[-1])
 
 
-def test_v60_counts_days_of_same_window_for_both_sides():
-    # 창은 1월 첫 거래일 바로 앞 20일이고, 그날부터의 가격은 쓰지 않는다.
-    same, opposite = (
-        {item.link.seller: item for item in find_month(START).links}[seller]
-        for seller in ("042700", "005960")
+def test_v60_keeps_hit_and_miss_days_of_same_window():
+    # 창은 1월 첫 거래일 바로 앞 19일이고, 그날부터의 가격은 쓰지 않는다.
+    links = {item.link.seller: item for item in find_month(START).links}
+    risen = [DAYS[i] for i in range(JANUARY - 19, JANUARY) if i % 2]
+    fallen = [DAYS[i] for i in range(JANUARY - 19, JANUARY) if not i % 2]
+    same, opposite = links["042700"], links["005960"]
+    assert same.seller_days == same.buyer_days == RiseDays(risen, [])
+    assert opposite.seller_days == RiseDays([], risen)
+    # 000660은 005960이 오른 날마다 내렸다.
+    assert opposite.buyer_days == RiseDays([], fallen)
+
+
+def test_v60_unknown_score_has_no_days():
+    closes = create_closes()
+    closes["042700"][JANUARY - 5] = 0.001
+    moves = create_moves(closes)
+    (month,) = create_saved_months(
+        RELATIONS, moves, DAYS, START,
+        [create_record(1, START, window=19)], NOW,
     )
-    risen = sum(i % 2 for i in range(JANUARY - 19, JANUARY))
-    assert same.seller_hits == HitCount(risen, risen)
-    assert same.buyer_hits == HitCount(risen, risen)
-    assert opposite.seller_hits == HitCount(0, risen)
+    unknown = next(i for i in month.links if i.link.seller == "042700")
+    assert unknown.link.score is None
+    assert unknown.seller_days == unknown.buyer_days == RiseDays()
 
 
 def create_month(unknown, total=10):
     links = [
         SavedLink(
             Link(f"S{i}", "B", None if i < unknown else 0.5),
-            HitCount(), HitCount(),
+            RiseDays(), RiseDays(),
         )
         for i in range(total)
     ]

@@ -156,7 +156,8 @@ fn v68_reads_keywords_in_order_and_scores() {
              INSERT INTO co_movement_parameters
                  VALUES (1, 120, 0.3, '2024-12-31', '2025-01-01', '2026-12-29');
              INSERT INTO co_movements VALUES
-                 ('2026-01-02', '042700', '000660', 0.5, 40, 33, 20, 11,
+                 ('2026-01-02', '042700', '000660', 0.5,
+                  '{2026-01-02,2025-12-30}', '{2025-11-03}', '{2025-12-01}', '{}',
                   '2026-01-15T00:00:00.5+09:00', true, 1);",
         )
         .unwrap();
@@ -169,7 +170,14 @@ fn v68_reads_keywords_in_order_and_scores() {
     assert_eq!(movement["started_on"], "2026-01-02");
     let pair = &movement["pairs"][0];
     assert_eq!(
-        (&pair["center_rises"], &pair["partner_hits"]),
-        (&40.into(), &33.into())
+        pair["hit_days"],
+        serde_json::json!(["2025-12-30", "2026-01-02"])
+    );
+    assert_eq!(pair["miss_days"], serde_json::json!(["2025-11-03"]));
+    let graph = read_graph(&mut client).unwrap();
+    let text = write_network(&graph, "042700", KNOWN_AT + 1).unwrap();
+    assert!(
+        text.contains(r#""hit_days":["2025-12-01"],"miss_days":[]"#),
+        "{text}"
     );
 }

@@ -64,15 +64,24 @@ def check_links(
     return result
 
 
+def find_rise_days(
+    follower: StockMoves, leader: StockMoves, days: range
+) -> tuple[list[int], list[int]]:
+    """leader가 오른 날을 (follower도 시장 평균보다 더 오른 날, 아닌 날)로."""
+    hits, misses = [], []
+    for i in days:
+        excess = follower.excesses[i]
+        if _has_risen(leader.returns[i]) and excess is not None:
+            (hits if excess > 0 else misses).append(i)
+    return hits, misses
+
+
 def count_hits(
     follower: StockMoves, leader: StockMoves, days: range
 ) -> HitCount:
     """leader가 오른 날만 센다."""
-    excesses = [
-        follower.excesses[i] for i in days
-        if _has_risen(leader.returns[i]) and follower.excesses[i] is not None
-    ]
-    return HitCount(sum(excess > 0 for excess in excesses), len(excesses))
+    hits, misses = find_rise_days(follower, leader, days)
+    return HitCount(len(hits), len(hits) + len(misses))
 
 
 # ---------------------------------------------------------------------------

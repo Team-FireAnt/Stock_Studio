@@ -62,8 +62,8 @@ def append_months(
         (
             month.started_on,
             item.link.seller, item.link.buyer, item.link.score,
-            item.seller_hits.total, item.seller_hits.hits,
-            item.buyer_hits.total, item.buyer_hits.hits,
+            item.seller_days.hits, item.seller_days.misses,
+            item.buyer_days.hits, item.buyer_days.misses,
             month.known_at, month.is_backfilled, month.parameter_no,
         )
         for month in months for item in month.links

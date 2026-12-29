@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 
-use crate::co_movement::{HitCount, PairScore};
+use crate::co_movement::PairScore;
 use crate::graph::Graph;
 use crate::relation::Relation;
 
@@ -42,8 +42,8 @@ struct Pair<'a> {
     from: &'a str,
     to: &'a str,
     score: Option<f64>,
-    center_rises: Option<i32>,
-    partner_hits: Option<i32>,
+    hit_days: Option<Vec<String>>,
+    miss_days: Option<Vec<String>>,
 }
 
 /// 계약이 많은 키워드가 앞이고, 계약은 나중에 알려진 것이 앞이다.
@@ -96,22 +96,32 @@ fn create_contract<'a>((first, latest): &ContractLines<'a>) -> Contract<'a> {
     }
 }
 
-/// 횟수는 가운데 회사가 오른 날을 기준으로 준다.
+/// 가운데 회사가 오른 날을 기준으로 준다.
 fn create_pair<'a>(from: &'a str, to: &'a str, center: &str, pair: &PairScore) -> Pair<'a> {
-    let HitCount { rises, hits } = if to == center {
-        pair.when_buyer_rose
+    let days = if to == center {
+        &pair.when_buyer_rose
     } else {
-        pair.when_seller_rose
+        &pair.when_seller_rose
     };
-    // 점수를 모르면 횟수도 주지 않는다. 0번으로 보이면 안 된다.
-    let count = pair.score.map(|_| (rises, hits));
+    // 점수를 모르면 날짜도 모른다. 맞은 날이 없는 것으로 보이면 안 된다.
+    let write = |days: &[i32]| pair.score.map(|_| days.iter().map(write_day).collect());
     Pair {
         from,
         to,
         score: pair.score.map(round_score),
-        center_rises: count.map(|(rises, _)| rises),
-        partner_hits: count.map(|(_, hits)| hits),
+        hit_days: write(&days.hits),
+        miss_days: write(&days.misses),
     }
+}
+
+/// `20261201`을 `2026-12-01`로 쓴다.
+fn write_day(day: &i32) -> String {
+    format!(
+        "{:04}-{:02}-{:02}",
+        day / 10_000,
+        day / 100 % 100,
+        day % 100
+    )
 }
 
 /// 0을 더하면 -0.0이 0.0이 된다.

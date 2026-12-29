@@ -14,15 +14,17 @@ pub struct CoMovementLine {
     pub buyer: String,
     /// `None`이면 안 비슷한 것이 아니라 모르는 것이다.
     pub score: Option<f64>,
-    /// 사는 회사가 오른 날과, 그중 파는 회사가 시장보다 더 오른 날.
-    pub when_buyer_rose: HitCount,
-    pub when_seller_rose: HitCount,
+    pub when_buyer_rose: RiseDays,
+    pub when_seller_rose: RiseDays,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct HitCount {
-    pub rises: i32,
-    pub hits: i32,
+/// 한쪽이 3% 이상 오른 날. `hits`는 상대도 시장 평균보다 더 오른 날이고
+/// `misses`는 그러지 못한 날이다. 날짜는 `20261201`처럼 숫자로 둔다. 글자로
+/// 두면 하루에 메모리를 여덟 배쯤 쓴다.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct RiseDays {
+    pub hits: Vec<i32>,
+    pub misses: Vec<i32>,
 }
 
 /// 한 달 동안 쓰는 점수 전부.
@@ -36,8 +38,8 @@ pub struct Month {
 
 pub struct PairScore {
     pub score: Option<f64>,
-    pub when_buyer_rose: HitCount,
-    pub when_seller_rose: HitCount,
+    pub when_buyer_rose: RiseDays,
+    pub when_seller_rose: RiseDays,
 }
 
 impl Month {

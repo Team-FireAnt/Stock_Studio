@@ -1,6 +1,6 @@
 //! 화면 그림에 덧붙이는 키워드와 함께 움직인 정도를 본다. (검증 66, 67)
 
-use graph_server::co_movement::{CoMovementLine, HitCount};
+use graph_server::co_movement::{CoMovementLine, RiseDays};
 use graph_server::graph::Graph;
 use graph_server::network::write_network;
 use graph_server::relation::Relation;
@@ -27,6 +27,13 @@ fn create_line(seller: &str, buyer: &str, contract: &str, day: i64, words: &[&st
     }
 }
 
+fn create_days(hits: &[i32], misses: &[i32]) -> RiseDays {
+    RiseDays {
+        hits: hits.to_vec(),
+        misses: misses.to_vec(),
+    }
+}
+
 fn create_score(month: &str, known_at: i64, seller: &str, score: Option<f64>) -> CoMovementLine {
     CoMovementLine {
         started_on: month.into(),
@@ -36,14 +43,8 @@ fn create_score(month: &str, known_at: i64, seller: &str, score: Option<f64>) ->
         seller: seller.into(),
         buyer: HYNIX.into(),
         score,
-        when_buyer_rose: HitCount {
-            rises: 40,
-            hits: 33,
-        },
-        when_seller_rose: HitCount {
-            rises: 20,
-            hits: 11,
-        },
+        when_buyer_rose: create_days(&[20260903, 20261130], &[20261005]),
+        when_seller_rose: create_days(&[20260904], &[]),
     }
 }
 
@@ -120,14 +121,12 @@ fn v67_score_has_exactly_the_agreed_shape() {
         read(&graph, HYNIX, 20)["co_movement"],
         json!({"started_on": "2026-12-01", "window_days": 120, "threshold": 0.3,
                "pairs": [{"from": TES, "to": HYNIX, "score": 0.61,
-                          "center_rises": 40, "partner_hits": 33}]})
+                          "hit_days": ["2026-09-03", "2026-11-30"], "miss_days": ["2026-10-05"]}]})
     );
-    // 파는 회사를 가운데에 놓으면 그 회사가 오른 날을 센 횟수가 나온다.
+    // 파는 회사를 가운데에 놓으면 그 회사가 오른 날이 나온다.
     let pair = &read(&graph, TES, 20)["co_movement"]["pairs"][0];
-    assert_eq!(
-        (&pair["center_rises"], &pair["partner_hits"]),
-        (&json!(20), &json!(11))
-    );
+    assert_eq!(pair["hit_days"], json!(["2026-09-04"]));
+    assert_eq!(pair["miss_days"], json!([]));
 }
 
 #[test]
@@ -157,7 +156,7 @@ fn v67_unknown_score_is_not_zero() {
     assert_eq!(
         movement["pairs"],
         json!([{"from": TES, "to": HYNIX, "score": null,
-                "center_rises": null, "partner_hits": null}])
+                "hit_days": null, "miss_days": null}])
     );
     let line = create_line(TES, HYNIX, "C1", 20, &[]);
     let scores = vec![create_score("2026-12-01", 20, TES, Some(-0.003))];

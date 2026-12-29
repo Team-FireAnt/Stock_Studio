@@ -7,7 +7,7 @@ use std::error::Error;
 
 use postgres::{Client, IsolationLevel, NoTls, Row, Transaction};
 
-use crate::co_movement::{CoMovementLine, HitCount};
+use crate::co_movement::{CoMovementLine, RiseDays};
 use crate::graph::Graph;
 use crate::relation::Relation;
 use crate::trading::TradingGap;
@@ -36,7 +36,10 @@ pub fn read_graph(client: &mut Client) -> Result<Graph, String> {
         .map_err(describe)?;
     let relations = transaction.query(RELATION_QUERY, &[]).map_err(describe)?;
     let keywords = read_optional(&mut transaction, "relation_keywords", KEYWORD_QUERY)?;
-    let co_movements = read_optional(&mut transaction, "co_movements", CO_MOVEMENT_QUERY)?;
+    let co_movements = read_optional(&mut transaction, "co_movements", CO_MOVEMENT_QUERY)?
+        .iter()
+        .map(create_co_movement)
+        .collect::<Result<Vec<_>, _>>()?;
     let gaps = transaction.query(GAP_QUERY, &[]).map_err(describe)?;
     let graph = Graph::new(
         data_start,
@@ -45,7 +48,7 @@ pub fn read_graph(client: &mut Client) -> Result<Graph, String> {
     );
     Ok(graph
         .with_gaps(gaps.iter().map(create_gap))
-        .with_co_movements(co_movements.iter().map(create_co_movement)))
+        .with_co_movements(co_movements))
 }
 
 // ---------------------------------------------------------------------------
@@ -68,10 +71,12 @@ const RELATION_QUERY: &str = "
 const KEYWORD_QUERY: &str = "
     SELECT relation_id, keyword FROM relation_keywords ORDER BY relation_id, position";
 
+/// 날짜 목록은 글자로 받아 `read_days`가 나눈다. DB에서 하나씩 바꾸면 느리다.
 const CO_MOVEMENT_QUERY: &str = "
     SELECT to_char(started_on, 'YYYY-MM-DD'), window_days, threshold,
            ceil(extract(epoch FROM known_at))::bigint, seller, buyer, score,
-           buyer_rises, seller_hits, seller_rises, buyer_hits
+           seller_hit_days::text, seller_miss_days::text,
+           buyer_hit_days::text, buyer_miss_days::text
     FROM co_movements JOIN co_movement_parameters USING (parameter_no)";
 
 /// 끊긴 날과 다시 열린 날도 한국 시간 0시다.
@@ -121,8 +126,8 @@ fn create_relations(relations: &[Row], keywords: &[Row]) -> Vec<Relation> {
     relations.collect()
 }
 
-fn create_co_movement(row: &Row) -> CoMovementLine {
-    CoMovementLine {
+fn create_co_movement(row: &Row) -> Result<CoMovementLine, String> {
+    Ok(CoMovementLine {
         started_on: row.get(0),
         window_days: row.get(1),
         threshold: row.get(2),
@@ -130,15 +135,26 @@ fn create_co_movement(row: &Row) -> CoMovementLine {
         seller: row.get(4),
         buyer: row.get(5),
         score: row.get(6),
-        when_buyer_rose: HitCount {
-            rises: row.get(7),
-            hits: row.get(8),
+        when_buyer_rose: RiseDays {
+            hits: read_days(row.get(7))?,
+            misses: read_days(row.get(8))?,
         },
-        when_seller_rose: HitCount {
-            rises: row.get(9),
-            hits: row.get(10),
+        when_seller_rose: RiseDays {
+            hits: read_days(row.get(9))?,
+            misses: read_days(row.get(10))?,
         },
-    }
+    })
+}
+
+/// `{2026-12-01,2026-12-02}`를 `[20261201, 20261202]`로. 날짜 순서다.
+fn read_days(text: &str) -> Result<Vec<i32>, String> {
+    let days = text.trim_matches(['{', '}']).split_terminator(',');
+    let mut days = days
+        .map(|day| day.replace('-', "").parse())
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|_| format!("expected days like {{2026-12-01}} but got {text:?}"))?;
+    days.sort_unstable();
+    Ok(days)
 }
 
 fn create_relation(row: &Row, keywords: Vec<String>) -> Relation {

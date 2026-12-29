@@ -88,6 +88,12 @@ export function lightOfBoard({ entries, error }: LiveBoard, unlinked: boolean): 
   return entries.some((e) => e.state === 'error' && !e.gone) ? { look: 'hold', word: '멈춤' } : { look: 'off', word: '꺼짐' };
 }
 
+/** 켜 둔 전략은 끝난 1분봉마다 판단한다. 마지막으로 판단한 봉이 끝나고 이만큼(초) 지나도 새 봉이 없으면 시세가 오지 않는 것이다 */
+export const STALL_S = 180;
+
+/** 켜져 있는데 시세가 오지 않아 판단이 멈춰 있는지. judged 는 마지막으로 판단한 봉이 끝난 시각이다 */
+export const isStalled = (on: boolean, judged: Epoch | null, now: Epoch): boolean => on && judged !== null && now - judged > STALL_S;
+
 /** 상태 옆에 적는 한 문장 */
 export function noteOf({ state, gone, kind, errors, read }: Pick<LiveEntry, 'state' | 'gone' | 'kind' | 'errors' | 'read'>): string {
   if (gone) return '시세 서버가 다시 켜져서 켜 둔 전략이 사라졌어요. 아래는 그 전에 받아 둔 결과예요. 다시 켜 주세요.';

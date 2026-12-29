@@ -5,8 +5,11 @@ import { md } from '../../format';
 
 const KST = 9 * 3_600;
 const DAY = 86_400;
-const OPEN = 9 * 3_600;
-const SESSION = 6.5 * 3_600; // 09:00~15:30
+/** 하루의 거래 시간. 정규장 앞뒤의 프리마켓과 애프터마켓까지다 */
+const OPEN = 8 * 3_600;
+const SESSION = 12 * 3_600; // 08:00~20:00
+/** 가로축의 하루가 몇 분인지 */
+export const DAY_MINUTES = SESSION / 60;
 /** 자산 곡선에 점을 찍는 간격(초) */
 const EVERY = 300;
 
@@ -16,7 +19,7 @@ const dayOf = (t: Epoch) => Math.floor((t + KST) / DAY);
 
 /** 거래일을 같은 폭으로 이어 붙인 가로축. 하루가 1이고, 밤과 쉬는 날은 자리를 차지하지 않는다 */
 export interface Axis {
-  /** 거래일마다 장이 열리는 시각 */
+  /** 거래일마다 프리마켓이 열리는 시각 */
   opens: Epoch[];
   /** 마지막 기록이 놓이는 자리 */
   end: number;
@@ -34,7 +37,7 @@ export function axisOf(...curves: readonly BacktestResult['equity'][]): Axis {
   };
   return {
     opens: days.map((day) => day * DAY - KST + OPEN), at,
-    // 장이 막 열렸을 때 돌리면 기록이 09:00 하나뿐이다. 그래도 가로축에 길이가 있어야 그린다
+    // 장이 막 열렸을 때 돌리면 기록이 하나뿐이다. 그래도 가로축에 길이가 있어야 그린다
     end: Math.max(EVERY / SESSION, ...curves.map((c) => at(c.at(-1)![0]))),
   };
 }
@@ -160,7 +163,7 @@ export function marksOf(trades: readonly Trade[], axis: Axis, gap: number): Mark
 // ---- 날짜별 표 -----------------------------------------------------------------
 
 export interface DayRow {
-  /** 장이 열린 시각 */
+  /** 그날의 거래가 시작한 시각 */
   open: Epoch;
   /** 하루가 끝났을 때의 평가 금액 */
   value: number;

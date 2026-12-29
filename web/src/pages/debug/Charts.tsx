@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { DebugFrame, DebugSession, Order, StrategySymbol } from '../../api/types';
 import { Chart, newStudy, useCandles } from '../../chart';
-import { num, pct } from '../../format';
+import { kst, kstEpoch, num, pct } from '../../format';
 import { timeframeOf } from '../../parts/timeframe';
 import { averagePrice } from '../../parts/trades';
 import { useHas } from '../../state/status';
@@ -34,7 +34,7 @@ export interface ChartsProps {
 
 /** 조건을 보는 종목과 사고판 종목의 차트. 위아래의 시각이 맞물려 있어 무엇이 먼저였는지 보인다 */
 export function Charts({ session, frame, drawn, later, onLater, onGo }: ChartsProps) {
-  const { symbols, trade, orders } = session;
+  const { symbols, trade, period_orders: orders } = session;
   const watched = symbols.filter((x) => x.role === 'watch' && x.symbol !== trade.symbol);
   const [picked, setPicked] = useState(watched[0]?.symbol);
   const above = watched.find((x) => x.symbol === picked);
@@ -111,7 +111,9 @@ function OneChart({ session, frame, drawn, later, onGo, stock, orders, share }: 
   const { symbol, name, market } = stock;
   const { frames, interval } = session;
   const tf = interval > 60 ? '5m' : timeframeOf(interval); // 하루에 몇 번만 판단하는 전략이면 그날의 흐름이 보이는 봉을 쓴다
-  const { bars, prevClose, loading, error, reload, loadOlder } = useCandles(symbol, tf, { at: frames.at(-1)!.t });
+  // 멈춘 날의 봉을 읽는다. 뒤의 봉을 흐리게 보여 주려고 그날의 끝까지 읽되, 기간의 마지막 봉은 넘지 않는다
+  const dayEnd = kstEpoch(kst(frame.t).day) + 86_400 - 1;
+  const { bars, prevClose, loading, error, reload, loadOlder } = useCandles(symbol, tf, { hours: 'all', at: Math.min(dayEnd, frames.at(-1)!.t) });
   const compare = useMemo(() => {
     const points = marketLine(frames, market, interval);
     return points.length ? { name: MARKET[market], points } : undefined;

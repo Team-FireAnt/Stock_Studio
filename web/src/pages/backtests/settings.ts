@@ -23,8 +23,8 @@ export const TAX = { min: 0, max: 1 };
 /** 한 번에 돌릴 수 있는 종목의 수와, 종목 수 × 평일 수(#89) */
 export const MOST_STOCKS = 10;
 export const MOST_LOAD = 60;
-/** 서버가 돌릴 수 있는 첫날(분봉이 저장되기 시작한 날)과, 한 번에 돌리는 가장 긴 기간(달력의 날 수) */
-export const FIRST_DAY = '2026-12-11';
+/** 서버에 1분봉이 있는 첫날과, 한 번에 돌리는 가장 긴 기간(달력의 날 수). 12월 11일 앞의 봉은 증권사에서 받아 둔 것이다 */
+export const FIRST_DAY = '2026-01-02';
 export const MOST_SPAN = 31;
 
 const USUAL = { cash: 10_000_000, fee: 0.015, tax: 0.2, symbols: [] as string[], leader: null };
@@ -32,25 +32,23 @@ const USUAL = { cash: 10_000_000, fee: 0.015, tax: 0.2, symbols: [] as string[],
 export const QUICK = [
   { value: '5', label: '최근 5일' },
   { value: '10', label: '최근 10일' },
-  { value: 'all', label: '전체' },
+  { value: '20', label: '최근 20일' },
 ] as const;
 export type Quick = (typeof QUICK)[number]['value'];
 
 /** 시세가 저장된 날(days, 오래된 것부터) 가운데 마지막 며칠 */
 export function quickRange(days: readonly string[], quick: Quick): Pick<Settings, 'from' | 'to'> {
-  const some = quick === 'all' ? days : days.slice(-Number(quick));
+  const some = days.slice(-Number(quick));
   return { from: some[0] ?? '', to: some.at(-1) ?? '' };
 }
 
-/** 저장된 날이 많아서 전체와 다른 기간이 되는 빠른 버튼. 고를 것이 하나뿐이면 비어 있다 */
-export function quicksFor(days: readonly string[]): readonly (typeof QUICK)[number][] {
-  const some = QUICK.filter(({ value }) => value === 'all' || days.length > Number(value));
-  return some.length > 1 ? some : [];
-}
+/** 저장된 날이 그만큼 있는 빠른 버튼 */
+export const quicksFor = (days: readonly string[]): readonly (typeof QUICK)[number][] =>
+  QUICK.filter(({ value }) => days.length >= Number(value));
 
-/** 고른 기간과 똑같은 빠른 버튼. 저장된 날이 적어 여럿이 같으면 가장 긴 이름을 고른다 */
+/** 고른 기간과 똑같은 빠른 버튼 */
 export const quickOf = (days: readonly string[], { from, to }: Pick<Settings, 'from' | 'to'>): Quick | undefined =>
-  QUICK.findLast(({ value }) => {
+  quicksFor(days).find(({ value }) => {
     const range = quickRange(days, value);
     return range.from === from && range.to === to;
   })?.value;

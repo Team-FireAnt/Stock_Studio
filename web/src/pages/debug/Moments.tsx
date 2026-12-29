@@ -1,5 +1,5 @@
 import type { DebugSession } from '../../api/types';
-import { hm, kst } from '../../format';
+import { hm, md, mdhm } from '../../format';
 import s from './Moments.module.css';
 
 type Moment = DebugSession['moments'][number];
@@ -19,14 +19,14 @@ export interface MomentsProps {
 }
 
 /** 거래의 줄거리. 누르면 그때로 간다 */
-export function Moments({ session: { moments, trade, day }, at, onGo }: MomentsProps) {
-  const soldToday = trade.sell_t !== null && kst(trade.sell_t).day === day;
+export function Moments({ session: { moments, frames }, at, onGo }: MomentsProps) {
+  const manyDays = md(frames[0]!.t) !== md(frames.at(-1)!.t);
   return (
     <ol className={s.list}>
       {moments.map((m, i) => {
         const [name, ask] = AHEAD[m.kind];
         const come = m.frame <= at;
-        const title = come ? m.title : `${hm(m.t)} ${m.kind === 'sell' && !soldToday ? '그날의 마지막' : name}`;
+        const title = come ? m.title : `${manyDays ? mdhm(m.t) : hm(m.t)} ${m.kind === 'sell' && m.title === '기간의 마지막' ? m.title : name}`;
         return (
           <li key={m.kind}>
             <button

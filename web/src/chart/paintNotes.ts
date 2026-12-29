@@ -1,3 +1,4 @@
+import { pilesOf } from './pile';
 import type { Side } from '../api/types';
 import { inkOf } from './studies';
 import { num } from '../format';
@@ -200,28 +201,22 @@ function paintDot({ pen: { ctx, theme } }: Frame, side: Side, x: number, y: numb
 }
 
 /**
- * 선 위의 점. 봉마다 그 봉의 종가 자리에 찍는다. 옆으로 겹치는 점들은 그대로 겹쳐 두고, 펼쳤을 때의 자리만 적어 둔다.
+ * 선 위의 점. 봉마다 그 봉의 종가 자리에 찍는다. 화면에서 겹친 점들은 그대로 겹쳐 두고, 펼쳤을 때의 자리만 적어 둔다.
  * 펼치면 가장 나중 것이 선 위에 있고 위로 쌓여서, 위에서 아래로 읽으면 일어난 순서다.
  */
 function paintDealDots(f: Frame): DealBox[] {
   const { model } = f;
   const box = f.boxes[0]!;
+  const foot = (index: number) => yOf(box, (model.bars[index] ?? model.bars.at(-1)!)[CLOSE]);
   const seen = model.deals
-    .map((deal) => ({ deal, x: barX(f, deal.index), at: filledAt(deal.orders[0]!) }))
+    .map((deal) => ({ deal, x: barX(f, deal.index), y: foot(deal.index), at: filledAt(deal.orders[0]!) }))
     .filter(({ x }) => x >= f.left && x <= f.right)
     .sort((a, b) => a.at - b.at);
-  const piles: (typeof seen)[] = [];
-  for (const one of seen) {
-    const pile = piles.at(-1);
-    if (pile && one.x - pile[0]!.x < DEAL_DOT * 2) pile.push(one);
-    else piles.push([one]);
-  }
-  const foot = (index: number) => yOf(box, (model.bars[index] ?? model.bars.at(-1)!)[CLOSE]);
-  const dots = piles.flatMap((pile, no) => {
+  const dots = pilesOf(seen, DEAL_DOT * 2).flatMap((pile, no) => {
     const last = pile.at(-1)!;
-    return pile.map(({ deal, x }, k): DealBox => ({
-      deal, x, y: foot(deal.index), half: DEAL_DOT,
-      ...(pile.length > 1 && { pile: no, open: { x: last.x, y: foot(last.deal.index) - (pile.length - 1 - k) * (DEAL_DOT * 2 + 1) } }),
+    return pile.map(({ deal, x, y }, k): DealBox => ({
+      deal, x, y, half: DEAL_DOT,
+      ...(pile.length > 1 && { pile: no, open: { x: last.x, y: last.y - (pile.length - 1 - k) * (DEAL_DOT * 2 + 1) } }),
     }));
   });
   for (const { deal, x, y } of dots) paintDot(f, deal.side, x, y);

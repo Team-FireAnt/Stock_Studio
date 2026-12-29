@@ -26,7 +26,7 @@ export interface DebuggerProps {
   onLater: (later: Later) => void;
 }
 
-/** 거래 하나를 봉마다 따라가는 화면. 보이는 모든 값은 멈춘 봉이 닫힌 때까지 알 수 있었던 것이다 */
+/** 거래 하나에서 시작해 백테스트 기간을 봉마다 따라가는 화면. 보이는 모든 값은 멈춘 봉이 닫힌 때까지 알 수 있었던 것이다 */
 export function Debugger({ session, backtest, later, onLater }: DebuggerProps) {
   const { frames, trade, source } = session;
   const [params, setParams] = useSearchParams();
@@ -46,7 +46,7 @@ export function Debugger({ session, backtest, later, onLater }: DebuggerProps) {
 
   const book = useFollowed(frame.at, useCallback((t, signal) => bookThen(trade.symbol, t, signal), [trade.symbol]), playing);
   const graph = usePaused(frame.at, useCallback((t, signal) => graphThen(trade.symbol, t, signal), [trade.symbol]), playing);
-  const drawn = useDrawings(source, trade.symbol, backtest?.request.leader ?? null, kst(trade.buy_t).day);
+  const drawn = useDrawings(source, trade.symbol, backtest?.request.leader ?? null, kst(frame.t).day);
 
   const [tab, setTab] = useState<Tab>('orders');
   // 조건이나 주문의 이유를 누르면 그 줄을, 아니면 이 장에서 낸 주문의 줄을 가리킨다

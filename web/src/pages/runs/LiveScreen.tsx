@@ -3,7 +3,7 @@ import { stocksOf } from '../../api/compile';
 import { kindWord } from '../../api/liveStrategy';
 import { epochOf } from '../../api/market';
 import { runOf } from '../../api/strategyResult';
-import type { StockRef } from '../../api/types';
+import type { Epoch, StockRef } from '../../api/types';
 import { Chart, useCandles } from '../../chart';
 import { hm, mdhm, NONE, num, pct, won } from '../../format';
 import { DrawingLegend } from '../../parts/DrawingLegend';
@@ -15,6 +15,7 @@ import { Bulb } from '../../parts/StrategyLamp';
 import { TradeTable } from '../../parts/TradeTable';
 import { averagePrice } from '../../parts/trades';
 import { lazyFile } from '../../shell/lazyFile';
+import { serverNow } from '../../state/clock';
 import { isOn, live, type LiveEntry } from '../../state/liveStrategies';
 import { toastError } from '../../state/toast';
 import { Button, Change, Dialog, Empty, Panel, Select, Skeleton, StockLink, Table, Tabs, Td, Th } from '../../ui';
@@ -22,7 +23,7 @@ import { axisOf, pointsOf } from '../backtests/curve';
 import { EquityChart } from '../backtests/EquityChart';
 import code from './CodeDialog.module.css';
 import styles from './LiveScreen.module.css';
-import { lightOfLive, liveViewOf, noteOf, type LiveView } from './liveView';
+import { isStalled, lightOfLive, liveViewOf, noteOf, type LiveView } from './liveView';
 import bar from './RunHeader.module.css';
 
 const CodeEditor = lazyFile(async () => ({ default: (await import('../../editor/CodeEditor')).CodeEditor }));
@@ -36,6 +37,18 @@ export interface LiveScreenProps {
 }
 
 type Tab = 'orders' | 'holdings' | 'trades' | 'equity';
+
+/** 시세가 오지 않아 판단이 멈춰 있는지. 5초마다 다시 보고, 답이 바뀔 때만 화면을 다시 그린다 */
+function useStalled(on: boolean, judged: Epoch | null): boolean {
+  const [stalled, setStalled] = useState(() => isStalled(on, judged, serverNow()));
+  useEffect(() => {
+    const look = () => setStalled(isStalled(on, judged, serverNow()));
+    look();
+    const timer = setInterval(look, 5_000);
+    return () => clearInterval(timer);
+  }, [on, judged]);
+  return stalled;
+}
 
 /**
  * 켜 둔 전략 하나의 실행 상황(#115): 차트에 그린 것, 주문과 체결, 기다리는 주문, 평가 금액.
@@ -52,7 +65,9 @@ export function LiveScreen({ entry, title, actions }: LiveScreenProps) {
   const [busy, setBusy] = useState(false);
   const on = isOn(entry);
   const { look, word } = lightOfLive(entry, busy ? '끄는 중' : undefined);
-  const judged = entry.result.equity?.at(-1)?.bar_close_time;
+  const last = entry.result.equity?.at(-1)?.bar_close_time;
+  const judged = last ? epochOf(last) : null;
+  const stalled = useStalled(on, judged);
 
   async function turnOff() {
     setAsking(false);
@@ -69,13 +84,18 @@ export function LiveScreen({ entry, title, actions }: LiveScreenProps) {
             <p className={styles.title}>{title}</p>
             <p className={styles.sub}>{kindWord(kind)} · {mdhm(entry.started)}에 켬</p>
           </div>
-          <time className={bar.clock} aria-label="마지막으로 판단한 봉이 끝난 시각">{judged ? hm(epochOf(judged)) : NONE}</time>
+          <div className={bar.judged}>
+            {judged !== null && (stalled || !on) && <span className={bar.stopped}>멈춘 시각</span>}
+            <time className={bar.clock} aria-label="마지막으로 판단한 봉이 끝난 시각">{judged !== null ? hm(judged) : NONE}</time>
+          </div>
           <div className={bar.status}>
             <span className={bar.state}><span className={styles.state}><Bulb look={look} />{word}</span></span>
             {entry.error ? (
               <p role="alert" className={bar.error}>
                 {entry.error.message} {on ? '몇 초 뒤에 다시 물어요.' : <Button size="s" onClick={() => void live.restore()}>다시 시도</Button>}
               </p>
+            ) : stalled && judged !== null ? (
+              <p role="status" className={bar.stalled}>시세가 {hm(judged)}부터 오지 않아요. 새 봉이 오면 다시 판단해요.</p>
             ) : (
               <p role="status" className={bar.note}>{noteOf(entry)}</p>
             )}
@@ -209,7 +229,7 @@ function LiveChart({ entry, view, stocks }: { entry: LiveEntry; view: LiveView; 
   const [picked, setPicked] = useState<string | null>(null);
   const lately = view.orders.at(-1)?.symbol; // 고르지 않았으면 마지막으로 주문한 종목을 따라간다
   const stock = stocks.find((s) => s.symbol === (picked ?? lately)) ?? stocks[0]!;
-  const { bars, prevClose, live: forming, loading, error, reload, loadOlder } = useCandles(stock.symbol, '1m');
+  const { bars, prevClose, live: forming, loading, error, reload, loadOlder } = useCandles(stock.symbol, '1m', { hours: 'all' });
   const drawings = useMemo(() => runOf(entry.result, bars).drawings, [entry.result, bars]);
   return (
     <Panel flush aria-label={`${stock.name} 차트`} className={styles.charts}>
@@ -228,7 +248,7 @@ function LiveChart({ entry, view, stocks }: { entry: LiveEntry; view: LiveView; 
       </header>
       <div className={styles.canvas}>
         <Chart
-          symbol={stock.symbol} name={stock.name} tf="1m" bars={bars} prevClose={prevClose} live={forming} regular hideName
+          symbol={stock.symbol} name={stock.name} tf="1m" bars={bars} prevClose={prevClose} live={forming} hideName
           drawings={drawings} orders={view.orders} loading={loading} error={error} onRetry={reload} onNeedOlder={loadOlder}
         />
       </div>

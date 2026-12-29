@@ -3,11 +3,11 @@ import { Link } from 'react-router';
 import { api, ApiError } from '../../api/client';
 import { stocksOf, usesLeader } from '../../api/compile';
 import type { Backtest, Strategy } from '../../api/types';
-import { longDay } from '../../format';
 import { pickStock } from '../../state/search';
 import type { useStrategyList } from '../../state/strategies';
 import { Button, ButtonLink, ChipButton, Empty, Field, Loaded, NumberField, Panel, Select, Skeleton } from '../../ui';
 import { readable } from '../../ui/number';
+import { DayPicker } from './DayPicker';
 import { CASH, daysIn, FEE, MOST_STOCKS, TAX, quickOf, quickRange, quicksFor, requestOf, troubleOf, type Settings } from './settings';
 import s from './SettingsPanel.module.css';
 
@@ -156,15 +156,14 @@ function Form({ strategies, days, settings, onChange, running, onStarted }: Form
         )}
         {none ? <p>아직 정규장의 시세가 없어요. 첫 1분봉이 끝나는 09:01부터 고를 수 있어요.</p> : (
           <div className={s.range}>
-            <Select
-              label="첫날" hideLabel size="s" value={settings.from}
+            <DayPicker
+              label="첫날" value={settings.from} days={days} range={settings}
               onChange={(from) => set({ from, to: settings.to < from ? from : settings.to })}
-              options={days.map((day) => ({ value: day, label: dayLabel(day) }))}
             />
             <span aria-hidden>~</span>
-            <Select
-              label="마지막 날" hideLabel size="s" value={settings.to} onChange={(to) => set({ to })}
-              options={days.filter((day) => day >= settings.from).map((day) => ({ value: day, label: dayLabel(day) }))}
+            <DayPicker
+              label="마지막 날" value={settings.to} days={days} min={settings.from} range={settings}
+              onChange={(to) => set({ to })}
             />
           </div>
         )}
@@ -198,9 +197,6 @@ function Form({ strategies, days, settings, onChange, running, onStarted }: Form
 
 /** 돌릴 수 없는 전략이면 고르기 전에 알 수 있게 이름 뒤에 붙인다 */
 const limitOf = ({ chart_only, ok }: Strategy) => (chart_only ? ' (매매 없음)' : ok ? '' : ' (고칠 곳 있음)');
-
-/** "11-25 (수)" */
-const dayLabel = (day: string) => `${day.slice(5)} ${longDay(day).split(' ').at(-1)}`;
 
 /** 종목 코드의 이름. 읽는 동안에는 비어 있다 */
 function useNames(codes: readonly string[]): Map<string, string> {

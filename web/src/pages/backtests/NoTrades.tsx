@@ -8,7 +8,7 @@ import { RunButton } from './RunButton';
 export interface NoTradesProps {
   backtest: Backtest;
   result: BacktestResult;
-  /** 저장된 시세 전체로 다시 돌린다. 그보다 짧게 돌렸을 때만 준다 */
+  /** 최근 20거래일로 다시 돌린다. 그보다 짧게 돌렸을 때만 준다 */
   onWiden?: () => Promise<unknown>;
 }
 
@@ -45,7 +45,7 @@ export function NoTrades({ backtest, result, onWiden }: NoTradesProps) {
             {backtest.strategy_id !== null && (
               <ButtonLink to={`/strategies/${backtest.strategy_id}`}>조건 고치러 가기</ButtonLink>
             )}
-            {onWiden && <RunButton onRun={onWiden}>전체 기간으로 다시 돌리기</RunButton>}
+            {onWiden && <RunButton onRun={onWiden}>최근 20거래일로 다시 돌리기</RunButton>}
           </div>
         </div>
       </div>

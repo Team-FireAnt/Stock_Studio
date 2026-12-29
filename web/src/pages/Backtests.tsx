@@ -11,7 +11,7 @@ import s from './backtests/Backtests.module.css';
 import { endingOf, follow, NOTHING } from './backtests/ending';
 import { History } from './backtests/History';
 import { Missing, Result } from './backtests/Result';
-import { firstSettings, quickRange, settingsOf, type Settings } from './backtests/settings';
+import { daysIn, firstSettings, quickRange, settingsOf, type Settings } from './backtests/settings';
 import { SettingsPanel } from './backtests/SettingsPanel';
 import { useDays } from './backtests/useDays';
 
@@ -71,8 +71,9 @@ export default function Backtests() {
     navigate(`/backtests/${made.id}`);
   };
   const run = (request: BacktestRequest) => api.post<Backtest>('/backtests', request).then(show, toastError);
-  const all = days && quickRange(days, 'all');
-  const shorter = all && backtest && (backtest.request.from > all.from || backtest.request.to < all.to);
+  // 거래가 없었을 때 넓혀 볼 기간. 한 번에 돌릴 수 있는 만큼인 최근 20거래일이다
+  const all = days && quickRange(days, '20');
+  const shorter = all && backtest && daysIn(days, backtest.request) < daysIn(days, all);
 
   return (
     <Page title="백테스트" sub="지난 시세로 전략을 처음부터 다시 돌려요.">

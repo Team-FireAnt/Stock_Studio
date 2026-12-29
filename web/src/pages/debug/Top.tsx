@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import type { Backtest, DebugSession } from '../../api/types';
-import { hm, longDay, num } from '../../format';
+import { hm, longDay, md, mdhm, num } from '../../format';
 import { Button, ButtonLink, IconButton, Segmented, Slider } from '../../ui';
 import { FixStrategy } from '../backtests/FixStrategy';
 import { nextOrder } from './frames';
@@ -62,16 +62,17 @@ function Who({ session: { trade, day, backtest_id: id }, backtest }: Omit<TopPro
   );
 }
 
-/** 봉을 앞뒤로 넘기고, 천천히 재생하고, 하루의 다른 시각으로 옮기는 줄 */
-function Control({ session: { frames, moments, orders }, player }: Pick<TopProps, 'session' | 'player'>) {
+/** 봉을 앞뒤로 넘기고, 천천히 재생하고, 백테스트 기간의 다른 시각으로 옮기는 줄 */
+function Control({ session: { frames, moments, period_orders: orders }, player }: Pick<TopProps, 'session' | 'player'>) {
   const { at, last, playing, go } = player;
   const next = nextOrder(frames, orders, at);
+  const manyDays = md(frames[0]!.t) !== md(frames[last]!.t);
   /** 갈 데가 없으면 막아 둔다 */
   const to = (frame: number | null) => ({ blocked: frame === null, onClick: () => frame !== null && go(frame) });
   return (
     <div className={s.control}>
       <p className={s.clock}>
-        <time>{hm(frames[at]!.t)}</time>
+        <time>{manyDays && <small>{md(frames[at]!.t)}</small>}{hm(frames[at]!.t)}</time>
         <span><b>{at + 1}</b>번째 봉<small>{frames.length}개 가운데</small></span>
       </p>
       <div className={s.buttons}>
@@ -85,8 +86,8 @@ function Control({ session: { frames, moments, orders }, player }: Pick<TopProps
       <Button size="s" className={s.next} {...to(next)}>다음 주문까지</Button>
       <div className={s.day}>
         <Slider
-          label="하루의 시각" hideLabel min={0} max={last} value={at} onChange={go}
-          format={(n) => `${hm(frames[n]!.t)}, ${n + 1}번째 봉`}
+          label="기간의 시각" hideLabel min={0} max={last} value={at} onChange={go}
+          format={(n) => `${manyDays ? mdhm(frames[n]!.t) : hm(frames[n]!.t)}, ${n + 1}번째 봉`}
         />
         <div aria-hidden className={s.marks}>
           {moments.map((m) => <i key={m.kind} style={{ '--at': last ? m.frame / last : 0 } as CSSProperties} />)}

@@ -8,13 +8,9 @@ import { kst, kstEpoch, num, pct, won } from '../../format';
 
 /**
  * 디버거가 넘겨 보는 장면을 만든다. 서버에는 디버거의 주소가 없어서, 저장해 둔 백테스트를 같은 값으로 다시 돌리면서
- * 거래 하나의 앞뒤만 봉마다의 조건 값(trace, #117)을 받아 화면의 모양으로 바꾼다.
+ * 거래한 종목의 봉마다의 조건 값(trace, #117)을 백테스트 기간 전체로 받아 화면의 모양으로 바꾼다.
  * 서버가 주지 않는 시장 등락률과 함께 있던 일은 지어내지 않고 비워 둔다.
  */
-
-/** 사기로 한 봉보다 이만큼 앞의 봉부터, 판 봉보다 이만큼 뒤의 봉까지 본다 */
-export const BEFORE = 30;
-export const AFTER = 10;
 
 /** 장면을 만들지 못한 까닭 */
 export const WHY = {
@@ -22,7 +18,7 @@ export const WHY = {
   noTrade: '이 백테스트에 없는 거래예요.',
   noBuy: '이 거래를 산 주문을 찾지 못했어요. 백테스트를 다시 돌려 주세요.',
   oldServer: '시세 서버가 아직 봉마다의 조건 값을 주지 않아요. 서버가 바뀐 뒤에 다시 열어 주세요.',
-  noBars: '이 거래의 앞뒤 봉을 받지 못했어요.',
+  noBars: '이 기간의 봉을 받지 못했어요.',
   changed: '다시 돌린 결과가 저장된 결과와 달라요. 백테스트를 다시 돌려 주세요.',
 };
 
@@ -40,27 +36,22 @@ export interface Asked {
 }
 
 /**
- * 저장된 백테스트의 no 번 거래를 다시 돌릴 요청. 사기로 한 봉의 BEFORE 봉 앞부터 판 봉의 AFTER 봉 뒤까지를 묻고, 산 날을 넘지 않는다.
- * 그날 팔지 않았으면 그날의 끝까지다. interval 은 전략이 보는 봉의 길이(분)다.
+ * 저장된 백테스트의 no 번 거래를 다시 돌릴 요청. 그 종목의 조건 값을 백테스트의 첫날부터 마지막 날까지 묻는다.
+ * 같은 종목의 거래는 요청이 똑같아서 한 번 받은 답을 함께 쓴다.
  */
-export function askFor(backtest: Backtest, no: number, interval: number): Asked {
+export function askFor(backtest: Backtest, no: number): Asked {
   const { result, request, source } = backtest;
   if (!result) throw new ApiError(WHY.notDone, 404);
   const trade = result.trades.find((t) => t.no === no);
   if (!trade) throw new ApiError(WHY.noTrade, 404);
-  const buy = boughtBy(result.orders, trade);
-  if (!buy) throw new ApiError(WHY.noBuy, 404);
+  if (!boughtBy(result.orders, trade)) throw new ApiError(WHY.noBuy, 404);
   const day = kst(trade.buy_t).day;
-  const [first, last] = [kstEpoch(day), kstEpoch(day) + 86_400 - 1];
-  const bar = interval * 60;
-  const soldToday = trade.sell_t !== null && kst(trade.sell_t).day === day;
-  const to = soldToday ? Math.min(last, trade.sell_t! + bar * (AFTER + 1)) : last;
   const { symbols = [], leader = null, from, to: until, cash, fee_pct, tax_pct } = request;
   return {
     trade, day,
     request: {
       source, codes: symbols, leader, from, to: until, cash, fee_pct, tax_pct,
-      trace: { code: trade.symbol, from: isoKst(Math.max(first, buy.t - bar * BEFORE)), to: isoKst(to) },
+      trace: { code: trade.symbol, from: isoKst(kstEpoch(from)), to: isoKst(kstEpoch(until) + 86_400 - 1) },
     },
   };
 }
@@ -121,7 +112,7 @@ function eventsOf(order: Order, raw: Raw): Omit<RunEvent, 'seq'>[] {
 
 /**
  * 다시 돌린 답을 디버거의 장면으로. 봉 하나가 한 장이고, 조건과 보유는 서버가 준 그대로다.
- * 주문은 이 거래를 사기로 한 때부터 판 주문까지의 것이고, 같은 종목의 다른 주문은 그 봉의 한 일에만 나온다.
+ * orders 는 이 거래를 사기로 한 때부터 판 주문까지의 것이고, period_orders 는 기간 동안 그 종목에 낸 모든 주문이다.
  */
 export function sessionOf(backtest: Backtest, { trade, day }: Asked, result: TeamResult, interval: number): DebugSession {
   if (!result.ok) throw new ApiError(result.errors.map((e) => e.message).join(' ') || '돌리지 못했어요.', 0);
@@ -170,16 +161,16 @@ export function sessionOf(backtest: Backtest, { trade, day }: Asked, result: Tea
       kind: 'sell', frame: sold, t: frames[sold]!.t, title: trade.exit === 'stop_loss' ? '손절' : '매도',
       detail: `${won(trade.sell_price)}에 팔았어요 (${pct(trade.pnl_pct)})`,
     });
-  } else if (!sell || kst(trade.sell_t!).day !== day) {
+  } else {
     const held = frames[end]!.position;
-    moments.push({ kind: 'sell', frame: end, t: frames[end]!.t, title: '그날의 마지막', detail: held ? `${num(held.quantity)}주를 팔지 않고 갖고 있었어요` : '' });
+    moments.push({ kind: 'sell', frame: end, t: frames[end]!.t, title: '기간의 마지막', detail: held ? `${num(held.quantity)}주를 팔지 않고 갖고 있었어요` : '' });
   }
 
   const until: Epoch = Math.min(sell?.t ?? Infinity, frames[end]!.t);
   return {
     backtest_id: backtest.id, day, interval, source: backtest.source,
     trade: { ...trade, signal_price: buy.signal_price ?? 0 },
-    orders: orders.filter((o) => o.t >= buy.t && o.t <= until),
+    orders: orders.filter((o) => o.t >= buy.t && o.t <= until), period_orders: orders,
     watches: watchesOf(result.trace, backtest.source), symbols: backtest.result!.symbols,
     frames, start, moments, findings: [],
   };

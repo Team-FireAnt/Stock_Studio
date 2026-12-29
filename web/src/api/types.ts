@@ -655,11 +655,15 @@ export interface DebugFrame {
 }
 export interface DebugSession {
   backtest_id: number;
+  /** 이 거래를 산 날 */
   day: string;
   /** 전략이 보는 봉의 길이(분) */
   interval: number;
   trade: Trade;
+  /** 이 거래의 주문 */
   orders: Order[];
+  /** 백테스트 기간 동안 이 종목에 낸 모든 주문 */
+  period_orders: Order[];
   watches: WatchSpec[];
   symbols: StrategySymbol[];
   source: string;

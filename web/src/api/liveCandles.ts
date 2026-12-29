@@ -34,7 +34,17 @@ const watchers = new Map<string, Set<Heard>>();
 let socket: WebSocket | null = null;
 let retry: ReturnType<typeof setTimeout> | undefined;
 
-const codeOf = (message: LiveMessage) => (message.type === 'history' ? message.candles[0]?.code : message.type === 'error' ? undefined : message.candle.code);
+/**
+ * 받은 말을 종목별로 나눈다. history 는 보는 종목들의 봉이 한 묶음에 섞여 오기도 해서, 종목마다 그 종목의 봉만 담아 따로 넘긴다.
+ * error 는 어느 종목의 것인지 알 수 없어 종목이 undefined 다.
+ */
+export function byCode(message: LiveMessage): [code: string | undefined, message: LiveMessage][] {
+  if (message.type === 'error') return [[undefined, message]];
+  if (message.type !== 'history') return [[message.candle.code, message]];
+  const sorted = new Map<string, TeamCandle[]>();
+  for (const candle of message.candles) sorted.set(candle.code, [...(sorted.get(candle.code) ?? []), candle]);
+  return [...sorted].map(([code, candles]) => [code, { type: 'history', candles }]);
+}
 
 function tell() {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'watch', codes: [...watchers.keys()].slice(0, MOST_CODES) } satisfies LiveWatch));
@@ -52,9 +62,10 @@ function connect() {
     } catch {
       return;
     }
-    const code = codeOf(message);
-    // history 는 종목마다 따로 온다. error 는 어느 종목의 것인지 알 수 없어 모두에게 알린다
-    (code === undefined ? [...watchers.values()] : [watchers.get(code) ?? new Set<Heard>()]).forEach((set) => set.forEach((f) => f(message)));
+    for (const [code, part] of byCode(message)) {
+      // error 는 어느 종목의 것인지 알 수 없어 모두에게 알린다
+      (code === undefined ? [...watchers.values()] : [watchers.get(code) ?? new Set<Heard>()]).forEach((set) => set.forEach((f) => f(part)));
+    }
   };
   ws.onclose = () => {
     if (socket === ws) socket = null;

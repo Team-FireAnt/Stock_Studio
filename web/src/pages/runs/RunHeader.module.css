@@ -9,12 +9,25 @@
   min-width: 0;
   max-width: 340px;
 }
+.judged {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 4px;
+}
+.stopped {
+  color: var(--warn);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+}
 .clock {
   flex: none;
   font-size: 28px;
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1;
+  white-space: nowrap;
 }
 .status {
   display: flex;
@@ -31,6 +44,9 @@
 }
 .error {
   color: var(--bad);
+}
+.stalled {
+  color: var(--warn);
 }
 /* 두 줄까지만 자리를 차지해서 글이 바뀌어도 줄 높이가 그대로다 */
 .note {

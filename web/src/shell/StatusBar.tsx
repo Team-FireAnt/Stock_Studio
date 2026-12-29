@@ -51,7 +51,7 @@ function Markets() {
           {MARKET[i.market]} <Change pct={i.change_pct} />
         </span>
       ))}
-      <Help text={data.note} plain className={styles.note}>수집 종목 기준</Help>
+      {data.note && <Help text={data.note} plain className={styles.note}>수집 종목 기준</Help>}
     </div>
   );
 }

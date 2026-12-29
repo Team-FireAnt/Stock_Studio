@@ -40,6 +40,9 @@ export interface ChartProps {
    * 다만 없다가 생겼을 때 사용자가 차트를 옮겨 놓았으면 그 자리를 지킨다
    */
   since?: Epoch | null;
+  /** 이 시각의 봉을 가운데로 옮긴다. 값이 바뀔 때만 옮긴다. focusEnd 를 함께 주면 그때까지가 한 화면에 들 때 그 구간을 가운데에 둔다 */
+  focus?: Epoch | null;
+  focusEnd?: Epoch | null;
   /** 디버거가 멈춘 시각. 그 뒤의 봉은 흐리게 보인다 */
   cursor?: Epoch | null;
   /** 멈춘 시각 뒤의 봉을 아예 감춘다 */
@@ -100,6 +103,11 @@ export function Chart(props: ChartProps) {
   }, [engine, model, kind, live, compact, tools, since, props.onPick, props.onNeedOlder]);
 
   useLayoutEffect(() => engine?.setSync(props.sync), [engine, props.sync]);
+
+  const { focus = null, focusEnd = null } = props;
+  useLayoutEffect(() => {
+    if (focus !== null) engine?.show(focus, focusEnd);
+  }, [engine, focus, focusEnd]);
 
   return (
     <div className={s.chart} data-compact={compact || undefined}>

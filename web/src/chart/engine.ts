@@ -531,4 +531,21 @@ export class Engine implements SyncMember {
     }
     this.view = clampView(this.view, this.plotWidth, this.count);
   }
+
+  /**
+   * t 가 든 봉이 가운데에 오도록 미끄러진다. until 을 주면 그때까지가 한 화면에 들 때 그 구간의 한가운데를 가운데에 둔다.
+   * 끝에 닿아 더 갈 수 없으면 갈 수 있는 데까지만 간다.
+   */
+  show(t: Epoch, until: Epoch | null = null) {
+    if (!this.view || !this.input) return;
+    const { bars } = this.input.model;
+    const first = lastAtOrBefore(bars, t);
+    if (first < 0) return;
+    const last = until === null ? first : Math.max(first, lastAtOrBefore(bars, until));
+    const width = this.plotWidth;
+    const fits = (last - first) * this.view.barW <= width * 0.9;
+    const middle = fits ? (first + last) / 2 : first;
+    const to = clampView({ ...this.view, right: middle + width / 2 / this.view.barW }, width, this.count).right;
+    if (Math.abs(to - this.view.right) > 0.01) this.jump(first, to);
+  }
 }

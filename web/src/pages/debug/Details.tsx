@@ -81,7 +81,7 @@ function Orders({ session: { trade, frames, start }, orders, onLine }: {
       <OrderTable orders={orders} onLine={onLine} />
       <div className={s.words}>
         {sold && <p>{soldWords(trade, slippageOf(orders.filter((o) => o.side === 'sell'))?.signal ?? null)}</p>}
-        {buy && <p>{boughtWords(trade, buy.fills)}</p>}
+        {buy && trade.signal_price > 0 && <p>{boughtWords(trade, [])}주문을 낸 다음 봉의 시가에 샀어요.</p>}
       </div>
     </>
   );

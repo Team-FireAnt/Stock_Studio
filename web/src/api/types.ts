@@ -84,19 +84,24 @@ export interface Quote extends StockRef {
 export interface IndexCard {
   market: Market;
   name: string;
-  /** 수집한 보통주의 시가총액 가중 등락률. 공식 지수가 아니다. */
+  /** 지수의 값. 받지 못했으면 null */
+  level: number | null;
+  /** 전일보다 오르내린 정도(%) */
   change_pct: number | null;
-  up: number;
-  flat: number;
-  down: number;
-  value: number;
-  /** [시각, 등락률%] */
+  /** 오른, 그대로인, 내린 종목 수. 받는 곳이 없으면 null */
+  up: number | null;
+  flat: number | null;
+  down: number | null;
+  /** 거래대금(원). 받는 곳이 없으면 null */
+  value: number | null;
+  /** [시각, 등락률%]. 받는 곳이 없으면 비어 있다 */
   line: [Epoch, number][];
 }
 export interface Indices {
   day: string;
   at: Epoch | null;
   items: IndexCard[];
+  /** 값을 어떻게 셈했는지 덧붙일 말. 없으면 빈 글 */
   note: string;
 }
 

@@ -1,4 +1,5 @@
-import { marketGet } from './market';
+import { isoKst, marketGet } from './market';
+import type { Epoch } from './types';
 
 /** 공급 관계(#88 의 5번). 지식 그래프가 찾은 것을 시세 서버가 /relations 로 전해 준다 */
 
@@ -20,6 +21,6 @@ export interface TeamGraph {
   }[] | null;
 }
 
-/** 지금 알려져 있고 계약이 끝나지 않은 관계 */
-export const fetchRelations = (code: string, signal?: AbortSignal): Promise<TeamGraph> =>
-  marketGet<TeamGraph>('/relations', { code }, signal);
+/** at 에 이미 알려져 있고 계약이 끝나지 않은 관계. at 을 빼면 지금이다 */
+export const fetchRelations = (code: string, at?: Epoch, signal?: AbortSignal): Promise<TeamGraph> =>
+  marketGet<TeamGraph>('/relations', { code, at: at === undefined ? undefined : isoKst(at) }, signal);

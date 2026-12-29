@@ -32,6 +32,8 @@ export interface TeamFill {
   profit: number | null;
   /** 주문을 낸 봉이 끝난 시각 */
   ordered_at: string;
+  /** 주문을 낸 봉의 종가(원). 체결 가격과의 차이가 슬리피지다. 옛 서버의 답에는 없다 */
+  signal_price?: number | null;
   conditions: TeamCondition[];
 }
 export interface TeamUnfilled {
@@ -42,7 +44,16 @@ export interface TeamUnfilled {
   /** no_cash 는 돈이 모자라서 사지 못한 것이다 */
   reason: 'no_price' | 'end_of_data' | 'halted' | 'no_cash';
   ordered_at: string;
+  signal_price?: number | null;
   conditions: TeamCondition[];
+}
+/** 봉 하나가 끝났을 때의 조건 값과 보유(#117). 손절은 전략의 조건이 아니라서 없고, position.return_pct 로 본다 */
+export interface TeamTraceRow {
+  bar_close_time: string;
+  /** if 와 signal 에 적은 조건. 같은 조건을 여러 번 적었으면 한 번만 온다 */
+  conditions: TeamCondition[];
+  /** 가진 주식이 없으면 shares 가 0 이고 뒤의 둘은 null 이다 */
+  position: { shares: number; avg_entry_price: number | null; return_pct: number | null };
 }
 /** 전략을 실행한 결과(#72). 에러가 나면 ok 가 false 이고 목록은 모두 비어 있다 */
 export interface TeamResult {
@@ -62,6 +73,8 @@ export interface TeamResult {
   unfilled: TeamUnfilled[];
   /** 1분마다의 평가 금액(현금 + 보유 주식). 처음 가진 돈을 보냈을 때만 온다(#89) */
   equity?: { bar_close_time: string; value: number }[];
+  /** 요청에 trace 를 적은 종목의 봉마다 한 줄(#117). 적지 않았으면 빈 목록이고, 옛 서버의 답에는 칸이 없다 */
+  trace?: TeamTraceRow[];
   errors: TeamError[];
 }
 

@@ -2,7 +2,6 @@ import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import type { Strategy, StrategyExample } from '../../api/types';
 import { PAPER_NOTE } from '../../parts/lamps';
-import { StrategyLamp } from '../../parts/StrategyLamp';
 import { StrategyLine } from '../../parts/StrategyLine';
 import { keepOrder } from '../../state/names';
 import { useStore } from '../../state/store';
@@ -11,6 +10,7 @@ import { Button, cx, Empty, IconButton, Loaded, Menu, Skeleton, TextField, type 
 import type { Act } from './ActDialog';
 import { examples } from './examples';
 import type { StrategyFile } from './file';
+import { LiveLamp } from './LiveLamp';
 import { openedFile } from './strategies';
 import styles from './StrategyList.module.css';
 
@@ -97,7 +97,7 @@ export function StrategyList({ from, current, onNew, onCopy, onAct, onPick }: St
                       ]}
                     />
                     <div className={styles.state}>
-                      <StrategyLamp row={row} />
+                      <LiveLamp row={row} />
                       <span className="ellipsis"><State row={row} /></span>
                     </div>
                   </li>

@@ -13,7 +13,8 @@ export function Facts({ stock }: { stock: StockDetail | undefined }) {
   const { on } = useDayName();
   const known = useHas('filings');
   const unopened = useUnopened();
-  const market = useIndices().data?.items.find((i) => i.market === stock?.market);
+  const indices = useIndices().data;
+  const market = indices?.items.find((i) => i.market === stock?.market);
   if (!stock) return <Panel title={`${on} 있던 일`}><Skeleton height={150} /></Panel>;
   if (unopened) return <Panel title={`${on} 있던 일`}><Unopened /></Panel>;
   const { volume, volume_ratio, reasons, themes } = stock;
@@ -21,7 +22,7 @@ export function Facts({ stock }: { stock: StockDetail | undefined }) {
     <Panel title={`${on} 있던 일`}>
       <dl className={styles.facts}>
         <div><dt>{stock.name}</dt><dd><Change pct={stock.change_pct} /></dd></div>
-        {market && <div><dt>{market.name} <small>수집 종목 기준</small></dt><dd><Change pct={market.change_pct} /></dd></div>}
+        {market && <div><dt>{market.name}{indices?.note && <> <small>수집 종목 기준</small></>}</dt><dd><Change pct={market.change_pct} /></dd></div>}
         {themes.map((t) => (
           <div key={t.name}>
             <dt>{t.name} 테마 {t.total > 0 && <small>{t.total}종목 중 {t.up}종목 오름</small>}</dt>

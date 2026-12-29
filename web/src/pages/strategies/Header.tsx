@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router';
 import type { Strategy } from '../../api/types';
-import { StrategyLamp } from '../../parts/StrategyLamp';
 import { useStore } from '../../state/store';
 import { livePath } from '../../state/switching';
 import { useTitle } from '../../state/title';
@@ -9,6 +8,7 @@ import { Button, cx, Icon, IconButton } from '../../ui';
 import type { StrategyFile } from './file';
 import styles from './Header.module.css';
 import { setLayout, useLayout } from './layout';
+import { LiveLamp } from './LiveLamp';
 
 /** 지금 연 전략의 이름 */
 export const nameOf = (_file: StrategyFile, row: Strategy | undefined) => row?.name ?? '전략';
@@ -37,7 +37,7 @@ export function Header({ file, row, live, onRename, list, areas }: HeaderProps) 
       {list}
       <h2 className={cx(styles.name, 'ellipsis')}>{name}</h2>
       <IconButton icon="pencil" size="s" label="이름 바꾸기" disabled={!row} onClick={onRename} />
-      {row && <StrategyLamp row={row} className={styles.lamp} />}
+      {row && <LiveLamp row={row} className={styles.lamp} />}
       <nav aria-label={name} className={styles.views}>
         <NavLink to={`/strategies/${file.id}`} end>만들기</NavLink>
         <NavLink to={livePath(file.id)}>실행 상황</NavLink>

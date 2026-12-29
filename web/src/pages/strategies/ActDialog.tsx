@@ -2,12 +2,13 @@ import { useEffect, useState, type SyntheticEvent } from 'react';
 import { api } from '../../api/client';
 import { compileSource } from '../../api/compile';
 import type { GalleryItem, Strategy } from '../../api/types';
-import { StrategyLamp } from '../../parts/StrategyLamp';
 import { NAME_MAX } from '../../state/names';
-import { useRunOf } from '../../state/strategies';
+import { isOn, live, liveOf } from '../../state/liveStrategies';
+import { useStore } from '../../state/store';
 import { toast } from '../../state/toast';
 import { Button, Dialog, Empty, ErrorBox, Field, Icon, Skeleton, TextField } from '../../ui';
 import styles from './ActDialog.module.css';
+import { LiveLamp } from './LiveLamp';
 import { openedFile, remove, rename } from './strategies';
 import { useAction } from './useAction';
 import { useChartSymbol } from './useStocks';
@@ -74,7 +75,7 @@ function Rename({ row, onClose }: BodyProps) {
 
 function Remove({ row, onClose, onRemoved }: BodyProps & { onRemoved: (id: number) => void }) {
   const { busy, error, run } = useAction();
-  const on = useRunOf(row.id) !== undefined;
+  const on = isOn(liveOf(useStore(live.board).entries, row.id));
   const [wasOn] = useState(on); // 끈 뒤에도 그 줄을 남겨 두어, 누른 등에서 초점이 사라지지 않는다
   async function go() {
     if (!(await run(() => remove(row)))) return;
@@ -88,7 +89,7 @@ function Remove({ row, onClose, onRemoved }: BodyProps & { onRemoved: (id: numbe
       {(on || wasOn) && (
         <p className={styles.on}>
           {on ? '켜 둔 전략은 지울 수 없어요. 먼저 꺼 주세요.' : '전략이 꺼졌어요. 이제 지울 수 있어요.'}
-          <StrategyLamp row={row} />
+          <LiveLamp row={row} />
         </p>
       )}
       {error && <Problem text={error} />}

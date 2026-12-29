@@ -1,17 +1,18 @@
 import { useState } from 'react';
 import { useParams } from 'react-router';
 import { useApi } from '../api/client';
-import type { Backtest, DebugSession } from '../api/types';
+import type { Backtest } from '../api/types';
 import { useTitle } from '../state/title';
 import { ButtonLink, ErrorBox, Page, Panel } from '../ui';
 import type { Later } from './debug/Charts';
 import s from './debug/Debug.module.css';
 import { Debugger } from './debug/Debugger';
+import { useSession } from './debug/useSession';
 import { Waiting } from './debug/Waiting';
 
 export default function Debug() {
   const { id, no } = useParams();
-  const session = useApi<DebugSession>(`/backtests/${id}/debug/${no}`);
+  const session = useSession(Number(id), Number(no));
   const backtest = useApi<Backtest>(`/backtests/${id}`).data;
   const [later, setLater] = useState<Later>('dim'); // 다른 거래로 넘어가도 고른 대로 둔다
   useTitle(session.data && `${session.data.trade.no}번 거래 ${session.data.trade.name}`);

@@ -54,6 +54,11 @@ export interface TeamRunRequest {
   fee_pct: number;
   /** 사용자가 적은 세금(%). 팔 때만 낸다 */
   tax_pct: number;
+  /**
+   * 적으면 그 종목의 봉마다 조건 값을 함께 받는다(#117). codes 에 있는 종목이어야 한다.
+   * from 과 to 는 봉이 끝난 시각("2026-12-24T10:00:00+09:00")이고 둘 다 포함한다. 답이 커지므로 거래 하나의 앞뒤만 묻는다
+   */
+  trace?: { code: string; from: string; to: string };
 }
 
 /** 서버에 그 주소가 없으면 받을 곳이 없는 것으로 본다 */

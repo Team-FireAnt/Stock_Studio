@@ -29,6 +29,10 @@ export const marketGet = <T>(path: string, params: Record<string, string | numbe
 export const marketPost = <T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> =>
   ask<T>(marketUrl(path, {}), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal });
 
+/** 지워 달라고 한다. 켜 둔 전략을 끌 때 쓴다(#115) */
+export const marketDelete = <T>(path: string, params: Record<string, string | number | undefined>, signal?: AbortSignal): Promise<T> =>
+  ask<T>(marketUrl(path, params), { method: 'DELETE', signal });
+
 async function ask<T>(url: string, init: RequestInit): Promise<T> {
   const { signal } = init;
   let res: Response;

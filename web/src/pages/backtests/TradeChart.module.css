@@ -29,8 +29,3 @@
 .chart {
   height: 320px;
 }
-.note {
-  padding: 6px 20px 0;
-  color: var(--text-3);
-  font-size: 13px;
-}

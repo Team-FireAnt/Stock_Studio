@@ -1,4 +1,4 @@
-import type { Epoch, Timeframe, Trade } from '../../api/types';
+import type { Epoch, Timeframe } from '../../api/types';
 
 const SECONDS: Partial<Record<Timeframe, number>> = {
   '1m': 60, '3m': 180, '5m': 300, '10m': 600, '15m': 900, '30m': 1_800, '60m': 3_600,
@@ -11,11 +11,8 @@ export function barClose(t: Epoch, tf: Timeframe, later = 0): Epoch {
   return (Math.floor(t / length) + 1 + later) * length;
 }
 
-/** 판 뒤로 이만큼의 봉까지 보여 준다. 차트에는 봉이 120개쯤 들어가므로 거래가 가운데쯤 온다 */
-export const BARS_AFTER = 40;
-
-/** 산 때와 판 때가 한 화면에 들어오는 가장 짧은 봉. end 는 판 시각이고, 팔지 않았으면 백테스트가 끝난 시각이다 */
-export function frameFor({ buy_t }: Pick<Trade, 'buy_t'>, end: Epoch): Timeframe {
-  const minutes = (end - buy_t) / 60;
-  return minutes <= 60 ? '1m' : minutes <= 300 ? '5m' : '30m';
-}
+/**
+ * 백테스트 기간이 한 화면에 들어오는 봉의 길이. 거래일 수로 고른다.
+ * 한 번에 읽는 봉(600개)에 기간이 대체로 들어오게 한다. 하루의 1분봉은 정규장 밖까지 700개쯤이다.
+ */
+export const frameForDays = (days: number): Timeframe => (days <= 1 ? '1m' : days <= 4 ? '5m' : '30m');

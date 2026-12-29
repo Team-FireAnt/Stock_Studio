@@ -27,6 +27,14 @@ describe('전략 요청(#89)', () => {
     expect(JSON.parse(String(init.body))).toEqual({ source: 's', codes: ['095610', '042700'], leader: '000660', from: '2026-12-22', to: '2026-12-24', cash: 10_000_000, fee_pct: 0.015, tax_pct: 0.2 });
   });
 
+  it('trace 를 적으면 그 종목의 봉마다 조건 값을 물어본다(#117)', async () => {
+    const fetched = answer(200, { ok: true, trace: [] });
+    vi.stubGlobal('fetch', fetched);
+    const trace = { code: '042700', from: '2026-12-24T10:00:00+09:00', to: '2026-12-24T10:40:00+09:00' };
+    await runStrategy({ source: 's', codes: ['042700'], leader: null, from: '2026-12-24', to: '2026-12-24', cash: 10_000_000, fee_pct: 0, tax_pct: 0, trace });
+    expect(JSON.parse(String((fetched.mock.calls[0] as unknown as [string, RequestInit])[1].body)).trace).toEqual(trace);
+  });
+
   it('기준 종목을 쓰지 않는 전략은 leader 를 null 로 보낸다', async () => {
     const fetched = answer(200, { ok: true });
     vi.stubGlobal('fetch', fetched);

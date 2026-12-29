@@ -18,21 +18,21 @@ export interface TradesPanelProps {
 /** 목록 위에 붙어 있는 머리 줄의 높이(px) */
 const HEAD = 37;
 
-/** 거래 목록과, 거기서 고른 거래의 차트. 종목을 고르면 그 종목의 차트와 거래만 본다. 목록은 안에서 스크롤되어 차트가 늘 함께 보인다 */
+/** 한 종목을 기간 전체로 그린 차트와 그 종목의 거래 목록. 거래한 종목이 여럿이면 볼 종목을 고른다. 목록은 안에서 스크롤되어 차트가 늘 함께 보인다 */
 export function TradesPanel({ backtest, result, selected, onSelect }: TradesPanelProps) {
   const { trades } = result;
   const navigate = useNavigate();
-  const [filter, setFilter] = useState(EVERY_TRADE);
+  // 차트는 한 종목만 그리므로 목록도 늘 그 종목의 거래만 보여 준다. 볼 종목은 고른 거래의 종목이다
+  const [filter, setFilter] = useState({ ...EVERY_TRADE, symbol: selected.symbol });
+  // 자산 곡선에서 다른 종목의 거래를 고르면 볼 종목도 그 종목으로 바꾸고, 걸어 둔 조건은 푼다
+  if (filter.symbol !== selected.symbol) setFilter({ ...EVERY_TRADE, symbol: selected.symbol });
   const shown = useMemo(() => pickTrades(trades, filter), [trades, filter]);
-  // 자산 곡선에서 다른 종목의 거래를 고르면 볼 종목도 그 종목으로 바꾼다
-  if (filter.symbol && filter.symbol !== selected.symbol) setFilter({ ...EVERY_TRADE, symbol: selected.symbol });
   const stocks = useMemo(() => stocksIn(trades), [trades]);
   /** 고른 종목의 거래. 차트의 앞뒤 버튼은 이 안에서 넘긴다 */
   const ofStock = useMemo(() => pickTrades(trades, { ...EVERY_TRADE, symbol: filter.symbol }), [trades, filter.symbol]);
   const exits = [...new Set(ofStock.map((t) => t.exit))];
-  /** 다른 종목을 고르면 차트도 그 종목의 첫 거래로 옮긴다 */
+  /** 다른 종목을 고르면 그 종목의 첫 거래를 고른다. 차트와 목록이 함께 그 종목으로 바뀐다 */
   const pickStock = (symbol: string) => {
-    setFilter({ ...EVERY_TRADE, symbol });
     const first = trades.find((t) => t.symbol === symbol);
     if (first && selected.symbol !== symbol) onSelect(first);
   };
@@ -51,18 +51,15 @@ export function TradesPanel({ backtest, result, selected, onSelect }: TradesPane
 
   return (
     <Panel
-      title="종목별 차트와 거래" sub="종목을 고르거나 줄을 누르면 차트가 그 종목의 그때로 옮겨 가요" flush
+      title="종목별 차트와 거래" sub="백테스트 기간의 주가와 그 종목을 사고판 때" flush
       actions={stocks.length > 1 && (
         <Select
           label="볼 종목" hideLabel size="s" value={filter.symbol} onChange={pickStock}
-          options={[
-            { value: '', label: `거래한 종목 모두 ${stocks.length}` },
-            ...stocks.map(({ symbol, name, count }) => ({ value: symbol, label: `${name} ${count}번` })),
-          ]}
+          options={stocks.map(({ symbol, name, count }) => ({ value: symbol, label: `${name} ${count}번` }))}
         />
       )}
     >
-      <TradeChart {...{ backtest, result, onSelect }} trade={selected} trades={ofStock} onDebug={debug} />
+      <TradeChart {...{ result, onSelect }} trade={selected} trades={ofStock} onDebug={debug} />
       <div className={s.filters}>
         <Segmented
           label="번 거래와 잃은 거래" size="s" value={filter.outcome}

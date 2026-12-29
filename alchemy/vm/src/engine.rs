@@ -367,13 +367,20 @@ impl Session {
     }
 }
 
+/// 노드 하나가 앞의 봉에서 이어받는 것.
+#[derive(Default)]
+struct NodeState {
+    history: VecDeque<Value>,
+    window: Rolling,
+    smoothed: Smoothed,
+    occurrence: Occurrence,
+}
+
 pub struct Engine<'a> {
     module: &'a Module,
     cache: Vec<Option<Value>>,
-    history: HashMap<usize, VecDeque<Value>>,
-    windows: HashMap<usize, Rolling>,
-    smoothed: HashMap<usize, Smoothed>,
-    occurrences: HashMap<usize, Occurrence>,
+    /// 노드 번호로 바로 찾는다. 상태가 없는 노드의 자리는 비어 있다.
+    states: Vec<NodeState>,
     state_nodes: Vec<usize>,
     position: Position,
     account: Rc<RefCell<Account>>,
@@ -403,10 +410,7 @@ impl<'a> Engine<'a> {
         Self {
             module,
             cache: vec![None; module.nodes.len()],
-            history: HashMap::new(),
-            windows: HashMap::new(),
-            smoothed: HashMap::new(),
-            occurrences: HashMap::new(),
+            states: module.nodes.iter().map(|_| NodeState::default()).collect(),
             state_nodes,
             position: Position::default(),
             account,
@@ -429,9 +433,9 @@ impl<'a> Engine<'a> {
     }
 
     fn prior(&self, index: usize, lag: usize) -> Value {
-        self.history
-            .get(&index)
-            .and_then(|values| values.get(lag - 1))
+        self.states[index]
+            .history
+            .get(lag - 1)
             .cloned()
             .unwrap_or(Missing)
     }
@@ -443,9 +447,10 @@ impl<'a> Engine<'a> {
         if depth > 256 {
             return Err("평가 깊이 제한을 초과했습니다.".into());
         }
-        let value = match self.module.nodes[index].clone() {
-            Node::Const(value) => value,
-            Node::Field(name) => self.field(&name, bar)?,
+        let module = self.module;
+        let value = match module.nodes[index] {
+            Node::Const(ref value) => value.clone(),
+            Node::Field(ref name) => self.field(name, bar)?,
             Node::ContainsStock(set, stock) => {
                 let set = self.eval(set, bar, depth + 1)?;
                 let stock = self.eval(stock, bar, depth + 1)?;
@@ -477,10 +482,7 @@ impl<'a> Engine<'a> {
             Node::Lag(arg, lag) => self.prior(arg, lag),
             Node::Window(op @ (Window::Exponential | Window::Strength), arg, size) => {
                 let value = self.eval(arg, bar, depth + 1)?;
-                self.smoothed
-                    .entry(index)
-                    .or_default()
-                    .push(value, size, op)?
+                self.states[index].smoothed.push(value, size, op)?
             }
             Node::Within(arg, minutes) => {
                 let event = self.eval(arg, bar, depth + 1)?;
@@ -488,19 +490,13 @@ impl<'a> Engine<'a> {
                     return Err("사건을 찾으려면 봉의 마감 시각이 필요합니다.".into());
                 };
                 let bar_start = time - i64::from(self.module.minutes) * 60;
-                self.occurrences.entry(index).or_default().push(
-                    event,
-                    time,
-                    bar_start,
-                    minutes as i64 * 60,
-                )?
+                self.states[index]
+                    .occurrence
+                    .push(event, time, bar_start, minutes as i64 * 60)?
             }
             Node::Window(op, arg, size) => {
                 let value = self.eval(arg, bar, depth + 1)?;
-                self.windows
-                    .entry(index)
-                    .or_default()
-                    .push(value, size, op)?
+                self.states[index].window.push(value, size, op)?
             }
             Node::Cross(up, a, b) => {
                 let (latest_a, latest_b) =
@@ -728,12 +724,13 @@ impl<'a> Engine<'a> {
 
     fn save_history(&mut self, bar: &Bar) -> Result<()> {
         let module = self.module;
-        let mut completed = Vec::new();
-        for (&index, &size) in &module.history {
-            completed.push((index, size, self.eval(index, bar, 0)?));
+        for &index in module.history.keys() {
+            self.eval(index, bar, 0)?;
         }
-        for (index, size, value) in completed {
-            let history = self.history.entry(index).or_default();
+        // 모두 계산한 뒤에 넣는다. 먼저 넣으면 뒤에 계산하는 값이 이 봉을 앞의 봉으로 본다.
+        for (&index, &size) in &module.history {
+            let value = self.cache[index].clone().unwrap_or(Missing);
+            let history = &mut self.states[index].history;
             if history.len() == size {
                 history.pop_back();
             }

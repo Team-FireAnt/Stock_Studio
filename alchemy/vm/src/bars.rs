@@ -1,7 +1,7 @@
 //! 시세 표를 한 봉씩 읽으면서 열과 순서가 맞는지 확인한다.
 
 use std::collections::{HashMap, HashSet};
-use std::io::{BufRead, Lines};
+use std::io::BufRead;
 
 use crate::engine::{Bar, SCALE};
 use crate::module::{is_stock_set_field, Module, Node, Output, Result, Value};
@@ -17,35 +17,41 @@ pub struct InputBar {
     pub bar: Bar,
 }
 
+struct Column {
+    name: String,
+    /// 전략이 쓰지 않아도 봉을 확인하는 데 필요한 열은 읽는다.
+    is_used: bool,
+}
+
 /// 시세 파일을 한 봉씩 읽으면서 순서와 종목이 맞는지 확인한다.
-pub struct BarReader<'a> {
-    lines: Lines<Box<dyn BufRead>>,
-    columns: Vec<String>,
-    required: HashSet<&'a str>,
+pub struct BarReader {
+    input: Box<dyn BufRead>,
+    /// 줄마다 새로 만들지 않고 다시 쓴다.
+    line: String,
+    columns: Vec<Column>,
     bar_seconds: i64,
     row: usize,
     /// 여러 종목의 봉을 시간순으로 섞어 받는지.
     allows_many_stocks: bool,
     identity: Option<[Option<Value>; IDENTITY_FIELDS.len()]>,
     /// 종목마다 마지막으로 읽은 마감 시각.
-    previous_times: HashMap<Option<String>, i64>,
+    previous_times: HashMap<String, i64>,
     latest_time: Option<i64>,
 }
 
-impl<'a> BarReader<'a> {
+impl BarReader {
     /// `asks_graph`면 관계는 그래프 서버가 채우므로 시세의 열에서 읽지 않는다.
     pub fn new(
-        input: Box<dyn BufRead>,
-        module: &'a Module,
+        mut input: Box<dyn BufRead>,
+        module: &Module,
         asks_graph: bool,
         allows_many_stocks: bool,
     ) -> Result<Self> {
-        let mut lines = input.lines();
-        let header = lines
-            .next()
-            .ok_or("입력 헤더가 없습니다.")?
-            .map_err(|error| error.to_string())?;
-        let columns = parse_columns(&header)?;
+        let mut line = String::new();
+        if !read_line(&mut input, &mut line)? {
+            return Err("입력 헤더가 없습니다.".into());
+        }
+        let columns = parse_columns(&line)?;
         let mut required = find_required_fields(module);
         if asks_graph {
             replace_relation_fields(&columns, &mut required)?;
@@ -54,10 +60,17 @@ impl<'a> BarReader<'a> {
             required.insert(TICKER);
         }
         check_required_columns(&columns, &required)?;
+        let columns = columns
+            .into_iter()
+            .map(|name| Column {
+                is_used: is_used(&name, &required),
+                name,
+            })
+            .collect();
         Ok(Self {
-            lines,
+            input,
+            line,
             columns,
-            required,
             bar_seconds: i64::from(module.minutes) * 60,
             row: 1,
             allows_many_stocks,
@@ -68,49 +81,47 @@ impl<'a> BarReader<'a> {
     }
 
     pub fn has_column(&self, name: &str) -> bool {
-        self.columns.iter().any(|column| column == name)
+        self.columns.iter().any(|column| column.name == name)
     }
 
     pub fn read_next(&mut self) -> Result<Option<InputBar>> {
-        let Some(line) = self.lines.next() else {
+        if !read_line(&mut self.input, &mut self.line)? {
             return Ok(None);
-        };
+        }
         self.row += 1;
         let row = self.row;
-        let bar = self.parse_bar(&line.map_err(|error| error.to_string())?)?;
+        let bar = self.parse_bar()?;
         self.check_identity(&bar)?;
         let time = self.check_time(&bar)?;
         Ok(Some(InputBar { row, time, bar }))
     }
 
-    fn parse_bar(&self, line: &str) -> Result<Bar> {
+    fn parse_bar(&self) -> Result<Bar> {
         let row = self.row;
-        let cells = line.split('\t').collect::<Vec<_>>();
-        if cells.len() != self.columns.len() {
+        let tab_count = self.line.bytes().filter(|&byte| byte == b'\t').count();
+        if tab_count + 1 != self.columns.len() {
             return Err(format!("입력 {row}행의 열 개수가 다릅니다."));
         }
         let mut bar = Bar::new();
-        for (name, cell) in self.columns.iter().zip(cells) {
-            if self.is_used(name) {
-                let value =
-                    parse_value(name, cell).map_err(|error| format!("입력 {row}행: {error}"))?;
-                bar.insert(name.clone(), value);
+        for (column, cell) in self.columns.iter().zip(self.line.split('\t')) {
+            if column.is_used {
+                let value = parse_value(&column.name, cell)
+                    .map_err(|error| format!("입력 {row}행: {error}"))?;
+                bar.insert(column.name.clone(), value);
             }
         }
         Ok(bar)
     }
 
-    /// 전략이 쓰지 않아도 봉을 확인하는 데 필요한 열은 읽는다.
-    fn is_used(&self, name: &str) -> bool {
-        self.required.contains(name) || name == "bar_open_time" || IDENTITY_FIELDS.contains(&name)
-    }
-
     fn check_identity(&mut self, bar: &Bar) -> Result<()> {
         let identity = IDENTITY_FIELDS.map(|name| {
             let can_change = self.allows_many_stocks && name == TICKER;
-            bar.get(name).filter(|_| !can_change).cloned()
+            bar.get(name).filter(|_| !can_change)
         });
-        if *self.identity.get_or_insert_with(|| identity.clone()) != identity {
+        let first = self
+            .identity
+            .get_or_insert_with(|| identity.map(Option::<&Value>::cloned));
+        if first.each_ref().map(Option::as_ref) != identity {
             return Err(format!(
                 "입력 {}행: 한 파일에는 같은 {}의 봉을 사용하세요.",
                 self.row,
@@ -129,7 +140,12 @@ impl<'a> BarReader<'a> {
         let Some(&Value::Number(time)) = bar.get("bar_close_time") else {
             return Err(format!("입력 {row}행: 마감 시각이 필요합니다."));
         };
-        let previous = self.previous_times.insert(read_stock_code(bar), time);
+        // 종목 코드가 없는 시세는 종목이 하나다.
+        let code = read_stock_code(bar).unwrap_or_default();
+        let previous = match self.previous_times.get_mut(code) {
+            Some(previous) => Some(std::mem::replace(previous, time)),
+            None => self.previous_times.insert(code.into(), time),
+        };
         if previous.is_some_and(|previous| time <= previous) {
             return Err(format!(
                 "입력 {row}행: 마감 시각은 중복 없이 증가해야 합니다."
@@ -149,6 +165,23 @@ impl<'a> BarReader<'a> {
         self.latest_time = Some(time);
         Ok(time)
     }
+}
+
+/// 한 줄을 줄바꿈 없이 읽는다. 더 읽을 줄이 없으면 `false`다.
+fn read_line(input: &mut dyn BufRead, line: &mut String) -> Result<bool> {
+    line.clear();
+    let size = input.read_line(line).map_err(|error| error.to_string())?;
+    if line.ends_with('\n') {
+        line.pop();
+        if line.ends_with('\r') {
+            line.pop();
+        }
+    }
+    Ok(size > 0)
+}
+
+fn is_used(name: &str, required: &HashSet<&str>) -> bool {
+    required.contains(name) || name == "bar_open_time" || IDENTITY_FIELDS.contains(&name)
 }
 
 fn parse_columns(header: &str) -> Result<Vec<String>> {
@@ -279,9 +312,13 @@ pub fn parse_scaled(text: &str) -> Result<i64> {
         return Err(create_error());
     }
     let whole = whole.parse::<i64>().map_err(|_| create_error())?;
-    let fraction = format!("{fraction:0<FRACTION_DIGITS$}")
-        .parse::<i128>()
-        .map_err(|_| create_error())?;
+    let fraction = if fraction.is_empty() {
+        0
+    } else {
+        format!("{fraction:0<FRACTION_DIGITS$}")
+            .parse::<i128>()
+            .map_err(|_| create_error())?
+    };
     let magnitude = i128::from(whole) * SCALE + fraction;
     let signed = if text.starts_with('-') {
         -magnitude
@@ -291,9 +328,9 @@ pub fn parse_scaled(text: &str) -> Result<i64> {
     i64::try_from(signed).map_err(|_| create_error())
 }
 
-pub fn read_stock_code(bar: &Bar) -> Option<String> {
+pub fn read_stock_code(bar: &Bar) -> Option<&str> {
     match bar.get(TICKER) {
-        Some(Value::Text(code)) => Some(code.clone()),
+        Some(Value::Text(code)) => Some(code),
         _ => None,
     }
 }

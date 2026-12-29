@@ -51,10 +51,10 @@ export default function Analysis({ symbol }: { symbol: string }) {
   // 가운데를 옮기면 떠나온 회사를 골라 두어 두 회사의 관계가 이어서 보인다
   function walk(next: Trail) {
     setWalked(next);
-    show({ see: here(trail), swap: false });
+    show({ see: here(trail) });
   }
   function pick(id: string) {
-    show({ see: id, swap: false });
+    show({ see: id });
     setAsked((n) => n + 1);
   }
 
@@ -70,7 +70,7 @@ export default function Analysis({ symbol }: { symbol: string }) {
             <GraphPanel {...{ parts, drawn, changeOf, at, note }} picked={word ? wordId(word.name) : node?.id} onPick={pick} onOpen={(to) => walk(opened(trail, to.id))} onReload={graph.reload} />
             <div ref={relation} className={styles.relation}>
               {word && <WordPanel parts={parts} word={word} />}
-              {node && <Relation {...{ parts, node, changeOf, view }} onView={show} />}
+              {node && <Relation {...{ parts, node, changeOf }} />}
             </div>
           </>
         )}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Graph, GraphEdge, GraphNode } from '../../../api/types';
-import { drawable, firstPick, orderOf, partsOf, tiesWith } from './parts';
+import { drawable, firstPick, partsOf, tiesWith } from './parts';
 
 const node = (id: string, kind: GraphNode['kind'], change_pct: number | null = 1): GraphNode =>
   ({ id, kind, name: id, symbol: kind === 'stock' ? id : null, change_pct, t: null, link: '' });
@@ -38,20 +38,6 @@ it('공시와 뉴스는 이야기하는 종목에 딸린다', () => {
 it('두 종목 사이의 관계는 납품, 테마 순이다', () => {
   expect(tiesWith(parts, '한미').map((t) => t.theme?.id ?? t.edge.label)).toEqual(['본더', 'HBM', '장비']);
   expect(tiesWith(parts, '고객').map((t) => t.edge.label)).toEqual(['메모리']);
-});
-
-describe('과거 기록에서 앞에 두는 종목', () => {
-  const order = (other: string, swap: boolean) =>
-    orderOf(parts, graph.nodes.find((n) => n.id === other)!, tiesWith(parts, other), swap).map((n) => n.id);
-  it('납품이면 사는 회사다', () => {
-    expect(order('한미', false)).toEqual(['하이닉스', '한미']);
-    expect(order('고객', false)).toEqual(['고객', '하이닉스']);
-  });
-  it('테마만 같으면 보고 있는 종목이다', () => expect(order('와이씨', false)).toEqual(['하이닉스', '와이씨']));
-  it('바꾸면 거꾸로 본다', () => {
-    expect(order('한미', true)).toEqual(['한미', '하이닉스']);
-    expect(order('고객', true)).toEqual(['하이닉스', '고객']);
-  });
 });
 
 describe('자리가 없어서 그림에서 뺀 납품사', () => {

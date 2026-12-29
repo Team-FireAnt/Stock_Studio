@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
-import type { EdgeHistory, Graph, GraphEdge, GraphNode } from '../../../api/types';
+import type { Graph, GraphEdge, GraphNode } from '../../../api/types';
 import { kstEpoch } from '../../../format';
 import { partsOf } from './parts';
-import { josa, noteOf, recordLine, unchecked } from './words';
+import { josa, noteOf, unchecked } from './words';
 
 it('회사 이름을 읽는 소리에 맞춰 조사를 붙인다', () => {
   const said = ['한미반도체', '심텍', 'ISC', 'HMM', 'NAVER', 'S-Oil', 'KT&G', '삼성E&A'].map((n) => josa(n, '이', '가'));
@@ -36,15 +36,4 @@ it('점의 둘째 줄은 가운데 종목과 이어진 까닭이다. 납품이 �
 it('납품이 확인되지 않았으면 테마가 확인됐어도 확인 안 된 관계다', () => {
   const parts = partsOf(graph);
   expect(graph.nodes.filter((n) => unchecked(parts, n)).map((n) => n.id)).toEqual(['원익', '기사']);
-});
-
-it('기록은 횟수만 말한다', () => {
-  const history: EdgeHistory = {
-    from: { symbol: '000660', name: 'SK하이닉스', market: 'KOSPI' }, to: { symbol: '222800', name: '심텍', market: 'KOSDAQ' },
-    rule: { leader_pct: 3, follow_pct: 1.5, within_min: 30 }, days: 22, events: 14, followed: 9, median_delay_s: 300, rows: [], left_out: '', note: '',
-  };
-  expect(recordLine(history))
-    .toBe('최근 22거래일 동안 SK하이닉스가 장중에 한 번이라도 전날보다 3% 이상 오른 날 14번 가운데 9번, 심텍이 30분 안에 1.5% 이상 더 올랐어요.');
-  expect(recordLine({ ...history, followed: 0 })).toMatch(/14번 가운데 심텍이 30분 안에 1.5% 이상 더 오른 날은 없어요.$/);
-  expect(recordLine({ ...history, events: 0, followed: 0 })).toContain('셀 수 있는 날이 없어요');
 });

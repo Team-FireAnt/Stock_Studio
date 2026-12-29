@@ -1,6 +1,6 @@
 # 코드 로직 안내
 
-`web/src`의 소스 파일 413개(테스트 제외) 가운데 로직의 뼈대가 되는 **21개**(약 3,000줄)를 읽는 순서대로 풀어 쓴 문서다. TypeScript나 웹 개발을 배운 적이 없어도 읽을 수 있게 썼다.
+`web/src`의 소스 파일 411개(테스트 제외) 가운데 로직의 뼈대가 되는 **21개**(약 3,000줄)를 읽는 순서대로 풀어 쓴 문서다. TypeScript나 웹 개발을 배운 적이 없어도 읽을 수 있게 썼다.
 
 - **1부**는 어떤 파일을 어떤 순서로 읽을지 정리한 지도이고, 이 문서의 차례이기도 하다.
 - **2부**는 코드를 읽기 전에 알아야 할 낱말과 문법이다. 이미 아는 사람은 건너뛰어도 된다.
@@ -104,7 +104,7 @@
   - **전략을 검사하고 돌리는 계산**은 서버가 아니라 **브라우저 안의 VM**이 한다(#139). 언어 팀이 WebAssembly로 만든 `alchemy.wasm`(저장소의 `alchemy/browser`)을 [`api/vm.ts`](../src/api/vm.ts)가 Web Worker에서 부르고, 넣을 봉은 [`api/vmCandles.ts`](../src/api/vmCandles.ts)가 `/candles`로 모은다. 공급사·고객사 목록을 쓰는 전략만 예전처럼 서버의 `POST /strategy/run`이 돌린다. 바뀐 것과 명세는 [`browser-vm.md`](browser-vm.md)에 정리했다.
   - **코드 검사**는 VM의 `check`로 한다([`api/compile.ts`](../src/api/compile.ts)). VM은 통과했는지와 틀린 곳만 알려 준다. 조건 카드, 검사 목록, 실행 명령은 주지 않아 비어 있다.
   - **전략 화면의 차트 미리 보기**는 그 종목의 마지막 하루를 브라우저의 VM으로 돌린 것이다([`api/preview.ts`](../src/api/preview.ts)). 기준 종목(`leader`)을 쓰는 코드는 여기서 기준 종목을 고를 수 없어서 미리 보지 못한다.
-  - **백테스트**도 브라우저의 VM으로 돌린다. 사고팔 종목(`codes`, 20개까지), 기준 종목(`leader`), 처음에 가진 돈(`cash`), 수수료와 세금(`fee_pct`, `tax_pct`)을 화면에서 골라 넣는다. 서버에는 결과를 저장할 곳이 없어서 결과는 이 브라우저에 8개까지 저장한다([`api/localBacktests.ts`](../src/api/localBacktests.ts)). VM의 결과를 화면이 쓰는 모양으로 바꾸는 것은 [`api/backtestResult.ts`](../src/api/backtestResult.ts)다.
+  - **백테스트**는 시세 서버가 돌린다(`POST /strategy/run`, #89). 화면은 결과만 받는다. 사고팔 종목(`codes`, 20개까지), 기준 종목(`leader`), 처음에 가진 돈(`cash`), 수수료와 세금(`fee_pct`, `tax_pct`)을 화면에서 골라 넣는다. 서버에는 결과를 저장할 곳이 없어서 결과는 이 브라우저에 8개까지 저장한다([`api/localBacktests.ts`](../src/api/localBacktests.ts)). 서버의 답을 화면이 쓰는 모양으로 바꾸는 것은 [`api/backtestResult.ts`](../src/api/backtestResult.ts)다.
 - **편집기가 아는 문법:** 색 입히기([`editor/language.ts`](../src/editor/language.ts))와 자동 완성에 쓰는 낱말 사전([`editor/words.ts`](../src/editor/words.ts))은 서버에서 받지 않고 화면 코드에 들어 있다. 둘 다 실제 Alchemy 문법을 따른다. `guard { stop_loss = 3% }`, `on candle(1m)`, `buy(10주)`, `plot(값, "색")` 같은 모양이다.
 - **아직 받을 곳이 없는 것:** AI 대화, 관계의 과거 기록, 홈의 순위, 뉴스, 관심 종목, 내 투자 같은 나머지다. 이런 요청은 [파일 2](#f02)가 보내지 않고 곧바로 "아직 연결되지 않았어요"로 답한다. 주봉·월봉·년봉과 틱 차트도 시세 서버가 주지 않아 비어 있다.
 
@@ -4603,7 +4603,7 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
 
 **흐름:** 실행을 누른다 → `POST /backtests`가 "시작했다, 번호는 12번"이라고 답한다 → 주소가 `/backtests/12`로 바뀐다 → 0.5초마다 `GET /backtests/12`를 읽는다 → 상태가 `running`에서 `done`으로 바뀌면 그만 읽고 결과를 그린다.
 
-**누가 돌리나:** 이 화면이 부르는 `/backtests`는 서버의 주소가 아니다. [파일 2](#f02)가 `api/localBacktests.ts`에 넘긴다. 그 파일은 "도는 중"이라고 적은 기록을 이 브라우저에 저장하고 번호를 곧바로 돌려준 뒤, `api/strategyRequests.ts`의 `runStrategy`로 코드를 돌린다. 이 함수는 그 기간의 봉을 `/candles`로 읽어 브라우저의 VM에 넣는다(공급사·고객사를 쓰는 전략이면 시세 서버의 `POST /strategy/run`에 보낸다). 결과 화면은 코드가 그린 선을 쓰지 않아서 `drawings: false`로 빼고 받는다. 함께 넣는 것은 사고팔 종목(`codes`, 20개까지), 기준 종목(`leader`, 쓰지 않으면 `null`), 기간(`from`, `to`), 처음에 가진 돈(`cash`), 사용자가 적은 수수료와 세금(`fee_pct`, `tax_pct`)이다. 답이 오면 `api/backtestResult.ts`의 `backtestResultOf`가 화면이 쓰는 모양으로 바꾸고, 기록을 "끝남"으로 고친다. 결과는 이 브라우저에 가장 새것부터 8개까지 남는다. 그래서 화면은 예전처럼 0.5초마다 다시 읽기만 하면 된다. 도는 동안 화면을 새로 열면 그 실행은 멈춘 것이라 실패로 보여 준다. 서버가 받는 한도는 한 번에 31일까지, 종목 수 × 평일 수 60까지다(#89). 브라우저의 VM에는 이 한도가 없지만 설정 칸(`pages/backtests/settings.ts`)은 그대로 이것을 넘는지 본다. 서버가 돌리는 전략에는 여전히 필요하고, 봉을 읽는 시간이 기간에 비례해 늘기 때문이다. 서버가 거절하면 `api/market.ts`가 서버가 적은 까닭을 그대로 오류 문장으로 쓴다.
+**누가 돌리나:** 이 화면이 부르는 `/backtests`는 서버의 주소가 아니다. [파일 2](#f02)가 `api/localBacktests.ts`에 넘긴다. 그 파일은 "도는 중"이라고 적은 기록을 이 브라우저에 저장하고 번호를 곧바로 돌려준 뒤, `api/strategyRequests.ts`의 `runOnServer`로 시세 서버의 `POST /strategy/run`에 보내 돌린다. 서버는 저장된 봉을 바로 읽으므로 브라우저가 봉을 읽어 와 VM으로 돌리는 것보다 빠르다. 서버는 한 번에 하나만 돌려서 앞의 것이 끝날 때까지 기다린다. 결과 화면은 코드가 그린 선을 쓰지 않아서 `drawings: false`로 빼고 받는다. 함께 넣는 것은 사고팔 종목(`codes`, 20개까지), 기준 종목(`leader`, 쓰지 않으면 `null`), 기간(`from`, `to`), 처음에 가진 돈(`cash`), 사용자가 적은 수수료와 세금(`fee_pct`, `tax_pct`)이다. 답이 오면 `api/backtestResult.ts`의 `backtestResultOf`가 화면이 쓰는 모양으로 바꾸고, 기록을 "끝남"으로 고친다. 결과는 이 브라우저에 가장 새것부터 8개까지 남는다. 그래서 화면은 예전처럼 0.5초마다 다시 읽기만 하면 된다. 도는 동안 화면을 새로 열면 그 실행은 멈춘 것이라 실패로 보여 준다. 서버가 받는 한도는 종목 20개까지, 2026-12-28부터의 날에 한해 종목 수 × 평일 수 60까지다(#89). 기간에는 한도가 없다. 설정 칸(`pages/backtests/settings.ts`)이 이것을 넘는지 먼저 본다. 서버가 거절하면 `api/market.ts`가 서버가 적은 까닭을 그대로 오류 문장으로 쓴다.
 
 #### 가져오기 (1–16줄)
 
@@ -5503,8 +5503,9 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
 - **동그라미의 크기**는 하루 등락률이 가운데 회사와 비슷했던 정도(`score`)다. 0 이하는 가장 작게 그리고 숫자는 적지 않는다. 아직 모르는 회사는 점선 동그라미다.
 - **작은 원**은 공시에 적힌 납품 내용(키워드)이다. 그 말이 적힌 계약의 회사들과 가는 선으로 잇고, 계약이 많은 키워드일수록 조금 크다. 이름은 적지 않고, 마우스를 올리거나 키보드로 초점을 옮기면 그 위에 뜬다. 같은 키워드의 회사끼리 붙여 놓고, 원이 동그라미나 이름을 덮지 않게 위아래로 옮긴다. 한 그림에 14개까지 놓는다.
 - 회사를 고르면 옆 칸에 납품 내용, 키워드, **함께 움직인 기록**(`analysis/Moves.tsx`)이 나온다. 가운데 회사가 3% 이상 오른 날을 날짜 띠에 찍는데, 상대 회사도 시장 평균보다 더 오른 날은 ●, 그러지 못한 날은 ✕다. 맞은 날만 찍으면 늘 같이 오르는 것처럼 보이므로 둘을 함께 찍는다. 과거 기록으로만 적고, 납품 때문이라거나 따라 오를 것이라고 쓰지 않는다.
+- **납품 선(화살표)을 누르면** 옆 칸에 그 선으로 이어진 두 회사의 관계가 나온다. 납품 내용, 키워드, 살아 있는 계약 전부, 함께 움직인 기록이다. 고른 선은 색이 바뀐다. 선이 가늘어서 누르는 자리는 보이는 것보다 넓다.
 - 작은 원을 누르면 옆 칸에 그 키워드의 계약들(누가 누구에게, 알려진 날, 공시 원문)이 나온다(`Relation.tsx`의 `WordPanel`).
-- **회사를 누르면 종목 화면은 그대로 두고 지식 그래프의 가운데만 그 회사로 바꾼다.** 지나온 가운데는 `analysis/trail.ts`가 기억하고, 그래프 칸 안쪽 왼쪽 위의 앞뒤 화살표(<, >)로 오간다. 옮길 때마다 떠나온 회사를 골라 두어 옆 칸에 두 회사의 관계가 이어서 보인다. 지나온 길은 주소에 적지 않으므로, 다른 탭이나 화면에 갔다가 분석 탭으로 돌아오면 이 종목의 그래프부터 다시 보인다. 옮기지 않고 옆 칸에서 볼 회사만 바꾸려면 목록 보기에서 고른다.
+- **회사를 누르면 종목 화면은 그대로 두고 지식 그래프의 가운데만 그 회사로 바꾼다.** 지나온 가운데는 `analysis/trail.ts`가 기억하고, 그래프 칸 안쪽 왼쪽 위의 앞뒤 화살표(<, >)로 오간다. 옮길 때마다 떠나온 회사를 골라 두어 옆 칸에 두 회사의 관계가 이어서 보인다. 지나온 길은 주소에 적지 않으므로, 다른 탭이나 화면에 갔다가 분석 탭으로 돌아오면 이 종목의 그래프부터 다시 보인다. 옮기지 않고 옆 칸에서 볼 회사만 바꾸려면 그 회사로 가는 선을 누른다.
 - 자리와 크기는 모두 정수 픽셀로 맞춘다. 반 픽셀에 걸치면 선이 번져 보인다. 회사 이름과 키워드 이름은 SVG 안에 그리지 않고 그 위에 일반 글자(`span`)로 올린다. SVG의 글자는 브라우저에 따라 번져 보여서다.
 
 키워드와 함께 움직인 기록은 지식 그래프 팀이 `/relations` 답에 덧붙인 `keywords`, `co_movement` 칸에서 온다(`knowledge_graph/guide/data.md`). 그리는 방법은 #88의 12월 29일 댓글을 따랐다. 칸의 모양은 아직 "제안"이라 이름이 바뀔 수 있고, 서버가 두 칸을 주지 않으면 납품 관계만 그리고 그렇다고 적는다. 계산과 글은 `analysis/coMoves.ts`에 있다.
@@ -5517,7 +5518,7 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
 
 **한마디로:** 종목 화면의 분석 탭이다. 관계를 읽어 그림과 목록에 주고, 하나를 고르면 그 관계가 무엇인지 보여 준다. 고른 것이 종목이면 과거에 함께 움직인 기록도 나온다.
 
-**팀 API에 붙인 것:** 관계는 시세 서버의 `/relations`(#88의 5번)에서 읽는다. `state/relations.ts`의 `graphOf`가 그 답을 `Graph`의 모양으로 바꾼다. 서버는 납품 관계와, 거기에 덧붙인 키워드와 함께 움직인 기록만 주므로 테마, 시장, 공시와 뉴스의 점은 없다. `graphOf`는 키워드가 있는 회사를 앞에, 그 안에서는 등락이 비슷했던 회사를 앞에 두고 그 순서로 9곳을 그림에 그린다(양쪽이 다 있으면 납품하는 쪽에 4곳, 납품받는 쪽에 5곳은 남겨 둔다). 등락률도 답에 없어서 `useChanges`가 종목 정보(`/stocks`)를 한 번 더 읽고, 한 번에 20종목까지만 읽으므로 그보다 뒤의 회사는 "시세 없음"으로 나온다. 서버가 주는 `since`(알려진 날)는 고른 관계에 "부터 알려진 관계"로 적는다. 그림에 그리지 못한 회사는 목록에서 보여 준다. 해지된 계약은 지식 그래프에 아직 반영되지 않아서, 그림 아래에 그 안내를 적는다. 하루 단위로 함께 움직인 기록은 `co_movement`에서 읽어 보여 준다. 그 아래의 분 단위 기록(앞 종목이 급히 오른 뒤 몇 분 안에 따라 올랐는지)은 받을 곳이 없어 "아직 연결되지 않았어요"가 나온다.
+**팀 API에 붙인 것:** 관계는 시세 서버의 `/relations`(#88의 5번)에서 읽는다. `state/relations.ts`의 `graphOf`가 그 답을 `Graph`의 모양으로 바꾼다. 서버는 납품 관계와, 거기에 덧붙인 키워드와 함께 움직인 기록만 주므로 테마, 시장, 공시와 뉴스의 점은 없다. `graphOf`는 키워드가 있는 회사를 앞에, 그 안에서는 등락이 비슷했던 회사를 앞에 두고 그 순서로 9곳을 그림에 그린다(양쪽이 다 있으면 납품하는 쪽에 4곳, 납품받는 쪽에 5곳은 남겨 둔다). 등락률도 답에 없어서 `useChanges`가 종목 정보(`/stocks`)를 한 번 더 읽고, 한 번에 20종목까지만 읽으므로 그보다 뒤의 회사는 "시세 없음"으로 나온다. 서버가 주는 `since`(알려진 날)는 고른 관계에 "부터 알려진 관계"로 적는다. 그림에 그리지 못한 회사는 목록에서 보여 준다. 기간이 끝나거나 해지된 계약은 서버가 빼고 주므로 그림 아래에 그렇게 적는다. 서버가 `contracts`(살아 있는 계약 전부)를 주면, 고른 관계에 두 회사 사이의 계약을 "살아 있는 계약 n건"으로 모두 보여 준다. 선에는 가장 최근 계약 하나만 붙어 있기 때문이다. 계약이 처음 알려진 날(`since`)을 차트에 찍는 것은 아직 하지 않았다. 하루 단위로 함께 움직인 기록은 `co_movement`에서 읽어 보여 준다. 분 단위 기록(앞 종목이 급히 오른 뒤 몇 분 안에 따라 올랐는지)을 보여 주던 칸은 받을 곳이 없어 화면에서 뺐다. 그 칸의 코드도 지웠다.
 
 **모양이 바뀔 때:** 지금은 **가운데 종목과 바로 이어진 종목만** 온다고 보고 만들었다. 납품사의 납품사처럼 두 단계 떨어진 종목이 오면, 그림과 목록 어디에도 놓을 자리가 없어서 그 종목이 말없이 빠진다. 그런 종목까지 보여 주기로 하면 자리를 정하는 코드(`analysis/ring.ts`)부터 고쳐야 한다.
 
@@ -5601,10 +5602,10 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
  51    // 가운데를 옮기면 떠나온 회사를 골라 두어 두 회사의 관계가 이어서 보인다
  52    function walk(next: Trail) {
  53      setWalked(next);
- 54      show({ see: here(trail), swap: false });
+ 54      show({ see: here(trail) });
  55    }
  56    function pick(id: string) {
- 57      show({ see: id, swap: false });
+ 57      show({ see: id });
  58      setAsked((n) => n + 1);
  59    }
 ```
@@ -5615,7 +5616,7 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
 - **49줄** 고른 것이 "자리가 없어 그림에서 뺀 종목"인지 본다.
 - **50줄** 그림에 그릴 것을 고른다. 뺀 종목을 고르거나, 골라 둔 뺀 종목에서 다른 것으로 옮길 때만 다시 계산한다. 그 밖에는 무엇을 골라도 그림이 움직이지 않는다.
 - **51–55줄** `walk`는 새 길(`Trail`)을 기억하고 떠나온 회사를 `see`에 적는다. 그림의 회사를 누를 때(`opened`)와 앞뒤 화살표를 누를 때(`moved`) 함께 쓴다.
-- **56–59줄** 목록의 회사나 그림의 작은 원을 고르면 주소에 적고, 고른 횟수를 늘린다.
+- **56–59줄** 목록의 회사, 그림의 납품 선이나 작은 원을 고르면 주소에 적고, 고른 횟수를 늘린다.
 
 #### 그리기 (61–87줄)
 
@@ -5632,7 +5633,7 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
  70              <GraphPanel {...{ parts, drawn, changeOf, at, note }} picked={word ? wordId(word.name) : node?.id} onPick={pick} onOpen={(to) => walk(opened(trail, to.id))} onReload={graph.reload} />
  71              <div ref={relation} className={styles.relation}>
  72                {word && <WordPanel parts={parts} word={word} />}
- 73                {node && <Relation {...{ parts, node, changeOf, view }} onView={show} />}
+ 73                {node && <Relation {...{ parts, node, changeOf }} />}
  74              </div>
  75            </>
  76          )}
@@ -5755,10 +5756,9 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
 
 **한마디로:** 서버가 준 점과 선을 "납품하는 회사", "납품받는 회사", "같은 테마"로 나눈다. 그림과 목록이 이 결과를 함께 쓴다.
 
-#### 나눈 결과의 모양 (1–27줄)
+#### 나눈 결과의 모양 (2–29줄)
 
 ```ts
-  1  import type { Graph, GraphEdge, GraphKeyword, GraphMoves, GraphNode } from '../../../api/types';
   2
   3  /** 같은 뜻으로 가운데 종목과 이어진 종목들 */
   4  export interface Group {
@@ -5780,150 +5780,131 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
  20    events: Map<string, GraphNode[]>;
  21    nodes: GraphNode[];
  22    edges: GraphEdge[];
- 23    /** 공시에 적힌 말로 계약을 묶은 것 */
- 24    keywords: GraphKeyword[];
- 25    /** 함께 움직였는지 잰 기록. 서버가 주지 않았으면 undefined, 쓸 점수가 없으면 null */
- 26    moves: GraphMoves | null | undefined;
- 27  }
+ 23    /** 살아 있는 계약 전부. 서버가 주지 않았으면 undefined */
+ 24    contracts: GraphContract[] | undefined;
+ 25    /** 공시에 적힌 말로 계약을 묶은 것 */
+ 26    keywords: GraphKeyword[];
+ 27    /** 함께 움직였는지 잰 기록. 서버가 주지 않았으면 undefined, 쓸 점수가 없으면 null */
+ 28    moves: GraphMoves | null | undefined;
+ 29  }
 ```
 
-- **1–7줄** 제목이 붙은 종목 묶음 하나의 모양이다.
+- **2–7줄** 제목이 붙은 종목 묶음 하나의 모양이다.
 - **10–16줄** 가운데 종목, 납품하는 회사, 납품받는 회사, 테마가 같은 종목들이다.
 - **17–22줄** 테마, 시장, 종목마다 딸린 공시와 뉴스, 그리고 원래의 점과 선이다.
-- **23–26줄** 공시에 적힌 말로 계약을 묶은 키워드와, 함께 움직였는지 잰 기록이다. 서버가 준 것을 그대로 들고 있다가 그림, 목록, 고른 관계가 꺼내 쓴다. `moves`는 서버가 그 칸을 주지 않았으면 `undefined`, 쓸 점수가 없으면 `null`로 나눠 둔다.
+- **23–28줄** 살아 있는 계약 전부와, 공시에 적힌 말로 계약을 묶은 키워드와, 함께 움직였는지 잰 기록이다. 서버가 준 것을 그대로 들고 있다가 그림, 목록, 고른 관계가 꺼내 쓴다. `moves`는 서버가 그 칸을 주지 않았으면 `undefined`, 쓸 점수가 없으면 `null`로 나눠 둔다.
 
-#### 종목 나누기 (29–37줄)
+#### 종목 나누기 (32–39줄)
 
 ```ts
- 29  export function partsOf({ center, nodes, edges, keywords = [], moves }: Graph): Parts {
- 30    const has = (from: string, to: string, kind: GraphEdge['kind']) =>
- 31      edges.some((e) => e.kind === kind && e.from === from && e.to === to);
- 32    const stocks = nodes.filter((n) => n.kind === 'stock' && n.id !== center);
- 33    const themes = nodes.filter((n) => n.kind === 'theme');
- 34    const suppliers = stocks.filter((n) => has(n.id, center, 'supplies'));
- 35    const customers = stocks.filter((n) => has(center, n.id, 'supplies') && !suppliers.includes(n));
- 36    const others = stocks.filter((n) => !suppliers.includes(n) && !customers.includes(n));
- 37    const themeOf = (n: GraphNode) => themes.find((t) => has(n.id, t.id, 'theme'));
+ 32    const has = (from: string, to: string, kind: GraphEdge['kind']) =>
+ 33      edges.some((e) => e.kind === kind && e.from === from && e.to === to);
+ 34    const stocks = nodes.filter((n) => n.kind === 'stock' && n.id !== center);
+ 35    const themes = nodes.filter((n) => n.kind === 'theme');
+ 36    const suppliers = stocks.filter((n) => has(n.id, center, 'supplies'));
+ 37    const customers = stocks.filter((n) => has(center, n.id, 'supplies') && !suppliers.includes(n));
+ 38    const others = stocks.filter((n) => !suppliers.includes(n) && !customers.includes(n));
+ 39    const themeOf = (n: GraphNode) => themes.find((t) => has(n.id, t.id, 'theme'));
 ```
 
-- **29–31줄** `has`는 "이 점에서 저 점으로 가는 이런 선이 있는가"를 묻는 작은 함수다.
-- **32–33줄** 가운데 종목을 뺀 종목들과, 테마들이다.
-- **34–35줄** 가운데 종목으로 들어오는 납품 선이 있으면 납품하는 회사, 가운데 종목에서 나가는 납품 선이 있으면 납품받는 회사다. 둘 다면 납품하는 회사에만 넣는다.
-- **36–37줄** 나머지 종목과, 그 종목이 속한 첫 테마를 찾는 함수다.
+- **32–33줄** `has`는 "이 점에서 저 점으로 가는 이런 선이 있는가"를 묻는 작은 함수다.
+- **34–35줄** 가운데 종목을 뺀 종목들과, 테마들이다.
+- **36–37줄** 가운데 종목으로 들어오는 납품 선이 있으면 납품하는 회사, 가운데 종목에서 나가는 납품 선이 있으면 납품받는 회사다. 둘 다면 납품하는 회사에만 넣는다.
+- **38–39줄** 나머지 종목과, 그 종목이 속한 첫 테마를 찾는 함수다.
 
-#### 공시와 뉴스, 묶어서 돌려주기 (39–54줄)
+#### 공시와 뉴스, 묶어서 돌려주기 (41–56줄)
 
 ```ts
- 39    const events = new Map<string, GraphNode[]>();
- 40    for (const n of nodes) {
- 41      const about = n.kind === 'event' && edges.find((e) => e.from === n.id)?.to;
- 42      if (about) events.set(about, [...(events.get(about) ?? []), n]);
- 43    }
- 44    return {
- 45      center: nodes.find((n) => n.id === center)!,
- 46      suppliers: { title: '납품하는 회사', nodes: suppliers },
- 47      customers: { title: '납품받는 회사', nodes: customers },
- 48      peers: themes
- 49        .map((t) => ({ title: `같은 테마 ${t.name}`, nodes: others.filter((n) => themeOf(n) === t) }))
- 50        .filter((g) => g.nodes.length > 0),
- 51      themes, events, nodes, edges, keywords, moves,
- 52      markets: nodes.filter((n) => n.kind === 'market'),
- 53    };
- 54  }
+ 41    const events = new Map<string, GraphNode[]>();
+ 42    for (const n of nodes) {
+ 43      const about = n.kind === 'event' && edges.find((e) => e.from === n.id)?.to;
+ 44      if (about) events.set(about, [...(events.get(about) ?? []), n]);
+ 45    }
+ 46    return {
+ 47      center: nodes.find((n) => n.id === center)!,
+ 48      suppliers: { title: '납품하는 회사', nodes: suppliers },
+ 49      customers: { title: '납품받는 회사', nodes: customers },
+ 50      peers: themes
+ 51        .map((t) => ({ title: `같은 테마 ${t.name}`, nodes: others.filter((n) => themeOf(n) === t) }))
+ 52        .filter((g) => g.nodes.length > 0),
+ 53      themes, events, nodes, edges, contracts, keywords, moves,
+ 54      markets: nodes.filter((n) => n.kind === 'market'),
+ 55    };
+ 56  }
 ```
 
-- **39–43줄** 공시와 뉴스마다 어느 종목의 이야기인지 선을 따라가 찾고, 종목별로 모은다.
-- **44–47줄** 가운데 종목을 찾아 넣고, 납품하는 회사와 납품받는 회사 두 묶음에 제목을 붙인다.
-- **48–50줄** 나머지 종목을 테마마다 묶는다. 종목이 없는 테마는 뺀다.
-- **51–53줄** 테마, 시장, 원래의 점과 선을 함께 넣어 돌려준다.
+- **41–45줄** 공시와 뉴스마다 어느 종목의 이야기인지 선을 따라가 찾고, 종목별로 모은다.
+- **46–49줄** 가운데 종목을 찾아 넣고, 납품하는 회사와 납품받는 회사 두 묶음에 제목을 붙인다.
+- **50–52줄** 나머지 종목을 테마마다 묶는다. 종목이 없는 테마는 뺀다.
+- **54–55줄** 테마, 시장, 원래의 점과 선을 함께 넣어 돌려준다.
 
-#### 그림에 그릴 것 고르기 (56–72줄)
+#### 그림에 그릴 것 고르기 (58–74줄)
 
 ```ts
- 56  /**
- 57   * 그림에 그릴 것. 자리가 없어서 뺀 납품사(folded)는 덜어 낸다.
- 58   * 그 가운데 하나를 골랐으면 그리고, 그 자리만큼 맨 뒤에 있던 납품사를 뺀다.
- 59   */
- 60  export function drawable(graph: Graph, picked: string | undefined): Graph {
- 61    const { center, nodes, edges, folded } = graph;
- 62    const out = new Set(folded);
- 63    if (picked && out.delete(picked)) {
- 64      const partners = new Set(edges.flatMap((e) => (e.kind === 'supplies' && [e.from, e.to].includes(center) ? [e.from, e.to] : [])));
- 65      const last = nodes.findLast((n) => partners.has(n.id) && !out.has(n.id) && n.id !== center && n.id !== picked);
- 66      if (last) out.add(last.id);
- 67    }
- 68    const kept = edges.filter((e) => !out.has(e.from) && !out.has(e.to));
- 69    // 공시와 뉴스는 이야기하는 종목의 상자에 딸려 있다. 그 종목이 빠지면 그릴 자리가 없으므로 함께 뺀다
- 70    const lost = (n: GraphNode) => n.kind === 'event' && !kept.some((e) => e.from === n.id);
- 71    return { ...graph, folded: [...out], nodes: nodes.filter((n) => !out.has(n.id) && !lost(n)), edges: kept };
- 72  }
+ 58  /**
+ 59   * 그림에 그릴 것. 자리가 없어서 뺀 납품사(folded)는 덜어 낸다.
+ 60   * 그 가운데 하나를 골랐으면 그리고, 그 자리만큼 맨 뒤에 있던 납품사를 뺀다.
+ 61   */
+ 62  export function drawable(graph: Graph, picked: string | undefined): Graph {
+ 63    const { center, nodes, edges, folded } = graph;
+ 64    const out = new Set(folded);
+ 65    if (picked && out.delete(picked)) {
+ 66      const partners = new Set(edges.flatMap((e) => (e.kind === 'supplies' && [e.from, e.to].includes(center) ? [e.from, e.to] : [])));
+ 67      const last = nodes.findLast((n) => partners.has(n.id) && !out.has(n.id) && n.id !== center && n.id !== picked);
+ 68      if (last) out.add(last.id);
+ 69    }
+ 70    const kept = edges.filter((e) => !out.has(e.from) && !out.has(e.to));
+ 71    // 공시와 뉴스는 이야기하는 종목의 상자에 딸려 있다. 그 종목이 빠지면 그릴 자리가 없으므로 함께 뺀다
+ 72    const lost = (n: GraphNode) => n.kind === 'event' && !kept.some((e) => e.from === n.id);
+ 73    return { ...graph, folded: [...out], nodes: nodes.filter((n) => !out.has(n.id) && !lost(n)), edges: kept };
+ 74  }
 ```
 
 납품하거나 납품받는 회사가 많으면 그림에 다 놓을 자리가 없어서, 서버가 몇 곳을 `folded`에 적어 "그림에서는 빼라"고 알려 준다.
 
-- **60–62줄** 뺄 종목의 목록을 만든다.
-- **63줄** 사용자가 뺀 종목을 골랐으면, 뺄 목록에서 지워 그리게 한다. `delete`는 지웠으면 참을 돌려준다.
-- **64–66줄** 대신 그 자리만큼 다른 하나를 뺀다. 가운데 종목과 납품으로 이어진 종목 가운데, 지금 그리고 있는 맨 뒤의 것이다.
-- **68줄** 뺀 종목에 닿은 선도 뺀다.
-- **70줄** 이어진 선이 모두 없어진 공시나 뉴스를 찾는다. 이야기하는 종목이 빠졌으므로 붙일 상자가 없다.
-- **71줄** 남은 점과 선으로 새 그래프를 만들어 돌려준다.
+- **62–64줄** 뺄 종목의 목록을 만든다.
+- **65줄** 사용자가 뺀 종목을 골랐으면, 뺄 목록에서 지워 그리게 한다. `delete`는 지웠으면 참을 돌려준다.
+- **66–68줄** 대신 그 자리만큼 다른 하나를 뺀다. 가운데 종목과 납품으로 이어진 종목 가운데, 지금 그리고 있는 맨 뒤의 것이다.
+- **70줄** 뺀 종목에 닿은 선도 뺀다.
+- **72줄** 이어진 선이 모두 없어진 공시나 뉴스를 찾는다. 이야기하는 종목이 빠졌으므로 붙일 상자가 없다.
+- **73줄** 남은 점과 선으로 새 그래프를 만들어 돌려준다.
 
-#### 두 종목 사이의 관계 (74–92줄)
-
-```ts
- 74  /** 두 종목 사이의 관계 하나 */
- 75  export interface Tie {
- 76    edge: GraphEdge;
- 77    /** 둘 다 든 테마. 납품이면 없다 */
- 78    theme?: GraphNode;
- 79  }
- 80
- 81  /** 가운데 종목과 다른 종목 사이의 관계. 납품이 먼저다 */
- 82  export function tiesWith({ center, themes, edges }: Parts, other: string): Tie[] {
- 83    const between = (e: GraphEdge) =>
- 84      (e.from === other && e.to === center.id) || (e.from === center.id && e.to === other);
- 85    return [
- 86      ...edges.filter((e) => e.kind === 'supplies' && between(e)).map((edge) => ({ edge })),
- 87      ...themes.flatMap((theme) => {
- 88        const edge = edges.find((e) => e.kind === 'theme' && e.from === other && e.to === theme.id);
- 89        return edge ? [{ edge, theme }] : [];
- 90      }),
- 91    ];
- 92  }
-```
-
-- **75–79줄** 관계 하나의 모양이다. 납품이면 선만, 테마면 어느 테마인지도 적는다.
-- **82–84줄** 두 종목을 바로 잇는 선인지 묻는 함수다. 방향은 가리지 않는다.
-- **85–91줄** 납품 관계를 먼저, 함께 든 테마를 나중에 놓는다.
-
-#### 누가 먼저 올랐는지 볼 순서 (94–103줄)
+#### 두 종목 사이의 관계 (76–94줄)
 
 ```ts
- 94  /**
- 95   * 과거 기록에서 [먼저 오른 종목, 뒤따랐는지 볼 종목].
- 96   * 납품이면 사는 회사가 앞이고, 테마만 같으면 보고 있는 종목이 앞이다. swap 이면 거꾸로 본다.
- 97   */
- 98  export function orderOf(
- 99    { center }: Parts, other: GraphNode, ties: readonly Tie[], swap: boolean,
-100  ): [GraphNode, GraphNode] {
-101    const buyer = ties.find((t) => t.edge.kind === 'supplies')?.edge.to ?? center.id;
-102    return (buyer === center.id) !== swap ? [center, other] : [other, center];
-103  }
+ 76  /** 두 종목 사이의 관계 하나 */
+ 77  export interface Tie {
+ 78    edge: GraphEdge;
+ 79    /** 둘 다 든 테마. 납품이면 없다 */
+ 80    theme?: GraphNode;
+ 81  }
+ 82
+ 83  /** 가운데 종목과 다른 종목 사이의 관계. 납품이 먼저다 */
+ 84  export function tiesWith({ center, themes, edges }: Parts, other: string): Tie[] {
+ 85    const between = (e: GraphEdge) =>
+ 86      (e.from === other && e.to === center.id) || (e.from === center.id && e.to === other);
+ 87    return [
+ 88      ...edges.filter((e) => e.kind === 'supplies' && between(e)).map((edge) => ({ edge })),
+ 89      ...themes.flatMap((theme) => {
+ 90        const edge = edges.find((e) => e.kind === 'theme' && e.from === other && e.to === theme.id);
+ 91        return edge ? [{ edge, theme }] : [];
+ 92      }),
+ 93    ];
+ 94  }
 ```
 
-- **98–101줄** 과거 기록에서 "앞에서 오른 종목"을 정한다. 납품 관계면 사는 회사가 앞이고, 테마만 같으면 보고 있는 종목이 앞이다.
-- **102줄** 사용자가 순서를 뒤집었으면(`swap`) 거꾸로 돌려준다. `[center, other]`는 두 종목을 순서대로 담은 것이다.
+- **77–81줄** 관계 하나의 모양이다. 납품이면 선만, 테마면 어느 테마인지도 적는다.
+- **84–86줄** 두 종목을 바로 잇는 선인지 묻는 함수다. 방향은 가리지 않는다.
+- **87–93줄** 납품 관계를 먼저, 함께 든 테마를 나중에 놓는다.
 
-이 순서는 "먼저 움직였다"는 과거의 기록을 셀 때와, 그 기록을 전략으로 옮기는 단추("이 관계로 전략 만들기")에 쓴다. 한쪽이 올라서 다른 쪽이 올랐다는 뜻으로 읽으면 안 된다.
-
-#### 처음에 골라 둘 것 (105–109줄)
+#### 처음에 골라 둘 것 (96–100줄)
 
 ```ts
-105  /** 처음에 골라 둘 것. 납품 관계가 있으면 그 가운데 가장 먼저 온 종목이다(확인했고 많이 움직인 순서) */
-106  export function firstPick({ suppliers, customers, peers, themes, markets }: Parts): GraphNode | undefined {
-107    const stocks = [...customers.nodes, ...suppliers.nodes, ...peers.flatMap((g) => g.nodes)];
-108    return stocks.find((n) => n.change_pct !== null) ?? stocks[0] ?? themes[0] ?? markets[0];
-109  }
+ 96  /** 처음에 골라 둘 것. 납품 관계가 있으면 그 가운데 가장 먼저 온 종목이다(확인했고 많이 움직인 순서) */
+ 97  export function firstPick({ suppliers, customers, peers, themes, markets }: Parts): GraphNode | undefined {
+ 98    const stocks = [...customers.nodes, ...suppliers.nodes, ...peers.flatMap((g) => g.nodes)];
+ 99    return stocks.find((n) => n.change_pct !== null) ?? stocks[0] ?? themes[0] ?? markets[0];
+100  }
 ```
 
-- **106–109줄** 화면을 처음 열 때 고를 것을 정한다. 납품받는 회사, 납품하는 회사, 테마가 같은 종목 순서로 보고, 등락률을 아는 첫 종목을 고른다. 종목이 하나도 없으면 테마나 시장이다.
+- **97–100줄** 화면을 처음 열 때 고를 것을 정한다. 납품받는 회사, 납품하는 회사, 테마가 같은 종목 순서로 보고, 등락률을 아는 첫 종목을 고른다. 종목이 하나도 없으면 테마나 시장이다.

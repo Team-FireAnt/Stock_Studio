@@ -31,6 +31,20 @@
   gap: 12px;
   padding: 0 20px 16px;
 }
+.contracts {
+  display: grid;
+  gap: 10px;
+  padding: 14px 20px 16px;
+  border-top: 1px solid var(--line);
+}
+.contracts > h3 {
+  font-size: 14px;
+  font-weight: 600;
+}
+.contracts > ul {
+  display: grid;
+  gap: 12px;
+}
 .keywords {
   display: flex;
   flex-wrap: wrap;

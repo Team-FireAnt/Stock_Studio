@@ -2,12 +2,15 @@
 //!
 //! 표의 모양은 `knowledge_graph/supply/schema.sql`에 있다.
 
+use std::collections::HashMap;
 use std::error::Error;
 
 use postgres::{Client, IsolationLevel, NoTls, Row, Transaction};
 
+use crate::co_movement::{CoMovementLine, RiseDays};
 use crate::graph::Graph;
 use crate::relation::Relation;
+use crate::trading::TradingGap;
 
 // ---------------------------------------------------------------------------
 // 공개: 다른 모듈이 가져다 쓴다. 모양을 바꾸려면 팀과 먼저 정한다.
@@ -32,11 +35,20 @@ pub fn read_graph(client: &mut Client) -> Result<Graph, String> {
         .query("SELECT stock_code, company_name FROM stocks", &[])
         .map_err(describe)?;
     let relations = transaction.query(RELATION_QUERY, &[]).map_err(describe)?;
-    Ok(Graph::new(
+    let keywords = read_optional(&mut transaction, "relation_keywords", KEYWORD_QUERY)?;
+    let co_movements = read_optional(&mut transaction, "co_movements", CO_MOVEMENT_QUERY)?
+        .iter()
+        .map(create_co_movement)
+        .collect::<Result<Vec<_>, _>>()?;
+    let gaps = transaction.query(GAP_QUERY, &[]).map_err(describe)?;
+    let graph = Graph::new(
         data_start,
         stocks.iter().map(|row| (row.get(0), row.get(1))),
-        relations.iter().map(create_relation),
-    ))
+        create_relations(&relations, &keywords),
+    );
+    Ok(graph
+        .with_gaps(gaps.iter().map(create_gap))
+        .with_co_movements(co_movements))
 }
 
 // ---------------------------------------------------------------------------
@@ -51,10 +63,28 @@ const RELATION_QUERY: &str = "
            extract(epoch FROM
                (valid_until + 1)::timestamp AT TIME ZONE 'Asia/Seoul')::bigint,
            to_char(valid_until, 'YYYY-MM-DD'), evidence, source_url,
-           to_char(known_at AT TIME ZONE 'Asia/Seoul', 'YYYY-MM-DD')
+           to_char(known_at AT TIME ZONE 'Asia/Seoul', 'YYYY-MM-DD'), relation_id
     FROM relations
     WHERE relation_type = 'supply'
     ORDER BY line_no";
+
+const KEYWORD_QUERY: &str = "
+    SELECT relation_id, keyword FROM relation_keywords ORDER BY relation_id, position";
+
+/// 날짜 목록은 글자로 받아 `read_days`가 나눈다. DB에서 하나씩 바꾸면 느리다.
+const CO_MOVEMENT_QUERY: &str = "
+    SELECT to_char(started_on, 'YYYY-MM-DD'), window_days, threshold,
+           ceil(extract(epoch FROM known_at))::bigint, seller, buyer, score,
+           seller_hit_days::text, seller_miss_days::text,
+           buyer_hit_days::text, buyer_miss_days::text
+    FROM co_movements JOIN co_movement_parameters USING (parameter_no)";
+
+/// 끊긴 날과 다시 열린 날도 한국 시간 0시다.
+const GAP_QUERY: &str = "
+    SELECT stock_code,
+           extract(epoch FROM closed_on::timestamp AT TIME ZONE 'Asia/Seoul')::bigint,
+           extract(epoch FROM reopened_on::timestamp AT TIME ZONE 'Asia/Seoul')::bigint
+    FROM trading_gaps";
 
 const DATA_START_QUERY: &str = "
     SELECT extract(epoch FROM
@@ -69,7 +99,65 @@ fn read_data_start(transaction: &mut Transaction) -> Result<i64, String> {
         .ok_or_else(|| "expected a saved graph but graph_info is empty".into())
 }
 
-fn create_relation(row: &Row) -> Relation {
+/// 화면에만 쓰는 표다. 아직 안 만든 서버에서도 켜지게, 없으면 빈 것으로 본다.
+fn read_optional(
+    transaction: &mut Transaction,
+    table: &str,
+    query: &str,
+) -> Result<Vec<Row>, String> {
+    let found = transaction
+        .query_one("SELECT to_regclass($1) IS NOT NULL", &[&table])
+        .map_err(describe)?;
+    if !found.get::<_, bool>(0) {
+        return Ok(Vec::new());
+    }
+    transaction.query(query, &[]).map_err(describe)
+}
+
+fn create_relations(relations: &[Row], keywords: &[Row]) -> Vec<Relation> {
+    let mut found: HashMap<&str, Vec<String>> = HashMap::new();
+    for row in keywords {
+        found.entry(row.get(0)).or_default().push(row.get(1));
+    }
+    let relations = relations.iter().map(|row| {
+        let keywords = found.remove(row.get::<_, &str>(10)).unwrap_or_default();
+        create_relation(row, keywords)
+    });
+    relations.collect()
+}
+
+fn create_co_movement(row: &Row) -> Result<CoMovementLine, String> {
+    Ok(CoMovementLine {
+        started_on: row.get(0),
+        window_days: row.get(1),
+        threshold: row.get(2),
+        known_at: row.get(3),
+        seller: row.get(4),
+        buyer: row.get(5),
+        score: row.get(6),
+        when_buyer_rose: RiseDays {
+            hits: read_days(row.get(7))?,
+            misses: read_days(row.get(8))?,
+        },
+        when_seller_rose: RiseDays {
+            hits: read_days(row.get(9))?,
+            misses: read_days(row.get(10))?,
+        },
+    })
+}
+
+/// `{2026-12-01,2026-12-02}`를 `[20261201, 20261202]`로. 날짜 순서다.
+fn read_days(text: &str) -> Result<Vec<i32>, String> {
+    let days = text.trim_matches(['{', '}']).split_terminator(',');
+    let mut days = days
+        .map(|day| day.replace('-', "").parse())
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|_| format!("expected days like {{2026-12-01}} but got {text:?}"))?;
+    days.sort_unstable();
+    Ok(days)
+}
+
+fn create_relation(row: &Row, keywords: Vec<String>) -> Relation {
     Relation {
         seller: row.get(0),
         buyer: row.get(1),
@@ -81,6 +169,15 @@ fn create_relation(row: &Row) -> Relation {
         evidence: row.get(7),
         source_url: row.get(8),
         known_on: row.get(9),
+        keywords,
+    }
+}
+
+fn create_gap(row: &Row) -> TradingGap {
+    TradingGap {
+        stock: row.get(0),
+        closed_at: row.get(1),
+        reopened_at: row.get(2),
     }
 }
 

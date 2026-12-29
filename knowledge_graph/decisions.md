@@ -12,6 +12,8 @@
 | 정정과 해지 잇기, 계약 종료일, `known_at`, `[]`와 `null` | `decisions/contracts.md` |
 | PostgreSQL, 그래프 서버, VM이 묻는 방법, 새 공시 반영 | `decisions/storage.md` |
 | 만들 관계의 종류와 범위, 공시 수집 기간, 언어와 파일 크기 | `decisions/scope.md` |
+| 공시 뒤 주가 세기, 시장·평소와 비교하기 | `decisions/price_reaction.md` |
+| 파라미터 모두: 같이 움직임 선, 공시 뒤 주가, 시험 결과, 자료가 쌓이면 고치는 구조 | `decisions/parameter.md` |
 | 아직 안 정한 규칙, 확인할 것 | `decisions/open.md` |
 
 - 규칙을 바꾸기 전에는 `decisions/open.md`에 같은 문제가 적혀 있는지 본다.

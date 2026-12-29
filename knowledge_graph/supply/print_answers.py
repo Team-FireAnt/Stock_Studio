@@ -10,7 +10,7 @@ from collections.abc import Iterable, Iterator
 from datetime import datetime, time
 from pathlib import Path
 
-from knowledge_graph.supply.alias_file import read_aliases
+from knowledge_graph.supply import alias_file
 from knowledge_graph.supply.contract_period import KOREA_TIME
 from knowledge_graph.supply.input_files import (
     read_companies,
@@ -46,7 +46,7 @@ def main(arguments: list[str]) -> None:
     graph = create_supply_graph(
         read_disclosures(Path(arguments[0])).disclosures,
         read_companies(Path(arguments[1])),
-        read_aliases(Path(__file__).with_name("company_aliases.tsv")),
+        alias_file.read_aliases(alias_file.ALIAS_PATH),
     )
     for line in create_answer_lines(graph, map(int, arguments[2:])):
         print(line)

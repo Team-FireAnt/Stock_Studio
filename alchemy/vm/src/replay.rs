@@ -118,7 +118,7 @@ impl<'a> Portfolio<'a> {
             check_stock_code(&input)?;
         }
         let InputBar { row, time, bar } = input;
-        let stock = read_stock_code(&bar);
+        let stock = read_stock_code(&bar).map(String::from);
         if !self.traders.contains_key(&stock) {
             let trader = self.create_trader(stock.as_deref());
             self.traders.insert(stock.clone(), trader);

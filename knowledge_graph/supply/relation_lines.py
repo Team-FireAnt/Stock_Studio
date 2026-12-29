@@ -66,9 +66,23 @@ def create_cancelled_relations(
     )
 
 
+def find_content(relation: Relation) -> str | None:
+    """근거 문장에 적은 계약 내용. 공시에 적혀 있지 않으면 None이다."""
+    _, found, content = relation.evidence.partition(_CONTENT_START)
+    if not found:
+        return None
+    before, found, owner = content.rpartition(_OWNER_START)
+    return before if found and owner.endswith(_OWNER_END) else content
+
+
 # ---------------------------------------------------------------------------
 # 도우미: 이 파일 안에서만 쓴다. 이름 앞에 _를 붙인다.
 # ---------------------------------------------------------------------------
+
+# graph_server/src/relation.rs의 find_content도 이 글자로 자른다.
+_CONTENT_START = ", 내용: "
+_OWNER_START = ", 자회사 "
+_OWNER_END = "의 계약"
 
 
 def _create_relation_id(

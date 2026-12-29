@@ -40,12 +40,18 @@ _LIST_LIMIT = 20
 def _summarize_counts(graph: SupplyGraph) -> list[str]:
     disclosures = [item for item, _ in graph.results]
     linked = sum(1 for _, result in graph.results if result.buyers)
+    others = [item for item in disclosures if item.received_at is None]
+    received = len(disclosures) - len(others)
+    unknown = sum(1 for item in others if item.disclosed_time is None)
     missing_end = sum(1 for item in disclosures if item.contract_end is None)
     last_day = max(item.disclosed_on for item in disclosures)
     pairs = {(line.from_id, line.to_id) for line in graph.relations}
     return [
         "== 전체 ==",
         f"공시: {len(disclosures)}건 ({graph.data_start} ~ {last_day})",
+        f"받은 시각을 쓴 공시: {received}건",
+        f"나온 시각을 쓴 공시: {len(others) - unknown}건",
+        f"시각을 몰라 다음 날 0시로 둔 공시: {unknown}건",
         f"사는 상장사를 찾은 공시: {linked}건",
         f"관계 줄: {len(graph.relations)}줄, 회사 짝: {len(pairs)}쌍",
         f"종료일이 빈 공시: {missing_end}건",

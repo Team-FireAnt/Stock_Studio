@@ -24,6 +24,7 @@ pub fn read_graph(rows: &[Vec<&str>]) -> Graph {
                     valid_until: String::new(),
                     evidence: evidence.into(),
                     source_url: url.into(),
+                    keywords: vec![],
                 });
             }
             _ => {}

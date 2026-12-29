@@ -21,6 +21,7 @@ fn create_line(seller: &str, buyer: &str, contract: &str, known: i64, hidden: i6
         valid_until: "2026-04-01".into(),
         evidence: format!("{contract} 근거"),
         source_url: format!("https://example.com/{contract}"),
+        keywords: vec![],
     }
 }
 

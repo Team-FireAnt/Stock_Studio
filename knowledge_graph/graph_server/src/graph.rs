@@ -2,7 +2,10 @@
 
 use std::collections::{BTreeSet, HashMap};
 
+use crate::co_movement::{CoMovementLine, CoMovements, Month};
+use crate::contract::{group_by_contract, Contract};
 use crate::relation::Relation;
+use crate::trading::{TradingGap, TradingGaps};
 
 // ---------------------------------------------------------------------------
 // 공개: 다른 모듈이 가져다 쓴다. 모양을 바꾸려면 팀과 먼저 정한다.
@@ -17,6 +20,8 @@ pub struct Graph {
     contracts: Vec<Contract>,
     bought: HashMap<String, Vec<usize>>,
     sold: HashMap<String, Vec<usize>>,
+    trading: TradingGaps,
+    co_movements: CoMovements,
 }
 
 impl Graph {
@@ -34,9 +39,34 @@ impl Graph {
             contracts: group_by_contract(relations),
             bought: HashMap::new(),
             sold: HashMap::new(),
+            trading: TradingGaps::default(),
+            co_movements: CoMovements::default(),
         };
         graph.connect_companies();
         graph
+    }
+
+    pub fn with_gaps(self, gaps: impl IntoIterator<Item = TradingGap>) -> Self {
+        let trading = TradingGaps::new(gaps);
+        Self { trading, ..self }
+    }
+
+    pub fn with_co_movements(self, lines: impl IntoIterator<Item = CoMovementLine>) -> Self {
+        let co_movements = CoMovements::new(lines);
+        Self {
+            co_movements,
+            ..self
+        }
+    }
+
+    /// 화면에 줄 답에서만 쓴다. VM의 답은 이것과 상관없다.
+    pub fn find_co_movement(&self, at: i64) -> Option<&Month> {
+        self.co_movements.find_month(at)
+    }
+
+    /// 화면에 줄 답에서만 쓴다. VM의 답은 이것과 상관없다.
+    pub fn is_trading(&self, stock: &str, at: i64) -> bool {
+        self.trading.is_trading(stock, at)
     }
 
     /// 종목코드 순서다.
@@ -110,20 +140,6 @@ impl Graph {
 // 도우미: 이 파일 안에서만 쓴다.
 // ---------------------------------------------------------------------------
 
-/// 계약 하나에서 사는 회사 하나에 대한 줄 전부. `known_at` 순서다.
-struct Contract {
-    lines: Vec<Relation>,
-}
-
-impl Contract {
-    /// `at`까지 알려진 것 중 마지막 줄만 맞다. 그 앞 줄은 정정되기 전 내용이다.
-    fn find_visible(&self, at: i64) -> Option<&Relation> {
-        let known = self.lines.partition_point(|line| line.known_at <= at);
-        let latest = self.lines[..known].last()?;
-        latest.is_visible(at).then_some(latest)
-    }
-}
-
 impl Graph {
     fn connect_companies(&mut self) {
         for (number, contract) in self.contracts.iter().enumerate() {
@@ -163,22 +179,4 @@ impl Graph {
         }
         Some(companies.collect::<BTreeSet<_>>().into_iter().collect())
     }
-}
-
-fn group_by_contract(relations: impl IntoIterator<Item = Relation>) -> Vec<Contract> {
-    let mut numbers: HashMap<(String, String), usize> = HashMap::new();
-    let mut contracts: Vec<Contract> = Vec::new();
-    for relation in relations {
-        let key = (relation.contract_id.clone(), relation.buyer.clone());
-        let number = *numbers.entry(key).or_insert_with(|| {
-            contracts.push(Contract { lines: Vec::new() });
-            contracts.len() - 1
-        });
-        contracts[number].lines.push(relation);
-    }
-    for contract in &mut contracts {
-        // 같은 시각이면 저장한 순서가 그대로 남는 정렬이다.
-        contract.lines.sort_by_key(|line| line.known_at);
-    }
-    contracts
 }

@@ -19,9 +19,20 @@ class ContractPeriod:
     valid_until: date
 
 
-def calculate_known_at(disclosed_on: date) -> datetime:
-    """시각을 모르는 과거 공시는 다음 날 0시부터 안다고 본다."""
-    return _find_next_midnight(disclosed_on)
+def calculate_known_at(
+    disclosed_on: date,
+    disclosed_time: time | None = None,
+    received_at: datetime | None = None,
+) -> datetime:
+    """받은 시각, 나온 시각 순서로 쓴다. 둘 다 모르면 다음 날 0시다."""
+    if received_at is not None:
+        moment = received_at
+    elif disclosed_time is not None:
+        moment = datetime.combine(disclosed_on, disclosed_time, KOREA_TIME)
+    else:
+        return _find_next_midnight(disclosed_on)
+    # 분까지만 알아서 14:33:59에 나왔을 수도 있다. 미리 알지 않게 미룬다.
+    return moment + timedelta(minutes=1)
 
 
 def create_contract_period(

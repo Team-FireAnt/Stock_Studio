@@ -8,6 +8,8 @@ from knowledge_graph.supply.errors import SupplyError
 # 공개: 다른 모듈이 가져다 쓴다. 모양을 바꾸려면 팀과 먼저 정한다.
 # ---------------------------------------------------------------------------
 
+ALIAS_PATH = Path(__file__).with_name("company_aliases.tsv")
+
 
 def read_aliases(path: Path) -> dict[str, str]:
     """별명 → 종목코드. 빈 줄과 #으로 시작하는 줄은 건너뛴다."""

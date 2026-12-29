@@ -45,6 +45,9 @@ pub struct Report {
     sales: Sales,
     #[serde(skip)]
     skips_drawings: bool,
+    /// 지금 봉의 마감 시각과 그것을 바꾼 글자. 여러 종목이 같은 시각이면 다시 바꾸지 않는다.
+    #[serde(skip)]
+    time: (i64, String),
 }
 
 impl Report {
@@ -69,6 +72,7 @@ impl Report {
             waiting_orders: HashMap::new(),
             sales: Sales::default(),
             skips_drawings: false,
+            time: (0, String::new()),
         }
     }
 
@@ -121,7 +125,7 @@ impl Report {
 
     /// `events`는 한 봉에서 나온 사건 전부여야 한다. 선을 봉 안의 순서로 구분하기 때문이다.
     pub fn add_bar(&mut self, close_time: i64, events: Vec<Event>) -> Result<()> {
-        let time = format_seoul_time(close_time)?;
+        self.set_time(close_time)?;
         let mut plot_index = 0;
         for event in events {
             if self.skips_drawings && event.is_drawing() {
@@ -140,7 +144,7 @@ impl Report {
                     self.add_point(plot_index, plot, point);
                     plot_index += 1;
                 }
-                other => self.add_event(&time, other)?,
+                other => self.add_event(other)?,
             }
         }
         Ok(())
@@ -148,15 +152,14 @@ impl Report {
 
     /// 계좌의 평가 금액. 같은 시각에 끝난 봉이 여럿이면 마지막 봉까지 넣은 값만 남긴다.
     pub fn set_equity(&mut self, close_time: i64, value: i128) -> Result<()> {
-        let bar_close_time = format_seoul_time(close_time)?;
-        let is_same_time = |last: &Equity| last.bar_close_time == bar_close_time;
-        if self.equity.last().is_some_and(is_same_time) {
-            self.equity.pop();
+        let value = to_json_number(rounded(value, 1)?);
+        match self.equity.last_mut() {
+            Some(last) if last.bar_close_time == close_time => last.value = value,
+            _ => self.equity.push(Equity {
+                bar_close_time: close_time,
+                value,
+            }),
         }
-        self.equity.push(Equity {
-            bar_close_time,
-            value: to_json_number(rounded(value, 1)?),
-        });
         Ok(())
     }
 
@@ -183,6 +186,13 @@ impl Report {
         Ok(text)
     }
 
+    fn set_time(&mut self, unix_seconds: i64) -> Result<()> {
+        if self.time.1.is_empty() || self.time.0 != unix_seconds {
+            self.time = (unix_seconds, format_seoul_time(unix_seconds)?);
+        }
+        Ok(())
+    }
+
     fn from_error(error: ReportError) -> Self {
         Self {
             ok: false,
@@ -207,8 +217,8 @@ impl Report {
         }
     }
 
-    fn add_event(&mut self, time: &str, event: Event) -> Result<()> {
-        let bar_close_time = time.to_string();
+    fn add_event(&mut self, event: Event) -> Result<()> {
+        let bar_close_time = self.time.1.clone();
         let code = self.stock.clone();
         match event {
             Event::Signal { name } => self.signals.push(Signal {
@@ -422,7 +432,8 @@ struct Unfilled {
 /// 봉이 끝난 때의 현금과 보유 주식을 더한 금액.
 #[derive(Serialize)]
 struct Equity {
-    bar_close_time: String,
+    #[serde(serialize_with = "serialize_seoul_time")]
+    bar_close_time: i64,
     value: Option<Number>,
 }
 

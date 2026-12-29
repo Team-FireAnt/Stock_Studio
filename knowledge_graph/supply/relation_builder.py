@@ -56,7 +56,7 @@ class RelationBuilder:
         """이미 처리한 공시면 빈 결과다.
 
         장중에 받은 공시는 저장된 시각을 known_at으로 넘긴다. 없으면 과거
-        공시로 보고 다음 날 0시로 한다.
+        공시로 보고 받은 시각이나 나온 시각에서 구한다.
         """
         if self._history.has_disclosure(disclosure.disclosure_id):
             return BuildResult()
@@ -65,7 +65,11 @@ class RelationBuilder:
         if reason is not None:
             return create_issue_result(disclosure, reason)
         if known_at is None:
-            known_at = calculate_known_at(disclosure.disclosed_on)
+            known_at = calculate_known_at(
+                disclosure.disclosed_on,
+                disclosure.disclosed_time,
+                disclosure.received_at,
+            )
         found = find_buyers(self._index, disclosure.counterparty)
         if disclosure.kind is DisclosureKind.CANCELLED:
             result = self._cancel_contract(disclosure, found, known_at)

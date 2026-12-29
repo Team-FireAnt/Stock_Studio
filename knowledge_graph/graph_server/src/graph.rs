@@ -3,6 +3,7 @@
 use std::collections::{BTreeSet, HashMap};
 
 use crate::relation::Relation;
+use crate::trading::{TradingGap, TradingGaps};
 
 // ---------------------------------------------------------------------------
 // 공개: 다른 모듈이 가져다 쓴다. 모양을 바꾸려면 팀과 먼저 정한다.
@@ -17,6 +18,7 @@ pub struct Graph {
     contracts: Vec<Contract>,
     bought: HashMap<String, Vec<usize>>,
     sold: HashMap<String, Vec<usize>>,
+    trading: TradingGaps,
 }
 
 impl Graph {
@@ -34,9 +36,20 @@ impl Graph {
             contracts: group_by_contract(relations),
             bought: HashMap::new(),
             sold: HashMap::new(),
+            trading: TradingGaps::default(),
         };
         graph.connect_companies();
         graph
+    }
+
+    pub fn with_gaps(self, gaps: impl IntoIterator<Item = TradingGap>) -> Self {
+        let trading = TradingGaps::new(gaps);
+        Self { trading, ..self }
+    }
+
+    /// 화면에 줄 답에서만 쓴다. VM의 답은 이것과 상관없다.
+    pub fn is_trading(&self, stock: &str, at: i64) -> bool {
+        self.trading.is_trading(stock, at)
     }
 
     /// 종목코드 순서다.

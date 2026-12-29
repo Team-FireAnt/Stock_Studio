@@ -8,6 +8,7 @@ use postgres::{Client, IsolationLevel, NoTls, Row, Transaction};
 
 use crate::graph::Graph;
 use crate::relation::Relation;
+use crate::trading::TradingGap;
 
 // ---------------------------------------------------------------------------
 // 공개: 다른 모듈이 가져다 쓴다. 모양을 바꾸려면 팀과 먼저 정한다.
@@ -32,11 +33,13 @@ pub fn read_graph(client: &mut Client) -> Result<Graph, String> {
         .query("SELECT stock_code, company_name FROM stocks", &[])
         .map_err(describe)?;
     let relations = transaction.query(RELATION_QUERY, &[]).map_err(describe)?;
-    Ok(Graph::new(
+    let gaps = transaction.query(GAP_QUERY, &[]).map_err(describe)?;
+    let graph = Graph::new(
         data_start,
         stocks.iter().map(|row| (row.get(0), row.get(1))),
         relations.iter().map(create_relation),
-    ))
+    );
+    Ok(graph.with_gaps(gaps.iter().map(create_gap)))
 }
 
 // ---------------------------------------------------------------------------
@@ -55,6 +58,13 @@ const RELATION_QUERY: &str = "
     FROM relations
     WHERE relation_type = 'supply'
     ORDER BY line_no";
+
+/// 끊긴 날과 다시 열린 날도 한국 시간 0시다.
+const GAP_QUERY: &str = "
+    SELECT stock_code,
+           extract(epoch FROM closed_on::timestamp AT TIME ZONE 'Asia/Seoul')::bigint,
+           extract(epoch FROM reopened_on::timestamp AT TIME ZONE 'Asia/Seoul')::bigint
+    FROM trading_gaps";
 
 const DATA_START_QUERY: &str = "
     SELECT extract(epoch FROM
@@ -81,6 +91,14 @@ fn create_relation(row: &Row) -> Relation {
         evidence: row.get(7),
         source_url: row.get(8),
         known_on: row.get(9),
+    }
+}
+
+fn create_gap(row: &Row) -> TradingGap {
+    TradingGap {
+        stock: row.get(0),
+        closed_at: row.get(1),
+        reopened_at: row.get(2),
     }
 }
 

@@ -14,7 +14,7 @@ DAYS = (THURSDAY, FRIDAY, MONDAY)
 INDEX = {THURSDAY: 100.0, FRIDAY: 101.0, MONDAY: 98.98}
 
 
-def test_v13_subtracts_index_return_from_stock_return():
+def test_v41_subtracts_index_return_from_stock_return():
     closes = {THURSDAY: 1000, FRIDAY: 1030, MONDAY: 1030}
     first, second, _ = create_day_moves(closes, INDEX, DAYS)
     assert first.stock_return == pytest.approx(0.03)
@@ -24,7 +24,7 @@ def test_v13_subtracts_index_return_from_stock_return():
     assert second.excess == pytest.approx(0.02)
 
 
-def test_v16_days_before_wider_limit_are_left_out():
+def test_v44_days_before_wider_limit_are_left_out():
     # 2015년 6월 15일부터 하루에 30%까지 움직일 수 있다.
     days = (date(2015, 6, 11), date(2015, 6, 12), date(2015, 6, 15))
     values = dict.fromkeys(days, 100.0)
@@ -33,24 +33,24 @@ def test_v16_days_before_wider_limit_are_left_out():
     assert first.excess == 0
 
 
-def test_v14_day_without_price_is_not_replaced_by_another_day():
+def test_v42_day_without_price_is_not_replaced_by_another_day():
     moves = create_day_moves({THURSDAY: 1000, MONDAY: 1100}, INDEX, DAYS)
     assert moves[:2] == [MissingReason.NO_PRICE] * 2
 
 
-def test_v14_last_day_has_no_next_day():
+def test_v42_last_day_has_no_next_day():
     moves = create_day_moves({THURSDAY: 1000, FRIDAY: 1000}, INDEX, DAYS)
     assert moves[1:] == [MissingReason.NO_NEXT_DAY] * 2
 
 
 @pytest.mark.parametrize("close", [500, 1400])
-def test_v16_move_over_daily_limit_is_not_counted(close):
+def test_v44_move_over_daily_limit_is_not_counted(close):
     closes = {THURSDAY: 1000, FRIDAY: close, MONDAY: close}
     moves = create_day_moves(closes, INDEX, DAYS)
     assert moves[0] is MissingReason.OVER_LIMIT
 
 
-def test_v16_move_at_daily_limit_is_counted():
+def test_v44_move_at_daily_limit_is_counted():
     closes = {THURSDAY: 1000, FRIDAY: 1300, MONDAY: 1300}
     moves = create_day_moves(closes, INDEX, DAYS)
     assert moves[0].stock_return == pytest.approx(0.3)

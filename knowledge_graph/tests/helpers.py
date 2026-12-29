@@ -46,5 +46,5 @@ def create_disclosure_row(**changes):
         "item": "기타 판매ㆍ공급계약",
         "detail": "HBM 제조용 'TC BONDER' 장비 수주",
         "end_dt": "2026-04-01", "signed_dt": "2026-01-14",
-        "origin_dt": None, "related": "",
+        "origin_dt": None, "related": "", "received_at": None,
     } | changes

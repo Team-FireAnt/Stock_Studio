@@ -1,7 +1,11 @@
-"""여러 테스트가 같이 쓰는 가짜 회사 목록."""
+"""여러 테스트가 같이 쓰는 가짜 회사 목록, 입력 파일, 데이터베이스."""
 
 import csv
+import json
+import os
+import uuid
 from collections.abc import Callable
+from dataclasses import asdict
 from datetime import date
 from pathlib import Path
 
@@ -15,6 +19,7 @@ from knowledge_graph.supply.company_lookup import (
 )
 from knowledge_graph.supply.contract_history import ContractEntry
 from knowledge_graph.supply.disclosure import Disclosure, DisclosureKind
+from knowledge_graph.supply.input_files import TIME_FILE_NAME
 from knowledge_graph.supply.relation_builder import RelationBuilder
 
 DATA_DIRECTORY = Path(__file__).parent / "data"
@@ -25,6 +30,12 @@ def use_test_aliases(monkeypatch: pytest.MonkeyPatch) -> None:
     """진짜 별명의 종목은 가짜 회사 목록에 없어서 시험용 파일을 쓴다."""
     path = DATA_DIRECTORY / "aliases.tsv"
     monkeypatch.setattr(alias_file, "ALIAS_PATH", path)
+
+
+@pytest.fixture(autouse=True)
+def create_empty_time_file(tmp_path: Path) -> None:
+    """공시 시각 파일이 없으면 오류라서 빈 파일을 둔다."""
+    (tmp_path / TIME_FILE_NAME).touch()
 
 
 @pytest.fixture
@@ -92,3 +103,39 @@ def make_entry(
         )
 
     return _make
+
+
+@pytest.fixture
+def input_files(tmp_path, companies):
+    company_path = tmp_path / "companies.jsonl"
+    company_path.write_text("\n".join(
+        json.dumps({
+            "corp_eng_name": row.pop("english_name"), **row
+        }, ensure_ascii=False)
+        for row in map(asdict, companies)
+    ), encoding="utf-8")
+
+    def _write(*rows):
+        path = tmp_path / "disclosures.jsonl"
+        path.write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
+        return [str(path), str(company_path)]
+
+    return _write
+
+
+@pytest.fixture
+def database(monkeypatch):
+    """시험마다 스키마를 새로 만들고 지워서 다른 표를 건드리지 않는다."""
+    import psycopg
+
+    url = os.environ["TEST_DATABASE_URL"]
+    schema = f"test_{uuid.uuid4().hex}"
+    with psycopg.connect(url, autocommit=True) as connection:
+        connection.execute(f"CREATE SCHEMA {schema}")
+        connection.execute(f"SET search_path TO {schema}")
+        monkeypatch.setenv(
+            "GRAPH_DATABASE_URL",
+            f"{url}?options=-csearch_path%3D{schema}",
+        )
+        yield connection
+        connection.execute(f"DROP SCHEMA {schema} CASCADE")

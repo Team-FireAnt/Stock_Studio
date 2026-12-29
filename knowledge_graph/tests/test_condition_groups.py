@@ -36,7 +36,7 @@ def _get_starts(group):
     return [DAYS.index(event.start_day) for event in group.events]
 
 
-def test_v24_size_borders_belong_to_the_bigger_group():
+def test_v52_size_borders_belong_to_the_bigger_group():
     result = _create_result({
         10: 4.99, 20: 5.0, 30: 9.99, 40: 10.0, 50: 30.0, 60: 900.0, 70: None,
     })
@@ -47,7 +47,7 @@ def test_v24_size_borders_belong_to_the_bigger_group():
     assert [group.is_unknown for group in groups] == [False] * 4 + [True]
 
 
-def test_v24_thirds_have_the_same_number_of_events():
+def test_v52_thirds_have_the_same_number_of_events():
     (first, *_) = _create_result({200: 1.0}).events
     events = [
         replace(first, features=replace(first.features, usual_value=value))
@@ -59,7 +59,7 @@ def test_v24_thirds_have_the_same_number_of_events():
     assert [group.low for group in groups[:3]] == [None, 3.0, 5.0]
 
 
-def test_v24_groups_add_up_to_the_whole():
+def test_v52_groups_add_up_to_the_whole():
     result = _create_result({i: i / 5 for i in range(130, 290, 7)})
     whole = count_reactions([result], Role.SUPPLIER)
     for condition in Condition:
@@ -77,7 +77,7 @@ def test_v24_groups_add_up_to_the_whole():
             )
 
 
-def test_v21_table_has_counts_and_quiet_share():
+def test_v49_table_has_counts_and_quiet_share():
     result = _create_result({200: 4.0, 210: 4.0, 221: 4.0})
     text = "\n".join(create_condition_report([result]))
     assert "5.0 미만 | 3번 (적음) | 2/3 66.7% (50.0%)" in text

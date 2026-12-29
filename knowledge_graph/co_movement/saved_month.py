@@ -1,4 +1,4 @@
-"""저장할 선을 고르고, 저장해도 되는지 확인한다. (검증 32, 33)"""
+"""저장할 선을 고르고, 저장해도 되는지 확인한다. (검증 60, 61)"""
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass

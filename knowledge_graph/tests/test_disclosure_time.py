@@ -27,7 +27,7 @@ DAYS = tuple(date(2025, 7, day) for day in (16, 17, 18, 21))
     (16, time(9, 0), None),
     (15, time(18, 0), None),
 ])
-def test_v14_time_chooses_the_day(day, clock, expected):
+def test_v42_time_chooses_the_day(day, clock, expected):
     assert find_move_position(DAYS, date(2025, 7, day), clock) == expected
 
 
@@ -36,20 +36,20 @@ def test_v14_time_chooses_the_day(day, clock, expected):
     (date(2015, 11, 12), time(16, 0)), (date(2026, 11, 19), time(16, 30)),
     (date(2026, 11, 18), time(15, 30)),
 ])
-def test_v14_closing_time_changed_over_the_years(day, expected):
+def test_v42_closing_time_changed_over_the_years(day, expected):
     assert find_closing_time(day) == expected
 
 
-def test_v14_exam_day_afternoon_is_still_open():
+def test_v42_exam_day_afternoon_is_still_open():
     days = (date(2026, 11, 18), date(2026, 11, 19), date(2026, 11, 20))
     assert find_move_position(days, days[1], time(16, 0)) == 0
     assert find_move_position(days, days[1], time(16, 30)) == 1
 
 
-def test_v20_time_file_problems_are_errors(tmp_path):
-    path = tmp_path / "disclosure_times.tsv"
+def test_v48_time_file_problems_are_errors(tmp_path):
+    path = tmp_path / "times.tsv"
     with pytest.raises(PriceError, match="not found"):
         read_disclosure_times(path)
     path.write_text("1\t14:33\n2\t\n", encoding="utf-8")
-    with pytest.raises(PriceError, match="disclosure_times.tsv:2"):
+    with pytest.raises(PriceError, match="times.tsv:2"):
         read_disclosure_times(path)

@@ -1,4 +1,4 @@
-"""조건마다 나눠 센 결과를 표로 쓴다. (검증 21, 24)"""
+"""조건마다 나눠 센 결과를 표로 쓴다. (검증 49, 52)"""
 
 from collections.abc import Sequence
 from statistics import median

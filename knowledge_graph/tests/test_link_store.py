@@ -81,7 +81,7 @@ def read(database, table):
 
 
 @needs_database
-def test_v32_saves_links_with_scores_and_marks(directory, database, capsys):
+def test_v60_saves_links_with_scores_and_marks(directory, database, capsys):
     assert run(directory) == 0
     assert "새 달 1개, 선 2줄, 성적 0개" in capsys.readouterr().out
     first, second = read(database, "co_movements")
@@ -94,7 +94,7 @@ def test_v32_saves_links_with_scores_and_marks(directory, database, capsys):
 
 
 @needs_database
-def test_v34_running_again_adds_nothing(directory, database, capsys):
+def test_v62_running_again_adds_nothing(directory, database, capsys):
     run(directory)
     before = [read(database, table) for table in TABLES]
     assert run(directory) == 0
@@ -103,7 +103,7 @@ def test_v34_running_again_adds_nothing(directory, database, capsys):
 
 
 @needs_database
-def test_v34_finished_month_is_checked_with_saved_links(
+def test_v62_finished_month_is_checked_with_saved_links(
     directory, database
 ):
     run(directory)
@@ -122,7 +122,7 @@ def test_v34_finished_month_is_checked_with_saved_links(
 
 
 @needs_database
-def test_v33_missing_prices_leave_nothing(directory, database, capsys):
+def test_v61_missing_prices_leave_nothing(directory, database, capsys):
     path = directory / "prices" / "daily.tsv"
     lines = path.read_text(encoding="utf-8").splitlines()
     day = f"{DAYS[JANUARY - 1]:%Y%m%d}"
@@ -139,7 +139,7 @@ def test_v33_missing_prices_leave_nothing(directory, database, capsys):
 
 
 @needs_database
-def test_v33_share_counts_links_without_score(directory, database):
+def test_v61_share_counts_links_without_score(directory, database):
     run(directory)
     assert read_unknown_shares(database) == {START: 0.0}
     database.execute(
@@ -149,7 +149,7 @@ def test_v33_share_counts_links_without_score(directory, database):
 
 
 @needs_database
-def test_v31_changed_old_value_is_an_error(
+def test_v59_changed_old_value_is_an_error(
     directory, database, monkeypatch, capsys
 ):
     run(directory)
@@ -159,7 +159,7 @@ def test_v31_changed_old_value_is_an_error(
 
 
 @needs_database
-def test_v31_new_value_is_added_and_old_links_stay(
+def test_v59_new_value_is_added_and_old_links_stay(
     directory, database, monkeypatch
 ):
     run(directory)

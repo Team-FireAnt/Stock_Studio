@@ -20,20 +20,20 @@ def _create(day, bar, krx=None, minute=None):
     ))
 
 
-def test_v15_old_day_uses_daily_close():
+def test_v43_old_day_uses_daily_close():
     day = date(2025, 1, 31)
     assert _create(day, DailyBar(100, 1, 1), krx=90) == {day: 100}
 
 
 @pytest.mark.parametrize("day", [date(2025, 2, 1), date(2026, 9, 13)])
-def test_v15_uses_krx_close_while_only_nxt_trades_at_night(day):
+def test_v43_uses_krx_close_while_only_nxt_trades_at_night(day):
     closes = _create(
         day, DailyBar(100, 1, 1), krx=98, minute=MinuteClose(97, 100)
     )
     assert closes == {day: 98}
 
 
-def test_v15_uses_minute_close_after_krx_trades_at_night():
+def test_v43_uses_minute_close_after_krx_trades_at_night():
     day = date(2026, 9, 14)
     closes = _create(
         day, DailyBar(1003, 1, 1), krx=1002, minute=MinuteClose(980, 1002)
@@ -43,15 +43,15 @@ def test_v15_uses_minute_close_after_krx_trades_at_night():
 
 
 @pytest.mark.parametrize("day", [date(2025, 5, 2), date(2026, 10, 1)])
-def test_v20_unknown_regular_close_is_left_out(day):
+def test_v48_unknown_regular_close_is_left_out(day):
     assert _create(day, DailyBar(100, 1, 1)) == {}
 
 
-def test_v14_day_without_trades_is_left_out():
+def test_v42_day_without_trades_is_left_out():
     assert _create(date(2020, 1, 2), DailyBar(100, 0, 0)) == {}
 
 
-def test_v16_minute_close_before_split_is_adjusted_like_daily():
+def test_v44_minute_close_before_split_is_adjusted_like_daily():
     # 5대 1로 나눈 뒤라 일봉은 5분의 1로 고쳐져 있다.
     day = date(2026, 10, 1)
     closes = _create(

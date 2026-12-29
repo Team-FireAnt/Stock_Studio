@@ -46,7 +46,7 @@ def find_numbers(relations):
     return [relation.relation_id for relation in relations]
 
 
-def test_v37_groups_both_sides_of_center():
+def test_v65_groups_both_sides_of_center():
     result = group_by_keyword(RELATIONS, "한화", KNOWN, RULES)
     groups = {
         keyword: find_numbers(relations)
@@ -56,7 +56,7 @@ def test_v37_groups_both_sides_of_center():
     assert find_numbers(result.unmatched) == ["3", "4"]
 
 
-def test_v37_uses_only_contracts_visible_at_that_time():
+def test_v65_uses_only_contracts_visible_at_that_time():
     before = datetime(2026, 1, 15, 9, 0, tzinfo=KOREA_TIME)
     result = group_by_keyword(RELATIONS, "한화", before, RULES)
     assert not result.groups and not result.unmatched
@@ -69,12 +69,12 @@ def test_v37_uses_only_contracts_visible_at_that_time():
     (f"{START}, 내용: A, 자회사 다 제품", "A, 자회사 다 제품"),
     (f"{START}, 자회사 다의 계약", None),
 ])
-def test_v37_reads_content_from_evidence(evidence, expected):
+def test_v65_reads_content_from_evidence(evidence, expected):
     relation = create_relation("1", "가", "나", "", evidence=evidence)
     assert find_content(relation) == expected
 
 
-def test_v37_program_prints_groups(tmp_path, capsys):
+def test_v65_program_prints_groups(tmp_path, capsys):
     path = tmp_path / "relations.jsonl"
     write_relations(path, RELATIONS)
     assert main([str(path), "한화"]) == 0

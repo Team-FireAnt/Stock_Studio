@@ -1,4 +1,4 @@
-"""그 종목이 평소에 얼마나 움직이는지 구한다. (검증 18, 19)"""
+"""그 종목이 평소에 얼마나 움직이는지 구한다. (검증 46, 47)"""
 
 from bisect import bisect_left, insort
 from collections.abc import Collection, Sequence

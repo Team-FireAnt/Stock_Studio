@@ -72,7 +72,7 @@ def find_sellers(month):
     return [link.seller for link in month.links]
 
 
-def test_v27_later_prices_do_not_change_links():
+def test_v55_later_prices_do_not_change_links():
     closes = create_closes()
     for row in closes.values():
         row[JANUARY:] = [row[JANUARY - 1]] * (len(DAYS) - JANUARY)
@@ -83,7 +83,7 @@ def test_v27_later_prices_do_not_change_links():
     (timedelta(0), ["005960", "042700"]),
     (timedelta(seconds=1), ["042700"]),
 ])
-def test_v27_uses_relations_known_at_month_start(late, expected):
+def test_v55_uses_relations_known_at_month_start(late, expected):
     start = datetime.combine(DAYS[JANUARY], datetime.min.time(), KOREA_TIME)
     relations = [
         RELATIONS[0], create_relation(2, "005960", start + late)
@@ -91,7 +91,7 @@ def test_v27_uses_relations_known_at_month_start(late, expected):
     assert find_sellers(find_months(relations)[0]) == expected
 
 
-def test_v29_months_add_up_and_split_by_calendar():
+def test_v57_months_add_up_and_split_by_calendar():
     months = find_months()
     assert [month.started_on.month for month in months] == [1]
     result = months[0].result
@@ -124,7 +124,7 @@ def directory(tmp_path):
     return tmp_path
 
 
-def test_v30_report_has_counts_and_limits(directory, capsys):
+def test_v58_report_has_counts_and_limits(directory, capsys):
     assert main([str(directory), *OPTIONS]) == 0
     report = capsys.readouterr().out
     assert "최근 20거래일, 점수 0.3 이상" in report
@@ -135,7 +135,7 @@ def test_v30_report_has_counts_and_limits(directory, capsys):
         assert word not in report
 
 
-def test_v29_does_not_read_after_last_day(directory, capsys):
+def test_v57_does_not_read_after_last_day(directory, capsys):
     main([str(directory), *OPTIONS])
     before = capsys.readouterr().out
     path = directory / "prices" / "index_daily.tsv"
@@ -145,7 +145,7 @@ def test_v29_does_not_read_after_last_day(directory, capsys):
     assert capsys.readouterr().out == before
 
 
-def test_v30_no_trading_day_is_an_error(directory, capsys):
+def test_v58_no_trading_day_is_an_error(directory, capsys):
     options = ("--from", "2030-01-01", "--to", "2030-02-01")
     assert main([str(directory), *options]) == 1
     assert "expected trading days" in capsys.readouterr().err

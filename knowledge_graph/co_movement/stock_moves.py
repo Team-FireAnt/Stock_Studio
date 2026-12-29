@@ -1,4 +1,4 @@
-"""종목마다 하루 등락률과, 시장 평균을 뺀 등락률을 만든다. (검증 26)"""
+"""종목마다 하루 등락률과, 시장 평균을 뺀 등락률을 만든다. (검증 54)"""
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass

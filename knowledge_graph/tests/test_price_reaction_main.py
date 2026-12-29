@@ -57,7 +57,7 @@ def _write_rows(path, rows):
     path.write_text("".join(lines), encoding="utf-8")
 
 
-def test_v22_counts_and_saves_one_line_for_each_role(directory, capsys):
+def test_v50_counts_and_saves_one_line_for_each_role(directory, capsys):
     saved = directory / "events.tsv"
     assert main([str(directory), "--save", str(saved)]) == 0
     text = capsys.readouterr().out
@@ -67,14 +67,14 @@ def test_v22_counts_and_saves_one_line_for_each_role(directory, capsys):
     assert all("20260114800028" in line for line in lines[1:])
 
 
-def test_v22_can_show_one_stock(directory, capsys):
+def test_v50_can_show_one_stock(directory, capsys):
     assert main([str(directory), "--stock", "042700"]) == 0
     text = capsys.readouterr().out
     assert "== 042700 ==" in text
     assert "코스닥보다 더 올랐어요" in text
 
 
-def test_v20_without_index_there_are_no_numbers(directory, capsys):
+def test_v48_without_index_there_are_no_numbers(directory, capsys):
     (directory / "prices" / "index_daily.tsv").unlink()
     assert main([str(directory)]) == 1
     output = capsys.readouterr()
@@ -82,13 +82,13 @@ def test_v20_without_index_there_are_no_numbers(directory, capsys):
     assert "index_daily.tsv" in output.err
 
 
-def test_v20_stock_without_price_is_counted_as_missing(directory, capsys):
+def test_v48_stock_without_price_is_counted_as_missing(directory, capsys):
     _write_rows(directory / "prices" / "markets.tsv", [("000660", "KOSPI")])
     assert main([str(directory)]) == 0
     assert "빠진 종목: 1개" in capsys.readouterr().out
 
 
-def test_v14_intraday_disclosure_uses_its_own_day(directory, capsys):
+def test_v42_intraday_disclosure_uses_its_own_day(directory, capsys):
     """장중에 나왔으면 1월 13일 종가에서 14일 종가까지라 그대로다."""
     _write_rows(directory / "prices" / "disclosure_times.tsv", [
         ("20260114800028", "14:33"),
@@ -100,7 +100,7 @@ def test_v14_intraday_disclosure_uses_its_own_day(directory, capsys):
     assert "2026-01-13\t2026-01-14" in line
 
 
-def test_v25_conditions_never_read_later_disclosures(directory, capsys):
+def test_v53_conditions_never_read_later_disclosures(directory, capsys):
     assert main([str(directory), "--conditions"]) == 1
     output = capsys.readouterr()
     assert output.out == ""

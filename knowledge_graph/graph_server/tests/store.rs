@@ -89,6 +89,24 @@ fn part_of_a_second_is_rounded_up() {
 }
 
 #[test]
+fn v26_gap_days_become_korean_midnight() {
+    let Some(mut client) = connect() else { return };
+    insert_company_data(&mut client);
+    client
+        .batch_execute(
+            "INSERT INTO trading_gaps VALUES
+                 ('042700', '2026-01-15', '2026-04-02', '거래정지'),
+                 ('000660', '1970-01-01', NULL, '코넥스');",
+        )
+        .unwrap();
+    let graph = read_graph(&mut client).unwrap();
+    let is_trading = |at| graph.is_trading("042700", at);
+    assert!(is_trading(KNOWN_AT - 1) && !is_trading(KNOWN_AT));
+    assert!(!is_trading(HIDDEN_AT - 1) && is_trading(HIDDEN_AT));
+    assert!(!graph.is_trading("000660", 0));
+}
+
+#[test]
 fn empty_database_is_an_error() {
     let Some(mut client) = connect() else { return };
     let error = read_graph(&mut client).err().unwrap();

@@ -1,4 +1,4 @@
-"""공시마다 계약 크기, 기간, 나온 시각을 읽는다. (검증 20)"""
+"""공시마다 계약 크기, 기간, 나온 시각을 읽는다. (검증 48)"""
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass

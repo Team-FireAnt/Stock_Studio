@@ -8,4 +8,5 @@ pub mod relation;
 pub mod resp;
 pub mod server;
 pub mod store;
+pub mod trading;
 pub mod watcher;

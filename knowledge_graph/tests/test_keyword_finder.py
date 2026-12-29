@@ -31,7 +31,7 @@ def _write(tmp_path, text, encoding="utf-8"):
     ("신한울원자력발전소 3,4호기 원자로계통 설계용역",
      ("원자력발전소",)),
 ])
-def test_v36_finds_keywords_written_in_disclosure(content, expected):
+def test_v64_finds_keywords_written_in_disclosure(content, expected):
     assert find_keywords(content, RULES) == expected
 
 
@@ -47,11 +47,11 @@ def test_v36_finds_keywords_written_in_disclosure(content, expected):
     "공사수주",
     "",
 ])
-def test_v36_does_not_force_a_keyword(content):
+def test_v64_does_not_force_a_keyword(content):
     assert find_keywords(content, RULES) == ()
 
 
-def test_v36_code_does_not_match_longer_code(tmp_path):
+def test_v64_code_does_not_match_longer_code(tmp_path):
     rules = read_keyword_rules(_write(tmp_path, "전차\tK2\n"))
     assert find_keywords("k2 부품", rules) == ("전차",)
     assert find_keywords("폴란드K2전차", rules) == ("전차",)
@@ -59,19 +59,19 @@ def test_v36_code_does_not_match_longer_code(tmp_path):
         assert find_keywords(content, rules) == ()
 
 
-def test_v36_roman_number_is_same_as_letters(tmp_path):
+def test_v64_roman_number_is_same_as_letters(tmp_path):
     rules = read_keyword_rules(_write(tmp_path, "가\t철매-II\n"))
     assert find_keywords("철매-Ⅱ 성능개량", rules) == ("가",)
     assert find_keywords("철매-Ⅲ 성능개량", rules) == ()
 
 
-def test_v36_special_letters_are_plain_words(tmp_path):
+def test_v64_special_letters_are_plain_words(tmp_path):
     rules = read_keyword_rules(_write(tmp_path, "가\tA.B (C)\n"))
     assert find_keywords("a.b(c)", rules) == ("가",)
     assert find_keywords("AXB (C)", rules) == ()
 
 
-def test_v36_same_keyword_is_given_once(tmp_path):
+def test_v64_same_keyword_is_given_once(tmp_path):
     rules = read_keyword_rules(
         _write(tmp_path, "# 설명\n\n나\t둘\n가\t하나\n가\t셋\n", "utf-8-sig")
     )
@@ -83,6 +83,6 @@ def test_v36_same_keyword_is_given_once(tmp_path):
     ("가\t\n", "keywords.tsv:1"),
     ("가\t하나\n나\t하나\n", "keywords.tsv:2: expected new words"),
 ])
-def test_v36_wrong_line_is_an_error(tmp_path, text, message):
+def test_v64_wrong_line_is_an_error(tmp_path, text, message):
     with pytest.raises(SupplyError, match=message):
         read_keyword_rules(_write(tmp_path, text))

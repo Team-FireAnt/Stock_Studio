@@ -1,4 +1,4 @@
-"""한 종목의 공시마다 한 줄을 만들고, 공시가 없던 날을 센다. (검증 14, 17)"""
+"""한 종목의 공시마다 한 줄을 만들고, 공시가 없던 날을 센다. (검증 42, 45)"""
 
 from collections import Counter
 from collections.abc import Mapping, Sequence

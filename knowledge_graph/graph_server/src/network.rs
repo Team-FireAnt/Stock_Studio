@@ -14,10 +14,11 @@ use crate::relation::Relation;
 // ---------------------------------------------------------------------------
 
 /// `at`에 `center`와 사고파는 회사 전부. 모르면 `edges`가 `null`이다.
+///
+/// 그때 거래가 끊긴 회사는 뺀다. `center`가 끊겼으면 "없음"이 아니라 `null`이다.
 pub fn write_network(graph: &Graph, center: &str, at: i64) -> serde_json::Result<String> {
-    let edges = graph
-        .is_known(center, at)
-        .then(|| create_edges(graph, center, at));
+    let is_shown = graph.is_known(center, at) && graph.is_trading(center, at);
+    let edges = is_shown.then(|| create_edges(graph, center, at));
     let nodes = create_nodes(graph, center, edges.as_deref().unwrap_or_default());
     serde_json::to_string(&Network {
         center,
@@ -60,7 +61,8 @@ const NO_CONTENT: &str = "공급 계약";
 /// `since`는 가장 먼저 알려진 계약의 것이다.
 fn create_edges<'a>(graph: &'a Graph, center: &str, at: i64) -> Vec<Edge<'a>> {
     let mut pairs: BTreeMap<_, Vec<(&Relation, &Relation)>> = BTreeMap::new();
-    for (first, latest) in graph.find_contracts(center, at) {
+    let contracts = graph.find_contracts(center, at).into_iter();
+    for (first, latest) in contracts.filter(|(_, line)| is_pair_trading(graph, line, at)) {
         let pair = (latest.seller.as_str(), latest.buyer.as_str());
         pairs.entry(pair).or_default().push((first, latest));
     }
@@ -79,6 +81,10 @@ fn create_edges<'a>(graph: &'a Graph, center: &str, at: i64) -> Vec<Edge<'a>> {
         })
     });
     edges.collect()
+}
+
+fn is_pair_trading(graph: &Graph, line: &Relation, at: i64) -> bool {
+    graph.is_trading(&line.seller, at) && graph.is_trading(&line.buyer, at)
 }
 
 /// 가운데 회사가 맨 앞이다. 회사 목록에 없는 종목은 넣지 않는다.

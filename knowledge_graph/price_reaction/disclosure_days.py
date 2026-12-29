@@ -1,4 +1,4 @@
-"""공시를 종목마다 셀 날과 빼야 할 날로 나눈다. (검증 17)"""
+"""공시를 종목마다 셀 날과 빼야 할 날로 나눈다. (검증 45)"""
 
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence

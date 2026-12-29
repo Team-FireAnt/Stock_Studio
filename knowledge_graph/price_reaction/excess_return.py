@@ -1,4 +1,4 @@
-"""종목 등락률에서 시장 지수의 등락률을 뺀다. (검증 13, 14, 16)"""
+"""종목 등락률에서 시장 지수의 등락률을 뺀다. (검증 41, 42, 44)"""
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass

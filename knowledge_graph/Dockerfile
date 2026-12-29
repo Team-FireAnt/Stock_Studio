@@ -9,6 +9,7 @@ COPY __init__.py knowledge_graph/
 COPY supply knowledge_graph/supply
 COPY price_reaction knowledge_graph/price_reaction
 COPY co_movement knowledge_graph/co_movement
+COPY trading knowledge_graph/trading
 USER nobody
 ENTRYPOINT ["python", "-m", "knowledge_graph.supply"]
 CMD ["/data/disclosures.jsonl", "/data/companies.jsonl"]

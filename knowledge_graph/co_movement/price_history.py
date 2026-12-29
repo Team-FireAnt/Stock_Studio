@@ -1,4 +1,4 @@
-"""받아 둔 가격 파일에서 거래일과 종목의 움직임을 읽는다. (검증 29)"""
+"""받아 둔 가격 파일에서 거래일과 종목의 움직임을 읽는다. (검증 57)"""
 
 from datetime import date
 from pathlib import Path

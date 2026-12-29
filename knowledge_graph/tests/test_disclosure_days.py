@@ -23,7 +23,7 @@ def _group(disclosures, index, known=None):
     )
 
 
-def test_v17_counts_seller_and_buyer_apart(index, make_disclosure):
+def test_v45_counts_seller_and_buyer_apart(index, make_disclosure):
     stocks = _group([make_disclosure("20260114000001")], index)
     assert stocks[SELLER].new_contracts == {
         Role.SUPPLIER: {2: ["20260114000001"]}, Role.CUSTOMER: {},
@@ -33,12 +33,12 @@ def test_v17_counts_seller_and_buyer_apart(index, make_disclosure):
     }
 
 
-def test_v17_unknown_buyer_is_left_out(index, make_disclosure):
+def test_v45_unknown_buyer_is_left_out(index, make_disclosure):
     disclosure = make_disclosure("20260114000001", counterparty="비공개")
     assert _group([disclosure], index).keys() == {SELLER}
 
 
-def test_v17_same_day_and_weekend_become_one(index, make_disclosure):
+def test_v45_same_day_and_weekend_become_one(index, make_disclosure):
     stocks = _group([
         make_disclosure("20260116000001"), make_disclosure("20260116000002"),
         make_disclosure("20260117000003"),
@@ -48,7 +48,7 @@ def test_v17_same_day_and_weekend_become_one(index, make_disclosure):
     }
 
 
-def test_v17_correction_and_cancellation_are_other_days(
+def test_v45_correction_and_cancellation_are_other_days(
     index, make_disclosure
 ):
     stocks = _group([
@@ -63,12 +63,12 @@ def test_v17_correction_and_cancellation_are_other_days(
         assert not any(stocks[stock_code].new_contracts.values())
 
 
-def test_v17_only_days_with_a_disclosure_are_not_quiet():
+def test_v45_only_days_with_a_disclosure_are_not_quiet():
     stock = create_stock_disclosures(supplier=[3], customer=[7], other=[5])
     assert stock.blocked_positions == {3, 5, 7}
 
 
-def test_v17_same_day_before_and_after_close_are_two(
+def test_v45_same_day_before_and_after_close_are_two(
     index, make_disclosure
 ):
     morning, evening = "20260114000001", "20260114000002"
@@ -81,7 +81,7 @@ def test_v17_same_day_before_and_after_close_are_two(
     }
 
 
-def test_v20_disclosure_without_time_is_neither_counted_nor_quiet(
+def test_v48_disclosure_without_time_is_neither_counted_nor_quiet(
     index, make_disclosure
 ):
     stocks = _group([make_disclosure("20260114000001")], index, {})
@@ -91,7 +91,7 @@ def test_v20_disclosure_without_time_is_neither_counted_nor_quiet(
     assert stock.untimed == {Role.SUPPLIER: 1}
 
 
-def test_v17_disclosure_before_price_data_is_left_out(
+def test_v45_disclosure_before_price_data_is_left_out(
     index, make_disclosure
 ):
     disclosure = make_disclosure("20260109000001")

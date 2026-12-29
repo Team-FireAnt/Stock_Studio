@@ -34,7 +34,7 @@ def _create(disclosures, closes=None):
     )
 
 
-def test_v13_event_goes_from_its_day_to_the_next():
+def test_v41_event_goes_from_its_day_to_the_next():
     result = _create(
         create_stock_disclosures(supplier=[250]), _create_closes({251: 1100})
     )
@@ -45,7 +45,7 @@ def test_v13_event_goes_from_its_day_to_the_next():
     assert event.size is MoveSize.BIG_UP
 
 
-def test_v17_correction_day_is_neither_event_nor_quiet():
+def test_v45_correction_day_is_neither_event_nor_quiet():
     result = _create(create_stock_disclosures(
         supplier=[100, 250], customer=[250], other=[100, 150]
     ))
@@ -57,7 +57,7 @@ def test_v17_correction_day_is_neither_event_nor_quiet():
     assert result.quiet_days == 299 - 3
 
 
-def test_v14_event_without_price_is_skipped_with_reason():
+def test_v42_event_without_price_is_skipped_with_reason():
     closes = _create_closes()
     del closes[DAYS[251]]
     result = _create(
@@ -70,12 +70,12 @@ def test_v14_event_without_price_is_skipped_with_reason():
     })
 
 
-def test_v13_counts_quiet_days_above_market():
+def test_v41_counts_quiet_days_above_market():
     result = _create(create_stock_disclosures())
     assert (result.quiet_days, result.quiet_ups) == (299, 150)
 
 
-def test_v19_same_rule_is_used_on_quiet_days():
+def test_v47_same_rule_is_used_on_quiet_days():
     # 앞선 날이 120일보다 적은 처음 120일은 모름이다.
     closes = _create_closes()
     sizes = _create(create_stock_disclosures(), closes).quiet_sizes
@@ -83,7 +83,7 @@ def test_v19_same_rule_is_used_on_quiet_days():
     assert sizes.total() == 299
 
 
-def test_v18_event_does_not_change_with_later_prices():
+def test_v46_event_does_not_change_with_later_prices():
     disclosures = create_stock_disclosures(supplier=[250])
     early, = _create(disclosures).events
     late, = _create(
@@ -92,7 +92,7 @@ def test_v18_event_does_not_change_with_later_prices():
     assert (early.usual, early.features) == (late.usual, late.features)
 
 
-def test_v20_saved_line_says_unknown_instead_of_zero(tmp_path):
+def test_v48_saved_line_says_unknown_instead_of_zero(tmp_path):
     path = tmp_path / "events.tsv"
     write_events(
         _create(create_stock_disclosures(supplier=[50])).events, path

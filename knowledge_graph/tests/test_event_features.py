@@ -20,30 +20,30 @@ from knowledge_graph.tests.price_helpers import create_days, create_moves
 DAYS = create_days(600)
 
 
-def test_v18_past_count_ignores_same_day_and_later():
+def test_v46_past_count_ignores_same_day_and_later():
     # 1년은 거래일로 261일쯤이라 200, 350, 399만 앞선 1년 안에 있다.
     positions = [10, 200, 350, 399, 400, 401, 500]
     assert count_past_events(DAYS, positions, 400) == 3
 
 
-def test_v20_past_count_is_unknown_without_a_year_of_data():
+def test_v48_past_count_is_unknown_without_a_year_of_data():
     assert count_past_events(DAYS, [10], 100) is None
 
 
-def test_v18_past_excess_stops_at_the_start_price():
+def test_v46_past_excess_stops_at_the_start_price():
     # 자리 10이 공시가 들어간 하루다. 자리 9는 그 시작 가격에서 끝난다.
     moves = create_moves([0.5] * 5 + [0.01] * 5 + [0.5] * 5)
     assert sum_past_excess(moves, 10) == pytest.approx(0.05)
 
 
-def test_v20_past_excess_is_unknown_with_a_missing_day():
+def test_v48_past_excess_is_unknown_with_a_missing_day():
     moves = create_moves([0.01] * 20)
     moves[6] = MissingReason.NO_PRICE
     assert sum_past_excess(moves, 10) is None
     assert sum_past_excess(moves, 4) is None
 
 
-def test_v18_usual_value_is_median_of_twenty_days_before():
+def test_v46_usual_value_is_median_of_twenty_days_before():
     bars = {
         day: DailyBar(1, 1, i) for i, day in enumerate(DAYS[:40])
     }
@@ -53,7 +53,7 @@ def test_v18_usual_value_is_median_of_twenty_days_before():
     assert find_usual_value(bars, DAYS, 30) is None
 
 
-def test_v20_reads_contract_and_keeps_unknown_apart(tmp_path):
+def test_v48_reads_contract_and_keeps_unknown_apart(tmp_path):
     path = tmp_path / "contracts.tsv"
     path.write_text(
         "1\t12.5\t2026-01-01\t2026-01-31\n2\t\t\t2026-01-31\n"
@@ -65,12 +65,12 @@ def test_v20_reads_contract_and_keeps_unknown_apart(tmp_path):
     }
 
 
-def test_v20_missing_contract_file_is_an_error(tmp_path):
+def test_v48_missing_contract_file_is_an_error(tmp_path):
     with pytest.raises(PriceError, match="contracts.tsv"):
         read_contract_facts(tmp_path / "contracts.tsv", {})
 
 
-def test_v17_same_day_contracts_are_combined():
+def test_v45_same_day_contracts_are_combined():
     facts = {
         "1": ContractFacts(10.0, 30, time(16, 40)),
         "2": ContractFacts(5.0, 90, time(9, 10)),

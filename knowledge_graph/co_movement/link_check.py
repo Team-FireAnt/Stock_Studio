@@ -1,4 +1,4 @@
-"""그은 선이 그 뒤에 맞았는지 센다. (검증 28)"""
+"""그은 선이 그 뒤에 맞았는지 센다. (검증 56)"""
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass

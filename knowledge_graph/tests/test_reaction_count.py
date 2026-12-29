@@ -38,7 +38,7 @@ def _create_result(positions, stock_code="A", market="KOSPI"):
     )
 
 
-def test_v17_counts_ups_and_expected_by_quiet_days():
+def test_v45_counts_ups_and_expected_by_quiet_days():
     result = _create_result([10, 20, 31])
     count = count_reactions([result], Role.SUPPLIER)
     assert (count.ups.hits, count.ups.total) == (2, 3)
@@ -48,7 +48,7 @@ def test_v17_counts_ups_and_expected_by_quiet_days():
     assert count_reactions([result], Role.CUSTOMER).ups.total == 0
 
 
-def test_v17_stock_with_more_events_weighs_more():
+def test_v45_stock_with_more_events_weighs_more():
     results = [
         StockResult("A", "KOSPI", _create_result([10, 20, 30]).events,
                     Counter(), 100, 60, Counter()),
@@ -60,7 +60,7 @@ def test_v17_stock_with_more_events_weighs_more():
     assert count.stock_count == 2
 
 
-def test_v19_big_moves_are_compared_with_counted_quiet_days():
+def test_v47_big_moves_are_compared_with_counted_quiet_days():
     events = _create_result([250, 260]).events
     sizes = Counter({
         MoveSize.BIG_UP: 10, MoveSize.BIG_DOWN: 30, MoveSize.USUAL: 60,
@@ -75,19 +75,19 @@ def test_v19_big_moves_are_compared_with_counted_quiet_days():
 @pytest.mark.parametrize("hits, is_common", [
     (10, True), (12, True), (14, True), (15, False), (5, False),
 ])
-def test_v19_chance_is_like_tossing_a_coin(hits, is_common):
+def test_v47_chance_is_like_tossing_a_coin(hits, is_common):
     # 동전 20번에서 양쪽으로 이만큼 벗어날 확률이 5%보다 큰지.
     many = sum(comb(20, i) for i in range(max(hits, 20 - hits), 21))
     assert (2 * many / 2**20 > 0.05) is is_common
     assert Tally(hits, 20, 10.0).is_common_by_chance is is_common
 
 
-def test_v19_chance_works_for_many_events():
+def test_v47_chance_works_for_many_events():
     assert Tally(9_050, 18_000, 9_000.0).is_common_by_chance
     assert not Tally(9_300, 18_000, 9_000.0).is_common_by_chance
 
 
-def test_v21_report_has_counts_quiet_days_and_limits():
+def test_v49_report_has_counts_quiet_days_and_limits():
     text = "\n".join(create_report([_create_result([250])], "A"))
     assert "공급계약 공시 1번 중 1번(100.0%, 횟수가 적어요)" in text
     assert "코스피보다 더 올랐어요" in text
@@ -97,13 +97,13 @@ def test_v21_report_has_counts_quiet_days_and_limits():
     assert not any(word in text for word in FORBIDDEN)
 
 
-def test_v21_enough_events_are_not_called_few():
+def test_v49_enough_events_are_not_called_few():
     result = _create_result(range(10, 90, 4))
     text = "\n".join(create_report([result], "A"))
     assert "20번 중 20번(100.0%), 그 하루" in text
 
 
-def test_v14_report_tells_why_events_are_left_out():
+def test_v42_report_tells_why_events_are_left_out():
     result = StockResult(
         "A", "KOSDAQ", (), Counter({(Role.SUPPLIER, MIXED_DAY): 2}), 9, 4,
         Counter(),
@@ -113,7 +113,7 @@ def test_v14_report_tells_why_events_are_left_out():
     assert "코스닥보다" in text
 
 
-def test_v21_two_markets_are_not_called_kospi():
+def test_v49_two_markets_are_not_called_kospi():
     results = [
         _create_result([10]), _create_result([10], "B", "KOSDAQ"),
     ]

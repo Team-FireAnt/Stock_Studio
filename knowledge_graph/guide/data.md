@@ -15,7 +15,7 @@
 ## 관계 한 줄의 모양 (값은 예시)
 
 ```json
-{ "type": "supply", "from": "042700", "to": "000660", "contract_id": "처음 공시 번호", "status": "active", "known_at": "2026-01-15T00:00:00+09:00", "valid_until": "2026-04-01", "evidence": "근거 문장", "source_url": "공시 링크" }
+{ "type": "supply", "from": "042700", "to": "000660", "contract_id": "처음 공시 번호", "status": "active", "known_at": "2026-01-14T08:38:00+09:00", "valid_until": "2026-04-01", "evidence": "근거 문장", "source_url": "공시 링크" }
 ```
 
 - `contract_id`는 같은 계약의 줄을 묶고, `status`는 유효(`active`)인지 해지(`cancelled`)인지 적는다. 두 칸의 이름은 제안이다.

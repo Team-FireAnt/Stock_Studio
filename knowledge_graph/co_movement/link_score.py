@@ -1,4 +1,4 @@
-"""두 회사가 얼마나 비슷하게 움직였는지 점수를 매긴다. (검증 26, 27)"""
+"""두 회사가 얼마나 비슷하게 움직였는지 점수를 매긴다. (검증 54, 55)"""
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass

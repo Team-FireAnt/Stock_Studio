@@ -1,4 +1,4 @@
-"""달마다 선을 긋고, 그달에 맞았는지 센다. (검증 27, 28, 29)"""
+"""달마다 선을 긋고, 그달에 맞았는지 센다. (검증 55, 56, 57)"""
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass

@@ -1,4 +1,4 @@
-"""공시 뒤와 평소를 나란히 센다. (검증 17, 19)"""
+"""공시 뒤와 평소를 나란히 센다. (검증 45, 47)"""
 
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass

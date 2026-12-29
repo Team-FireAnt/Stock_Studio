@@ -1,7 +1,7 @@
 """공급계약 공시 하나의 모양."""
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, time
 from enum import Enum
 
 
@@ -18,6 +18,8 @@ class Disclosure:
     아니라 바로 앞 정정 공시의 날짜일 수 있다.
     related_on은 정정이나 해지 공시의 "관련공시" 칸에 적힌 날짜다. 그 계약을
     처음 공시한 날과 정정한 날들이다. 가끔 다른 공시의 날짜도 섞인다.
+    disclosed_time은 공시가 나온 시각이고 분까지만 안다. 모르면 None이다.
+    received_at은 수집기가 나오자마자 받은 시각이다. 나중에 받았으면 None이다.
     """
 
     disclosure_id: str
@@ -36,6 +38,8 @@ class Disclosure:
     contract_end: date | None
     corrected_on: date | None
     related_on: tuple[date, ...]
+    disclosed_time: time | None = None
+    received_at: datetime | None = None
 
     @property
     def is_correction(self) -> bool:

@@ -1,4 +1,4 @@
-"""공시가 나온 시각으로, 그 공시가 들어간 하루를 찾는다. (검증 14)"""
+"""공시가 나온 시각으로, 그 공시가 들어간 하루를 찾는다. (검증 42)"""
 
 from bisect import bisect_right
 from collections.abc import Sequence

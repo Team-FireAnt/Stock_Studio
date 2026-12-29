@@ -1,4 +1,4 @@
-"""공시를 조건에 따라 몇 묶음으로 나눈다. (검증 24, 25)"""
+"""공시를 조건에 따라 몇 묶음으로 나눈다. (검증 52, 53)"""
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass

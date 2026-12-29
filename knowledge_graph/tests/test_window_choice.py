@@ -31,7 +31,7 @@ def create_year(year, short_hits, long_hits):
     ]
 
 
-def test_v35_chooses_window_with_larger_gap():
+def test_v63_chooses_window_with_larger_gap():
     months = create_year(2020, short_hits=60, long_hits=80)
     window, gaps = choose_window(months, 2021, WINDOWS)
     assert window == 120
@@ -41,13 +41,13 @@ def test_v35_chooses_window_with_larger_gap():
 @pytest.mark.parametrize("long_hits, expected", [
     (80, 60), (81, 60), (82, 120),
 ])
-def test_v35_similar_gap_keeps_shorter_window(long_hits, expected):
+def test_v63_similar_gap_keeps_shorter_window(long_hits, expected):
     # 81이면 조금 낫지만 차이가 1%p 안이고, 82면 넘는다.
     months = create_year(2020, short_hits=80, long_hits=long_hits)
     assert choose_window(months, 2021, WINDOWS)[0] == expected
 
 
-def test_v35_same_year_and_later_do_not_change_choice():
+def test_v63_same_year_and_later_do_not_change_choice():
     past = create_year(2020, short_hits=60, long_hits=80)
     before = choose_window(past, 2021, WINDOWS)
     for year in (2021, 2022):
@@ -58,7 +58,7 @@ def test_v35_same_year_and_later_do_not_change_choice():
     assert choose_window(seen, 2022, WINDOWS)[0] == 60
 
 
-def test_v35_each_year_counts_the_same():
+def test_v63_each_year_counts_the_same():
     small = create_year(2019, short_hits=90, long_hits=50)
     large = create_year(2020, short_hits=50, long_hits=80) * 5
     _, gaps = choose_window([*small, *large], 2021, WINDOWS)
@@ -69,13 +69,13 @@ def test_v35_each_year_counts_the_same():
     assert gaps == pytest.approx([sum(pair) / 2 for pair in zip(*alone)])
 
 
-def test_v35_no_earlier_year_is_an_error():
+def test_v63_no_earlier_year_is_an_error():
     months = create_year(2021, short_hits=60, long_hits=80)
     with pytest.raises(PriceError, match="before 2021"):
         choose_window(months, 2021, WINDOWS)
 
 
-def test_v35_year_without_counted_day_is_an_error():
+def test_v63_year_without_counted_day_is_an_error():
     months = [
         replace(item, count=HitCount()) for item in create_year(2020, 1, 1)
     ]
@@ -83,7 +83,7 @@ def test_v35_year_without_counted_day_is_an_error():
         choose_window(months, 2021, WINDOWS)
 
 
-def test_v35_pair_is_used_only_when_every_window_is_known():
+def test_v63_pair_is_used_only_when_every_window_is_known():
     moves = create_moves(create_closes())
     both = create_pair_months(RELATIONS, moves, DAYS, 2025, (10, 20))
     assert [item.year for item in both] == [2025, 2025]
@@ -92,7 +92,7 @@ def test_v35_pair_is_used_only_when_every_window_is_known():
     assert not create_pair_months(RELATIONS, moves, DAYS, 2026, (10, 20))
 
 
-def test_v35_program_does_not_read_the_year_it_chooses_for(
+def test_v63_program_does_not_read_the_year_it_chooses_for(
     directory, monkeypatch  # noqa: F811
 ):
     seen = []

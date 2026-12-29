@@ -17,7 +17,7 @@ def _write(directory, **files):
         (directory / f"{name}.tsv").write_text(text, encoding="utf-8")
 
 
-def test_v15_keeps_prices_of_each_stock_apart(tmp_path):
+def test_v43_keeps_prices_of_each_stock_apart(tmp_path):
     _write(
         tmp_path,
         daily="A\t20260102\t10\t5\t50\nB\t20260102\t20\t6\t60\n"
@@ -36,7 +36,7 @@ def test_v15_keeps_prices_of_each_stock_apart(tmp_path):
     assert last.krx_closes == {}
 
 
-def test_v15_reads_only_wanted_stocks(tmp_path):
+def test_v43_reads_only_wanted_stocks(tmp_path):
     _write(
         tmp_path,
         daily="A\t20260102\t10\t5\t50\nB\t20260102\t20\t6\t60\n",
@@ -46,19 +46,19 @@ def test_v15_reads_only_wanted_stocks(tmp_path):
     assert prices.krx_closes == {date(2026, 1, 2): 2}
 
 
-def test_v13_reads_index_of_each_market(tmp_path):
+def test_v41_reads_index_of_each_market(tmp_path):
     _write(tmp_path, index="KOSPI\t20260102\t10.5\nKOSDAQ\t20260102\t7\n")
     assert read_indices(tmp_path / "index.tsv") == {
         "KOSPI": {date(2026, 1, 2): 10.5}, "KOSDAQ": {date(2026, 1, 2): 7.0},
     }
 
 
-def test_v20_missing_file_is_an_error(tmp_path):
+def test_v48_missing_file_is_an_error(tmp_path):
     with pytest.raises(PriceError, match="index_daily.tsv"):
         read_indices(tmp_path / "index_daily.tsv")
 
 
-def test_v20_broken_line_tells_where_it_is(tmp_path):
+def test_v48_broken_line_tells_where_it_is(tmp_path):
     _write(tmp_path, markets="A\tKOSPI\nB\n")
     with pytest.raises(PriceError, match="markets.tsv:2"):
         read_markets(tmp_path / "markets.tsv")

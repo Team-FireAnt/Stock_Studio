@@ -1,3 +1,4 @@
+import { everyFive, EVERY } from '../../api/backtestResult';
 import type { BacktestResult, BacktestSummary, Epoch, Side, Trade } from '../../api/types';
 import { md } from '../../format';
 
@@ -10,8 +11,6 @@ const OPEN = 8 * 3_600;
 const SESSION = 12 * 3_600; // 08:00~20:00
 /** 가로축의 하루가 몇 분인지 */
 export const DAY_MINUTES = SESSION / 60;
-/** 자산 곡선에 점을 찍는 간격(초) */
-const EVERY = 300;
 
 const dayOf = (t: Epoch) => Math.floor((t + KST) / DAY);
 
@@ -57,14 +56,7 @@ export interface Point {
   fall: number;
 }
 
-/** 5분마다 하나씩만 남긴다. 그 5분 안의 마지막 기록이 그 칸의 값이다. 서버는 봉마다 적어서 1분봉 전략이면 1분마다 온다 */
-export function everyFive(equity: BacktestResult['equity']): BacktestResult['equity'] {
-  const last = new Map<number, BacktestResult['equity'][number]>();
-  for (const row of equity) last.set(Math.ceil(row[0] / EVERY), row);
-  return [...last.values()];
-}
-
-/** 평가 금액이나 코스피가 적힌 모든 때. 코스피는 5분마다 있고, 평가 금액이 빠진 때는 그대로였다는 뜻이다 */
+/** 평가 금액이나 코스피가 적힌 모든 때. 저장된 백테스트는 이미 5분마다 하나씩이고, 실행 상황의 곡선은 여기서 줄인다. 코스피는 5분마다 있고, 평가 금액이 빠진 때는 그대로였다는 뜻이다 */
 export function pointsOf(result: Pick<BacktestResult, 'equity' | 'index'>, cash: number, axis: Axis): Point[] {
   const [money, market] = [new Map(everyFive(result.equity)), new Map(result.index)];
   const times = [...new Set([...money.keys(), ...market.keys()])].sort((a, b) => a - b);

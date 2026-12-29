@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Epoch, Trade } from '../../api/types';
 import { kstEpoch } from '../../format';
-import { axisOf, byDay, everyFive, fallLine, fallText, heightAt, lastBy, lineOf, marksOf, nearest, pointsOf } from './curve';
+import { everyFive } from '../../api/backtestResult';
+import { axisOf, byDay, fallLine, fallText, heightAt, lastBy, lineOf, marksOf, nearest, pointsOf } from './curve';
 
 const at = (day: string, time: string) => kstEpoch(day, time);
 const FRI = '2026-11-27';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Graph, GraphEdge, GraphNode } from '../../../api/types';
-import { drawable, firstPick, near, nodeOf, orderOf, partsOf, tiesWith } from './parts';
+import { drawable, firstPick, orderOf, partsOf, tiesWith } from './parts';
 
 const node = (id: string, kind: GraphNode['kind'], change_pct: number | null = 1): GraphNode =>
   ({ id, kind, name: id, symbol: kind === 'stock' ? id : null, change_pct, t: null, link: '' });
@@ -52,29 +52,6 @@ describe('과거 기록에서 앞에 두는 종목', () => {
     expect(order('한미', true)).toEqual(['한미', '하이닉스']);
     expect(order('고객', true)).toEqual(['하이닉스', '고객']);
   });
-});
-
-describe('가리킨 것과 이어진 것', () => {
-  const missing = (id: string, ids: string[]) => ids.filter((x) => !near(parts, id).has(x));
-  it('종목을 가리키면 그 종목의 선과 반대쪽 끝이 남는다', () => {
-    expect(missing('한미', ['한미', '하이닉스', 'HBM', '장비', '공시2', '한미>하이닉스:본더'])).toEqual([]);
-    expect(missing('한미', ['유니', '와이씨', '코스피', '하이닉스>코스피:'])).toHaveLength(4);
-  });
-  it('테마로만 이어진 종목은 테마를 지나 가운데 종목까지 남는다', () => {
-    expect(near(parts, '와이씨>HBM:')).toEqual(new Set(['와이씨>HBM:', '와이씨', 'HBM', '하이닉스>HBM:', '하이닉스']));
-  });
-  it('공시를 가리키면 그 종목까지만 남는다', () => {
-    expect(near(parts, '공시2')).toEqual(new Set(['공시2', '공시2>한미:', '한미']));
-  });
-});
-
-it('어느 선을 눌러도 가운데가 아닌 쪽을 고른다', () => {
-  const pick = (id: string) => nodeOf(graph.edges.find((e) => e.id === id)!, graph.center);
-  expect(pick('한미>하이닉스:본더')).toBe('한미');
-  expect(pick('하이닉스>고객:메모리')).toBe('고객');
-  expect(pick('와이씨>HBM:')).toBe('와이씨');
-  expect(pick('하이닉스>HBM:')).toBe('HBM');
-  expect(pick('공시2>한미:')).toBe('공시2');
 });
 
 describe('자리가 없어서 그림에서 뺀 납품사', () => {

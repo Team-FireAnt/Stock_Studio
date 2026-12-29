@@ -1,14 +1,16 @@
 import type { ReactNode } from 'react';
 import { useApi } from '../../../api/client';
-import type { GraphEdge, GraphNode, Theme } from '../../../api/types';
+import type { GraphEdge, GraphKeyword, GraphNode, Theme } from '../../../api/types';
 import { longDay, num } from '../../../format';
 import { Missing } from '../../../parts/Missing';
 import { risenIn } from '../../../parts/themes';
 import { useIndices } from '../../../state/indices';
 import { useHas } from '../../../state/status';
-import { Change, Icon, Loaded, Panel, Skeleton, SkeletonRows, StockLink, Table, Td } from '../../../ui';
+import { Change, Chip, Icon, Loaded, Panel, Skeleton, SkeletonRows, StockLink, Table, Td } from '../../../ui';
 import { canOpen } from '../news';
 import { Moved } from './Moved';
+import { keywordsBetween, pairWith } from './coMoves';
+import { Moves } from './Moves';
 import { orderOf, tiesWith, type Parts, type Tie } from './parts';
 import { Record } from './Record';
 import styles from './Relation.module.css';
@@ -50,12 +52,19 @@ const Head = ({ node, change, children }: { node: GraphNode; change?: number | n
 function Stock({ parts, node, changeOf, view, onView }: RelationProps) {
   const ties = tiesWith(parts, node.id);
   const [leader, follower] = orderOf(parts, node, ties, view.swap);
+  const keywords = keywordsBetween(parts.keywords, parts.center.id, node.id);
   return (
     <>
       <Head node={node} change={changeOf(node)} />
       <ul className={styles.ties}>
         {ties.map((tie) => <TieItem key={tie.edge.id} tie={tie} parts={parts} />)}
+        {keywords.length > 0 && (
+          <li className={styles.keywords} aria-label="공시에 적힌 키워드">
+            {keywords.map((name) => <Chip key={name}>{name}</Chip>)}
+          </li>
+        )}
       </ul>
+      <Moves center={parts.center} other={node} moves={parts.moves} pair={pairWith({ center: parts.center.id, moves: parts.moves }, node.id)} />
       <Record
         leader={leader} follower={follower} rule={view.rule} onRule={(rule) => onView({ rule })}
         onSwap={() => onView({ swap: !view.swap })}
@@ -185,6 +194,32 @@ function EventBody({ parts, node }: RelationProps) {
       )}
       <p className={styles.about}>같은 날 있었던 일이에요. 주가와 관계가 있는지는 알 수 없어요.</p>
     </>
+  );
+}
+
+/** 고른 키워드 하나: 공시에 그 말이 적힌 계약들. 최근에 알려진 것부터다 */
+export function WordPanel({ parts, word }: { parts: Parts; word: GraphKeyword }) {
+  const nameOf = (id: string) => parts.nodes.find((n) => n.id === id)?.name ?? id;
+  return (
+    <Panel flush aria-label={`선택한 키워드: ${word.name}`} className={styles.panel}>
+      <header className={styles.head}><h2>{word.name}</h2></header>
+      <p className={styles.about}>공시에 이 내용이 적힌 계약이에요. 같은 분야라는 뜻이고, 같은 물건이라는 뜻은 아니에요.</p>
+      <ul className={styles.ties}>
+        {word.contracts.map((c) => (
+          <li key={`${c.from} ${c.to} ${c.link}`}>
+            <p>
+              {nameOf(c.from)}
+              <Icon name="arrow-right" size={14} label="에서" className={styles.arrow} />
+              {nameOf(c.to)}{' '}
+              <b>{c.content ?? '내용이 적혀 있지 않아요'}</b>
+            </p>
+            <div className={styles.proof}>
+              <p>{c.since}부터 알려짐 · <Out link={c.link}>공시 원문 보기</Out></p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Panel>
   );
 }
 

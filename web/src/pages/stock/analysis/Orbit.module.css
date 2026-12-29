@@ -1,0 +1,112 @@
+.orbit {
+  position: relative;
+  --node: color-mix(in srgb, var(--c-orange) 14%, #1b1410);
+  --soft: color-mix(in srgb, var(--c-orange) 62%, var(--surface));
+}
+.orbit > svg {
+  display: block;
+}
+.thread {
+  stroke: color-mix(in srgb, var(--c-orange) 42%, var(--surface));
+  stroke-width: 1.2;
+  transition: stroke 120ms;
+}
+.thread[data-on] {
+  stroke: var(--c-orange);
+  stroke-width: 2;
+}
+.arrow > line {
+  stroke: var(--c-orange);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+.arrow > polygon {
+  fill: var(--c-orange);
+}
+.center {
+  fill: var(--c-orange);
+}
+.company,
+.word {
+  outline: none;
+  cursor: pointer;
+}
+.shape {
+  fill: var(--node);
+  stroke: var(--c-orange);
+  stroke-width: 2.5;
+  transition: stroke-width 120ms, fill 120ms;
+}
+.shape[data-unknown] {
+  stroke-dasharray: 5 4;
+  stroke-width: 1.75;
+}
+.company:hover > .shape,
+.company:focus-visible > .shape {
+  fill: color-mix(in srgb, var(--c-orange) 45%, #1b1410);
+  stroke-width: 4;
+}
+.company[aria-current] > .shape {
+  stroke: var(--text);
+  stroke-width: 3;
+}
+.word {
+  fill: var(--soft);
+  stroke: transparent;
+  /* 작은 원이라 누르는 자리를 넓힌다 */
+  stroke-width: 12;
+  pointer-events: all;
+  transition: fill 120ms;
+}
+.word:hover,
+.word:focus-visible,
+.word[aria-pressed='true'] {
+  fill: var(--c-orange);
+}
+.word[aria-pressed='true'] {
+  stroke: color-mix(in srgb, var(--c-orange) 35%, transparent);
+  stroke-width: 8;
+}
+/* 글자 한 줄. 정수 픽셀의 자리에 놓인 폭 200px 상자 안에서 가운데로 맞춘다 */
+.centerName,
+.name,
+.tip {
+  position: absolute;
+  overflow: visible;
+  font-size: 13px;
+  line-height: 20px;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.centerName {
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+}
+.name {
+  color: var(--text);
+  font-weight: 600;
+}
+.name > b {
+  /* 선 위에 놓여도 읽히게 바탕색을 깐다 */
+  padding: 1px 4px;
+  font-weight: inherit;
+  background: var(--surface);
+  border-radius: 4px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.tip > b {
+  display: inline-block;
+  padding: 3px 11px;
+  color: var(--bg);
+  font-weight: 600;
+  background: var(--text);
+  border-radius: 13px;
+}
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+}

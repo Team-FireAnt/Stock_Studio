@@ -851,6 +851,34 @@ export interface Graph {
   /** 납품 관계가 많아서 그림에서는 빼는 종목의 id. 점과 선은 위에 모두 있고, 목록에는 그대로 나온다 */
   folded: string[];
   note: string;
+  /** 공시에 적힌 말로 계약을 묶은 것. 서버가 주지 않으면 없다 */
+  keywords?: GraphKeyword[];
+  /** 하루 등락률이 비슷했는지 잰 기록. 서버가 주지 않았거나 쓸 점수가 없으면 null 이다 */
+  moves?: GraphMoves | null;
+}
+/** 키워드 하나에 든 계약들 */
+export interface GraphKeyword {
+  name: string;
+  contracts: { from: string; to: string; content: string | null; link: string; since: string }[];
+}
+export interface GraphMoves {
+  /** 이 점수를 쓰기 시작한 날. 그 전날까지의 주가로 계산했다 */
+  started_on: string;
+  /** 계산에 쓴 거래일 수 */
+  window_days: number;
+  /** 등락이 비슷했다고 보는 기준 */
+  threshold: number;
+  pairs: GraphPair[];
+}
+/** 가운데 회사와 다른 회사 하나가 함께 움직인 기록. 모르는 값은 null 이다 */
+export interface GraphPair {
+  from: string;
+  to: string;
+  score: number | null;
+  /** 가운데 회사가 3% 이상 오른 날 가운데 상대도 시장 평균보다 더 오른 날 */
+  hit_days: string[] | null;
+  /** 그 가운데 상대는 그러지 못한 날 */
+  miss_days: string[] | null;
 }
 /** 앞 종목이 급히 오른 뒤 뒤 종목이 따라 올랐는지 센 기록 */
 export interface EdgeHistory {

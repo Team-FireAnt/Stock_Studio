@@ -18,7 +18,51 @@ export interface TeamGraph {
     /** 출처와 그 원문 */
     source: string;
     link: string;
+    /** 처음 알려진 날. "2026-05-22" */
+    since?: string;
   }[] | null;
+  /** 공시에 적힌 말로 계약을 묶은 것. 관계를 모르는 회사면 null 이고, 이 칸을 모르는 서버는 주지 않는다 */
+  keywords?: TeamKeyword[] | null;
+  /** 하루 등락률이 비슷했는지 잰 것. 쓸 점수가 없으면 null 이다 */
+  co_movement?: TeamCoMovement | null;
+}
+
+/** 키워드 하나와 거기에 든 계약들. 계약이 많은 키워드가 앞이고, 한 계약이 여러 키워드에 들 수 있다 */
+export interface TeamKeyword {
+  name: string;
+  contracts: {
+    from: string;
+    to: string;
+    /** 공시에 적힌 계약 내용 */
+    content: string | null;
+    /** 정정까지 반영한 마지막 공시 */
+    link: string;
+    /** 그 계약이 처음 알려진 날 */
+    since: string;
+  }[];
+}
+
+export interface TeamCoMovement {
+  /** 이 점수를 쓰기 시작한 날. 그 전날까지의 주가로 계산했다 */
+  started_on: string;
+  /** 계산에 쓴 거래일 수 */
+  window_days: number;
+  /** 화면에 처음 보여 줄 기준. 점수가 이보다 낮아도 답에는 있다 */
+  threshold: number;
+  /** 여기에 없는 짝은 아직 점수가 없는 것이다 */
+  pairs: TeamPair[];
+}
+
+/** 회사 한 쌍이 함께 움직인 기록. from, to 는 공급 선과 같은 순서이고 방향의 뜻은 없다 */
+export interface TeamPair {
+  from: string;
+  to: string;
+  /** -1~1. 클수록 하루 등락률이 비슷했다. null 은 모르는 것이다 */
+  score: number | null;
+  /** 가운데 회사가 3% 이상 오른 날 가운데 상대 회사도 시장 평균보다 더 오른 날. 모르면 null, 그런 날이 없으면 [] */
+  hit_days: string[] | null;
+  /** 그 가운데 상대 회사는 그러지 못한 날 */
+  miss_days: string[] | null;
 }
 
 /** at 에 이미 알려져 있고 계약이 끝나지 않은 관계. at 을 빼면 지금이다 */

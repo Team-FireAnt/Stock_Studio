@@ -54,24 +54,28 @@ describe('돌리기 전 검사', () => {
     expect(troubleOf({ ...good, cash: 99_999 }, strategy(4))).toHaveProperty('cash');
     expect(Object.keys(troubleOf({ ...good, cash: null, fee: 1.01 }, strategy(4)))).toEqual(['cash', 'fee']);
   });
-  it('사고팔 종목은 하나 이상 열 개까지 고른다', () => {
+  it('사고팔 종목은 하나 이상 스무 개까지 고른다', () => {
     expect(troubleOf({ ...good, symbols: [] }, strategy(4))).toHaveProperty('symbols');
-    const many = Array.from({ length: 11 }, (_, i) => String(100000 + i));
-    expect(troubleOf({ ...good, symbols: many, to: good.from }, strategy(4)).symbols).toContain('10개');
+    const many = Array.from({ length: 21 }, (_, i) => String(100000 + i));
+    expect(troubleOf({ ...good, symbols: many }, strategy(4)).symbols).toContain('20개');
+    expect(troubleOf({ ...good, symbols: many.slice(0, 20) }, strategy(4))).toEqual({});
   });
   it('기준 종목을 쓰는 전략이면 기준 종목을 골라야 한다', () => {
     expect(troubleOf(good, strategy(4), true)).toHaveProperty('leader');
     expect(troubleOf({ ...good, leader: '000660' }, strategy(4), true)).toEqual({});
   });
-  it('한 번에 31일까지 돌린다', () => {
-    expect(troubleOf({ ...good, from: '2026-11-17', to: '2026-12-18' }, strategy(4)).from).toContain('31일');
-    expect(troubleOf({ ...good, from: '2026-11-18', to: '2026-12-18' }, strategy(4))).toEqual({});
+  it('기간의 길이는 막지 않는다', () => {
+    const twenty = Array.from({ length: 20 }, (_, i) => String(100000 + i));
+    expect(troubleOf({ ...good, symbols: twenty, from: '2026-01-02', to: '2026-12-24' }, strategy(4))).toEqual({});
   });
-  it('종목 수 × 평일 수가 60을 넘으면 막는다', () => {
-    expect(weekdaysIn(good)).toBe(7); // 12-10(목) ~ 12-18(금), 주말은 뺀다
-    const nine = Array.from({ length: 9 }, (_, i) => String(100000 + i));
-    expect(troubleOf({ ...good, symbols: nine }, strategy(4)).from).toContain('63');
-    expect(troubleOf({ ...good, symbols: nine.slice(0, 8) }, strategy(4))).toEqual({});
+  it('12월 28일부터의 종목 수 × 평일 수가 60을 넘으면 막는다', () => {
+    expect(weekdaysIn(good)).toBe(0); // 12-10 ~ 12-18 은 저장된 봉을 읽는 날이다
+    expect(weekdaysIn(good, good.from)).toBe(7); // 12-10(목) ~ 12-18(금), 주말은 뺀다
+    const late = { ...good, from: '2026-01-02', to: '2027-01-06' }; // 12-28(월) ~ 01-06(수) 의 평일은 8일
+    expect(weekdaysIn(late)).toBe(8);
+    const eight = Array.from({ length: 8 }, (_, i) => String(100000 + i));
+    expect(troubleOf({ ...late, symbols: eight }, strategy(4)).from).toContain('64');
+    expect(troubleOf({ ...late, symbols: eight.slice(0, 7) }, strategy(4))).toEqual({});
   });
 });
 

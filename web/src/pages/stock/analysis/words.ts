@@ -35,11 +35,6 @@ export function noteOf({ center, nodes, edges }: Parts, n: GraphNode): string {
   return joined(touching.filter((e) => e.kind === 'supplies')) || joined(touching.filter((e) => e.kind === 'theme'));
 }
 
-/** 그림의 상자에서 이름 아래에 적는 말. 자리가 좁아서 테마라는 말은 이름 대신 여기에 적는다 */
-export const aboutOf = (parts: Parts, n: GraphNode) =>
-  [n.kind === 'theme' && '테마', n.kind !== 'event' && unchecked(parts, n) && '확인 안 됨', noteOf(parts, n)]
-    .filter(Boolean).join(' · ');
-
 /** 가운데 종목과 이어진 선이 모두 확인되지 않은 것인지 */
 export function unchecked({ edges }: Parts, n: GraphNode): boolean {
   const own = edges.filter((e) => e.from === n.id || e.to === n.id);

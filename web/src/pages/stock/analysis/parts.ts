@@ -1,4 +1,4 @@
-import type { Graph, GraphEdge, GraphNode } from '../../../api/types';
+import type { Graph, GraphEdge, GraphKeyword, GraphMoves, GraphNode } from '../../../api/types';
 
 /** 같은 뜻으로 가운데 종목과 이어진 종목들 */
 export interface Group {
@@ -20,9 +20,13 @@ export interface Parts {
   events: Map<string, GraphNode[]>;
   nodes: GraphNode[];
   edges: GraphEdge[];
+  /** 공시에 적힌 말로 계약을 묶은 것 */
+  keywords: GraphKeyword[];
+  /** 함께 움직였는지 잰 기록. 서버가 주지 않았으면 undefined, 쓸 점수가 없으면 null */
+  moves: GraphMoves | null | undefined;
 }
 
-export function partsOf({ center, nodes, edges }: Graph): Parts {
+export function partsOf({ center, nodes, edges, keywords = [], moves }: Graph): Parts {
   const has = (from: string, to: string, kind: GraphEdge['kind']) =>
     edges.some((e) => e.kind === kind && e.from === from && e.to === to);
   const stocks = nodes.filter((n) => n.kind === 'stock' && n.id !== center);
@@ -44,7 +48,7 @@ export function partsOf({ center, nodes, edges }: Graph): Parts {
     peers: themes
       .map((t) => ({ title: `같은 테마 ${t.name}`, nodes: others.filter((n) => themeOf(n) === t) }))
       .filter((g) => g.nodes.length > 0),
-    themes, events, nodes, edges,
+    themes, events, nodes, edges, keywords, moves,
     markets: nodes.filter((n) => n.kind === 'market'),
   };
 }
@@ -96,23 +100,6 @@ export function orderOf(
 ): [GraphNode, GraphNode] {
   const buyer = ties.find((t) => t.edge.kind === 'supplies')?.edge.to ?? center.id;
   return (buyer === center.id) !== swap ? [center, other] : [other, center];
-}
-
-/** 점이나 선 하나와 이어진 것의 id. 테마로 이어진 종목은 그 테마를 지나 가운데 종목까지 따라간다 */
-export function near({ center, edges }: Parts, id: string): Set<string> {
-  const touching = edges.filter((e) => e.id === id || e.from === id || e.to === id);
-  const through = edges.filter((e) =>
-    e.kind === 'theme' && e.from === center.id && touching.some((t) => t.kind === 'theme' && t.to === e.to));
-  return new Set([id, ...[...touching, ...through].flatMap((e) => [e.id, e.from, e.to])]);
-}
-
-/**
- * 선을 누르면 보여 줄 점. 어느 선이든 한쪽 끝을 고른 것과 같다.
- * 가운데 종목에서 나간 선이면 반대쪽 끝이고, 다른 종목의 선이면 그 종목이다.
- */
-export function nodeOf(edge: GraphEdge, center: string): string {
-  if (edge.kind === 'event') return edge.from;
-  return edge.from === center ? edge.to : edge.from;
 }
 
 /** 처음에 골라 둘 것. 납품 관계가 있으면 그 가운데 가장 먼저 온 종목이다(확인했고 많이 움직인 순서) */

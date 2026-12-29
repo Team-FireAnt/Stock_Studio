@@ -8,7 +8,8 @@ use serde::Serialize;
 
 use crate::graph::Graph;
 use crate::network_details::{
-    create_co_movement, create_keywords, CoMovement, ContractLines, Keyword,
+    create_co_movement, create_contracts, create_keywords, CoMovement, Contract, ContractLines,
+    Keyword,
 };
 use crate::relation::Relation;
 
@@ -32,6 +33,7 @@ pub fn write_network(graph: &Graph, center: &str, at: i64) -> serde_json::Result
         center,
         nodes,
         edges,
+        contracts: contracts.as_deref().map(create_contracts),
         keywords: contracts.as_deref().map(create_keywords),
         co_movement,
     })
@@ -46,6 +48,7 @@ struct Network<'a> {
     center: &'a str,
     nodes: Vec<Node<'a>>,
     edges: Option<Vec<Edge<'a>>>,
+    contracts: Option<Vec<Contract<'a>>>,
     keywords: Option<Vec<Keyword<'a>>>,
     co_movement: Option<CoMovement<'a>>,
 }

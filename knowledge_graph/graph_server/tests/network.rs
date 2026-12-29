@@ -47,6 +47,8 @@ fn v11_shape_is_the_one_the_screen_asked_for() {
         r#""label":"장비 납품","source":"공시","#,
         r#""link":"https://example.com/C1/20","since":"2026-12-20"}],"#,
         // 여기부터는 뒤에 덧붙인 칸이다. 모르는 화면은 그냥 넘긴다.
+        r#""contracts":[{"from":"042700","to":"000660","content":"장비 납품","#,
+        r#""link":"https://example.com/C1/20","since":"2026-12-20"}],"#,
         r#""keywords":[],"co_movement":null}"#
     );
     assert_eq!(text, expected);

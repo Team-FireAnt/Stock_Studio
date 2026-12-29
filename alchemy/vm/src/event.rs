@@ -92,6 +92,16 @@ pub struct Condition {
     pub passed: Value,
 }
 
+impl Event {
+    /// 차트에 그리기만 하는 사건인지. 사고파는 결과와는 상관없다.
+    pub fn is_drawing(&self) -> bool {
+        matches!(
+            self,
+            Event::Plot { .. } | Event::Marker { .. } | Event::Hline { .. }
+        )
+    }
+}
+
 impl Display for Event {
     fn fmt(&self, output: &mut Formatter<'_>) -> Result {
         match self {

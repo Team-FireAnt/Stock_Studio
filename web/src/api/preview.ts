@@ -20,7 +20,7 @@ export async function lastDayOf(code: string, signal?: AbortSignal): Promise<str
 }
 
 /**
- * 코드를 그 종목의 마지막 하루에 돌려 본다(/strategy/run). 전략 화면의 차트에 겹쳐 그린다.
+ * 코드를 그 종목의 마지막 하루에 돌려 본다(브라우저의 VM, #139). 전략 화면의 차트에 겹쳐 그린다.
  * 기준 종목(leader)을 쓰는 코드는 여기서 기준 종목을 고를 수 없어서 돌리지 않는다.
  */
 export async function previewSource(source: string, symbol: string, signal?: AbortSignal): Promise<Preview> {

@@ -1,6 +1,8 @@
 .orbit {
   position: relative;
-  --node: color-mix(in srgb, var(--c-orange) 14%, #1b1410);
+  /* 연관 회사의 원. 두 테마 모두 속은 연한 노란색, 테두리는 연한 주황색이다 */
+  --node: #fdf3c4;
+  --node-edge: #f5b06a;
   --soft: color-mix(in srgb, var(--c-orange) 62%, var(--surface));
 }
 .orbit > svg {
@@ -54,7 +56,7 @@
 }
 .shape {
   fill: var(--node);
-  stroke: var(--c-orange);
+  stroke: var(--node-edge);
   stroke-width: 2.5;
   transition: stroke-width 120ms, fill 120ms;
 }
@@ -64,7 +66,7 @@
 }
 .company:hover > .shape,
 .company:focus-visible > .shape {
-  fill: color-mix(in srgb, var(--c-orange) 45%, #1b1410);
+  fill: #f8e08a;
   stroke-width: 4;
 }
 .word {

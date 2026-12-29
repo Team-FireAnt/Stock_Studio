@@ -3,6 +3,7 @@ import asyncio, json, os, time, urllib.error, urllib.parse, urllib.request
 from datetime import date, datetime, timedelta, timezone
 import websockets
 import candles
+import history
 import orderbook
 import relations
 
@@ -158,17 +159,32 @@ async def check_strategy_requests(bars):
     say(status == 200 and not wrong["ok"] and wrong["errors"][0]["line"] == 2, f"틀린 코드는 줄을 알려 줌: {wrong['errors']}")
     status, result, took = await asyncio.to_thread(
         post, "/strategy/run", {"source": source, "codes": ["042700"], "from": DAY, "to": DAY, "cash": 10_000_000})
-    closes = [(bar["bar_close_time"], bar["close"]) for bar in bars if bar["code"] == "042700"]
+    closes = [(bar["bar_close_time"], bar["close"]) for bar in read_chart("042700")]
     points = [(point["bar_close_time"], point["value"]) for point in result["plots"][0]["points"]] if result.get("ok") else result
-    say(points == closes, f"24일에 돌리기: 봉 {len(points)}개가 저장된 봉과 같음 ({took:.1f}초)")
+    say(points == closes, f"24일에 돌리기: 봉 {len(points)}개가 차트의 봉과 같음 ({took:.1f}초)")
+    traded = {bar["bar_close_time"]: bar["close"] for bar in bars if bar["code"] == "042700"}
+    both = [(close, traded[at]) for at, close in closes if at in traded]
+    far = max((abs(close / other - 1) for close, other in both), default=1)
+    say(len(both) >= len(traded) - 5 and far < 0.01, f"저장된 봉 {len(closes)}개와 체결로 만든 봉 {len(traded)}개: 시각이 같은 봉 {len(both)}개, 종가 차이는 많아야 {far:.2%}")
+    status, result, took = await asyncio.to_thread(
+        post, "/strategy/run", {"source": source, "codes": ["042700"], "from": DAY, "to": "2026-12-28", "cash": 10_000_000})
+    monday = [(bar["bar_close_time"], bar["close"]) for bar in candles.read_candles(date(2026, 12, 28), 1, ["042700"])]
+    points = [(point["bar_close_time"], point["value"]) for point in result["plots"][0]["points"]] if result.get("ok") else result
+    say(bool(monday) and points == closes + monday, f"24일과 28일을 이어서 돌리기: 저장된 봉 {len(closes)}개 뒤에 체결로 만든 봉 {len(monday)}개 ({took:.1f}초)")
     await check_account()
 
 
+def read_chart(code):
+    """24일의 저장된 1분봉. 차트(/candles)가 받는 것과 같다."""
+    got = history.read_past_candles(code, "1m", datetime.fromisoformat("2026-12-25T00:00:00+09:00"), 1000)["candles"]
+    return [bar for bar in got if bar["time"].startswith(DAY)]
+
+
 async def check_account():
-    """두 종목을 계좌 하나로 돌리고, 체결만으로 현금을 다시 세어 평가 금액과 견준다."""
+    """두 종목을 계좌 하나로 돌리고, 체결 기록만으로 현금을 다시 세어 평가 금액과 견준다."""
     source = "guard { stop_loss = 1% }\non candle(1m) {\n    if close > sma(close[1], 3) { buy(10주) }\n    if close < sma(close[1], 3) { sell(10주) }\n}\n"
     codes = ["042700", "095610"]
-    last = {code: list(candles.read_candles(date.fromisoformat(DAY), 1, [code]))[-1]["close"] for code in codes}
+    last = {code: read_chart(code)[-1]["close"] for code in codes}
     for cash in (100_000_000, 3_000_000):
         body = {"source": source, "codes": codes, "from": DAY, "to": DAY, "cash": cash, "fee_pct": 0.015, "tax_pct": 0.2}
         status, result, took = await asyncio.to_thread(post, "/strategy/run", body)
@@ -197,6 +213,11 @@ async def check_account():
         say(status == 200 and (result["ok"] or "액면분할" in result["errors"][0]["message"]),
             f"1년 돌리기({name}): {status}, 평가 금액 {len(result.get('equity', [])):,}개, 체결 {len(result.get('fills', [])):,}번, "
             f"{took:.1f}초 {result.get('errors') or result.get('detail') or ''}")
+    today = datetime.now(history.SEOUL).date().isoformat()
+    body = {"source": source.replace("candle(1m)", "candle(5m)"), "codes": ["042700"], "from": "2026-01-02", "to": today, "cash": 100_000_000}
+    status, result, took = await asyncio.to_thread(post, "/strategy/run", body)
+    ended = result["equity"][-1]["bar_close_time"] if result.get("equity") else None
+    say(status == 200 and bool(ended) and ended > "2026-12-28", f"1월 2일부터 오늘까지 이어서 돌리기(5분봉 1종목): {ended}까지, {took:.1f}초 {result.get('errors') or result.get('detail') or ''}")
 
 
 async def check_live_strategy():

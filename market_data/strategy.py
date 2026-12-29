@@ -219,15 +219,6 @@ def _limit_memory(process: Process) -> None:
             pass  # 벌써 끝났다
 
 
-def create_rows(codes: list[str], leader: str | None, candles: list[dict]) -> Iterator[str]:
-    """VM은 넣은 순서대로 사고판다."""
-    prices = LeaderPrices(leader)
-    prices.add(candles)
-    yield prices.create_header()
-    for candle in _sort_targets(candles, codes):
-        yield prices.create_row(candle)
-
-
 def _sort_targets(candles: Iterable[dict], codes: list[str]) -> list[dict]:
     turns = {code: turn for turn, code in enumerate(codes)}
     targets = [candle for candle in candles if candle["code"] in turns]

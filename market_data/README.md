@@ -119,7 +119,7 @@ sudo docker compose --env-file ../.env run --rm --no-deps tick python -m tick_ba
 
 | 할 일 | 참고 |
 |---|---|
-| 저장된 분봉을 차트와 짧은 백테스트에서도 읽기. 12월 28일부터는 `save_candles.py`로 매일 저녁 만든다 | [#120](https://github.com/Team-FireAnt/Stock_Studio/issues/120) |
+| 12월 28일부터의 분봉도 `save_candles.py`로 매일 저녁 만들어, 차트와 백테스트가 체결 대신 읽게 하기 | [#120](https://github.com/Team-FireAnt/Stock_Studio/issues/120) |
 | 액면분할을 전략과 백테스트에서 계산하기. 지금은 기간 안에 분할한 종목을 돌리지 않는다. 분할 전 가격과 거래량을 지금 기준으로 고치고, 갖고 있던 주식 수와 산 가격도 분할한 날 함께 바꿔야 한다 | [#89](https://github.com/Team-FireAnt/Stock_Studio/issues/89) |
 | 저녁 채우기를 저절로 돌게 하기 | 위의 "매일 저녁에 할 일" |
 | LS증권 뉴스를 받을지 정하기. 12월 28일 밤 8분 동안 받은 19건에는 종목 코드가 없었다. 아침 뉴스를 보고 정한다 | [#97](https://github.com/Team-FireAnt/Stock_Studio/issues/97) |

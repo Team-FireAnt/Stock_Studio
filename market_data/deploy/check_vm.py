@@ -182,7 +182,7 @@ async def main():
     memory = "/sys/fs/cgroup/memory.current"
     if os.path.exists(memory):
         used = int(open(memory).read()) / 1024 / 1024
-        say(used < 450, f"시세 서버가 쓰는 메모리 {used:.0f}MB (한도 512MB)")
+        say(used < 450, f"시세 서버가 쓰는 메모리 {used:.0f}MB (한도 1,536MB)")
 
 
 asyncio.run(main())

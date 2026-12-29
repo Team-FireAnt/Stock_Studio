@@ -1,14 +1,14 @@
-"""LS증권에서 받아 둔 1분봉(ls_candles_minute)을 긴 백테스트에 쓸 TSV로 읽는다. 데이터베이스는 읽기만 한다.
+"""LS증권에서 받아 둔 1분봉(ls_candles_minute)을 백테스트에 쓸 TSV로 읽는다. 데이터베이스는 읽기만 한다.
 
 1년치를 모두 들고 있으면 메모리가 모자라므로, 한 달씩 읽어 한 줄씩 넘긴다.
 체결로 만든 봉과 조금 다르다: 정각에 온 체결이 앞 봉에 들어가고, 거래대금은 백만 원 단위까지만 정확하다.
 """
 
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from datetime import date, datetime, time, timedelta, timezone
-from itertools import groupby
+from itertools import chain, groupby
 
-from candles import TSV_COLUMNS, query, query_lines
+from candles import TSV_COLUMNS, query, query_lines, to_tsv_row
 
 SEOUL = timezone(timedelta(hours=9))
 FIRST_STORED_DAY = date(2026, 1, 2)
@@ -93,33 +93,41 @@ def find_split_codes(first: date, last: date, codes: list[str]) -> list[str]:
     return [row["code"] for row in query(SPLIT_QUERY, codes, **_to_range(first, last))]
 
 
-def read_rows(first: date, last: date, minutes: int, codes: list[str], leader: str | None,
+def read_rows(first: date, last: date, minutes: int, codes: list[str], leader: str | None, later: Iterable[dict],
               found: set[str]) -> Iterator[str]:
-    """VM에 넣을 TSV를 머리글부터 한 줄씩 준다. 같은 시각에는 codes에 적힌 순서다. found에는 봉이 있던 종목을 넣는다."""
+    """VM에 넣을 TSV를 머리글부터 한 줄씩 준다. 같은 시각에는 codes에 적힌 순서다.
+
+    later는 저장된 봉이 끝난 뒤의 봉이고, 저장된 봉 뒤에 이어 붙인다. found에는 봉이 있던 종목을 넣는다.
+    """
     wanted = list(dict.fromkeys(code for code in (*codes, leader) if code))
+    turns = {code: turn for turn, code in enumerate(wanted)}
+    later = sorted(later, key=lambda candle: (candle["bar_close_time"], turns[candle["code"]]))
+    rows = chain(_read_stored_rows(first, min(last, LAST_STORED_DAY), minutes, wanted), map(to_tsv_row, later))
+    yield "\t".join([*TSV_COLUMNS, *(LEADER_COLUMNS if leader else ())])
+    if leader is None:  # 붙일 열이 없으면 나누지 않고 그대로 넘기는 쪽이 훨씬 빠르다. 줄의 끝은 종목 코드 여섯 자리다
+        for row in rows:
+            found.add(row[-6:])
+            yield row
+        return
     targets = set(codes)
     leader_values = ["", ""]  # 그때까지 끝난 마지막 봉의 종가와 전날 종가
-    yield "\t".join([*TSV_COLUMNS, *(LEADER_COLUMNS if leader else ())])
+    for _, group in groupby((row.split("\t") for row in rows), key=lambda row: row[1]):
+        same_time = list(group)
+        for row in same_time:
+            if row[9] == leader:
+                leader_values = [row[5], row[8]]
+        for row in same_time:
+            if row[9] in targets:
+                found.add(row[9])
+                yield "\t".join([*row, leader, *leader_values])
+
+
+def _read_stored_rows(first: date, last: date, minutes: int, codes: list[str]) -> Iterator[str]:
     while first <= last:
         until = min(first + timedelta(days=DAYS_AT_ONCE - 1), last)
-        lines = query_lines(ROWS_QUERY, wanted, param_minutes=minutes, **_to_range(first, until))
+        for line in query_lines(ROWS_QUERY, codes, param_minutes=minutes, **_to_range(first, until)):
+            yield line.decode().rstrip("\n")
         first = until + timedelta(days=1)
-        if leader is None:  # 붙일 열이 없으면 나누지 않고 그대로 넘기는 쪽이 훨씬 빠르다. 줄의 끝은 종목 코드 여섯 자리다
-            for line in lines:
-                row = line.decode().rstrip("\n")
-                found.add(row[-6:])
-                yield row
-            continue
-        rows = (line.decode().rstrip("\n").split("\t") for line in lines)
-        for _, group in groupby(rows, key=lambda row: row[1]):
-            same_time = list(group)
-            for row in same_time:
-                if row[9] == leader:
-                    leader_values = [row[5], row[8]]
-            for row in same_time:
-                if row[9] in targets:
-                    found.add(row[9])
-                    yield "\t".join([*row, leader, *leader_values])
 
 
 def _to_range(first: date, last: date) -> dict[str, int]:

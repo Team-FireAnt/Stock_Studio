@@ -1,8 +1,8 @@
 """지난 봉, 종목 정보, 그때의 호가를 HTTP로 준다. 데이터베이스는 읽기만 한다.
 
 지난 봉은 날짜에 따라 가져오는 곳이 다르다.
-- 체결이 있는 날(2026-12-11부터): 체결로 만든다. 장중 봉, 재생기, 전략이 쓰는 봉과 똑같다.
-- 그 앞의 1분봉과 일봉: LS증권에서 받아 둔 봉(ls_candles_minute, ls_candles_daily)을 쓴다.
+- 2026-12-24까지의 1분봉과 일봉: LS증권에서 받아 둔 봉(ls_candles_minute, ls_candles_daily)을 쓴다. 체결로 만드는 것보다 훨씬 빠르다.
+- 그 뒤: 체결로 만든다. 장중 봉과 똑같다.
 주고받는 말의 모양은 market-data.md의 "지난 봉, 종목 정보, 그때의 호가"에 있다.
 """
 
@@ -23,7 +23,7 @@ from orderbook import read_orderbooks
 logger = logging.getLogger("uvicorn.error")
 
 SEOUL = timezone(timedelta(hours=9))
-FIRST_TICK_DAY = date(2026, 12, 11)
+FIRST_TICK_DAY = date(2026, 12, 28)  # 받아 둔 1분봉이 끝난 뒤 첫 거래일
 MINUTES = {"1m": 1, "5m": 5, "15m": 15, "30m": 30, "1h": 60}
 MAX_COUNT = 1000
 

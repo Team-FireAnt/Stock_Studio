@@ -17,14 +17,15 @@ from candles import ALLOWED_MINUTES
 from history import FIRST_TICK_DAY, SEOUL, Moment, read_days, read_safely
 from messages import Code
 from relations import ask_graph_server
-from stored_candles import FIRST_STORED_DAY, LAST_STORED_DAY, find_split_codes, read_rows
-from strategy import Account, StrategyError, create_rows, open_strategy, run_backtest
+from stored_candles import FIRST_STORED_DAY, find_split_codes, read_rows
+from strategy import Account, StrategyError, open_strategy, run_backtest
 
 logger = logging.getLogger("uvicorn.error")
 
-# 체결로 봉을 만들어 돌리는 양. 이보다 길거나 많으면 저장된 1분봉을 읽고 결과에서 그린 것을 뺀다
-MAX_TICK_DAYS = 31
-MAX_TICK_CODE_DAYS = 60  # 종목 수 × 평일 수
+# 이보다 길거나 많으면 결과가 너무 커서 그린 것을 뺀다
+MAX_DRAWN_DAYS = 31
+MAX_DRAWN_CODE_DAYS = 60  # 종목 수 × 평일 수
+MAX_TICK_CODE_DAYS = 60  # 저장된 봉이 없어 체결로 만드는 날의 종목 수 × 평일 수. 하나에 0.3초쯤 걸린다
 MAX_CODES = 10  # 장중에 켜 둘 때
 MAX_RUN_CODES = 20  # 지난 날을 돌릴 때
 MAX_CASH = 1_000_000_000_000  # VM이 셀 수 있는 돈의 한도(약 9조 원)보다 작게 둔다
@@ -86,9 +87,8 @@ class RunRequest(AccountRequest):
             raise ValueError(f"from: {FIRST_STORED_DAY}부터 돌릴 수 있습니다.")
         if self.last < self.first:
             raise ValueError("to: from과 같거나 뒤여야 합니다.")
-        if self.reads_stored and self.last > LAST_STORED_DAY:
-            raise ValueError(f"to: {FIRST_TICK_DAY} 전부터 돌리거나, {MAX_TICK_DAYS}일을 넘거나, 종목 수와 평일 수를 곱해 "
-                             f"{MAX_TICK_CODE_DAYS}을 넘으면 {LAST_STORED_DAY}까지 돌릴 수 있습니다.")
+        if len(self.codes) * len(self.list_tick_days()) > MAX_TICK_CODE_DAYS:
+            raise ValueError(f"to: {FIRST_TICK_DAY}부터는 종목 수와 평일 수를 곱해 {MAX_TICK_CODE_DAYS}까지 돌릴 수 있습니다.")
         if self.trace and self.trace.code not in self.codes:
             raise ValueError("trace: codes에 있는 종목이어야 합니다.")
         if self.trace and self.trace.first > self.trace.last:
@@ -97,13 +97,8 @@ class RunRequest(AccountRequest):
 
     @property
     def is_long(self) -> bool:
-        return ((self.last - self.first).days >= MAX_TICK_DAYS
-                or len(self.codes) * len(self.list_weekdays()) > MAX_TICK_CODE_DAYS)
-
-    @property
-    def reads_stored(self) -> bool:
-        """한 번의 실행에 두 가지 봉이 섞이지 않게, 저장된 봉을 읽으면 처음부터 끝까지 그것만 읽는다."""
-        return self.is_long or self.first < FIRST_TICK_DAY
+        return ((self.last - self.first).days >= MAX_DRAWN_DAYS
+                or len(self.codes) * len(self.list_weekdays()) > MAX_DRAWN_CODE_DAYS)
 
     @property
     def has_drawings(self) -> bool:
@@ -116,6 +111,10 @@ class RunRequest(AccountRequest):
     def list_weekdays(self) -> list[date]:
         days = (self.first + timedelta(days=count) for count in range((self.last - self.first).days + 1))
         return [day for day in days if day.weekday() < 5]
+
+    def list_tick_days(self) -> list[date]:
+        """저장된 봉이 없어서 체결로 봉을 만들 날."""
+        return [day for day in self.list_weekdays() if day >= FIRST_TICK_DAY]
 
 
 def create_failure(errors: list[dict]) -> dict:
@@ -139,25 +138,20 @@ async def run(request: RunRequest) -> dict | bytes:
         raise StrategyError([{"message": f"{minutes}분봉은 돌릴 수 없습니다. {ALLOWED_MINUTES} 가운데 하나로 적어 주세요."}])
     options = [*request.to_options(), *(request.trace.to_options() if request.trace else ()),
                *(() if request.has_drawings else ("--no-drawings",))]
-    run_period = run_stored if request.reads_stored else run_ticks
     return await run_period(request, minutes, options)
 
 
-async def run_ticks(request: RunRequest, minutes: int, options: list[str]) -> bytes:
-    candles = await read_days(request.list_weekdays(), minutes, request.list_codes())
-    require_candles(request, {candle["code"] for candle in candles})
-    return await run_backtest(request.source, create_rows(request.codes, request.leader, candles), options)
-
-
-async def run_stored(request: RunRequest, minutes: int, options: list[str]) -> bytes:
+async def run_period(request: RunRequest, minutes: int, options: list[str]) -> bytes:
     if split := await read_safely(find_split_codes, request.first, request.last, request.list_codes()):
         raise StrategyError([{"message": "이 기간에 액면분할처럼 주식 수가 바뀌어 가격이 이어지지 않는 종목이라 "
                                          f"돌릴 수 없습니다: {', '.join(split)}"}])
 
+    later = await read_days(request.list_tick_days(), minutes, request.list_codes())
+
     def read() -> Iterator[str]:
         found: set[str] = set()
         try:
-            yield from read_rows(request.first, request.last, minutes, request.codes, request.leader, found)
+            yield from read_rows(request.first, request.last, minutes, request.codes, request.leader, later, found)
         except (RuntimeError, OSError) as error:
             logger.exception("저장된 분봉을 읽지 못했습니다")
             raise HTTPException(502, "시세를 읽지 못했습니다. 서버 로그를 보세요.") from error

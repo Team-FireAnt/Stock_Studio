@@ -3,7 +3,7 @@
 ## 시험하고 실행하기
 
 - 시험: 저장소 맨 위 폴더에서 `python -m pytest` (pytest가 없으면 `python -m pip install pytest`)
-- PostgreSQL까지 시험하려면 `TEST_DATABASE_URL`을 넣고 돌린다. 없으면 그 시험 5건은 건너뛴다. `python -m pip install -r knowledge_graph/requirements.txt`도 필요하다.
+- PostgreSQL까지 시험하려면 `TEST_DATABASE_URL`을 넣고 돌린다. 없으면 그 시험 12건은 건너뛴다. `python -m pip install -r knowledge_graph/requirements.txt`도 필요하다.
 - 실행: 서버에서 `sh export.sh`로 공시를 꺼내고 `sudo docker compose run --rm extract`로 뽑아 저장한다. 저장하지 않고 보려면 뒤에 `/data/disclosures.jsonl /data/companies.jsonl --dry-run`을 붙인다.
 - 그래프 서버(Rust) 시험: `graph_server/`에서 `cargo test`. DB까지 시험하려면 `TEST_DATABASE_URL`을 넣는다. 없으면 그 시험 10건은 건너뛴다.
 - 모든 종목의 답을 파이썬과 그래프 서버로 구해 비교: 서버에서 `extract`를 돌린 뒤 `sh compare.sh` (`print_answers.py`와 `graph-server --all`을 쓴다)
@@ -12,9 +12,15 @@
 - AWS에서 켜 두기: `sudo docker compose up -d --build graph-server`. 꺼지면 자동으로 다시 켜진다.
 - 개인 PC에서 지어낸 데이터로 켜기: `graph_server/test_server/README.md`
 
+- 공시 뒤 주가 세기: 서버에서 `sh price_reaction/export_prices.sh`로 가격을 꺼내고 `extract` 이미지로 `python -m knowledge_graph.price_reaction /data`를 돌린다. 한 종목만 보려면 `--stock 종목코드`, 조건마다 나눠 세려면 `--conditions`(2021년 말까지만 읽는다), 공시마다 한 줄로 저장하려면 `--save 파일`을 붙인다. 지수와 KRX만의 일봉은 따로 받아 둔 것이다(#121). 공시가 나온 시각도 따로 받았다(#133).
+- 같이 움직임 재기: 서버에서 `sh co_movement/export_relations.sh`로 관계를 꺼내고 `extract` 이미지로 `python -m knowledge_graph.co_movement /data --from 2025-01-01 --to 2026-06-30`을 돌린다. 가격은 공시 뒤 주가와 같은 파일을 쓴다. 값을 바꿔 보려면 `--window`, `--threshold`를 붙인다.
+- 같이 움직임을 DB에 저장하기: 위와 같이 자료를 꺼내고 `GRAPH_DATABASE_URL`을 넣어 `python -m knowledge_graph.co_movement.save /data --from 2018-01-01`을 돌린다. 2017년까지는 쓸 값이 없어 저장하지 않는다. 매달 첫 거래일의 장이 끝난 뒤에 돌리고, 저장한 달은 건너뛴다. 서버의 DB에는 아직 저장하지 않았다.
+- 해마다 어떤 기간이 뽑히는지 보기: 같은 자료로 `python -m knowledge_graph.co_movement.choose /data --last-year 2025`를 돌린다. 저장하지 않는다.
+- 공시 키워드 보기: 관계를 꺼낸 뒤 `python -m knowledge_graph.supply.keyword_groups data/relations.jsonl 000660`을 돌린다. 저장하지 않는다.
+
 ## 고칠 때 볼 파일
 
-코드는 `supply/`, 테스트는 `tests/`의 `test_파일이름.py`에 있다. 필요한 것만 연다.
+코드는 `supply/`, `price_reaction/`, `co_movement/`, 테스트는 `tests/`의 `test_파일이름.py`에 있다. 필요한 것만 연다.
 
 | 할 일 | 파일 |
 |---|---|
@@ -50,6 +56,26 @@
 | 언어 팀에 준 테스트 데이터와 정답 표 | `graph_server/test_server/` |
 | 연결을 받고 스레드에 맡기기 | `graph_server/src/server.rs` |
 | 파이썬 규칙을 바꾼 뒤 Rust와 비교 | `graph_server/tests/create_python_answers.py`를 다시 돌리고 `cargo test` |
+| 가격 꺼내기, 꺼낸 파일 읽기 | `price_reaction/export_prices.sh`, `price_files.py`, `contract_facts.py` |
+| 3시 30분 종가 하나로 잇기 | `price_reaction/regular_close.py` |
+| 시장 등락률 빼기, 다음 거래일 찾기 | `price_reaction/excess_return.py` |
+| 공시가 어느 하루에 들어가는지, 장이 끝나는 시각 | `price_reaction/disclosure_time.py` |
+| 셀 공시와 뺄 날 고르기 | `price_reaction/disclosure_days.py` |
+| 평소보다 크게 움직였는지 정하기 | `price_reaction/usual_range.py` |
+| 경향을 계산할 때 쓸 값 | `price_reaction/event_features.py` |
+| 공시마다 한 줄 만들고 저장하기 | `price_reaction/event_builder.py`, `event_file.py` |
+| 계약 크기 같은 조건으로 나눠 세기 | `price_reaction/condition_groups.py`, `condition_text.py` |
+| 횟수 세기, 결과 문장 | `price_reaction/reaction_count.py`, `reaction_text.py` |
+| 하루 등락률에서 시장 평균 빼기 | `co_movement/stock_moves.py` |
+| 두 회사의 점수 | `co_movement/link_score.py` |
+| 해마다 쓴 기간과 기준값의 기록 | `co_movement/parameter_history.py` |
+| 앞선 해의 자료만으로 기간 고르기 | `co_movement/window_choice.py`, `choose.py` |
+| 저장할 달 고르기, 저장해도 되는지 확인하기 | `co_movement/saved_month.py` |
+| 선과 성적의 표, 저장하고 읽기 | `co_movement/schema.sql`, `link_store.py`, `save.py` |
+| 받아 둔 가격에서 거래일과 등락률 읽기 | `co_movement/price_history.py` |
+| 선이 그 뒤에 맞았는지 세기 | `co_movement/link_check.py`, `monthly_links.py`, `link_text.py` |
+| 공시에서 찾을 키워드 더하기 | `contract_keywords.tsv` (읽는 코드는 `keyword_finder.py`) |
+| 한 회사의 계약을 키워드로 묶어 보기 | `keyword_groups.py` |
 | 헷갈리는 이름 시험 더하기 | `tests/data/confusing_names.tsv` |
 
 파이썬 코드나 테스트를 쓰거나 고칠 때는 첫 줄을 쓰기 전에 `docs/clean-code.md`를 읽는다.

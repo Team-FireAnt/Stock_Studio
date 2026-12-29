@@ -92,7 +92,9 @@ def test_v60_saves_links_with_scores_and_marks(directory, database, capsys):
     assert first[3] < 0.3 < second[3]
     assert first[8:] == second[8:] == (known_at, True, 1)
     risen = [DAYS[i] for i in range(JANUARY - 20, JANUARY) if i % 2]
-    assert first[4:6] == ([], risen)
+    # 005960은 000660과 반대로 움직여서 오른 날이 서로 다르다.
+    fallen = [DAYS[i] for i in range(JANUARY - 20, JANUARY) if not i % 2]
+    assert first[4:8] == ([], risen, [], fallen)
     assert second[4:8] == (risen, [], risen, [])
 
 

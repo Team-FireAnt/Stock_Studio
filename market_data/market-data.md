@@ -217,6 +217,21 @@ WebSocket이 아니라 HTTP `GET`으로 묻고 JSON으로 받는다. 화면 팀�
 { "indices": [ { "name": "KOSPI", "value": 2650.12, "change_pct": 0.42, "time": "2026-12-28T10:15:00+09:00" } ] }
 ```
 
+### 순위
+
+`GET /ranking?sort=traded_value&market=KOSPI&count=50`은 가장 최근 거래일에 거래된 종목을 순서대로 준다(#97). 코드는 `market_data/ranking.py`이다.
+
+```json
+{ "time": "2026-12-28T10:15:00+09:00",
+  "rows": [ { "rank": 1, "code": "000660", "name": "SK하이닉스", "market": "KOSPI", "price": 101100, "volume": 2390000, "traded_value": 2800000000000, "time": "2026-12-28T10:15:00+09:00", "prev_close": 100000, "change_pct": 1.1 } ] }
+```
+
+- `sort`는 `traded_value`(거래대금), `volume`(거래량), `up`(오른 순), `down`(내린 순)이다. 빼면 `traded_value`다. `up`은 오른 종목만, `down`은 내린 종목만 준다.
+- `market`은 `KOSPI` 또는 `KOSDAQ`이고, 빼면 둘 다다. `count`는 3,000까지이고 빼면 50이다. 화면이 가격이나 등락률로 거르려면 `count=3000`으로 모두 받는다.
+- `rows`의 칸은 위의 종목 정보와 같고 `rank`가 더 있다. 값을 세는 방법도 같다. 맨 위의 `time`은 모든 종목 가운데 가장 늦은 체결 시각이다.
+- 그날 거래가 없던 종목은 순위에 없다. 전일 종가를 모르는 종목은 `up`과 `down`에서 빠진다.
+- 하루의 체결을 모두 읽으므로 10초에 한 번만 새로 센다. 여럿이 물어도 데이터베이스는 한 번만 읽는다.
+
 ### 그때의 호가
 
 - `at`과 같거나 그보다 앞선, 그날의 호가 가운데 가장 늦은 것을 준다. 모양은 위의 "호가"와 같다.

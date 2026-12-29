@@ -43,7 +43,7 @@ export function ChartPane({
   onLine, onHoverLine, activeLine,
 }: ChartPaneProps) {
   const stock = slot.find((s) => s.symbol === symbol) ?? slot[0]!;
-  const { bars, prevClose, live, loading, error, reload, loadOlder } = useCandles(stock.symbol, tf);
+  const { bars, prevClose, live, loading, error, reload, loadOlder } = useCandles(stock.symbol, tf, { hours: 'all' });
 
   const box = useRef<HTMLDivElement>(null);
   const compact = useSize(box).height < LOWEST || slim;
@@ -85,7 +85,7 @@ export function ChartPane({
       <div ref={box} className={styles.chart}>
         <Chart
           symbol={stock.symbol} name={stock.name} {...{ tf, bars, prevClose, live, loading, error, compact }}
-          drawings={preview?.drawings} orders={preview?.orders} regular sync={SYNC} onRetry={reload} onNeedOlder={loadOlder}
+          drawings={preview?.drawings} orders={preview?.orders} dealDots sync={SYNC} onRetry={reload} onNeedOlder={loadOlder}
         />
       </div>
       <div className={styles.legend} data-empty={(!preview && !waiting) || undefined}>

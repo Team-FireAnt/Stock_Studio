@@ -10,21 +10,18 @@ const good = { strategy: 4, from: DAYS[0]!, to: DAYS[6]!, cash: 10_000_000, fee:
 describe('기간', () => {
   it('저장된 거래일만 센다', () => {
     expect(quickRange(DAYS, '5')).toEqual({ from: '2026-12-14', to: '2026-12-18' });
-    expect(quickRange(DAYS, 'all')).toEqual({ from: '2026-12-10', to: '2026-12-18' });
     expect(daysIn(DAYS, { from: '2026-12-11', to: '2026-12-15' })).toBe(3); // 주말은 저장된 날이 아니다
   });
-  it('전체와 다른 기간이 되는 빠른 버튼만 보여 주고, 고를 것이 하나뿐이면 보여 주지 않는다', () => {
+  it('저장된 날이 그만큼 있는 빠른 버튼만 보여 준다', () => {
     const shown = (count: number) => quicksFor(Array.from({ length: count }, (_, i) => DAYS[i % DAYS.length]!)).map(({ value }) => value);
-    expect(shown(7)).toEqual(['5', 'all']);
-    expect(shown(30)).toEqual(['5', '10', 'all']);
-    expect(shown(5)).toEqual([]);
-    expect(shown(1)).toEqual([]);
+    expect(shown(7)).toEqual(['5']);
+    expect(shown(30)).toEqual(['5', '10', '20']);
+    expect(shown(4)).toEqual([]);
   });
   it('고른 기간이 빠른 버튼과 같은지 안다', () => {
     expect(quickOf(DAYS, { from: '2026-12-14', to: '2026-12-18' })).toBe('5');
     expect(quickOf(DAYS, { from: '2026-12-11', to: '2026-12-18' })).toBeUndefined();
-    // 저장된 날이 7일뿐이면 최근 10일과 전체가 같다. 둘 가운데 전체를 고른 것으로 본다
-    expect(quickOf(DAYS, quickRange(DAYS, '10'))).toBe('all');
+    expect(quickOf(DAYS, quickRange(DAYS, '10'))).toBeUndefined(); // 저장된 날이 7일뿐이면 최근 10일은 없다
   });
 });
 

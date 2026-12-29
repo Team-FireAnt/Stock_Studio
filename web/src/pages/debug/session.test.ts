@@ -5,7 +5,7 @@ import type { TeamCondition, TeamFill, TeamResult, TeamTraceRow, TeamUnfilled } 
 import type { Backtest } from '../../api/types';
 import { kstEpoch } from '../../format';
 import { doneAt, ordersBy } from './frames';
-import { AFTER, askFor, BEFORE, sessionOf, valueOf, watchesOf, WHY } from './session';
+import { askFor, sessionOf, valueOf, watchesOf, WHY } from './session';
 
 const DAY = '2026-12-24';
 const CODE = '042700';
@@ -48,7 +48,7 @@ const stored = (result: TeamResult = answer()): Backtest => ({
     stocks: [{ symbol: CODE, name: '한미반도체', market: 'KOSPI' }, { symbol: '095610', name: '테스', market: 'KOSDAQ' }],
   }),
 });
-const made = (result: TeamResult = answer(), backtest = stored()) => sessionOf(backtest, askFor(backtest, 1, 1), result, 1);
+const made = (result: TeamResult = answer(), backtest = stored()) => sessionOf(backtest, askFor(backtest, 1), result, 1);
 const why = (f: () => unknown) => {
   try {
     f();
@@ -59,29 +59,21 @@ const why = (f: () => unknown) => {
 };
 
 describe('다시 돌릴 요청', () => {
-  it('저장된 값 그대로 보내고, 사기로 한 봉의 앞부터 판 봉의 뒤까지만 조건 값을 묻는다', () => {
-    const { request, day, trade } = askFor(stored(), 1, 1);
+  it('저장된 값 그대로 보내고, 거래한 종목의 조건 값을 백테스트 기간 전체로 묻는다', () => {
+    const { request, day, trade } = askFor(stored(), 1);
     expect(request).toEqual({
       source: SOURCE, codes: [CODE, '095610'], leader: '000660', from: '2026-12-22', to: DAY, cash: 10_000_000, fee_pct: 0.015, tax_pct: 0.2,
-      trace: { code: CODE, from: iso('09:30'), to: iso('10:16') },
+      trace: { code: CODE, from: iso('00:00', '2026-12-22'), to: `${DAY}T23:59:59+09:00` },
     });
-    expect([BEFORE, AFTER]).toEqual([30, 10]);
     expect([day, trade.no, trade.buy_t, trade.sell_t]).toEqual([DAY, 1, at('10:00'), at('10:05')]);
   });
-  it('봉이 길면 그 길이만큼 넓게 묻는다', () => {
-    const five = answer({ fills: [fill('buy', '10:00', '10:05', 185_400), fill('sell', '11:00', '11:05', 186_400)], unfilled: [] });
-    const backtest = { ...stored(), result: backtestResultOf(five, { cash: 1, interval: 5, stocks: [], leader: null, lastClose: new Map(), elapsedMs: 0 }) };
-    expect(askFor(backtest, 1, 5).request.trace).toEqual({ code: CODE, from: iso('07:30'), to: iso('11:55') });
-  });
-  it('산 날을 넘지 않는다. 그날 팔지 않았으면 그날의 끝까지 묻는다', () => {
-    const early = answer({ fills: [fill('buy', '00:10', '00:11', 185_400)], unfilled: [] });
-    expect(askFor(stored(early), 1, 1).request.trace).toEqual({ code: CODE, from: iso('00:00'), to: `${DAY}T23:59:59+09:00` });
-    const later = answer({ fills: [fill('buy', '10:00', '10:01', 185_400), { ...fill('sell', '10:05', '10:06', 186_400), bar_close_time: iso('09:10', '2026-12-25'), ordered_at: iso('09:09', '2026-12-25') }] });
-    expect(askFor(stored(later), 1, 1).request.trace!.to).toBe(`${DAY}T23:59:59+09:00`);
+  it('같은 종목의 거래는 요청이 똑같아서 답을 함께 쓸 수 있다', () => {
+    const twice = answer({ fills: [...answer().fills, fill('buy', '10:07', '10:08', 186_000)], unfilled: [] });
+    expect(askFor(stored(twice), 2).request).toEqual(askFor(stored(twice), 1).request);
   });
   it('없는 거래와 끝나지 않은 백테스트는 그렇다고 말한다', () => {
-    expect(why(() => askFor(stored(), 2, 1))).toBe(WHY.noTrade);
-    expect(why(() => askFor({ ...stored(), result: null }, 1, 1))).toBe(WHY.notDone);
+    expect(why(() => askFor(stored(), 2))).toBe(WHY.noTrade);
+    expect(why(() => askFor({ ...stored(), result: null }, 1))).toBe(WHY.notDone);
   });
 });
 
@@ -140,6 +132,11 @@ describe('디버거의 장면', () => {
     expect(frames[2]!.events[0]!.text).toBe('돈이 모자라서 사지 못했어요.');
     expect(frames.flatMap((f) => f.events).map((e) => e.seq)).toEqual([1, 2, 3, 4, 5, 6]);
   });
+  it('기간 동안 그 종목에 낸 주문은 따로 모두 들고 있다', () => {
+    expect(session.period_orders.map((o) => [o.side, o.t, o.status])).toEqual([
+      ['buy', at('09:59'), 'rejected'], ['buy', at('10:00'), 'filled'], ['sell', at('10:05'), 'filled'],
+    ]);
+  });
   it('멈춘 장까지의 주문만 보이고, 이 거래보다 앞의 일은 그렇게 적힌다', () => {
     expect(ordersBy(session.orders, frames, 1)).toEqual([]);
     expect(ordersBy(session.orders, frames, 2).map((o) => [o.side, o.status])).toEqual([['buy', 'open']]);
@@ -153,13 +150,13 @@ describe('디버거의 장면', () => {
     expect(got.moments.at(-1)).toMatchObject({ kind: 'sell', title: '손절' });
     expect(got.frames[7]!.events[0]!.text).toBe('손절 기준에 닿아 10주를 팔기로 했어요.');
   });
-  it('그날 팔지 않았으면 받은 마지막 봉이 끝이고, 그때 가진 주식을 적는다', () => {
+  it('기간 안에 팔지 않았으면 받은 마지막 봉이 끝이고, 그때 가진 주식을 적는다', () => {
     const open = answer({
       fills: [fill('buy', '10:00', '10:01', 185_400)],
       trace: rows.map((r) => (r.bar_close_time > iso('10:00') ? { ...r, conditions: [above(false)], position: { shares: 10, avg_entry_price: 185_400, return_pct: 0.1 } } : r)),
     });
     const got = made(open, stored(open));
-    expect(got.moments.at(-1)).toEqual({ kind: 'sell', frame: 10, t: at('10:08'), title: '그날의 마지막', detail: '10주를 팔지 않고 갖고 있었어요' });
+    expect(got.moments.at(-1)).toEqual({ kind: 'sell', frame: 10, t: at('10:08'), title: '기간의 마지막', detail: '10주를 팔지 않고 갖고 있었어요' });
     expect(got.orders.map((o) => o.side)).toEqual(['buy']);
   });
   it('서버가 주문을 낸 봉의 종가를 주지 않으면 신호가 난 가격을 모르는 채로 둔다', () => {

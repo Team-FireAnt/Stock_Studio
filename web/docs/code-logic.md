@@ -1,6 +1,6 @@
 # 코드 로직 안내
 
-`web/src`의 소스 파일 401개(테스트 제외) 가운데 로직의 뼈대가 되는 **21개**(약 3,000줄)를 읽는 순서대로 풀어 쓴 문서다. TypeScript나 웹 개발을 배운 적이 없어도 읽을 수 있게 썼다.
+`web/src`의 소스 파일 412개(테스트 제외) 가운데 로직의 뼈대가 되는 **21개**(약 3,000줄)를 읽는 순서대로 풀어 쓴 문서다. TypeScript나 웹 개발을 배운 적이 없어도 읽을 수 있게 썼다.
 
 - **1부**는 어떤 파일을 어떤 순서로 읽을지 정리한 지도이고, 이 문서의 차례이기도 하다.
 - **2부**는 코드를 읽기 전에 알아야 할 낱말과 문법이다. 이미 아는 사람은 건너뛰어도 된다.
@@ -47,9 +47,9 @@
 
 | 풀이 | 코드 | 하는 일 |
 |---|---|---|
-| [15](#f15) | [`pages/Backtests.tsx`](../src/pages/Backtests.tsx) | 실행한 뒤 끝날 때까지 다시 읽고 결과를 연다. 돌리는 것은 시세 서버의 `/strategy/run`이고, 결과는 이 브라우저에 저장한다. |
+| [15](#f15) | [`pages/Backtests.tsx`](../src/pages/Backtests.tsx) | 실행한 뒤 끝날 때까지 다시 읽고 결과를 연다. 돌리는 것은 브라우저의 VM이고(#139), 결과는 이 브라우저에 저장한다. |
 | [16](#f16) | [`pages/backtests/curve.ts`](../src/pages/backtests/curve.ts) | 평가 금액을 수익률 곡선과 낙폭으로 바꾼다. |
-| [17](#f17) | [`pages/backtests/useDrawings.ts`](../src/pages/backtests/useDrawings.ts) | 지표 선을 얻으려고 `/strategy/run`으로 그 종목의 그 하루를 다시 돌린다. |
+| [17](#f17) | [`pages/backtests/useDrawings.ts`](../src/pages/backtests/useDrawings.ts) | 지표 선을 얻으려고 브라우저의 VM으로 그 종목의 그 하루를 다시 돌린다. |
 | [18](#f18) | [`pages/debug/Debugger.tsx`](../src/pages/debug/Debugger.tsx) | 멈춘 봉 하나의 값을 모든 칸에 나눠 준다. |
 | [19](#f19) | [`pages/debug/frames.ts`](../src/pages/debug/frames.ts) | 그 시각에 아직 몰랐던 주문 결과를 가린다. |
 
@@ -101,9 +101,10 @@
 - **시세 서버에서 받는 것:** 차트의 봉(1분, 5분, 15분, 30분, 1시간, 일), 종목 정보와 검색, 호가, 회사 사이의 납품 관계다. 코드 검사와 전략 돌리기도 시세 서버가 한다(아래에 따로 적었다). 화면은 `/market`으로 시작하는 주소로 묻는다. 시세 서버의 진짜 주소와 열쇠는 `.env`라는 파일에만 적고 저장소에 올리지 않는다. 개발 서버가 `/market` 요청을 시세 서버로 넘기면서 열쇠를 붙이므로, 화면 코드에는 둘 다 들어가지 않는다.
 - **브라우저에 저장하는 것:** 전략의 이름과 코드, 그리고 백테스트 결과다. 전략은 서버에 저장할 곳이 없어서 [`api/localStrategies.ts`](../src/api/localStrategies.ts)가 이 브라우저의 저장 공간(`localStorage`)에 담는다. 다른 기기나 다른 브라우저에서는 보이지 않고, 로그인이 생기면 서버로 옮긴다. 새 전략을 시작할 때 고르는 예제는 언어 팀이 저장소의 `alchemy/examples`에 써 둔 `.alc` 파일이고, [`api/alchemyExamples.ts`](../src/api/alchemyExamples.ts)가 빌드할 때 글자 그대로 묶어 온다.
 - **시세 서버에 맡기는 것:** 코드 검사, 전략 화면의 차트 미리 보기, 백테스트다. 보내는 함수는 모두 [`api/strategyRequests.ts`](../src/api/strategyRequests.ts)에 있다.
-  - **코드 검사**는 `POST /strategy/check`로 한다([`api/compile.ts`](../src/api/compile.ts)). 서버는 통과했는지와 틀린 곳만 알려 준다. 조건 카드, 검사 목록, 실행 명령은 서버가 주지 않아 비어 있다.
-  - **전략 화면의 차트 미리 보기**는 그 종목의 마지막 하루를 `POST /strategy/run`으로 돌린 것이다([`api/preview.ts`](../src/api/preview.ts)). 기준 종목(`leader`)을 쓰는 코드는 여기서 기준 종목을 고를 수 없어서 미리 보지 못한다.
-  - **백테스트**도 `POST /strategy/run`으로 돌린다. 사고팔 종목(`codes`, 10개까지), 기준 종목(`leader`), 처음에 가진 돈(`cash`), 수수료와 세금(`fee_pct`, `tax_pct`)을 화면에서 골라 보낸다. 서버에는 결과를 저장할 곳이 없어서 결과는 이 브라우저에 8개까지 저장한다([`api/localBacktests.ts`](../src/api/localBacktests.ts)). 서버의 결과를 화면이 쓰는 모양으로 바꾸는 것은 [`api/backtestResult.ts`](../src/api/backtestResult.ts)다.
+  - **전략을 검사하고 돌리는 계산**은 서버가 아니라 **브라우저 안의 VM**이 한다(#139). 언어 팀이 WebAssembly로 만든 `alchemy.wasm`(저장소의 `alchemy/browser`)을 [`api/vm.ts`](../src/api/vm.ts)가 Web Worker에서 부르고, 넣을 봉은 [`api/vmCandles.ts`](../src/api/vmCandles.ts)가 `/candles`로 모은다. 공급사·고객사 목록을 쓰는 전략만 예전처럼 서버의 `POST /strategy/run`이 돌린다. 바뀐 것과 명세는 [`browser-vm.md`](browser-vm.md)에 정리했다.
+  - **코드 검사**는 VM의 `check`로 한다([`api/compile.ts`](../src/api/compile.ts)). VM은 통과했는지와 틀린 곳만 알려 준다. 조건 카드, 검사 목록, 실행 명령은 주지 않아 비어 있다.
+  - **전략 화면의 차트 미리 보기**는 그 종목의 마지막 하루를 브라우저의 VM으로 돌린 것이다([`api/preview.ts`](../src/api/preview.ts)). 기준 종목(`leader`)을 쓰는 코드는 여기서 기준 종목을 고를 수 없어서 미리 보지 못한다.
+  - **백테스트**도 브라우저의 VM으로 돌린다. 사고팔 종목(`codes`, 10개까지), 기준 종목(`leader`), 처음에 가진 돈(`cash`), 수수료와 세금(`fee_pct`, `tax_pct`)을 화면에서 골라 넣는다. 서버에는 결과를 저장할 곳이 없어서 결과는 이 브라우저에 8개까지 저장한다([`api/localBacktests.ts`](../src/api/localBacktests.ts)). VM의 결과를 화면이 쓰는 모양으로 바꾸는 것은 [`api/backtestResult.ts`](../src/api/backtestResult.ts)다.
 - **편집기가 아는 문법:** 색 입히기([`editor/language.ts`](../src/editor/language.ts))와 자동 완성에 쓰는 낱말 사전([`editor/words.ts`](../src/editor/words.ts))은 서버에서 받지 않고 화면 코드에 들어 있다. 둘 다 실제 Alchemy 문법을 따른다. `guard { stop_loss = 3% }`, `on candle(1m)`, `buy(10주)`, `plot(값, "색")` 같은 모양이다.
 - **아직 받을 곳이 없는 것:** AI 대화, 관계의 과거 기록, 홈의 순위, 뉴스, 관심 종목, 내 투자 같은 나머지다. 이런 요청은 [파일 2](#f02)가 보내지 않고 곧바로 "아직 연결되지 않았어요"로 답한다. 주봉·월봉·년봉과 틱 차트도 시세 서버가 주지 않아 비어 있다.
 
@@ -298,7 +299,7 @@ React에서는 "값이 이러면 화면은 이렇다"를 함수로 적는다. �
 - **봉**은 정해진 시간 동안의 체결을 묶은 것이다. 1분봉이면 1분 동안의 첫 가격(시가), 가장 높은 가격(고가), 가장 낮은 가격(저가), 마지막 가격(종가)과 거래량을 담는다.
 - **전일 종가**는 전날 장이 끝났을 때의 가격이다. 등락률은 이것과 견준다.
 - **호가**는 사겠다거나 팔겠다고 걸어 둔 가격과 수량이다. 호가 단위는 가격이 움직이는 가장 작은 폭이다.
-- **지표**는 봉으로 계산한 선이다. 이동평균은 최근 몇 개 봉의 종가를 평균 낸 것이다.
+- **지표**는 봉으로 계산한 선이다. 이동평균은 최근 몇 개 봉의 종가를 평균 낸 것이다. 메뉴에서 켠 지표도 전략과 같은 VM이 계산한다(`chart/studyCode.ts`, `chart/useStudyLines.ts`). 볼린저밴드의 폭과 VWAP만 화면이 계산한다(`chart/maths.ts`).
 - **Alchemy**는 이 팀이 만든 전략 언어다. 편집기에 적는 코드가 이것이다.
 - **픽셀**은 화면의 점이다. 가로 좌표 x는 오른쪽으로, 세로 좌표 y는 **아래로** 갈수록 커진다.
 - **캔버스**는 코드로 그림을 그리는 도화지다. 화면은 보통 1초에 60번 새로 그려지고, 그 한 번을 **프레임**이라고 한다.
@@ -430,7 +431,7 @@ React에서는 "값이 이러면 화면은 이렇다"를 함수로 적는다. �
 
 **흐름:** 화면이 `useApi('/graph/000660/history/042700')`을 부른다 → 기억해 둔 값이 있으면 먼저 보여 준다 → `api.get`으로 묻는다 → 지금은 곧바로 "아직 연결되지 않았어요"라는 실패가 돌아와, 화면이 그 문장을 보여 준다. 받을 곳이 생겨 답이 오게 되면, 답을 기억해 두고 그 값을 쓰는 화면을 다시 그리는 뒷부분이 그대로 움직인다.
 
-**여기를 지나지 않는 것:** 봉, 종목 정보, 호가는 시세 서버에 묻는다. 그 요청은 이 파일이 아니라 [`api/market.ts`](../src/api/market.ts)의 `marketGet`이 보내고, 부르는 곳은 `api/candles.ts`, `api/stocks.ts`, `api/orderbook.ts`다. 코드 검사(`/strategy/check`)와 전략 돌리기(`/strategy/run`)도 시세 서버에 맡긴다. 이 둘은 `api/market.ts`의 `marketPost`가 보내고, 부르는 곳은 [`api/strategyRequests.ts`](../src/api/strategyRequests.ts)다. 봉을 읽는 길은 [파일 5](#f05)에서 따라가 본다.
+**여기를 지나지 않는 것:** 봉, 종목 정보, 호가는 시세 서버에 묻는다. 그 요청은 이 파일이 아니라 [`api/market.ts`](../src/api/market.ts)의 `marketGet`이 보내고, 부르는 곳은 `api/candles.ts`, `api/stocks.ts`, `api/orderbook.ts`다. 코드 검사와 전략 돌리기는 서버에 묻지 않고 브라우저의 VM이 한다(#139, [`api/strategyRequests.ts`](../src/api/strategyRequests.ts)). 공급사·고객사를 쓰는 전략을 돌릴 때만 `api/market.ts`의 `marketPost`가 `/strategy/run`으로 보낸다. 봉을 읽는 길은 [파일 5](#f05)에서 따라가 본다.
 
 #### 가져오기 (1–5줄)
 
@@ -511,7 +512,7 @@ React에서는 "값이 이러면 화면은 이렇다"를 함수로 적는다. �
 - **32줄** 요청 하나를 맡는 함수다. `async`는 "기다릴 일이 있는 함수"라는 표시이고, 이런 함수는 언제나 약속(`Promise`)을 돌려준다. `<T>`는 "답의 모양은 부르는 쪽이 정한다"는 뜻이다. 무엇을 할지(`method`), 주소(`path`), 보낼 내용(`body`), 도중에 그만두게 하는 끈(`_signal`)을 받는다. 이름 뒤의 물음표는 없어도 된다는 뜻이고, 이름 앞의 밑줄은 "받기는 하지만 쓰지 않는다"는 표시다.
 - **33줄** 지수(`/indices`)만은 시세 서버가 주므로(#97) 그쪽으로 넘긴다. 서버에 그 주소가 아직 없으면 `fetchIndices`가 받을 곳이 없다는 오류로 바꿔 준다.
 - **34–36줄** 먼저 전략을 읽고 쓰는 요청인지 본다. `localStrategies`(`api/localStrategies.ts`)는 주소가 `/strategies`로 시작하면 브라우저의 저장 공간(`localStorage`)에서 읽거나 쓴 결과를 돌려주고, 다른 주소면 `undefined`를 돌려준다.
-- **37줄** 전략의 요청이 아니었으면 백테스트의 요청인지 본다. `localBacktests`(`api/localBacktests.ts`)는 주소가 `/backtests`로 시작하면 답하고, 다른 주소면 `undefined`를 돌려준다. 실행해 달라는 요청(`POST /backtests`)이면 "도는 중"이라고 적은 기록을 이 브라우저의 저장 공간에 넣고 그것을 곧바로 돌려준다. 그 뒤에서 시세 서버의 `/strategy/run`에 코드를 보내 돌리고, 답이 오면 기록에 결과를 채운다. 기록은 가장 새것부터 8개까지만 남긴다. 목록이나 결과 하나를 읽는 요청이면 담아 둔 것을 돌려준다.
+- **37줄** 전략의 요청이 아니었으면 백테스트의 요청인지 본다. `localBacktests`(`api/localBacktests.ts`)는 주소가 `/backtests`로 시작하면 답하고, 다른 주소면 `undefined`를 돌려준다. 실행해 달라는 요청(`POST /backtests`)이면 "도는 중"이라고 적은 기록을 이 브라우저의 저장 공간에 넣고 그것을 곧바로 돌려준다. 그 뒤에서 브라우저의 VM으로 코드를 돌리고, 답이 나오면 기록에 결과를 채운다. 기록은 가장 새것부터 8개까지만 남긴다. 목록이나 결과 하나를 읽는 요청이면 담아 둔 것을 돌려준다.
 - **38–40줄** 지워진 전략을 읽으려 했거나(404), 다른 탭에서 먼저 고친 코드를 덮어쓰려 했을 때(409)는 `LocalRefusal`이 던져진다. 그것을 화면이 아는 `ApiError`로 바꿔 다시 던진다. 그래서 화면은 서버가 거절했을 때와 똑같이 움직인다.
 - **41줄** 전략의 요청도 백테스트의 요청도 아니면 받을 곳이 없는 것이다. 위의 `unlinked()`를 던져 "아직 연결되지 않았어요"로 끝낸다. 이 파일은 브라우저의 요청 보내기(`fetch`)를 부르지 않는다. 백테스트를 돌릴 때 시세 서버로 나가는 요청은 `api/localBacktests.ts`가 `api/strategyRequests.ts`를 거쳐 보낸다.
 - **42줄** 전략이나 백테스트의 요청이었으면 그 답을 돌려준다. `as T`는 "이 값을 `T` 모양으로 보겠다"는 표시다.
@@ -888,14 +889,31 @@ export type LiveMessage =
 ```
 
 - `|`는 "또는"이다. 받는 말은 `type`에 적힌 이름에 따라 넷 가운데 하나다.
-- `history`는 "이 종목을 보겠다"는 말의 답이다. 오늘 이미 끝난 봉 전부가 `candles`에 담겨 온다.
+- `history`는 "이 종목들을 보겠다"는 말의 답이다. 오늘 이미 끝난 봉 전부가 `candles`에 담겨 온다. 종목을 여럿 보면 여러 종목의 봉이 한 묶음에 섞여 온다(2026-12-29에 세 종목을 보고 확인했다).
 - `forming`은 아직 끝나지 않은 봉 하나(`candle`)와 가장 최근 호가(`book`)다. 주석에 따르면 바뀐 것이 없어도 종목마다 1초에 한 번 오고, 오늘 받은 호가가 없으면 `book`이 `null`이다.
 - `candle`은 방금 끝났거나 고쳐진 봉 하나다.
 - `error`는 서버가 문장으로 알려 주는 오류다.
 
 봉 하나의 모양(`TeamCandle`)은 `api/candles.ts`에, 호가의 모양(`TeamBook`)은 `api/orderbook.ts`에 있다.
 
-**보는 종목을 서버에 말하기 (39–41줄)**
+**받은 말을 종목별로 나누기 (41–47줄)**
+
+```ts
+export function byCode(message: LiveMessage): [code: string | undefined, message: LiveMessage][] {
+  if (message.type === 'error') return [[undefined, message]];
+  if (message.type !== 'history') return [[message.candle.code, message]];
+  const sorted = new Map<string, TeamCandle[]>();
+  for (const candle of message.candles) sorted.set(candle.code, [...(sorted.get(candle.code) ?? []), candle]);
+  return [...sorted].map(([code, candles]) => [code, { type: 'history', candles }]);
+}
+```
+
+- 받은 말 하나를 "(종목, 그 종목에 전할 말)"의 목록으로 바꾼다.
+- **42줄** `error`는 어느 종목의 것인지 알 수 없어 종목 자리에 `undefined`를 둔다.
+- **43줄** 봉 하나짜리 말(`forming`, `candle`)은 그 봉의 종목에 그대로 전한다.
+- **44–46줄** `history`는 봉을 종목 번호별로 모아, 종목마다 제 봉만 담은 `history`를 따로 만든다. 예전에는 묶음의 첫 봉만 보고 전부 그 종목에 넘겨서, 다른 종목의 봉이 차트에 섞여 들어갔다(SK하이닉스 차트에 16만 원대 봉이 찍힌 일).
+
+**보는 종목을 서버에 말하기 (49–51줄)**
 
 ```ts
 function tell() {
@@ -907,7 +925,7 @@ function tell() {
 - `.slice(0, MOST_CODES)`는 앞에서 20개까지만 자른다. 한 연결로 볼 수 있는 종목이 20개까지라서다.
 - `satisfies LiveWatch`는 "이 값이 `LiveWatch` 모양에 맞는지 검사만 해 달라"는 표시다. 이름을 잘못 적으면 미리 알려 준다.
 
-**전화 걸기 (43–64줄)**
+**전화 걸기 (53–75줄)**
 
 ```ts
 function connect() {
@@ -922,9 +940,10 @@ function connect() {
     } catch {
       return;
     }
-    const code = codeOf(message);
-    // history 는 종목마다 따로 온다. error 는 어느 종목의 것인지 알 수 없어 모두에게 알린다
-    (code === undefined ? [...watchers.values()] : [watchers.get(code) ?? new Set<Heard>()]).forEach((set) => set.forEach((f) => f(message)));
+    for (const [code, part] of byCode(message)) {
+      // error 는 어느 종목의 것인지 알 수 없어 모두에게 알린다
+      (code === undefined ? [...watchers.values()] : [watchers.get(code) ?? new Set<Heard>()]).forEach((set) => set.forEach((f) => f(part)));
+    }
   };
   ws.onclose = () => {
     if (socket === ws) socket = null;
@@ -934,14 +953,14 @@ function connect() {
 }
 ```
 
-- **44줄** 이미 걸려 있거나, 보는 종목이 하나도 없거나, WebSocket을 쓸 수 없는 곳이면 걸지 않는다.
-- **45줄** 지금 페이지의 주소를 보고 WebSocket 주소를 만든다. 페이지가 `https`면 암호화된 `wss`, 아니면 `ws`다. 주소는 `/market/live`다. 시세 서버의 진짜 주소는 여기에 없다. `/market`으로 시작하는 요청을 개발 서버(`vite.config.ts`)가 `.env`에 적어 둔 시세 서버로 넘기면서 열쇠를 붙인다.
-- **46–47줄** 지금 전화로 적어 두고, 이어지면 곧바로 보는 종목을 말한다(`tell`).
-- **48–54줄** 말이 왔을 때다. 글자를 값으로 바꾸고, 바꾸지 못하면 그 말은 버린다.
-- **55–57줄** 어느 종목의 말인지 알아내어(`codeOf`, 37줄) 그 종목을 듣는 함수들에게만 전한다. 종목을 알 수 없는 말은 모든 종목의 함수들에게 전한다. `error`가 그렇고, 봉이 하나도 없는 `history`도 첫 봉에서 종목을 읽을 수 없어 그렇게 된다.
-- **59–63줄** 끊겼을 때다. 전화를 비우고, 아직 보는 종목이 있으면 3초(`RETRY_MS`) 뒤에 다시 건다.
+- **54줄** 이미 걸려 있거나, 보는 종목이 하나도 없거나, WebSocket을 쓸 수 없는 곳이면 걸지 않는다.
+- **55줄** 지금 페이지의 주소를 보고 WebSocket 주소를 만든다. 페이지가 `https`면 암호화된 `wss`, 아니면 `ws`다. 주소는 `/market/live`다. 시세 서버의 진짜 주소는 여기에 없다. `/market`으로 시작하는 요청을 개발 서버(`vite.config.ts`)가 `.env`에 적어 둔 시세 서버로 넘기면서 열쇠를 붙인다.
+- **56–57줄** 지금 전화로 적어 두고, 이어지면 곧바로 보는 종목을 말한다(`tell`).
+- **58–64줄** 말이 왔을 때다. 글자를 값으로 바꾸고, 바꾸지 못하면 그 말은 버린다.
+- **65–68줄** 받은 말을 종목별로 나눠(`byCode`, 41줄) 종목마다 그 종목을 듣는 함수들에게만 전한다. 종목을 알 수 없는 `error`는 모든 종목의 함수들에게 전한다. 봉이 하나도 없는 `history`는 전할 종목이 없어 아무에게도 전하지 않는다.
+- **70–74줄** 끊겼을 때다. 전화를 비우고, 아직 보는 종목이 있으면 3초(`RETRY_MS`) 뒤에 다시 건다.
 
-**watchLive: 종목 하나 듣기 시작하고 그만두기 (70–84줄)**
+**watchLive: 종목 하나 듣기 시작하고 그만두기 (81–95줄)**
 
 ```ts
 export function watchLive(code: string, heard: Heard): () => void {
@@ -961,15 +980,15 @@ export function watchLive(code: string, heard: Heard): () => void {
 }
 ```
 
-- **70줄** 종목 번호(`code`)와, 말이 왔을 때 부를 함수(`heard`)를 받는다. 돌려주는 것은 "그만 듣기" 함수다.
-- **71–72줄** 그 종목을 듣는 함수들의 목록을 찾고, 없으면 새로 만들어 이 함수를 넣는다.
-- **73줄** 이 종목을 듣는 곳이 처음 생긴 것이면 서버에 보는 종목을 다시 말한다.
-- **74줄** 전화를 건다. 이미 걸려 있으면 `connect`가 아무 일도 하지 않는다.
-- **75–77줄** 그만 들을 때다. 목록에서 빼고, 같은 종목을 듣는 곳이 남아 있으면 여기서 끝낸다.
-- **78–79줄** 이 종목을 듣는 곳이 없으면 종목을 지운다. 다른 종목이 남아 있으면 줄어든 목록을 서버에 다시 말한다.
-- **80–82줄** 보는 종목이 하나도 없으면 다시 걸기 예약을 지우고 전화를 끊는다.
+- **81줄** 종목 번호(`code`)와, 말이 왔을 때 부를 함수(`heard`)를 받는다. 돌려주는 것은 "그만 듣기" 함수다.
+- **82–83줄** 그 종목을 듣는 함수들의 목록을 찾고, 없으면 새로 만들어 이 함수를 넣는다.
+- **84줄** 이 종목을 듣는 곳이 처음 생긴 것이면 서버에 보는 종목을 다시 말한다.
+- **85줄** 전화를 건다. 이미 걸려 있으면 `connect`가 아무 일도 하지 않는다.
+- **86–88줄** 그만 들을 때다. 목록에서 빼고, 같은 종목을 듣는 곳이 남아 있으면 여기서 끝낸다.
+- **89–90줄** 이 종목을 듣는 곳이 없으면 종목을 지운다. 다른 종목이 남아 있으면 줄어든 목록을 서버에 다시 말한다.
+- **91–93줄** 보는 종목이 하나도 없으면 다시 걸기 예약을 지우고 전화를 끊는다.
 
-`watchLive`를 쓰는 곳은 둘이다. [파일 5](#f05)의 `listen`(94줄)이 봉을 받고, `pages/stock/useBook.ts`가 `forming`에 함께 오는 호가를 받는다. 주석(66–69줄)에 따르면 전화가 다시 이어지면 서버가 `history`를 새로 보내므로, 끊긴 동안 빠진 봉이 채워진다.
+`watchLive`를 쓰는 곳은 둘이다. [파일 5](#f05)의 `listen`(94줄)이 봉을 받고, `pages/stock/useBook.ts`가 `forming`에 함께 오는 호가를 받는다. 주석(77–80줄)에 따르면 전화가 다시 이어지면 서버가 `history`를 새로 보내므로, 끊긴 동안 빠진 봉이 채워진다.
 
 <a id="f04"></a>
 
@@ -1260,7 +1279,7 @@ export function watchLive(code: string, heard: Heard): () => void {
 - **46줄** 다시 읽기로 예약해 둔 시계다.
 - **47줄** 그만 들을 때 부를 함수다. `null`이면 쉬는 중이다.
 - **48줄** 봉이 바뀌면 불러 줄 함수들이다.
-- **51–56줄** 만들 때 받는 네 가지다. 종목(`symbol`), 봉 간격(`tf`), 정규장만 볼지(`hours`), 어느 시각 앞까지만 볼지(`until`). `until`을 주면 지난 봉만 읽고 실시간으로 바뀌지 않는다. 디버거와 끝난 실행의 차트가 그렇게 쓴다.
+- **51–56줄** 만들 때 받는 네 가지다. 종목(`symbol`), 봉 간격(`tf`), 정규장만 볼지(`hours`), 어느 시각 앞까지만 볼지(`until`). `until`을 주면 지난 봉만 읽고 실시간으로 바뀌지 않는다. 디버거와 끝난 실행의 차트가 그렇게 쓴다. `hours`를 `'all'`로 주어 장 시작 전(08:00~)과 장 마감 뒤(~20:00)의 봉까지 읽는 곳은 종목 화면, 실행 상황, 전략 화면의 미리 보기, 디버거의 차트다. 전략이 그 시간의 봉에서도 판단하기 때문이다. 홈, 멀티차트, 내 투자의 미리 보기는 정규장만 읽는다.
 
 #### 보기 시작하고 그만 보기 (58–76줄)
 
@@ -1503,387 +1522,451 @@ export function watchLive(code: string, heard: Heard): () => void {
 
 **왜 따로 두나:** 여기까지는 화면의 크기와 상관이 없다. 그래서 봉이나 지표가 바뀔 때만 다시 계산하고, 끌거나 확대할 때는 만들어 둔 것을 그대로 쓴다.
 
-**팀의 결과와 맞추는 곳:** 언어 팀의 실행 결과(#72)는 봉이 **끝난** 시각을 적는다. 여기서는 봉이 **시작한** 시각을 기준으로 맞추므로(151, 166, 181, 222줄의 함수), 그대로 넣으면 한 봉씩 밀린다. 그래서 `api/strategyResult.ts`의 `runOf`가 끝난 시각이 같은 봉을 찾아 그 봉의 시작 시각으로 옮기고, 단위의 이름도 화면의 것으로 바꾸게 되어 있다. 시세 서버에서 온 봉은 여덟째 칸에 끝난 시각을 담고 있어서 그것으로 찾는다. `runOf`는 전략 화면의 미리 보기(`api/preview.ts`)와 디버거가 쓰는 `pages/backtests/useDrawings.ts`가 부른다. 이 둘은 봉을 넘기지 않아서, 끝난 시각에서 봉의 길이만큼 앞을 시작 시각으로 본다.
+**팀의 결과와 맞추는 곳:** 언어 팀의 실행 결과(#72)는 봉이 **끝난** 시각을 적는다. 여기서는 봉이 **시작한** 시각을 기준으로 맞추므로(151, 166, 181, 271줄의 함수), 그대로 넣으면 한 봉씩 밀린다. 그래서 `api/strategyResult.ts`의 `runOf`가 끝난 시각이 같은 봉을 찾아 그 봉의 시작 시각으로 옮기고, 단위의 이름도 화면의 것으로 바꾸게 되어 있다. 시세 서버에서 온 봉은 여덟째 칸에 끝난 시각을 담고 있어서 그것으로 찾는다. `runOf`는 전략 화면의 미리 보기(`api/preview.ts`)와 디버거가 쓰는 `pages/backtests/useDrawings.ts`가 부른다. 이 둘은 봉을 넘기지 않아서, 끝난 시각에서 봉의 길이만큼 앞을 시작 시각으로 본다.
 
-#### 가져오기 (1–5줄)
+#### 가져오기 (1–6줄)
 
 ```ts
   1  import type { BarTuple, Drawings, Epoch, Order, Side, Timeframe, Unit } from '../api/types';
   2  import { num, pct, short } from '../format';
   3  import { CLOSE, closedCount, column, countBefore, endOf, HIGH, lastAtOrBefore, previousCloses, TIME, type Bars } from './bars';
   4  import { computeStudy, decimal, warmup, isHex, type Color, type Layer, type Pane, type Study } from './studies';
-  5  import { dayEnd, dayStarts, spansDays } from './time';
+  5  import { studyKey, VM_LINES, type StudyLines } from './studyCode';
+  6  import { dayEnd, dayStarts, spansDays } from './time';
 ```
 
 - **1줄** 서버가 주는 것들의 모양이다. `Drawings`는 전략 코드가 그리라고 한 것(선, 배경, 표시)이고, `Order`는 주문이다.
 - **2줄** 숫자를 글자로 바꾸는 함수들이다. `num`은 `1,234`, `pct`는 `+1.23%`, `short`는 `1.2억`처럼 짧게 적는다.
 - **3줄** 봉을 다루는 도구다. `CLOSE`, `HIGH`, `TIME`은 봉 배열의 칸 번호이고, `lastAtOrBefore`는 "이 시각이거나 그보다 앞선 마지막 봉의 번호"를 찾는다. `endOf`는 봉이 끝나는 시각을 준다. 서버가 봉의 여덟째 칸에 끝나는 시각을 적어 보냈으면 그것을 쓰고, 없으면 시작 시각에 봉의 길이를 더해 계산한다.
 - **4줄** 지표를 계산하는 도구와 그 모양이다. `Pane`은 위아래로 나뉜 칸, `Layer`는 칸 안의 지표 하나다. `Color`는 색을 적는 값의 모양으로, `red` 같은 이름이거나 `#FF8800` 같은 `#RRGGBB` 글자다. `isHex`는 글자가 그런 `#RRGGBB` 모양인지 본다.
-- **5줄** 시각을 다루는 도구다. `dayEnd`는 그날이 끝나는 시각, `dayStarts`는 날마다 첫 봉의 번호, `spansDays`는 봉 하나가 하루보다 긴 간격인지를 준다.
+- **5줄** 지표를 VM의 코드로 옮기는 파일(`chart/studyCode.ts`)에서 가져온다. `StudyLines`는 VM이 계산한 선들, `studyKey`는 지표의 이름, `VM_LINES`는 지표마다 VM이 내는 선의 수다.
+- **6줄** 시각을 다루는 도구다. `dayEnd`는 그날이 끝나는 시각, `dayStarts`는 날마다 첫 봉의 번호, `spansDays`는 봉 하나가 하루보다 긴 간격인지를 준다.
 
-#### 받는 재료 (7–24줄)
+#### 받는 재료 (8–27줄)
 
 ```ts
-  7  /** 봉과 함께 견주어 볼 퍼센트 선 */
-  8  export interface Compare {
-  9    name: string;
- 10    points: [Epoch, number][];
- 11  }
- 12
- 13  export interface ModelInput {
- 14    symbol: string;
- 15    tf: Timeframe;
- 16    bars: BarTuple[];
- 17    prevClose?: number | null;
- 18    studies?: Study[];
- 19    drawings?: Drawings;
- 20    orders?: Order[];
- 21    compare?: Compare;
- 22    cursor?: Epoch | null;
- 23    hideAfterCursor?: boolean;
- 24  }
+  8  /** 봉과 함께 견주어 볼 퍼센트 선 */
+  9  export interface Compare {
+ 10    name: string;
+ 11    points: [Epoch, number][];
+ 12  }
+ 13
+ 14  export interface ModelInput {
+ 15    symbol: string;
+ 16    tf: Timeframe;
+ 17    bars: BarTuple[];
+ 18    prevClose?: number | null;
+ 19    studies?: Study[];
+ 20    drawings?: Drawings;
+ 21    orders?: Order[];
+ 22    compare?: Compare;
+ 23    cursor?: Epoch | null;
+ 24    hideAfterCursor?: boolean;
+ 25    /** 브라우저의 VM 이 계산한 지표의 선(#139). null 은 아직 답이 없는 것이고, 주지 않으면 화면이 직접 계산한다 */
+ 26    lines?: StudyLines | null;
+ 27  }
 ```
 
-- **8–11줄** 봉과 함께 견주어 볼 선(코스피 등)이다. `[시각, 퍼센트]`가 여러 개 들어 있다.
-- **13–24줄** 모델을 만들 때 넣는 것이다. 종목, 간격, 봉은 꼭 있어야 하고, 물음표가 붙은 것은 없어도 된다. `studies`는 사용자가 켠 지표, `drawings`는 전략이 그린 것, `orders`는 주문, `cursor`는 디버거에서 멈춰 놓은 시각이다. `hideAfterCursor`가 참이면 멈춘 시각 뒤의 봉을 숨긴다.
+- **9–12줄** 봉과 함께 견주어 볼 선(코스피 등)이다. `[시각, 퍼센트]`가 여러 개 들어 있다.
+- **14–27줄** 모델을 만들 때 넣는 것이다. 종목, 간격, 봉은 꼭 있어야 하고, 물음표가 붙은 것은 없어도 된다. `studies`는 사용자가 켠 지표, `drawings`는 전략이 그린 것, `orders`는 주문, `cursor`는 디버거에서 멈춰 놓은 시각이다. `hideAfterCursor`가 참이면 멈춘 시각 뒤의 봉을 숨긴다. `lines`는 VM이 계산한 지표의 선이다. `null`이면 아직 답이 없는 것이고, 아예 주지 않으면 화면이 직접 계산한다.
 
-#### 정리된 재료의 모양 (26–57줄)
+#### 정리된 재료의 모양 (29–60줄)
 
 ```ts
- 26  /** 조건이 참인 구간의 배경 */
- 27  export interface Band {
- 28    from: number;
- 29    to: number;
- 30    name: string;
- 31    color: Color;
- 32  }
- 33  export interface Level {
- 34    id: string;
- 35    value: number;
- 36    name: string;
- 37    color: Color;
- 38    /** 그릴 칸의 번호 */
- 39    pane: number;
- 40  }
- 41  /** 조건이 참인 봉. 왼쪽 봉부터 차례로 둔다 */
- 42  export interface Mark {
- 43    index: number;
- 44    name: string;
- 45    color: Color;
- 46    /** 이름이 같은 앞의 표시에서 떨어진 봉 수. 첫 표시는 Infinity */
- 47    since: number;
- 48  }
- 49  /** 봉 하나에서 같은 방향으로 체결된 주문들 */
- 50  export interface Deal {
- 51    index: number;
- 52    side: Side;
- 53    /** 수량으로 가중한 평균 체결가 */
- 54    price: number;
- 55    /** 먼저 체결된 것부터 */
- 56    orders: Order[];
- 57  }
+ 29  /** 조건이 참인 구간의 배경 */
+ 30  export interface Band {
+ 31    from: number;
+ 32    to: number;
+ 33    name: string;
+ 34    color: Color;
+ 35  }
+ 36  export interface Level {
+ 37    id: string;
+ 38    value: number;
+ 39    name: string;
+ 40    color: Color;
+ 41    /** 그릴 칸의 번호 */
+ 42    pane: number;
+ 43  }
+ 44  /** 조건이 참인 봉. 왼쪽 봉부터 차례로 둔다 */
+ 45  export interface Mark {
+ 46    index: number;
+ 47    name: string;
+ 48    color: Color;
+ 49    /** 이름이 같은 앞의 표시에서 떨어진 봉 수. 첫 표시는 Infinity */
+ 50    since: number;
+ 51  }
+ 52  /** 봉 하나에서 같은 방향으로 체결된 주문들 */
+ 53  export interface Deal {
+ 54    index: number;
+ 55    side: Side;
+ 56    /** 수량으로 가중한 평균 체결가 */
+ 57    price: number;
+ 58    /** 먼저 체결된 것부터 */
+ 59    orders: Order[];
+ 60  }
 ```
 
-- **27–32줄** `Band`는 조건이 참이던 구간의 배경이다. `from`번 봉부터 `to`번 봉까지다.
-- **33–40줄** `Level`은 가로로 긋는 기준선이다. 어느 칸에 그을지(`pane`)도 적는다.
-- **42–48줄** `Mark`는 조건이 맞은 봉에 찍는 표시다. `since`는 같은 이름의 앞 표시에서 몇 봉 떨어졌는지이고, 가까우면 이름을 되풀이해 적지 않는 데 쓴다.
-- **50–57줄** `Deal`은 한 봉에서 같은 방향으로 체결된 주문을 묶은 것이다. `price`는 수량을 따져서 낸 평균 가격이다.
+- **30–35줄** `Band`는 조건이 참이던 구간의 배경이다. `from`번 봉부터 `to`번 봉까지다.
+- **36–43줄** `Level`은 가로로 긋는 기준선이다. 어느 칸에 그을지(`pane`)도 적는다.
+- **45–51줄** `Mark`는 조건이 맞은 봉에 찍는 표시다. `since`는 같은 이름의 앞 표시에서 몇 봉 떨어졌는지이고, 가까우면 이름을 되풀이해 적지 않는 데 쓴다.
+- **53–60줄** `Deal`은 한 봉에서 같은 방향으로 체결된 주문을 묶은 것이다. `price`는 수량을 따져서 낸 평균 가격이다.
 
-#### 완성된 모델 (59–86줄)
+#### 완성된 모델 (62–89줄)
 
 ```ts
- 59  /** 화면 크기와 상관없이 정해지는 것. 봉이나 지표가 바뀔 때만 다시 만들고, 끌거나 확대할 때는 그대로 쓴다. */
- 60  export interface Model {
- 61    symbol: string;
- 62    tf: Timeframe;
- 63    bars: Bars;
- 64    closes: Float64Array;
- 65    /** 가장 비쌌던 가격. 가격 축의 너비를 정한다 */
- 66    highest: number;
- 67    /** 날마다 첫 봉의 번호 */
- 68    days: number[];
- 69    /** 봉마다 견줄 앞의 종가. 분봉과 틱은 그날의 전일 종가, 일봉부터는 바로 앞 봉의 종가다. 모르면 NaN */
- 70    base: Float64Array;
- 71    /** [0] 은 언제나 가격 */
- 72    panes: Pane[];
- 73    bands: Band[];
- 74    levels: Level[];
- 75    marks: Mark[];
- 76    /** 봉 하나에 겹친 표시의 가장 많은 수 */
- 77    stacked: number;
- 78    deals: Deal[];
- 79    compare: Layer | null;
- 80    /** index 는 멈춘 시각까지 끝난 마지막 봉 */
- 81    cursor: { t: Epoch; index: number } | null;
- 82    /** 지금 가격으로 보여 줄 봉. 멈춰 있으면 멈춘 봉이다. 그 뒤의 봉은 아직 모르는 것이라서 그날의 마지막 가격을 적으면 안 된다. 없으면 -1 */
- 83    now: number;
- 84    /** 화면의 첫 봉보다 이만큼 앞의 봉부터 있어야 지표의 값이 정해진다 */
- 85    warmup: number;
- 86  }
+ 62  /** 화면 크기와 상관없이 정해지는 것. 봉이나 지표가 바뀔 때만 다시 만들고, 끌거나 확대할 때는 그대로 쓴다. */
+ 63  export interface Model {
+ 64    symbol: string;
+ 65    tf: Timeframe;
+ 66    bars: Bars;
+ 67    closes: Float64Array;
+ 68    /** 가장 비쌌던 가격. 가격 축의 너비를 정한다 */
+ 69    highest: number;
+ 70    /** 날마다 첫 봉의 번호 */
+ 71    days: number[];
+ 72    /** 봉마다 견줄 앞의 종가. 분봉과 틱은 그날의 전일 종가, 일봉부터는 바로 앞 봉의 종가다. 모르면 NaN */
+ 73    base: Float64Array;
+ 74    /** [0] 은 언제나 가격 */
+ 75    panes: Pane[];
+ 76    bands: Band[];
+ 77    levels: Level[];
+ 78    marks: Mark[];
+ 79    /** 봉 하나에 겹친 표시의 가장 많은 수 */
+ 80    stacked: number;
+ 81    deals: Deal[];
+ 82    compare: Layer | null;
+ 83    /** index 는 멈춘 시각까지 끝난 마지막 봉 */
+ 84    cursor: { t: Epoch; index: number } | null;
+ 85    /** 지금 가격으로 보여 줄 봉. 멈춰 있으면 멈춘 봉이다. 그 뒤의 봉은 아직 모르는 것이라서 그날의 마지막 가격을 적으면 안 된다. 없으면 -1 */
+ 86    now: number;
+ 87    /** 화면의 첫 봉보다 이만큼 앞의 봉부터 있어야 지표의 값이 정해진다 */
+ 88    warmup: number;
+ 89  }
 ```
 
-- **60–63줄** 종목과 간격과 봉 목록이다.
-- **64줄** 종가만 따로 뽑은 것이다. `Float64Array`는 숫자만 담는 빠른 배열이다. 지표 계산이 이것을 거듭 읽는다.
-- **66줄** 가장 비쌌던 가격이다. 가격 축에 글자가 얼마나 긴지 잴 때 쓴다.
-- **68줄** 날이 바뀌는 봉의 번호들이다. 날짜 선을 긋는 데 쓴다.
-- **70줄** 봉마다 견줄 앞의 종가다. 등락률을 계산하는 데 쓴다.
-- **72줄** 칸들이다. 0번은 언제나 가격 칸이고, 거래량이나 RSI가 그 아래 칸이 된다.
-- **73–79줄** 배경, 기준선, 표시, 체결, 비교 선이다. `stacked`는 봉 하나에 표시가 가장 많이 겹친 수다. 그만큼 위를 비운다.
-- **81줄** 멈춘 시각과, 그때까지 끝난 마지막 봉의 번호다.
-- **83줄** "지금 가격"으로 보여 줄 봉의 번호다. 멈춰 있으면 멈춘 봉이다.
-- **85줄** 지표가 제 값을 내려면 앞에 봉이 몇 개 더 있어야 하는지다. 20봉 평균은 앞의 봉이 있어야 나온다.
+- **63–66줄** 종목과 간격과 봉 목록이다.
+- **67줄** 종가만 따로 뽑은 것이다. `Float64Array`는 숫자만 담는 빠른 배열이다. 지표 계산이 이것을 거듭 읽는다.
+- **69줄** 가장 비쌌던 가격이다. 가격 축에 글자가 얼마나 긴지 잴 때 쓴다.
+- **71줄** 날이 바뀌는 봉의 번호들이다. 날짜 선을 긋는 데 쓴다.
+- **73줄** 봉마다 견줄 앞의 종가다. 등락률을 계산하는 데 쓴다.
+- **75줄** 칸들이다. 0번은 언제나 가격 칸이고, 거래량이나 RSI가 그 아래 칸이 된다.
+- **76–82줄** 배경, 기준선, 표시, 체결, 비교 선이다. `stacked`는 봉 하나에 표시가 가장 많이 겹친 수다. 그만큼 위를 비운다.
+- **84줄** 멈춘 시각과, 그때까지 끝난 마지막 봉의 번호다.
+- **86줄** "지금 가격"으로 보여 줄 봉의 번호다. 멈춰 있으면 멈춘 봉이다.
+- **88줄** 지표가 제 값을 내려면 앞에 봉이 몇 개 더 있어야 하는지다. 20봉 평균은 앞의 봉이 있어야 나온다.
 
-#### 모델 만들기: 봉과 종가 (88–98줄)
+#### 모델 만들기: 봉과 종가 (91–101줄)
 
 ```ts
- 88  export function buildModel(input: ModelInput): Model {
- 89    const { symbol, tf, drawings, cursor = null } = input;
- 90    const closed = cursor === null ? input.bars.length : closedCount(input.bars, tf, cursor);
- 91    const hiding = cursor !== null && input.hideAfterCursor === true;
- 92    const bars = hiding ? input.bars.slice(0, closed) : input.bars;
- 93    const known = (t: Epoch) => !hiding || t <= cursor;
- 94
- 95    const allDays = dayStarts(input.bars);
- 96    const base = previousCloses(input.bars, allDays, spansDays(tf) ? null : (input.prevClose ?? null)).subarray(0, bars.length);
- 97    const days = allDays.filter((i) => i < bars.length);
- 98    const closes = column(bars, CLOSE);
+ 91  export function buildModel(input: ModelInput): Model {
+ 92    const { symbol, tf, drawings, cursor = null } = input;
+ 93    const closed = cursor === null ? input.bars.length : closedCount(input.bars, tf, cursor);
+ 94    const hiding = cursor !== null && input.hideAfterCursor === true;
+ 95    const bars = hiding ? input.bars.slice(0, closed) : input.bars;
+ 96    const known = (t: Epoch) => !hiding || t <= cursor;
+ 97
+ 98    const allDays = dayStarts(input.bars);
+ 99    const base = previousCloses(input.bars, allDays, spansDays(tf) ? null : (input.prevClose ?? null)).subarray(0, bars.length);
+100    const days = allDays.filter((i) => i < bars.length);
+101    const closes = column(bars, CLOSE);
 ```
 
-- **88–89줄** 이 파일의 중심 함수다. 재료를 받아 그릴 것을 돌려준다. 자주 쓸 것을 꺼낸다. `cursor`가 없으면 `null`로 친다.
-- **90줄** 끝난 봉의 수를 센다. 멈춘 시각이 없으면 전부다.
-- **91–92줄** 멈춘 시각 뒤를 숨겨야 하면 봉을 거기까지만 자른다.
-- **93줄** "이 시각의 일을 보여 줘도 되는가"를 묻는 작은 함수다. 숨기는 중이면 멈춘 시각까지만 된다.
-- **95줄** 날마다 첫 봉의 번호를 찾는다.
-- **96줄** 봉마다 견줄 앞의 종가를 채운다. 자르기 **전의** 봉으로 계산하고 나서 앞부분만 쓴다. 서버가 준 전일 종가(`prevClose`)는 목록의 마지막 날 것이다. 먼저 잘라서 마지막 날이 바뀌면 그 값이 엉뚱한 날에 붙는다.
-- **97–98줄** 보이는 날만 남기고, 종가만 뽑는다.
+- **91–92줄** 이 파일의 중심 함수다. 재료를 받아 그릴 것을 돌려준다. 자주 쓸 것을 꺼낸다. `cursor`가 없으면 `null`로 친다.
+- **93줄** 끝난 봉의 수를 센다. 멈춘 시각이 없으면 전부다.
+- **94–95줄** 멈춘 시각 뒤를 숨겨야 하면 봉을 거기까지만 자른다.
+- **96줄** "이 시각의 일을 보여 줘도 되는가"를 묻는 작은 함수다. 숨기는 중이면 멈춘 시각까지만 된다.
+- **98줄** 날마다 첫 봉의 번호를 찾는다.
+- **99줄** 봉마다 견줄 앞의 종가를 채운다. 자르기 **전의** 봉으로 계산하고 나서 앞부분만 쓴다. 서버가 준 전일 종가(`prevClose`)는 목록의 마지막 날 것이다. 먼저 잘라서 마지막 날이 바뀌면 그 값이 엉뚱한 날에 붙는다.
+- **100–101줄** 보이는 날만 남기고, 종가만 뽑는다.
 
-#### 모델 만들기: 칸과 선 (100–119줄)
+#### 모델 만들기: 칸과 선 (103–122줄)
 
 ```ts
-100    const panes: Pane[] = [{ id: 'price', unit: 'price', layers: [], guides: [], axis: num }];
-101    for (const study of input.studies ?? []) {
-102      const { layer, pane } = computeStudy(study, { bars, closes, days, tf });
-103      if (pane) panes.push({ ...pane, layers: [layer] });
-104      else panes[0]!.layers.push(layer);
-105    }
-106    for (const plot of drawings?.plots ?? []) {
-107      if (plot.symbol !== symbol) continue;
-108      const text = UNIT_TEXT[plot.unit];
-109      const values = alignPoints(bars, tf, plot.points, drawings!.interval);
-110      const layer: Layer = { id: plot.id, label: plot.name, text, lines: [{ name: '', color: colorName(plot.color), look: 'line', values }] };
-111      const unit = plot.pane === 'price' ? 'price' : plot.unit;
-112      // 단위가 같으면 이미 있는 칸에 함께 그린다. 거래량 평균은 거래량 막대 위에 놓여야 견줄 수 있다.
-113      const home = panes.find((p) => p.unit === unit);
-114      if (home) home.layers.push(layer);
-115      else {
-116        const axis = unit === 'quantity' ? short : text;
-117        panes.push({ id: `plot-${unit}`, unit, layers: [layer], axis, guides: [] });
-118      }
-119    }
+103    const panes: Pane[] = [{ id: 'price', unit: 'price', layers: [], guides: [], axis: num }];
+104    for (const study of input.studies ?? []) {
+105      const { layer, pane } = computeStudy(study, { bars, closes, days, tf }, vmLinesOf(study, bars, input.lines));
+106      if (pane) panes.push({ ...pane, layers: [layer] });
+107      else panes[0]!.layers.push(layer);
+108    }
+109    for (const plot of drawings?.plots ?? []) {
+110      if (plot.symbol !== symbol) continue;
+111      const text = UNIT_TEXT[plot.unit];
+112      const values = alignPoints(bars, tf, plot.points, drawings!.interval);
+113      const layer: Layer = { id: plot.id, label: plot.name, text, lines: [{ name: '', color: colorName(plot.color), look: 'line', values }] };
+114      const unit = plot.pane === 'price' ? 'price' : plot.unit;
+115      // 단위가 같으면 이미 있는 칸에 함께 그린다. 거래량 평균은 거래량 막대 위에 놓여야 견줄 수 있다.
+116      const home = panes.find((p) => p.unit === unit);
+117      if (home) home.layers.push(layer);
+118      else {
+119        const axis = unit === 'quantity' ? short : text;
+120        panes.push({ id: `plot-${unit}`, unit, layers: [layer], axis, guides: [] });
+121      }
+122    }
 ```
 
-- **100줄** 가격 칸 하나로 시작한다.
-- **101–105줄** 사용자가 켠 지표를 하나씩 계산한다. 제 칸이 필요한 것(RSI, 거래량)은 칸을 새로 만들고, 아니면(이동평균) 가격 칸에 얹는다.
-- **106–107줄** 전략 코드가 그린 선을 하나씩 본다. 다른 종목의 것은 건너뛴다. `continue`는 "이번 것은 넘어가고 다음 것으로"다.
-- **108–110줄** 값을 봉 번호에 맞추고(`alignPoints`) 선 하나로 만든다.
-- **111–114줄** 단위가 같은 칸이 이미 있으면 거기에 얹는다.
-- **115–118줄** 없으면 칸을 새로 만든다.
+- **103줄** 가격 칸 하나로 시작한다.
+- **104–108줄** 사용자가 켠 지표를 하나씩 그릴 모양으로 만든다. 값은 브라우저의 VM이 계산해 둔 것(`vmLinesOf`, 아래 139–183줄)을 넘겨 쓰고, VM을 쓸 수 없을 때만 화면이 직접 계산한다. 제 칸이 필요한 것(RSI, 거래량)은 칸을 새로 만들고, 아니면(이동평균) 가격 칸에 얹는다.
+- **109–110줄** 전략 코드가 그린 선을 하나씩 본다. 다른 종목의 것은 건너뛴다. `continue`는 "이번 것은 넘어가고 다음 것으로"다.
+- **111–113줄** 값을 봉 번호에 맞추고(`alignPoints`) 선 하나로 만든다.
+- **114–117줄** 단위가 같은 칸이 이미 있으면 거기에 얹는다.
+- **118–121줄** 없으면 칸을 새로 만든다.
 
-#### 모델 만들기: 묶어서 돌려주기 (121–134줄)
+#### 모델 만들기: 묶어서 돌려주기 (124–137줄)
 
 ```ts
-121    const marks = (drawings?.marks ?? []).filter((m) => m.symbol === symbol)
-122      .flatMap((m) => toMarks(bars, tf, m, drawings!.interval)).sort((a, b) => a.index - b.index);
-123    return {
-124      symbol, tf, bars, closes, days, base, panes, highest: bars.reduce((most, b) => Math.max(most, b[HIGH]), 0),
-125      bands: (drawings?.highlights ?? []).filter((h) => h.symbol === symbol).flatMap((h) => toBands(bars, tf, h, drawings!.interval)),
-126      levels: bars.length ? toLevels(panes, symbol, drawings) : [],
-127      marks, stacked: mostInARow(marks.map((m) => m.index)),
-128      deals: toDeals(input.bars, tf, (input.orders ?? []).filter((o) => o.symbol === symbol && known(filledAt(o)))),
-129      compare: input.compare ? compareLayer(bars, tf, input.compare, known) : null,
-130      cursor: cursor === null ? null : { t: cursor, index: closed - 1 },
-131      now: closed - 1,
-132      warmup: Math.max(0, ...(input.studies ?? []).map(warmup)),
-133    };
-134  }
+124    const marks = (drawings?.marks ?? []).filter((m) => m.symbol === symbol)
+125      .flatMap((m) => toMarks(bars, tf, m, drawings!.interval)).sort((a, b) => a.index - b.index);
+126    return {
+127      symbol, tf, bars, closes, days, base, panes, highest: bars.reduce((most, b) => Math.max(most, b[HIGH]), 0),
+128      bands: (drawings?.highlights ?? []).filter((h) => h.symbol === symbol).flatMap((h) => toBands(bars, tf, h, drawings!.interval)),
+129      levels: bars.length ? toLevels(panes, symbol, drawings) : [],
+130      marks, stacked: mostInARow(marks.map((m) => m.index)),
+131      deals: toDeals(input.bars, tf, (input.orders ?? []).filter((o) => o.symbol === symbol && known(filledAt(o)))),
+132      compare: input.compare ? compareLayer(bars, tf, input.compare, known) : null,
+133      cursor: cursor === null ? null : { t: cursor, index: closed - 1 },
+134      now: closed - 1,
+135      warmup: Math.max(0, ...(input.studies ?? []).map(warmup)),
+136    };
+137  }
 ```
 
-- **121–122줄** 이 종목의 표시만 골라 봉 번호로 바꾸고, 왼쪽부터 차례로 놓는다.
-- **123–127줄** 앞에서 만든 것과 배경, 기준선, 표시를 묶는다. `reduce`는 목록을 돌며 값 하나로 줄이는 함수로, 여기서는 가장 높은 고가를 찾는다.
-- **128줄** 체결을 봉에 붙인다. 숨긴 시각의 체결은 뺀다.
-- **129–132줄** 비교 선, 멈춘 봉, 지금 봉, 지표에 필요한 앞 봉의 수를 채운다. 봉 번호는 0부터 세므로 마지막은 `closed - 1`이다.
+- **124–125줄** 이 종목의 표시만 골라 봉 번호로 바꾸고, 왼쪽부터 차례로 놓는다.
+- **126–130줄** 앞에서 만든 것과 배경, 기준선, 표시를 묶는다. `reduce`는 목록을 돌며 값 하나로 줄이는 함수로, 여기서는 가장 높은 고가를 찾는다.
+- **131줄** 체결을 봉에 붙인다. 숨긴 시각의 체결은 뺀다.
+- **132–135줄** 비교 선, 멈춘 봉, 지금 봉, 지표에 필요한 앞 봉의 수를 채운다. 봉 번호는 0부터 세므로 마지막은 `closed - 1`이다.
 
-#### 단위와 색 (136–145줄)
-
-```ts
-136  // ---- 코드가 그린 것 ---------------------------------------------------------------
-137
-138  /** 값의 단위마다 숫자를 적는 법. 비율은 0.03 이 3% 다. */
-139  const UNIT_TEXT: Record<Unit, (v: number) => string> = {
-140    price: num, quantity: num, money: (v) => `${short(v)}원`, ratio: (v) => pct(v * 100), number: decimal,
-141  };
-142
-143  const COLORS: readonly string[] = ['red', 'blue', 'green', 'orange', 'yellow', 'purple', 'pink', 'teal', 'gray'];
-144  /** 아는 이름과 #RRGGBB 는 그대로 그린다. 그 밖의 값은 무슨 색인지 알 수 없어 회색으로 그린다 */
-145  const colorName = (name: string): Color => (COLORS.includes(name) || isHex(name) ? (name as Color) : 'gray');
-```
-
-- **139–141줄** 단위마다 숫자를 적는 법이다. 비율은 0.03을 3%로 적으려고 100을 곱한다.
-- **143줄** 이름으로 쓸 수 있는 색이다.
-- **144–145줄** 전략이 적은 색을 그릴 색으로 바꾼다. 위의 이름 가운데 하나이거나 `#FF8800` 같은 `#RRGGBB`이면 그대로 쓰고, 그 밖의 값은 무슨 색인지 알 수 없어 회색으로 그린다.
-
-#### 시각으로 온 값을 봉 번호에 맞추기 (147–164줄)
+#### VM이 계산한 지표를 봉에 맞추기 (139–183줄)
 
 ```ts
-147  /**
-148   * [시각, 값] 목록을 차트의 봉마다 하나로 맞춘다. 봉 하나에 여러 값이 있으면 마지막 것을 쓰고, null 이 온 봉에서는 선이 끊긴다.
-149   * 값 하나는 interval 분 동안 쓴다(5분봉 전략의 값은 1분봉 다섯 개에 걸친다). interval 이 없으면 다음 값이 올 때까지 이어 쓴다.
-150   */
-151  export function alignPoints(bars: Bars, tf: Timeframe, points: readonly (readonly [Epoch, number | null])[], interval?: number): Float64Array {
-152    const out = new Float64Array(bars.length).fill(NaN);
-153    let next = 0; // 아직 지나지 않은 첫 값
-154    for (let i = 0; i < bars.length; i++) {
-155      const start = bars[i]![TIME];
-156      const end = endOf(bars[i]!, tf);
-157      while (next < points.length && points[next]![0] < end) next++;
-158      const point = points[next - 1];
-159      if (!point) continue;
-160      const lasts = interval === undefined ? next < points.length : point[0] + interval * 60 > start;
-161      if (lasts || point[0] >= start) out[i] = point[1] ?? NaN;
-162    }
-163    return out;
+139  // ---- VM 이 계산한 지표 ------------------------------------------------------------
+140
+141  /** 시각이 t 와 같거나 늦은 첫 자리. timeAt 은 자리의 시각을 준다 */
+142  function firstAt(length: number, timeAt: (i: number) => number, t: number): number {
+143    let lo = 0;
+144    let hi = length;
+145    while (lo < hi) {
+146      const mid = (lo + hi) >> 1;
+147      if (timeAt(mid) < t) lo = mid + 1;
+148      else hi = mid;
+149    }
+150    return lo;
+151  }
+152
+153  /**
+154   * 계산해 둔 선이 지금의 봉에서 몇 칸 밀려 있는지. times 는 계산에 넣은 봉들의 시작 시각이다.
+155   * 계산한 뒤에 새 봉이 붙거나 옛 봉을 앞에 더 읽으면 봉이 달라진다. 그때도 겹치는 봉의 값은 그대로 쓰고, 새 답이 오면 바꾼다.
+156   * 겹치는 곳을 찾지 못하면 null 이다.
+157   */
+158  function shiftOf(bars: Bars, times: Float64Array): number | null {
+159    if (!times.length || !bars.length) return null;
+160    const k = firstAt(bars.length, (i) => bars[i]![TIME], times[0]!);
+161    if (bars[k]?.[TIME] === times[0]) return k;
+162    const j = firstAt(times.length, (i) => times[i]!, bars[0]![TIME]);
+163    return times[j] === bars[0]![TIME] ? -j : null;
 164  }
+165
+166  /**
+167   * 지표 하나의 VM 선을 지금의 봉에 맞춘 것. VM 을 쓰지 않으면(lines 가 undefined) undefined 라서 화면이 직접 계산한다.
+168   * 아직 답이 없거나 이 지표의 답이 없으면 값없음(NaN)으로 채워, 답이 올 때까지 그리지 않는다.
+169   */
+170  function vmLinesOf(study: Study, bars: Bars, lines: StudyLines | null | undefined): Float64Array[] | undefined {
+171    const count = VM_LINES[study.kind];
+172    if (lines === undefined || count === 0) return undefined;
+173    const found = lines?.lines.get(studyKey(study));
+174    const shift = found && lines ? shiftOf(bars, lines.times) : null;
+175    return Array.from({ length: count }, (_, n) => {
+176      const from = found?.[n];
+177      if (!from || shift === null) return new Float64Array(bars.length).fill(NaN);
+178      if (shift === 0 && from.length >= bars.length) return from.subarray(0, bars.length);
+179      const out = new Float64Array(bars.length).fill(NaN);
+180      for (let i = Math.max(0, shift); i < bars.length && i - shift < from.length; i++) out[i] = from[i - shift]!;
+181      return out;
+182    });
+183  }
+```
+
+메뉴에서 켠 지표(이동평균, RSI 등)는 브라우저의 VM이 계산한다(#139, [`browser-vm.md`](browser-vm.md) 7절). VM은 다른 스레드에서 돌아서 답이 조금 늦게 온다. 그 사이에 새 봉이 붙거나 옛 봉을 더 읽으면, 답을 계산할 때의 봉과 지금의 봉이 달라진다. 그래서 답에 적힌 봉의 시각(`times`)으로 자리를 맞춰 쓴다.
+
+- **141–151줄** 시각이 차례로 놓인 목록에서 `t`와 같거나 늦은 첫 자리를 찾는다. 절반씩 좁혀 가며 찾는다(이진 탐색). 2만 개에서도 15번쯤이면 끝난다.
+- **158–164줄** 답이 지금의 봉에서 몇 칸 밀려 있는지 센다. 답의 첫 봉이 지금의 `k`번 봉이면 `k`칸, 거꾸로 지금의 첫 봉이 답의 `j`번이면 `-j`칸이다. 겹치는 곳이 없으면(다른 종목의 답 등) `null`이다.
+- **170–172줄** 지표 하나가 그릴 VM의 선들이다. `lines`가 `undefined`면 VM을 쓰지 않는 것이므로 `undefined`를 돌려주고, 그러면 `computeStudy`가 직접 계산한다. VWAP처럼 VM이 내는 선이 없는 지표(`VM_LINES`가 0)도 그렇다.
+- **173–174줄** 이 지표의 답을 이름(`studyKey`: 지표의 번호, 종류, 값)으로 찾는다. 봉 수를 20에서 30으로 바꾸면 이름이 달라져서 앞의 답을 쓰지 않는다.
+- **175–177줄** 답이 아직 없으면 값없음(`NaN`)으로 채운다. 새 답이 올 때까지 그 지표의 선은 그리지 않는다.
+- **178줄** 봉이 그대로면 답을 그대로 쓴다.
+- **179–181줄** 밀려 있으면 겹치는 봉의 값만 제자리에 옮겨 적는다. 나머지는 값없음이다.
+
+#### 단위와 색 (185–194줄)
+
+```ts
+185  // ---- 코드가 그린 것 ---------------------------------------------------------------
+186
+187  /** 값의 단위마다 숫자를 적는 법. 비율은 0.03 이 3% 다. */
+188  const UNIT_TEXT: Record<Unit, (v: number) => string> = {
+189    price: num, quantity: num, money: (v) => `${short(v)}원`, ratio: (v) => pct(v * 100), number: decimal,
+190  };
+191
+192  const COLORS: readonly string[] = ['red', 'blue', 'green', 'orange', 'yellow', 'purple', 'pink', 'teal', 'gray'];
+193  /** 아는 이름과 #RRGGBB 는 그대로 그린다. 그 밖의 값은 무슨 색인지 알 수 없어 회색으로 그린다 */
+194  const colorName = (name: string): Color => (COLORS.includes(name) || isHex(name) ? (name as Color) : 'gray');
+```
+
+- **188–190줄** 단위마다 숫자를 적는 법이다. 비율은 0.03을 3%로 적으려고 100을 곱한다.
+- **192줄** 이름으로 쓸 수 있는 색이다.
+- **193–194줄** 전략이 적은 색을 그릴 색으로 바꾼다. 위의 이름 가운데 하나이거나 `#FF8800` 같은 `#RRGGBB`이면 그대로 쓰고, 그 밖의 값은 무슨 색인지 알 수 없어 회색으로 그린다.
+
+#### 시각으로 온 값을 봉 번호에 맞추기 (196–213줄)
+
+```ts
+196  /**
+197   * [시각, 값] 목록을 차트의 봉마다 하나로 맞춘다. 봉 하나에 여러 값이 있으면 마지막 것을 쓰고, null 이 온 봉에서는 선이 끊긴다.
+198   * 값 하나는 interval 분 동안 쓴다(5분봉 전략의 값은 1분봉 다섯 개에 걸친다). interval 이 없으면 다음 값이 올 때까지 이어 쓴다.
+199   */
+200  export function alignPoints(bars: Bars, tf: Timeframe, points: readonly (readonly [Epoch, number | null])[], interval?: number): Float64Array {
+201    const out = new Float64Array(bars.length).fill(NaN);
+202    let next = 0; // 아직 지나지 않은 첫 값
+203    for (let i = 0; i < bars.length; i++) {
+204      const start = bars[i]![TIME];
+205      const end = endOf(bars[i]!, tf);
+206      while (next < points.length && points[next]![0] < end) next++;
+207      const point = points[next - 1];
+208      if (!point) continue;
+209      const lasts = interval === undefined ? next < points.length : point[0] + interval * 60 > start;
+210      if (lasts || point[0] >= start) out[i] = point[1] ?? NaN;
+211    }
+212    return out;
+213  }
 ```
 
 이 파일에서 가장 중요한 함수다. 예를 들어 5분봉 전략이 "10:00의 평균은 100원"이라고 했고 차트가 1분봉이면, 10:00부터 10:04까지 봉 다섯 개에 모두 100원을 적어야 한다.
 
-- **151줄** 봉 목록, 간격, `[시각, 값]` 목록, 값 하나가 몇 분짜리인지(`interval`)를 받는다.
-- **152줄** 봉의 수만큼 빈칸을 만든다. `NaN`은 "값 없음"이다. 0으로 채우면 선이 바닥으로 떨어지므로 0과 구별한다.
-- **153줄** 값 목록에서 어디까지 지나왔는지 가리키는 손가락이다.
-- **154–156줄** 봉을 왼쪽부터 하나씩 보며 시작 시각과 끝 시각을 구한다. 끝 시각은 `endOf`로 읽는다.
-- **157줄** 이 봉이 끝나기 전의 값들은 모두 지나간다. 손가락이 뒤로 가지 않으므로 봉이 많아도 빠르다.
-- **158–159줄** 손가락 바로 앞의 값이 이 봉에 쓸 마지막 값이다. 없으면 빈칸으로 둔다.
-- **160줄** 그 값이 이 봉까지 이어지는지 본다. `interval`이 있으면 "값의 시각 + 몇 분"이 이 봉의 시작을 넘는지로, 없으면 뒤에 값이 더 있는지로 정한다.
-- **161–163줄** 이어지거나 이 봉 안에서 나온 값이면 적는다. 값이 `null`이면 `NaN`으로 바꿔 선을 끊는다. 다 적은 목록을 돌려준다.
+- **200줄** 봉 목록, 간격, `[시각, 값]` 목록, 값 하나가 몇 분짜리인지(`interval`)를 받는다.
+- **201줄** 봉의 수만큼 빈칸을 만든다. `NaN`은 "값 없음"이다. 0으로 채우면 선이 바닥으로 떨어지므로 0과 구별한다.
+- **202줄** 값 목록에서 어디까지 지나왔는지 가리키는 손가락이다.
+- **203–205줄** 봉을 왼쪽부터 하나씩 보며 시작 시각과 끝 시각을 구한다. 끝 시각은 `endOf`로 읽는다.
+- **206줄** 이 봉이 끝나기 전의 값들은 모두 지나간다. 손가락이 뒤로 가지 않으므로 봉이 많아도 빠르다.
+- **207–208줄** 손가락 바로 앞의 값이 이 봉에 쓸 마지막 값이다. 없으면 빈칸으로 둔다.
+- **209줄** 그 값이 이 봉까지 이어지는지 본다. `interval`이 있으면 "값의 시각 + 몇 분"이 이 봉의 시작을 넘는지로, 없으면 뒤에 값이 더 있는지로 정한다.
+- **210–212줄** 이어지거나 이 봉 안에서 나온 값이면 적는다. 값이 `null`이면 `NaN`으로 바꿔 선을 끊는다. 다 적은 목록을 돌려준다.
 
-#### 배경이 칠해질 봉 (166–178줄)
-
-```ts
-166  function toBands(bars: Bars, tf: Timeframe, h: Drawings['highlights'][number], interval: number): Band[] {
-167    const out: Band[] = [];
-168    for (const [start, end] of h.ranges) {
-169      const at = lastAtOrBefore(bars, start);
-170      const from = at >= 0 && start < endOf(bars[at]!, tf) ? at : at + 1;
-171      const to = lastAtOrBefore(bars, end + interval * 60 - 1);
-172      const last = out.at(-1);
-173      // 봉이 길면 한 봉에 구간이 여럿 든다. 겹쳐 칠하면 옅은 배경이 짙어져 봉을 가리므로 하나로 잇는다
-174      if (last && from <= last.to) last.to = Math.max(last.to, to);
-175      else if (from <= to) out.push({ from, to, name: h.name, color: colorName(h.color) });
-176    }
-177    return out;
-178  }
-```
-
-- **166–168줄** 조건이 참이던 `[시작, 끝]` 시각을 하나씩 본다.
-- **169–170줄** 시작 시각이 든 봉을 찾는다. 봉과 봉 사이의 빈 시간이면 다음 봉부터다.
-- **171줄** 끝 시각의 봉이 덮는 마지막 봉을 찾는다. 1을 빼는 것은 바로 다음 봉이 끼지 않게 하려는 것이다.
-- **172–177줄** 앞 구간과 겹치면 하나로 잇고, 아니면 새로 넣는다. 겹쳐 칠하면 옅은 색이 짙어져 봉을 가리기 때문이다.
-
-#### 표시를 붙일 봉 (180–187줄)
+#### 배경이 칠해질 봉 (215–227줄)
 
 ```ts
-180  /** 조건은 전략의 봉이 끝나야 알 수 있으므로, 더 짧은 봉의 차트에서는 그 안의 마지막 봉에 붙인다. 긴 봉에 여러 번 들면 하나만 찍는다. */
-181  function toMarks(bars: Bars, tf: Timeframe, m: Drawings['marks'][number], interval: number): Mark[] {
-182    const found = [...new Set(m.times.flatMap((t) => {
-183      const index = lastAtOrBefore(bars, t + interval * 60 - 1);
-184      return index >= 0 && t < endOf(bars[index]!, tf) ? [index] : [];
-185    }))];
-186    return found.map((index, k) => ({ index, name: m.name, color: colorName(m.color), since: index - (found[k - 1] ?? -Infinity) }));
-187  }
+215  function toBands(bars: Bars, tf: Timeframe, h: Drawings['highlights'][number], interval: number): Band[] {
+216    const out: Band[] = [];
+217    for (const [start, end] of h.ranges) {
+218      const at = lastAtOrBefore(bars, start);
+219      const from = at >= 0 && start < endOf(bars[at]!, tf) ? at : at + 1;
+220      const to = lastAtOrBefore(bars, end + interval * 60 - 1);
+221      const last = out.at(-1);
+222      // 봉이 길면 한 봉에 구간이 여럿 든다. 겹쳐 칠하면 옅은 배경이 짙어져 봉을 가리므로 하나로 잇는다
+223      if (last && from <= last.to) last.to = Math.max(last.to, to);
+224      else if (from <= to) out.push({ from, to, name: h.name, color: colorName(h.color) });
+225    }
+226    return out;
+227  }
 ```
 
-- **181–185줄** 조건이 맞은 시각마다 봉 번호를 찾는다. 5분봉의 조건은 5분이 끝나야 알 수 있으므로, 1분봉 차트에서는 그 5분의 마지막 1분봉에 붙인다. `new Set(…)`에 넣었다 빼면 같은 번호가 하나로 줄어든다.
-- **186줄** 번호마다 표시를 만들고, 앞 표시에서 몇 봉 떨어졌는지 적는다.
+- **215–217줄** 조건이 참이던 `[시작, 끝]` 시각을 하나씩 본다.
+- **218–219줄** 시작 시각이 든 봉을 찾는다. 봉과 봉 사이의 빈 시간이면 다음 봉부터다.
+- **220줄** 끝 시각의 봉이 덮는 마지막 봉을 찾는다. 1을 빼는 것은 바로 다음 봉이 끼지 않게 하려는 것이다.
+- **221–226줄** 앞 구간과 겹치면 하나로 잇고, 아니면 새로 넣는다. 겹쳐 칠하면 옅은 색이 짙어져 봉을 가리기 때문이다.
 
-#### 가장 많이 겹친 수 (189–198줄)
+#### 표시를 붙일 봉 (229–236줄)
 
 ```ts
-189  /** 같은 수가 잇달아 나온 가장 긴 길이 */
-190  function mostInARow(sorted: number[]): number {
-191    let most = 0;
-192    let run = 0;
-193    sorted.forEach((n, i) => {
-194      run = n === sorted[i - 1] ? run + 1 : 1;
-195      most = Math.max(most, run);
-196    });
-197    return most;
-198  }
+229  /** 조건은 전략의 봉이 끝나야 알 수 있으므로, 더 짧은 봉의 차트에서는 그 안의 마지막 봉에 붙인다. 긴 봉에 여러 번 들면 하나만 찍는다. */
+230  function toMarks(bars: Bars, tf: Timeframe, m: Drawings['marks'][number], interval: number): Mark[] {
+231    const found = [...new Set(m.times.flatMap((t) => {
+232      const index = lastAtOrBefore(bars, t + interval * 60 - 1);
+233      return index >= 0 && t < endOf(bars[index]!, tf) ? [index] : [];
+234    }))];
+235    return found.map((index, k) => ({ index, name: m.name, color: colorName(m.color), since: index - (found[k - 1] ?? -Infinity) }));
+236  }
 ```
 
-- **190–197줄** 줄 세운 번호에서 같은 번호가 잇달아 몇 번 나오는지 센다. 앞과 같으면 1을 더하고, 다르면 1부터 다시 센다. 그 가운데 가장 큰 수를 돌려준다.
+- **230–234줄** 조건이 맞은 시각마다 봉 번호를 찾는다. 5분봉의 조건은 5분이 끝나야 알 수 있으므로, 1분봉 차트에서는 그 5분의 마지막 1분봉에 붙인다. `new Set(…)`에 넣었다 빼면 같은 번호가 하나로 줄어든다.
+- **235줄** 번호마다 표시를 만들고, 앞 표시에서 몇 봉 떨어졌는지 적는다.
 
-#### 기준선과 비교 선 (200–212줄)
+#### 가장 많이 겹친 수 (238–247줄)
 
 ```ts
-200  /** 단위가 같은 칸에 긋는다. 그 단위의 선이 하나도 없으면 그을 자리가 없어 뺀다. */
-201  function toLevels(panes: Pane[], symbol: string, drawings?: Drawings): Level[] {
-202    return (drawings?.hlines ?? []).flatMap((h) => {
-203      const pane = panes.findIndex((p) => p.unit === h.unit);
-204      return h.symbols.includes(symbol) && pane >= 0 ? [{ id: h.id, value: h.value, name: h.name, color: colorName(h.color), pane }] : [];
-205    });
-206  }
-207
-208  function compareLayer(bars: Bars, tf: Timeframe, compare: Compare, known: (t: Epoch) => boolean): Layer {
-209    const points = compare.points.filter(([t]) => known(t));
-210    const values = alignPoints(bars, tf, points);
-211    return { id: 'compare', label: compare.name, text: (v) => pct(v), lines: [{ name: '', color: 'gray', look: 'dash', values, daily: true }] };
-212  }
+238  /** 같은 수가 잇달아 나온 가장 긴 길이 */
+239  function mostInARow(sorted: number[]): number {
+240    let most = 0;
+241    let run = 0;
+242    sorted.forEach((n, i) => {
+243      run = n === sorted[i - 1] ? run + 1 : 1;
+244      most = Math.max(most, run);
+245    });
+246    return most;
+247  }
 ```
 
-- **201–205줄** 전략이 그은 가로선마다 단위가 같은 칸을 찾는다. 이 종목의 것이 아니거나 맞는 칸이 없으면 뺀다.
-- **208–211줄** 코스피 같은 비교 선을 회색 점선으로 만든다. 값 하나가 몇 분짜리인지 모르므로 `alignPoints`에 `interval`을 주지 않는다.
+- **239–246줄** 줄 세운 번호에서 같은 번호가 잇달아 몇 번 나오는지 센다. 앞과 같으면 1을 더하고, 다르면 1부터 다시 센다. 그 가운데 가장 큰 수를 돌려준다.
 
-#### 체결을 봉에 붙이기 (214–239줄)
+#### 기준선과 비교 선 (249–261줄)
 
 ```ts
-214  // ---- 주문 --------------------------------------------------------------------
-215
-216  export const filledAt = (o: Order): Epoch => o.fills[0]?.t ?? o.t;
-217
-218  /**
-219   * 체결된 주문을 봉과 방향으로 묶는다. 아직 봉이 만들어지기 전에 체결됐으면 마지막 봉의 바로 다음 자리에 둔다.
-220   * 틱에는 기다릴 봉이 없으므로, 주문이 체결된 초까지 시장에서 마지막으로 체결된 것에 붙인다.
-221   */
-222  function toDeals(bars: Bars, tf: Timeframe, orders: Order[]): Deal[] {
-223    const out = new Map<string, Deal>();
-224    const last = bars.at(-1);
-225    if (!last) return [];
-226    const end = tf === 'tick' ? dayEnd(last[TIME]) : endOf(last, tf);
-227    for (const order of orders.toSorted((a, b) => filledAt(a) - filledAt(b))) {
-228      const t = filledAt(order);
-229      if (!order.filled || order.avg_price === null || t < bars[0]![TIME] || t >= end + (end - last[TIME])) continue;
-230      const index = t >= end ? bars.length : countBefore(bars, Math.floor(t) + 1) - 1;
-231      const key = `${index}${order.side}`;
-232      const deal = out.get(key) ?? { index, side: order.side, price: 0, orders: [] };
-233      const held = deal.orders.reduce((n, o) => n + o.filled, 0);
-234      deal.price = (deal.price * held + order.avg_price * order.filled) / (held + order.filled);
-235      deal.orders.push(order);
-236      out.set(key, deal);
-237    }
-238    return [...out.values()].sort((a, b) => a.index - b.index);
-239  }
+249  /** 단위가 같은 칸에 긋는다. 그 단위의 선이 하나도 없으면 그을 자리가 없어 뺀다. */
+250  function toLevels(panes: Pane[], symbol: string, drawings?: Drawings): Level[] {
+251    return (drawings?.hlines ?? []).flatMap((h) => {
+252      const pane = panes.findIndex((p) => p.unit === h.unit);
+253      return h.symbols.includes(symbol) && pane >= 0 ? [{ id: h.id, value: h.value, name: h.name, color: colorName(h.color), pane }] : [];
+254    });
+255  }
+256
+257  function compareLayer(bars: Bars, tf: Timeframe, compare: Compare, known: (t: Epoch) => boolean): Layer {
+258    const points = compare.points.filter(([t]) => known(t));
+259    const values = alignPoints(bars, tf, points);
+260    return { id: 'compare', label: compare.name, text: (v) => pct(v), lines: [{ name: '', color: 'gray', look: 'dash', values, daily: true }] };
+261  }
 ```
 
-- **216줄** 주문이 체결된 시각이다. 체결 기록이 있으면 첫 체결의 시각, 없으면 주문한 시각이다.
-- **222–225줄** 봉이 하나도 없으면 붙일 곳이 없다.
-- **226줄** 마지막 봉이 끝나는 시각이다. 틱 차트에는 기다릴 다음 봉이 없으므로 그날 밤 12시로 잡는다. 그래서 마지막 틱 뒤에 체결된 주문도 마지막 틱에 붙는다.
-- **227–228줄** 주문을 먼저 체결된 것부터 하나씩 본다.
-- **229줄** 체결된 수량이 없거나, 평균 가격이 없거나, 첫 봉보다 앞이거나, 마지막 봉이 끝나고도 한 봉 넘게 지난 것은 뺀다.
-- **230줄** 몇 번째 봉인지 찾는다. 마지막 봉이 끝난 뒤에 체결됐으면 아직 없는 다음 봉의 자리에 둔다.
-- **231–232줄** 같은 봉, 같은 방향이면 하나로 묶는다. 묶음이 없으면 새로 만든다.
-- **233–234줄** 묶음의 평균 가격을 다시 낸다. (앞까지의 평균 × 앞까지의 수량 + 이번 가격 × 이번 수량) ÷ 모두 더한 수량이다.
-- **235–236줄** 주문을 묶음에 넣는다.
-- **238줄** 왼쪽 봉부터 차례로 돌려준다.
+- **250–254줄** 전략이 그은 가로선마다 단위가 같은 칸을 찾는다. 이 종목의 것이 아니거나 맞는 칸이 없으면 뺀다.
+- **257–260줄** 코스피 같은 비교 선을 회색 점선으로 만든다. 값 하나가 몇 분짜리인지 모르므로 `alignPoints`에 `interval`을 주지 않는다.
+
+#### 체결을 봉에 붙이기 (263–288줄)
+
+```ts
+263  // ---- 주문 --------------------------------------------------------------------
+264
+265  export const filledAt = (o: Order): Epoch => o.fills[0]?.t ?? o.t;
+266
+267  /**
+268   * 체결된 주문을 봉과 방향으로 묶는다. 아직 봉이 만들어지기 전에 체결됐으면 마지막 봉의 바로 다음 자리에 둔다.
+269   * 틱에는 기다릴 봉이 없으므로, 주문이 체결된 초까지 시장에서 마지막으로 체결된 것에 붙인다.
+270   */
+271  function toDeals(bars: Bars, tf: Timeframe, orders: Order[]): Deal[] {
+272    const out = new Map<string, Deal>();
+273    const last = bars.at(-1);
+274    if (!last) return [];
+275    const end = tf === 'tick' ? dayEnd(last[TIME]) : endOf(last, tf);
+276    for (const order of orders.toSorted((a, b) => filledAt(a) - filledAt(b))) {
+277      const t = filledAt(order);
+278      if (!order.filled || order.avg_price === null || t < bars[0]![TIME] || t >= end + (end - last[TIME])) continue;
+279      const index = t >= end ? bars.length : countBefore(bars, Math.floor(t) + 1) - 1;
+280      const key = `${index}${order.side}`;
+281      const deal = out.get(key) ?? { index, side: order.side, price: 0, orders: [] };
+282      const held = deal.orders.reduce((n, o) => n + o.filled, 0);
+283      deal.price = (deal.price * held + order.avg_price * order.filled) / (held + order.filled);
+284      deal.orders.push(order);
+285      out.set(key, deal);
+286    }
+287    return [...out.values()].sort((a, b) => a.index - b.index);
+288  }
+```
+
+- **265줄** 주문이 체결된 시각이다. 체결 기록이 있으면 첫 체결의 시각, 없으면 주문한 시각이다.
+- **271–274줄** 봉이 하나도 없으면 붙일 곳이 없다.
+- **275줄** 마지막 봉이 끝나는 시각이다. 틱 차트에는 기다릴 다음 봉이 없으므로 그날 밤 12시로 잡는다. 그래서 마지막 틱 뒤에 체결된 주문도 마지막 틱에 붙는다.
+- **276–277줄** 주문을 먼저 체결된 것부터 하나씩 본다.
+- **278줄** 체결된 수량이 없거나, 평균 가격이 없거나, 첫 봉보다 앞이거나, 마지막 봉이 끝나고도 한 봉 넘게 지난 것은 뺀다.
+- **279줄** 몇 번째 봉인지 찾는다. 마지막 봉이 끝난 뒤에 체결됐으면 아직 없는 다음 봉의 자리에 둔다.
+- **280–281줄** 같은 봉, 같은 방향이면 하나로 묶는다. 묶음이 없으면 새로 만든다.
+- **282–283줄** 묶음의 평균 가격을 다시 낸다. (앞까지의 평균 × 앞까지의 수량 + 이번 가격 × 이번 수량) ÷ 모두 더한 수량이다.
+- **284–285줄** 주문을 묶음에 넣는다.
+- **287줄** 왼쪽 봉부터 차례로 돌려준다.
 
 <a id="f07"></a>
 
@@ -3200,7 +3283,7 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
 
 전략 화면의 중심은 **코드 한 벌**이다. 사람이 치든, 카드에서 숫자를 고치든, AI가 바꾸든 모두 같은 코드 하나를 고친다. 코드가 바뀌면 컴파일하고(파일 11), 저장하고(파일 12), 편집기에 보여 준다(파일 13). AI와의 대화(파일 14)도 결국 이 코드를 바꾸는 한 가지 방법이다.
 
-컴파일은 "이 코드가 문법에 맞고 돌릴 수 있는지 서버가 검사해 주는 일"이다. 시세 서버의 `POST /strategy/check`가 검사한다. 서버는 통과했는지, 봉의 길이, 틀린 곳만 알려 준다. 화면이 쓰는 검사 결과에는 조건 카드와 실행 명령의 자리도 있지만, 서버가 주지 않아 비어 있다. 종목도 코드에 적혀 있지 않아서 차트에 띄운 종목을 쓴다.
+컴파일은 "이 코드가 문법에 맞고 돌릴 수 있는지 검사하는 일"이다. 브라우저의 VM이 검사한다(#139). VM은 통과했는지, 봉의 길이, 틀린 곳만 알려 준다. 화면이 쓰는 검사 결과에는 조건 카드와 실행 명령의 자리도 있지만, VM이 주지 않아 비어 있다. 종목도 코드에 적혀 있지 않아서 차트에 띄운 종목을 쓴다.
 
 관련 이슈: [#30 에디터](https://github.com/Team-FireAnt/Stock_Studio/issues/30), [#31 컴파일 오류](https://github.com/Team-FireAnt/Stock_Studio/issues/31), [#32 대화창](https://github.com/Team-FireAnt/Stock_Studio/issues/32)
 
@@ -3210,7 +3293,7 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
 
 **한마디로:** 전략 하나를 열었을 때 보이는 차트, 규칙, 대화 칸을 놓고, 서로 필요한 값을 이어 준다. 스스로 계산하는 것은 거의 없고 "누구에게 무엇을 주는지"가 전부다.
 
-**흐름:** 코드(`source`)가 바뀐다 → `useCompile`이 검사한다 → 통과하면 `usePreview`가 그 종목의 마지막 하루에 돌려 본다(`/strategy/run`) → 차트에 신호가 찍힌다. 대화에서 AI가 코드를 바꿔도 `source`가 바뀐 것이므로 똑같이 흘러간다.
+**흐름:** 코드(`source`)가 바뀐다 → `useCompile`이 검사한다 → 통과하면 `usePreview`가 그 종목의 마지막 하루에 돌려 본다(브라우저의 VM) → 차트에 신호가 찍힌다. 대화에서 AI가 코드를 바꿔도 `source`가 바뀐 것이므로 똑같이 흘러간다.
 
 #### 가져오기 (1–18줄)
 
@@ -3281,7 +3364,7 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
 - **35–36줄** 코드를 컴파일한다. `result`는 결과이고, `stale`은 "지금 부탁한 것의 답이 아직 오지 않아서, 이 결과는 앞의 것이다"라는 표시다.
 - **37줄** 결과에서 코드가 쓰는 종목과 봉의 길이를 뽑는다.
 - **38줄** 통과했는지다. 이름만 있는 빈 코드는 통과한 것으로 치지 않는다.
-- **39줄** 통과했고 지금 코드의 결과일 때만 그 종목의 마지막 하루에 돌려 본다. `usePreview`가 `api/preview.ts`의 `previewSource`를 부르고, 그 함수가 시세 서버의 `/strategy/run`에 맡긴다. 기준 종목(`leader`)을 쓰는 코드는 여기서 돌리지 못한다. 아니면 `null`을 주어 쉬게 한다.
+- **39줄** 통과했고 지금 코드의 결과일 때만 그 종목의 마지막 하루에 돌려 본다. `usePreview`가 `api/preview.ts`의 `previewSource`를 부르고, 그 함수가 그날의 봉을 읽어 브라우저의 VM에 넣는다. 기준 종목(`leader`)을 쓰는 코드는 여기서 돌리지 못한다. 아니면 `null`을 주어 쉬게 한다.
 - **40줄** AI가 방금 바꾼 줄이 있으면 가져온다. 편집기와 카드에 표시한다.
 
 #### 칸의 배치와 가리키는 줄 (42–52줄)
@@ -3415,7 +3498,7 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
 
 **흐름:** 코드가 바뀐다 → 새 부탁(`job`)을 만들고 0.25초 시계를 맞춘다 → 그 사이에 또 치면 시계와 보낸 요청을 버리고 다시 맞춘다 → 시계가 울리면 `compileSource`로 시세 서버에 검사를 맡긴다 → 답이 오면 그 부탁의 결과로 적는다.
 
-**누가 검사하나:** 코드 검사는 시세 서버의 `POST /strategy/check`가 한다(#89). 이 파일은 [`api/compile.ts`](../src/api/compile.ts)의 `compileSource`를 부르고, 그 함수가 [`api/strategyRequests.ts`](../src/api/strategyRequests.ts)의 `checkStrategy`로 코드를 보낸 뒤 답을 편집기가 쓰는 모양(`CompileOut`)으로 바꾼다. 서버의 답에는 통과했는지, 봉의 길이, 틀린 곳만 있다. 종목은 없어서(코드에 종목이 적혀 있지 않다) 화면이 고른 종목을 쓰고, 틀린 부분이 끝나는 자리도 없어서 밑줄은 그 줄 끝까지 긋는다. 조건 카드, 검사 목록, 실행 명령은 서버가 주지 않아 비어 있고, 검사 목록에는 "문법과 단위" 한 줄만 있다. `compileSource`를 부르는 곳은 네 곳이다. 이 파일의 39줄, [파일 14](#f14)의 156줄, `pages/strategies/ActDialog.tsx`, `pages/stock/analysis/make.ts`다.
+**누가 검사하나:** 코드 검사는 브라우저의 VM이 한다(#139). 답의 모양은 예전에 서버의 `POST /strategy/check`가 주던 것과 같다(#89). 이 파일은 [`api/compile.ts`](../src/api/compile.ts)의 `compileSource`를 부르고, 그 함수가 [`api/strategyRequests.ts`](../src/api/strategyRequests.ts)의 `checkStrategy`로 코드를 VM에 넣은 뒤 답을 편집기가 쓰는 모양(`CompileOut`)으로 바꾼다. VM의 답에는 통과했는지, 봉의 길이, 틀린 곳만 있다. 종목은 없어서(코드에 종목이 적혀 있지 않다) 화면이 고른 종목을 쓰고, 틀린 부분이 끝나는 자리도 없어서 밑줄은 그 줄 끝까지 긋는다. 조건 카드, 검사 목록, 실행 명령은 VM이 주지 않아 비어 있고, 검사 목록에는 "문법과 단위" 한 줄만 있다. `compileSource`를 부르는 곳은 네 곳이다. 이 파일의 39줄, [파일 14](#f14)의 156줄, `pages/strategies/ActDialog.tsx`, `pages/stock/analysis/make.ts`다.
 
 #### 가져오기와 정해 둔 숫자 (1–13줄)
 
@@ -4453,7 +4536,7 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
 168      add(chat, { role: 'assistant', text: reply.reply, questions, unsupported, provider, change });
 ```
 
-- **155–156줄** 여기서부터는 실패할 수 있는 일이라 `try` 안에 둔다. 코드를 컴파일하는 작은 함수다. [파일 11](#f11)과 같은 `compileSource`를 불러 시세 서버의 `/strategy/check`에 검사를 맡긴다.
+- **155–156줄** 여기서부터는 실패할 수 있는 일이라 `try` 안에 둔다. 코드를 컴파일하는 작은 함수다. [파일 11](#f11)과 같은 `compileSource`를 불러 브라우저의 VM에 검사를 맡긴다.
 - **157–160줄** AI와 컴파일러에 동시에 부탁하고 둘 다 끝날 때까지 기다린다. 하나라도 실패하면 전체가 실패한 것으로 넘어간다.
 - **161–163줄** AI가 준 코드의 컴파일 결과를 얻는다. 서버가 함께 보내 주었으면 그것을 쓰고, 아니면 새로 부탁한다.
 - **164–165줄** `judge`로 정하고, 넣기로 했으면 넣는다. 마지막 값 `file.source`는 **지금** 코드라서, 기다리는 동안 사용자가 고쳤는지 알 수 있다.
@@ -4504,13 +4587,13 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
 
 ## 6부. 백테스트와 디버거 (파일 15–19)
 
-백테스트는 "이 전략을 지난 시세에 돌렸으면 어떻게 됐을까"를 보는 일이고, 디버거는 그 가운데 거래 하나를 골라 봉마다 따라가 보는 화면이다. 전략을 실제로 돌리는 계산은 모두 시세 서버가 한다(`POST /strategy/run`). 서버에는 결과를 저장할 곳이 없어서, 결과는 `api/localBacktests.ts`가 이 브라우저에 8개까지 저장한다. 화면은 시키고(파일 15), 받은 숫자를 그림으로 바꾸고(파일 16), 코드가 그린 선을 받아 오고(파일 17), 멈춘 시각에 맞춰 보여 줄 뿐이다(파일 18–19).
+백테스트는 "이 전략을 지난 시세에 돌렸으면 어떻게 됐을까"를 보는 일이고, 디버거는 그 가운데 거래 하나를 골라 봉마다 따라가 보는 화면이다. 전략을 실제로 돌리는 계산은 브라우저의 VM이 한다(#139). 그 기간의 봉만 시세 서버의 `/candles`에서 읽는다. 공급사·고객사를 쓰는 전략만 서버가 돌린다(`POST /strategy/run`). 서버에는 결과를 저장할 곳이 없어서, 결과는 `api/localBacktests.ts`가 이 브라우저에 8개까지 저장한다. 화면은 시키고(파일 15), 받은 숫자를 그림으로 바꾸고(파일 16), 코드가 그린 선을 받아 오고(파일 17), 멈춘 시각에 맞춰 보여 줄 뿐이다(파일 18–19).
 
-디버거가 보는 하루의 장들은 서버에 따로 있지 않다. `pages/debug/useSession.ts`가 저장된 백테스트의 요청에 `trace`(종목과, 사기로 한 봉의 30봉 앞부터 판 봉의 10봉 뒤까지의 시각)를 붙여 `/strategy/run`을 한 번 더 부르고, `pages/debug/session.ts`의 `sessionOf`가 그 답의 봉마다의 조건 값과 가진 주식을 화면의 장(`DebugFrame`)으로 바꾼다(#117). 구간은 산 날을 넘지 않는다. 서버가 `trace`를 모르는 옛 판이면 빈 화면 대신 그렇다는 문장을 보여 준다. 시장 등락률과 그때의 체결은 받는 곳이 없어 비워 둔다.
+디버거가 보는 장들은 서버에 따로 있지 않다. `pages/debug/useSession.ts`가 저장된 백테스트의 요청에 `trace`(종목과, 백테스트의 첫날부터 마지막 날까지의 시각)를 붙여 전략을 한 번 더 돌리고(`runStrategy`), `pages/debug/session.ts`의 `sessionOf`가 그 답의 봉마다의 조건 값과 가진 주식을 화면의 장(`DebugFrame`)으로 바꾼다(#117). 거래 하나에서 시작하지만 백테스트 기간 전체를 넘겨 볼 수 있고, 같은 종목의 거래는 한 번 받은 답을 함께 쓴다. 답에 `trace`가 없으면 빈 화면 대신 그렇다는 문장을 보여 준다. 시장 등락률과 그때의 체결은 받는 곳이 없어 비워 둔다.
 
 관련 이슈: [#36 백테스트 결과](https://github.com/Team-FireAnt/Stock_Studio/issues/36), [#37 거래 디버깅](https://github.com/Team-FireAnt/Stock_Studio/issues/37)
 
-**결과 화면의 구성:** 위에는 자산 곡선(`pages/backtests/EquityChart.tsx`)이 있다. 계좌 전체의 수익률을 5분마다의 점으로 이어 그리고, 그 선 위에 산 때를 빨간 점, 판 때를 파란 점으로 찍고, 마우스를 올리면 그때의 평가 금액과 그 근처의 매매(종목, 수량, 가격, 판 거래의 수익률)를 상자로 보여 준다. 처음에는 마지막 거래일 5일을 보여 주고, 휠로 확대하고 축소하며 끌어서 앞뒤로 옮긴다. 두 번 누르면 처음 구간으로 돌아간다. 세로축과 아래의 낙폭 칸은 보이는 구간의 값에 맞춘다. 보는 구간의 계산은 `pages/backtests/view.ts`다. 아래에는 종목별 차트와 거래 목록(`pages/backtests/TradesPanel.tsx`)이 있다. 차트(`pages/backtests/TradeChart.tsx`)는 고른 종목의 주가를 백테스트 기간 전체의 선으로 그리고 그 종목을 사고판 때를 모두 선 위의 점으로 찍는다. 산 때는 빨강, 판 때는 파랑이고 마우스를 올리면 그 주문의 수량, 가격, 시각이 뜬다(`Chart`의 `dealDots`, `chart/paintNotes.ts`의 `paintDealDots`). 선은 점이 묻히지 않게 오름·내림 색 대신 먹색(밝은 화면에서 검정, 어두운 화면에서 흰색)으로 긋는다. 옆으로 겹치는 점들은 평소에는 제자리에 겹쳐 두고, 마우스를 올리면 위로 펼친다(`chart/engine.ts`의 `openPile`, 펼친 점은 위 캔버스에 덧그린다). 펼치면 가장 나중 것이 선 위에 있고, 위에서 아래로 읽으면 일어난 순서다. 펼친 줄 위에 있는 동안은 닫히지 않고, 점마다 마우스를 대면 그 점의 주문만 뜬다. 자산 곡선의 점도 같은 규칙이고(`EquityChart.tsx`의 `piled`), 점 위에서는 곡선의 값 대신 그 점의 거래와 시각만 적는다. 거래 번호로 앞뒤로 넘기던 화살표는 종목 단위로 보게 되면서 뺐고, 거래는 아래 목록에서 고른다. 다른 화면의 차트는 전처럼 봉 옆의 화살표로 찍는다. 봉의 길이는 기간이 한 화면에 들도록 거래일 수로 고른다(`tradeView.ts`의 `frameForDays`). 전략이 그린 지표 선은 여기에 그리지 않는다. 다른 거래를 고르면 그 거래가 가운데에 오도록 옮겨 간다(`chart/engine.ts`의 `show`). 산 때부터 판 때까지가 한 화면에 들면 그 한가운데를, 들지 않으면 산 때를 가운데에 둔다. 차트와 목록은 늘 한 종목만 보여 준다. 처음에는 고른 거래의 종목이고, 거래한 종목이 둘 이상이면 오른쪽 위의 고르기 상자에서 볼 종목을 바꾼다. 종목을 고르는 계산은 `pages/backtests/filter.ts`의 `stocksIn`과 `pickTrades`다.
+**결과 화면의 구성:** 위에는 자산 곡선(`pages/backtests/EquityChart.tsx`)이 있다. 계좌 전체의 수익률을 5분마다의 점으로 이어 그리고, 그 선 위에 산 때를 빨간 점, 판 때를 파란 점으로 찍고, 마우스를 올리면 그때의 평가 금액과 그 근처의 매매(종목, 수량, 가격, 판 거래의 수익률)를 상자로 보여 준다. 처음에는 마지막 거래일 5일을 보여 주고, 휠로 확대하고 축소하며 끌어서 앞뒤로 옮긴다. 두 번 누르면 처음 구간으로 돌아간다. 세로축과 아래의 낙폭 칸은 보이는 구간의 값에 맞춘다. 보는 구간의 계산은 `pages/backtests/view.ts`다. 아래에는 종목별 차트와 거래 목록(`pages/backtests/TradesPanel.tsx`)이 있다. 차트(`pages/backtests/TradeChart.tsx`)는 고른 종목의 주가를 백테스트 기간 전체의 선으로 그리고 그 종목을 사고판 때를 모두 선 위의 점으로 찍는다. 산 때는 빨강, 판 때는 파랑이고 마우스를 올리면 그 주문의 수량, 가격, 시각이 뜬다(`Chart`의 `dealDots`, `chart/paintNotes.ts`의 `paintDealDots`). 선은 점이 묻히지 않게 오름·내림 색 대신 먹색(밝은 화면에서 검정, 어두운 화면에서 흰색)으로 긋는다. 화면에서 지름의 70% 넘게 겹친 점들(`chart/pile.ts`의 `pilesOf`, 가로와 세로를 함께 보므로 같은 때의 점이라도 놓인 자리가 다르면 겹친 것이 아니다)은 평소에는 제자리에 겹쳐 두고, 마우스를 올리면 위로 펼친다(`chart/engine.ts`의 `openPile`, 펼친 점은 위 캔버스에 덧그린다). 펼치면 가장 나중 것이 선 위에 있고, 위에서 아래로 읽으면 일어난 순서다. 펼친 줄 위에 있는 동안은 닫히지 않고, 점마다 마우스를 대면 그 점의 주문만 뜬다. 자산 곡선의 점도 같은 규칙이고(`EquityChart.tsx`의 `piled`), 점 위에서는 곡선의 값 대신 그 점의 거래와 시각만 적는다. 전략 화면의 미리 보기 차트(`pages/strategies/ChartPane.tsx`)도 같은 점으로 찍는다. 기간은 달력(`pages/backtests/DayPicker.tsx`)에서 고르는데, 시세가 저장되지 않은 날과 첫날보다 앞선 마지막 날은 흐리게 두고 누르지 못한다. 거래 번호로 앞뒤로 넘기던 화살표는 종목 단위로 보게 되면서 뺐고, 거래는 아래 목록에서 고른다. 다른 화면의 차트는 전처럼 봉 옆의 화살표로 찍는다. 봉의 길이는 기간이 한 화면에 들도록 거래일 수로 고른다(`tradeView.ts`의 `frameForDays`). 전략이 그린 지표 선은 여기에 그리지 않는다. 다른 거래를 고르면 그 거래가 가운데에 오도록 옮겨 간다(`chart/engine.ts`의 `show`). 산 때부터 판 때까지가 한 화면에 들면 그 한가운데를, 들지 않으면 산 때를 가운데에 둔다. 차트와 목록은 늘 한 종목만 보여 준다. 처음에는 고른 거래의 종목이고, 거래한 종목이 둘 이상이면 오른쪽 위의 고르기 상자에서 볼 종목을 바꾼다. 종목을 고르는 계산은 `pages/backtests/filter.ts`의 `stocksIn`과 `pickTrades`다.
 
 <a id="f15"></a>
 
@@ -4520,7 +4603,7 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
 
 **흐름:** 실행을 누른다 → `POST /backtests`가 "시작했다, 번호는 12번"이라고 답한다 → 주소가 `/backtests/12`로 바뀐다 → 0.5초마다 `GET /backtests/12`를 읽는다 → 상태가 `running`에서 `done`으로 바뀌면 그만 읽고 결과를 그린다.
 
-**누가 돌리나:** 이 화면이 부르는 `/backtests`는 서버의 주소가 아니다. [파일 2](#f02)가 `api/localBacktests.ts`에 넘긴다. 그 파일은 "도는 중"이라고 적은 기록을 이 브라우저에 저장하고 번호를 곧바로 돌려준 뒤, 시세 서버의 `POST /strategy/run`에 코드를 보낸다(`api/strategyRequests.ts`의 `runStrategy`). 함께 보내는 것은 사고팔 종목(`codes`, 10개까지), 기준 종목(`leader`, 쓰지 않으면 `null`), 기간(`from`, `to`), 처음에 가진 돈(`cash`), 사용자가 적은 수수료와 세금(`fee_pct`, `tax_pct`)이다. 답이 오면 `api/backtestResult.ts`의 `backtestResultOf`가 화면이 쓰는 모양으로 바꾸고, 기록을 "끝남"으로 고친다. 결과는 이 브라우저에 가장 새것부터 8개까지 남는다. 그래서 화면은 예전처럼 0.5초마다 다시 읽기만 하면 된다. 도는 동안 화면을 새로 열면 그 실행은 멈춘 것이라 실패로 보여 준다. 서버가 받는 한도는 2026-12-11부터, 한 번에 31일까지, 종목 수 × 평일 수 60까지다(#89). 설정 칸(`pages/backtests/settings.ts`)이 보내기 전에 이것을 넘는지 보고, 서버가 거절하면 `api/market.ts`가 서버가 적은 까닭을 그대로 오류 문장으로 쓴다.
+**누가 돌리나:** 이 화면이 부르는 `/backtests`는 서버의 주소가 아니다. [파일 2](#f02)가 `api/localBacktests.ts`에 넘긴다. 그 파일은 "도는 중"이라고 적은 기록을 이 브라우저에 저장하고 번호를 곧바로 돌려준 뒤, `api/strategyRequests.ts`의 `runStrategy`로 코드를 돌린다. 이 함수는 그 기간의 봉을 `/candles`로 읽어 브라우저의 VM에 넣는다(공급사·고객사를 쓰는 전략이면 시세 서버의 `POST /strategy/run`에 보낸다). 결과 화면은 코드가 그린 선을 쓰지 않아서 `drawings: false`로 빼고 받는다. 함께 넣는 것은 사고팔 종목(`codes`, 10개까지), 기준 종목(`leader`, 쓰지 않으면 `null`), 기간(`from`, `to`), 처음에 가진 돈(`cash`), 사용자가 적은 수수료와 세금(`fee_pct`, `tax_pct`)이다. 답이 오면 `api/backtestResult.ts`의 `backtestResultOf`가 화면이 쓰는 모양으로 바꾸고, 기록을 "끝남"으로 고친다. 결과는 이 브라우저에 가장 새것부터 8개까지 남는다. 그래서 화면은 예전처럼 0.5초마다 다시 읽기만 하면 된다. 도는 동안 화면을 새로 열면 그 실행은 멈춘 것이라 실패로 보여 준다. 서버가 받는 한도는 한 번에 31일까지, 종목 수 × 평일 수 60까지다(#89). 브라우저의 VM에는 이 한도가 없지만 설정 칸(`pages/backtests/settings.ts`)은 그대로 이것을 넘는지 본다. 서버가 돌리는 전략에는 여전히 필요하고, 봉을 읽는 시간이 기간에 비례해 늘기 때문이다. 서버가 거절하면 `api/market.ts`가 서버가 적은 까닭을 그대로 오류 문장으로 쓴다.
 
 #### 가져오기 (1–16줄)
 
@@ -4538,7 +4621,7 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
  11  import { endingOf, follow, NOTHING } from './backtests/ending';
  12  import { History } from './backtests/History';
  13  import { Missing, Result } from './backtests/Result';
- 14  import { firstSettings, quickRange, settingsOf, type Settings } from './backtests/settings';
+ 14  import { daysIn, firstSettings, quickRange, settingsOf, type Settings } from './backtests/settings';
  15  import { SettingsPanel } from './backtests/SettingsPanel';
  16  import { useDays } from './backtests/useDays';
 ```
@@ -4642,67 +4725,68 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
  71      navigate(`/backtests/${made.id}`);
  72    };
  73    const run = (request: BacktestRequest) => api.post<Backtest>('/backtests', request).then(show, toastError);
- 74    const all = days && quickRange(days, 'all');
- 75    const shorter = all && backtest && (backtest.request.from > all.from || backtest.request.to < all.to);
+ 74    // 거래가 없었을 때 넓혀 볼 기간. 한 번에 돌릴 수 있는 만큼인 최근 20거래일이다
+ 75    const all = days && quickRange(days, '20');
+ 76    const shorter = all && backtest && daysIn(days, backtest.request) < daysIn(days, all);
 ```
 
 - **69–72줄** 새로 만든 백테스트를 연다. "이것을 기다리는 중"이라고 적고 주소를 옮긴다. 주소가 바뀌면 38줄이 새 번호를 읽기 시작한다.
-- **73줄** 결과 칸에 있는 "같은 설정으로 다시 돌리기"와 "전체 기간으로 다시 돌리기" 단추가 부르는 함수다. 서버에 시키고, 되면 `show`를 부르고 안 되면 알림을 띄운다. 왼쪽 설정 칸의 "백테스트 실행"은 그 칸(`SettingsPanel`)이 직접 보내고, 되면 `show`만 부른다.
-- **74–75줄** 열어 둔 결과가 저장된 전체 기간보다 짧은지 본다. 주문을 한 번도 내지 않은 결과라면, 전체 기간으로 다시 돌려 볼 단추를 보여 주는 데 쓴다.
+- **73줄** 결과 칸에 있는 "같은 설정으로 다시 돌리기"와 "최근 20거래일로 다시 돌리기" 단추가 부르는 함수다. 서버에 시키고, 되면 `show`를 부르고 안 되면 알림을 띄운다. 왼쪽 설정 칸의 "백테스트 실행"은 그 칸(`SettingsPanel`)이 직접 보내고, 되면 `show`만 부른다.
+- **74–76줄** 열어 둔 결과가 최근 20거래일보다 짧은지 본다. 주문을 한 번도 내지 않은 결과라면, 최근 20거래일로 다시 돌려 볼 단추를 보여 주는 데 쓴다. 한 번에 돌릴 수 있는 기간이 31일까지라서 저장된 날 전체가 아니라 20거래일이다.
 
-#### 그리기: 왼쪽과 빈 화면 (77–91줄)
-
-```tsx
- 77    return (
- 78      <Page title="백테스트" sub="지난 시세로 전략을 처음부터 다시 돌려요.">
- 79        <div className={s.layout}>
- 80          <div className={s.side}>
- 81            <SettingsPanel {...{ strategies, days, settings, running }} onChange={change} onStarted={show} />
- 82            <History rows={{ ...rows, data: listed }} current={backtest?.id ?? null} />
- 83          </div>
- 84          <div className={cx(s.main, id && s.opened)}>
- 85            {!id ? (
- 86              <Panel>
- 87                <Empty
- 88                  icon="chart" title="아직 연 결과가 없어요"
- 89                  text="전략과 기간을 고르고 백테스트를 실행하거나, 지난 백테스트를 골라 다시 볼 수 있어요."
- 90                />
- 91              </Panel>
-```
-
-- **77–83줄** 제목, 왼쪽의 설정 칸과 지난 목록이다.
-- **84–91줄** 오른쪽이다. 주소에 번호가 없으면 안내를 보여 준다.
-
-#### 그리기: 결과 (92–112줄)
+#### 그리기: 왼쪽과 빈 화면 (78–92줄)
 
 ```tsx
- 92            ) : opened.error && !backtest ? (
- 93              <Missing error={opened.error} onRetry={opened.reload} />
- 94            ) : (
- 95              <Result
- 96                backtest={backtest} rows={rows.data ?? []} strategies={strategies.data} onRun={run}
- 97                whole={shorter ? all : undefined}
- 98                onDeleted={() => {
- 99                  rows.set((list) => list?.filter((r) => r.id !== backtest?.id));
-100                  navigate('/backtests');
-101                  focusMain();
-102                }}
-103              />
-104            )}
-105          </div>
-106        </div>
-107        <p role="status" className="sr-only">
-108          {backtest && backtest.id === followed.ended && endingOf(backtest)}
-109        </p>
-110      </Page>
-111    );
-112  }
+ 78    return (
+ 79      <Page title="백테스트" sub="지난 시세로 전략을 처음부터 다시 돌려요.">
+ 80        <div className={s.layout}>
+ 81          <div className={s.side}>
+ 82            <SettingsPanel {...{ strategies, days, settings, running }} onChange={change} onStarted={show} />
+ 83            <History rows={{ ...rows, data: listed }} current={backtest?.id ?? null} />
+ 84          </div>
+ 85          <div className={cx(s.main, id && s.opened)}>
+ 86            {!id ? (
+ 87              <Panel>
+ 88                <Empty
+ 89                  icon="chart" title="아직 연 결과가 없어요"
+ 90                  text="전략과 기간을 고르고 백테스트를 실행하거나, 지난 백테스트를 골라 다시 볼 수 있어요."
+ 91                />
+ 92              </Panel>
 ```
 
-- **92–93줄** 읽지 못했으면 까닭과 "다시 시도" 단추를 보여 준다. 지웠거나 없는 번호(404)면 다시 물어도 같으므로 단추가 나오지 않는다.
-- **94–97줄** 아니면 결과를 그린다. 아직 도는 중이면 `Result`가 결과 대신 진행 상황과 빈 뼈대를 보여 준다.
-- **98–106줄** 지웠을 때다. 목록에서 빼고, 번호 없는 주소로 돌아간다.
-- **107–110줄** 눈에는 보이지 않는 글이다. 기다리던 것이 끝나면 화면 읽기 프로그램이 "백테스트가 끝났어요"라고 읽는다.
+- **78–84줄** 제목, 왼쪽의 설정 칸과 지난 목록이다.
+- **85–92줄** 오른쪽이다. 주소에 번호가 없으면 안내를 보여 준다.
+
+#### 그리기: 결과 (93–113줄)
+
+```tsx
+ 93            ) : opened.error && !backtest ? (
+ 94              <Missing error={opened.error} onRetry={opened.reload} />
+ 95            ) : (
+ 96              <Result
+ 97                backtest={backtest} rows={rows.data ?? []} strategies={strategies.data} onRun={run}
+ 98                whole={shorter ? all : undefined}
+ 99                onDeleted={() => {
+100                  rows.set((list) => list?.filter((r) => r.id !== backtest?.id));
+101                  navigate('/backtests');
+102                  focusMain();
+103                }}
+104              />
+105            )}
+106          </div>
+107        </div>
+108        <p role="status" className="sr-only">
+109          {backtest && backtest.id === followed.ended && endingOf(backtest)}
+110        </p>
+111      </Page>
+112    );
+113  }
+```
+
+- **93–94줄** 읽지 못했으면 까닭과 "다시 시도" 단추를 보여 준다. 지웠거나 없는 번호(404)면 다시 물어도 같으므로 단추가 나오지 않는다.
+- **95–98줄** 아니면 결과를 그린다. 아직 도는 중이면 `Result`가 결과 대신 진행 상황과 빈 뼈대를 보여 준다.
+- **99–107줄** 지웠을 때다. 목록에서 빼고, 번호 없는 주소로 돌아간다.
+- **108–111줄** 눈에는 보이지 않는 글이다. 기다리던 것이 끝나면 화면 읽기 프로그램이 "백테스트가 끝났어요"라고 읽는다.
 
 <a id="f16"></a>
 
@@ -4715,7 +4799,7 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
 - **수익률**은 시작한 돈과 견준 값이다. 1,000만 원으로 시작해 1,045만 원이 됐으면 4.5%다.
 - **낙폭**은 그때까지 가장 많았던 돈에서 얼마나 내려왔는지다. 1,100만 원까지 갔다가 1,045만 원이 됐으면 −5%다. 수익률은 플러스여도 낙폭은 마이너스일 수 있다.
 
-#### 가져오기와 정해 둔 숫자 (1–13줄)
+#### 가져오기와 정해 둔 숫자 (1–16줄)
 
 ```ts
   1  import type { BacktestResult, BacktestSummary, Epoch, Side, Trade } from '../../api/types';
@@ -4725,284 +4809,287 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
   5
   6  const KST = 9 * 3_600;
   7  const DAY = 86_400;
-  8  const OPEN = 9 * 3_600;
-  9  const SESSION = 6.5 * 3_600; // 09:00~15:30
- 10  /** 자산 곡선에 점을 찍는 간격(초) */
- 11  const EVERY = 300;
- 12
- 13  const dayOf = (t: Epoch) => Math.floor((t + KST) / DAY);
+  8  /** 하루의 거래 시간. 정규장 앞뒤의 프리마켓과 애프터마켓까지다 */
+  9  const OPEN = 8 * 3_600;
+ 10  const SESSION = 12 * 3_600; // 08:00~20:00
+ 11  /** 가로축의 하루가 몇 분인지 */
+ 12  export const DAY_MINUTES = SESSION / 60;
+ 13  /** 자산 곡선에 점을 찍는 간격(초) */
+ 14  const EVERY = 300;
+ 15
+ 16  const dayOf = (t: Epoch) => Math.floor((t + KST) / DAY);
 ```
 
 - **1–2줄** 쓰는 것들의 모양과, 날짜를 적는 함수다.
-- **6–9줄** 초로 센 길이다. 한국은 세계 표준시보다 9시간 빠르고(`KST`), 하루는 86,400초, 장은 09:00에 열려(`OPEN`) 여섯 시간 반 동안(`SESSION`) 열린다.
-- **11줄** 서버가 평가 금액을 적는 간격은 5분(300초)이다.
-- **13줄** 시각을 "1970년부터 몇 번째 날인지"로 바꾼다. 같은 날인지 견줄 때 쓴다.
+- **6–12줄** 초로 센 길이다. 한국은 세계 표준시보다 9시간 빠르고(`KST`), 하루는 86,400초다. 가로축의 하루는 프리마켓이 열리는 08:00(`OPEN`)부터 애프터마켓이 닫는 20:00까지 열두 시간(`SESSION`)이다. 정규장(09:00~15:30)만 잡으면 그 앞뒤에 사고판 거래가 하루의 양 끝에 몰려 겹친다. `DAY_MINUTES`는 그 하루가 몇 분인지(720)다.
+- **14줄** 서버가 평가 금액을 적는 간격은 5분(300초)이다.
+- **16줄** 시각을 "1970년부터 몇 번째 날인지"로 바꾼다. 같은 날인지 견줄 때 쓴다.
 
-#### 가로축의 모양 (15–24줄)
+#### 가로축의 모양 (18–27줄)
 
 ```ts
- 15  // ---- 가로축 ------------------------------------------------------------------
- 16
- 17  /** 거래일을 같은 폭으로 이어 붙인 가로축. 하루가 1이고, 밤과 쉬는 날은 자리를 차지하지 않는다 */
- 18  export interface Axis {
- 19    /** 거래일마다 장이 열리는 시각 */
- 20    opens: Epoch[];
- 21    /** 마지막 기록이 놓이는 자리 */
- 22    end: number;
- 23    at: (t: Epoch) => number;
- 24  }
+ 18  // ---- 가로축 ------------------------------------------------------------------
+ 19
+ 20  /** 거래일을 같은 폭으로 이어 붙인 가로축. 하루가 1이고, 밤과 쉬는 날은 자리를 차지하지 않는다 */
+ 21  export interface Axis {
+ 22    /** 거래일마다 프리마켓이 열리는 시각 */
+ 23    opens: Epoch[];
+ 24    /** 마지막 기록이 놓이는 자리 */
+ 25    end: number;
+ 26    at: (t: Epoch) => number;
+ 27  }
 ```
 
-- **18–24줄** 거래일만 이어 붙인 가로축이다. 하루가 1이다. `opens`는 날마다 장이 열리는 시각, `end`는 마지막 자리, `at`은 시각을 자리로 바꾸는 함수다.
+- **21–27줄** 거래일만 이어 붙인 가로축이다. 하루가 1이다. `opens`는 날마다 장이 열리는 시각, `end`는 마지막 자리, `at`은 시각을 자리로 바꾸는 함수다.
 
-#### 가로축 만들기 (26–40줄)
+#### 가로축 만들기 (29–43줄)
 
 ```ts
- 26  /** 기록에 나오는 날들로 만든다. 두 백테스트를 견줄 때는 둘 다 넣어 같은 축에 놓는다 */
- 27  export function axisOf(...curves: readonly BacktestResult['equity'][]): Axis {
- 28    const days = [...new Set(curves.flatMap((c) => c.map(([t]) => dayOf(t))))].sort((a, b) => a - b);
- 29    const order = new Map(days.map((day, i) => [day, i]));
- 30    const at = (t: Epoch) => {
- 31      const day = dayOf(t);
- 32      const part = (t + KST - day * DAY - OPEN) / SESSION;
- 33      return (order.get(day) ?? 0) + Math.max(0, Math.min(1, part));
- 34    };
- 35    return {
- 36      opens: days.map((day) => day * DAY - KST + OPEN), at,
- 37      // 장이 막 열렸을 때 돌리면 기록이 09:00 하나뿐이다. 그래도 가로축에 길이가 있어야 그린다
- 38      end: Math.max(EVERY / SESSION, ...curves.map((c) => at(c.at(-1)![0]))),
- 39    };
- 40  }
+ 29  /** 기록에 나오는 날들로 만든다. 두 백테스트를 견줄 때는 둘 다 넣어 같은 축에 놓는다 */
+ 30  export function axisOf(...curves: readonly BacktestResult['equity'][]): Axis {
+ 31    const days = [...new Set(curves.flatMap((c) => c.map(([t]) => dayOf(t))))].sort((a, b) => a - b);
+ 32    const order = new Map(days.map((day, i) => [day, i]));
+ 33    const at = (t: Epoch) => {
+ 34      const day = dayOf(t);
+ 35      const part = (t + KST - day * DAY - OPEN) / SESSION;
+ 36      return (order.get(day) ?? 0) + Math.max(0, Math.min(1, part));
+ 37    };
+ 38    return {
+ 39      opens: days.map((day) => day * DAY - KST + OPEN), at,
+ 40      // 장이 막 열렸을 때 돌리면 기록이 하나뿐이다. 그래도 가로축에 길이가 있어야 그린다
+ 41      end: Math.max(EVERY / SESSION, ...curves.map((c) => at(c.at(-1)![0]))),
+ 42    };
+ 43  }
 ```
 
-- **27줄** `...curves`는 곡선을 몇 개든 받겠다는 뜻이다. 두 백테스트를 견줄 때 같은 축에 놓으려고 둘 다 받는다.
-- **28줄** 기록에 나오는 날짜를 모으고, 겹치는 것을 없애고(`Set`), 순서대로 놓는다.
-- **29줄** 날짜마다 몇 번째 날인지 적어 둔다.
-- **30–34줄** 시각을 자리로 바꾼다. 몇 번째 날인지에, 그날 장의 어디쯤인지(0에서 1 사이)를 더한다. 둘째 날 12:15이면 1 + 0.5 = 1.5다. 장이 열리기 전이나 닫힌 뒤는 0과 1로 막는다.
-- **35–39줄** 묶어서 돌려준다. 기록이 하나뿐이어도 축에 길이가 있도록 적어도 5분만큼은 둔다.
+- **30줄** `...curves`는 곡선을 몇 개든 받겠다는 뜻이다. 두 백테스트를 견줄 때 같은 축에 놓으려고 둘 다 받는다.
+- **31줄** 기록에 나오는 날짜를 모으고, 겹치는 것을 없애고(`Set`), 순서대로 놓는다.
+- **32줄** 날짜마다 몇 번째 날인지 적어 둔다.
+- **33–37줄** 시각을 자리로 바꾼다. 몇 번째 날인지에, 그날 장의 어디쯤인지(0에서 1 사이)를 더한다. 둘째 날 14:00이면 1 + 0.5 = 1.5다. 장이 열리기 전이나 닫힌 뒤는 0과 1로 막는다.
+- **38–42줄** 묶어서 돌려준다. 기록이 하나뿐이어도 축에 길이가 있도록 적어도 5분만큼은 둔다.
 
-#### 점 하나의 모양 (42–55줄)
+#### 점 하나의 모양 (45–58줄)
 
 ```ts
- 42  // ---- 값 --------------------------------------------------------------------
- 43
- 44  export interface Point {
- 45    t: Epoch;
- 46    x: number;
- 47    /** 평가 금액 */
- 48    value: number;
- 49    /** 시작 금액과 견준 수익률(%) */
- 50    pct: number;
- 51    /** 같은 시각까지 코스피가 변한 정도(%) */
- 52    index: number | null;
- 53    /** 그때까지 가장 높았던 금액에서 내려온 폭(%). 0 이하 */
- 54    fall: number;
- 55  }
+ 45  // ---- 값 --------------------------------------------------------------------
+ 46
+ 47  export interface Point {
+ 48    t: Epoch;
+ 49    x: number;
+ 50    /** 평가 금액 */
+ 51    value: number;
+ 52    /** 시작 금액과 견준 수익률(%) */
+ 53    pct: number;
+ 54    /** 같은 시각까지 코스피가 변한 정도(%) */
+ 55    index: number | null;
+ 56    /** 그때까지 가장 높았던 금액에서 내려온 폭(%). 0 이하 */
+ 57    fall: number;
+ 58  }
 ```
 
-- **44–55줄** 시각, 가로 자리, 평가 금액, 수익률, 코스피의 등락률, 낙폭이다. 코스피는 없을 수 있어 `null`이 된다.
+- **47–58줄** 시각, 가로 자리, 평가 금액, 수익률, 코스피의 등락률, 낙폭이다. 코스피는 없을 수 있어 `null`이 된다.
 
-#### 5분마다 하나씩 (57–62줄)
+#### 5분마다 하나씩 (60–65줄)
 
 ```ts
- 57  /** 5분마다 하나씩만 남긴다. 그 5분 안의 마지막 기록이 그 칸의 값이다. 서버는 봉마다 적어서 1분봉 전략이면 1분마다 온다 */
- 58  export function everyFive(equity: BacktestResult['equity']): BacktestResult['equity'] {
- 59    const last = new Map<number, BacktestResult['equity'][number]>();
- 60    for (const row of equity) last.set(Math.ceil(row[0] / EVERY), row);
- 61    return [...last.values()];
- 62  }
+ 60  /** 5분마다 하나씩만 남긴다. 그 5분 안의 마지막 기록이 그 칸의 값이다. 서버는 봉마다 적어서 1분봉 전략이면 1분마다 온다 */
+ 61  export function everyFive(equity: BacktestResult['equity']): BacktestResult['equity'] {
+ 62    const last = new Map<number, BacktestResult['equity'][number]>();
+ 63    for (const row of equity) last.set(Math.ceil(row[0] / EVERY), row);
+ 64    return [...last.values()];
+ 65  }
 ```
 
-- **57줄** 서버는 봉이 끝날 때마다 평가 금액을 적는다. 1분봉 전략이면 1분마다 와서 하루에 수백 개다. 자산 곡선은 5분마다 하나만 그린다.
-- **58–62줄** 시각을 300초로 나눠 올림한 수가 같으면 같은 5분 칸이다. `Map`에 같은 칸을 다시 넣으면 뒤의 것이 남으므로, 칸마다 그 5분의 마지막 기록만 남는다. 10시 1분부터 10시 5분까지의 기록은 10시 5분의 값 하나가 된다.
+- **60줄** 서버는 봉이 끝날 때마다 평가 금액을 적는다. 1분봉 전략이면 1분마다 와서 하루에 수백 개다. 자산 곡선은 5분마다 하나만 그린다.
+- **61–65줄** 시각을 300초로 나눠 올림한 수가 같으면 같은 5분 칸이다. `Map`에 같은 칸을 다시 넣으면 뒤의 것이 남으므로, 칸마다 그 5분의 마지막 기록만 남는다. 10시 1분부터 10시 5분까지의 기록은 10시 5분의 값 하나가 된다.
 
-#### 점 만들기 (64–78줄)
+#### 점 만들기 (67–81줄)
 
 ```ts
- 64  /** 평가 금액이나 코스피가 적힌 모든 때. 코스피는 5분마다 있고, 평가 금액이 빠진 때는 그대로였다는 뜻이다 */
- 65  export function pointsOf(result: Pick<BacktestResult, 'equity' | 'index'>, cash: number, axis: Axis): Point[] {
- 66    const [money, market] = [new Map(everyFive(result.equity)), new Map(result.index)];
- 67    const times = [...new Set([...money.keys(), ...market.keys()])].sort((a, b) => a - b);
- 68    let value = cash;
- 69    let top = cash;
- 70    return times.map((t) => {
- 71      value = money.get(t) ?? value;
- 72      top = Math.max(top, value);
- 73      return {
- 74        t, x: axis.at(t), value, pct: (value / cash - 1) * 100,
- 75        index: market.get(t) ?? null, fall: (value / top - 1) * 100,
- 76      };
- 77    });
- 78  }
+ 67  /** 평가 금액이나 코스피가 적힌 모든 때. 코스피는 5분마다 있고, 평가 금액이 빠진 때는 그대로였다는 뜻이다 */
+ 68  export function pointsOf(result: Pick<BacktestResult, 'equity' | 'index'>, cash: number, axis: Axis): Point[] {
+ 69    const [money, market] = [new Map(everyFive(result.equity)), new Map(result.index)];
+ 70    const times = [...new Set([...money.keys(), ...market.keys()])].sort((a, b) => a - b);
+ 71    let value = cash;
+ 72    let top = cash;
+ 73    return times.map((t) => {
+ 74      value = money.get(t) ?? value;
+ 75      top = Math.max(top, value);
+ 76      return {
+ 77        t, x: axis.at(t), value, pct: (value / cash - 1) * 100,
+ 78        index: market.get(t) ?? null, fall: (value / top - 1) * 100,
+ 79      };
+ 80    });
+ 81  }
 ```
 
-- **65–66줄** 결과, 시작한 돈, 가로축을 받는다. `[시각, 값]` 목록을 `Map`으로 바꾸면 시각으로 값을 바로 찾을 수 있다.
-- **67줄** 둘 가운데 하나라도 값이 있는 시각을 모두 모아 순서대로 놓는다.
-- **68–69줄** 지금 금액과, 그때까지 가장 많았던 금액이다. 둘 다 시작한 돈에서 출발한다.
-- **70–71줄** 시각마다 점을 만든다. 그 시각에 평가 금액이 없으면 앞의 금액을 그대로 쓴다. 서버는 바뀌지 않은 때를 보내지 않기 때문이다.
-- **72줄** 가장 많았던 금액을 새로 적는다.
-- **73–76줄** 수익률은 (금액 ÷ 시작한 돈 − 1) × 100이고, 낙폭은 (금액 ÷ 가장 많았던 금액 − 1) × 100이다.
+- **68–69줄** 결과, 시작한 돈, 가로축을 받는다. `[시각, 값]` 목록을 `Map`으로 바꾸면 시각으로 값을 바로 찾을 수 있다.
+- **70줄** 둘 가운데 하나라도 값이 있는 시각을 모두 모아 순서대로 놓는다.
+- **71–72줄** 지금 금액과, 그때까지 가장 많았던 금액이다. 둘 다 시작한 돈에서 출발한다.
+- **73–74줄** 시각마다 점을 만든다. 그 시각에 평가 금액이 없으면 앞의 금액을 그대로 쓴다. 서버는 바뀌지 않은 때를 보내지 않기 때문이다.
+- **75줄** 가장 많았던 금액을 새로 적는다.
+- **76–79줄** 수익률은 (금액 ÷ 시작한 돈 − 1) × 100이고, 낙폭은 (금액 ÷ 가장 많았던 금액 − 1) × 100이다.
 
-#### 선으로 잇기 (80–91줄)
+#### 선으로 잇기 (83–94줄)
 
 ```ts
- 80  /** 코스피를 함께 그릴 수 있는지. 몇 종목의 시세로만 돌렸으면 없다 */
- 81  export const hasIndex = (points: readonly Point[]) => points.some((p) => p.index !== null);
- 82
- 83  /** 꺾인 선. [가로 자리, 값] */
- 84  export type Line = [number, number][];
+ 83  /** 코스피를 함께 그릴 수 있는지. 몇 종목의 시세로만 돌렸으면 없다 */
+ 84  export const hasIndex = (points: readonly Point[]) => points.some((p) => p.index !== null);
  85
- 86  /** 모르는 값(null)이 있는 때는 건너뛰고 잇는다 */
- 87  export const lineOf = (points: readonly Point[], value: (p: Point) => number | null): Line =>
- 88    points.flatMap((p) => {
- 89      const v = value(p);
- 90      return v === null ? [] : [[p.x, v]];
- 91    });
+ 86  /** 꺾인 선. [가로 자리, 값] */
+ 87  export type Line = [number, number][];
+ 88
+ 89  /** 모르는 값(null)이 있는 때는 건너뛰고 잇는다 */
+ 90  export const lineOf = (points: readonly Point[], value: (p: Point) => number | null): Line =>
+ 91    points.flatMap((p) => {
+ 92      const v = value(p);
+ 93      return v === null ? [] : [[p.x, v]];
+ 94    });
 ```
 
-- **81줄** 코스피 값이 하나라도 있는지다. 없으면 코스피 선을 그리지 않는다.
-- **84줄** 선은 `[가로 자리, 값]`의 목록이다.
-- **87–91줄** 점들에서 원하는 값만 뽑아 선으로 만든다. 값을 모르는 때는 건너뛴다. 무엇을 뽑을지는 부르는 쪽이 함수로 준다.
+- **84줄** 코스피 값이 하나라도 있는지다. 없으면 코스피 선을 그리지 않는다.
+- **87줄** 선은 `[가로 자리, 값]`의 목록이다.
+- **90–94줄** 점들에서 원하는 값만 뽑아 선으로 만든다. 값을 모르는 때는 건너뛴다. 무엇을 뽑을지는 부르는 쪽이 함수로 준다.
 
-#### 선 위의 높이와 가까운 기록 찾기 (93–112줄)
+#### 선 위의 높이와 가까운 기록 찾기 (96–115줄)
 
 ```ts
- 93  /** 선 위의 높이. 선 밖이면 가까운 끝의 값 */
- 94  export function heightAt(line: Line, x: number): number {
- 95    const right = line.findIndex(([at]) => at >= x);
- 96    if (right <= 0) return line.at(right)![1];
- 97    const [x0, y0] = line[right - 1]!;
- 98    const [x1, y1] = line[right]!;
- 99    return x1 === x0 ? y1 : y0 + ((x - x0) / (x1 - x0)) * (y1 - y0);
-100  }
-101
-102  /** x 에 가장 가까운 기록의 번호 */
-103  export function nearest(points: readonly Point[], x: number): number {
-104    let best = 0;
-105    points.forEach((p, i) => {
-106      if (Math.abs(p.x - x) < Math.abs(points[best]!.x - x)) best = i;
-107    });
-108    return best;
-109  }
-110
-111  /** t 까지의 마지막 기록. 그 앞이면 null */
-112  export const lastBy = (points: readonly Point[], t: Epoch): Point | null => points.findLast((p) => p.t <= t) ?? null;
+ 96  /** 선 위의 높이. 선 밖이면 가까운 끝의 값 */
+ 97  export function heightAt(line: Line, x: number): number {
+ 98    const right = line.findIndex(([at]) => at >= x);
+ 99    if (right <= 0) return line.at(right)![1];
+100    const [x0, y0] = line[right - 1]!;
+101    const [x1, y1] = line[right]!;
+102    return x1 === x0 ? y1 : y0 + ((x - x0) / (x1 - x0)) * (y1 - y0);
+103  }
+104
+105  /** x 에 가장 가까운 기록의 번호 */
+106  export function nearest(points: readonly Point[], x: number): number {
+107    let best = 0;
+108    points.forEach((p, i) => {
+109      if (Math.abs(p.x - x) < Math.abs(points[best]!.x - x)) best = i;
+110    });
+111    return best;
+112  }
+113
+114  /** t 까지의 마지막 기록. 그 앞이면 null */
+115  export const lastBy = (points: readonly Point[], t: Epoch): Point | null => points.findLast((p) => p.t <= t) ?? null;
 ```
 
-- **94–96줄** 선 위의 높이를 구한다. 사고판 표시를 선에 붙일 때 쓴다. 선의 밖이면 가까운 쪽 끝의 값이다.
-- **97–99줄** 점과 점 사이면 거리에 비례해 구한다. 왼쪽 점이 2, 오른쪽 점이 4이고 딱 가운데면 3이다.
-- **103–109줄** 마우스가 가리킨 자리에서 가장 가까운 기록의 번호를 찾는다. 하나씩 견주어 더 가까운 것이 나오면 바꾼다.
-- **112줄** 그 시각까지의 마지막 기록이다. 견주는 다른 백테스트의 같은 때 값을 읽을 때 쓴다.
+- **97–99줄** 선 위의 높이를 구한다. 사고판 표시를 선에 붙일 때 쓴다. 선의 밖이면 가까운 쪽 끝의 값이다.
+- **100–102줄** 점과 점 사이면 거리에 비례해 구한다. 왼쪽 점이 2, 오른쪽 점이 4이고 딱 가운데면 3이다.
+- **106–112줄** 마우스가 가리킨 자리에서 가장 가까운 기록의 번호를 찾는다. 하나씩 견주어 더 가까운 것이 나오면 바꾼다.
+- **115줄** 그 시각까지의 마지막 기록이다. 견주는 다른 백테스트의 같은 때 값을 읽을 때 쓴다.
 
-#### 최대 낙폭 (114–131줄)
+#### 최대 낙폭 (117–134줄)
 
 ```ts
-114  // ---- 최대 낙폭 ----------------------------------------------------------------
-115
-116  /** 가장 많이 내려온 폭과 그때. 서버가 분마다, 그리고 체결될 때마다 잰다. 시각을 적기 전에 돌린 백테스트에는 때가 없다 */
-117  export type Fall = Pick<BacktestSummary, 'mdd_pct' | 'mdd_t'>;
+117  // ---- 최대 낙폭 ----------------------------------------------------------------
 118
-119  /** 낙폭의 선. 5분마다 적은 기록에는 가장 깊은 때가 빠져 있을 수 있어서, 그때를 알면 끼워 넣는다 */
-120  export function fallLine(points: readonly Point[], axis: Axis, { mdd_pct, mdd_t }: Fall): Line {
-121    const line = lineOf(points, (p) => p.fall);
-122    if (mdd_t === null) return line;
-123    const next = points.findIndex((p) => p.t >= mdd_t);
-124    return line.toSpliced(next < 0 ? line.length : next, 0, [Math.min(axis.at(mdd_t), axis.end), mdd_pct]);
-125  }
-126
-127  /** 최대 낙폭 아래에 적는 말. 언제인지 모르면 빈 말이다 */
-128  export function fallText({ mdd_pct, mdd_t }: Fall): string {
-129    if (mdd_pct === 0) return '내려온 적이 없어요';
-130    return mdd_t === null ? '' : `${md(mdd_t)}에 가장 많이 내렸어요`;
-131  }
+119  /** 가장 많이 내려온 폭과 그때. 서버가 분마다, 그리고 체결될 때마다 잰다. 시각을 적기 전에 돌린 백테스트에는 때가 없다 */
+120  export type Fall = Pick<BacktestSummary, 'mdd_pct' | 'mdd_t'>;
+121
+122  /** 낙폭의 선. 5분마다 적은 기록에는 가장 깊은 때가 빠져 있을 수 있어서, 그때를 알면 끼워 넣는다 */
+123  export function fallLine(points: readonly Point[], axis: Axis, { mdd_pct, mdd_t }: Fall): Line {
+124    const line = lineOf(points, (p) => p.fall);
+125    if (mdd_t === null) return line;
+126    const next = points.findIndex((p) => p.t >= mdd_t);
+127    return line.toSpliced(next < 0 ? line.length : next, 0, [Math.min(axis.at(mdd_t), axis.end), mdd_pct]);
+128  }
+129
+130  /** 최대 낙폭 아래에 적는 말. 언제인지 모르면 빈 말이다 */
+131  export function fallText({ mdd_pct, mdd_t }: Fall): string {
+132    if (mdd_pct === 0) return '내려온 적이 없어요';
+133    return mdd_t === null ? '' : `${md(mdd_t)}에 가장 많이 내렸어요`;
+134  }
 ```
 
-- **117줄** 서버가 준 요약에서 최대 낙폭과 그때의 시각만 쓴다.
-- **120–122줄** 낙폭의 선을 만든다. 언제였는지 모르면 그대로 돌려준다.
-- **123–124줄** 5분마다 적은 기록 사이에 가장 깊은 때가 있었을 수 있다. 그때를 제자리에 끼워 넣는다. 그러지 않으면 "최대 −3.2%"라고 적혀 있는데 선은 −2.9%까지만 내려간다.
-- **128–131줄** 아래에 적을 말을 고른다.
+- **120줄** 서버가 준 요약에서 최대 낙폭과 그때의 시각만 쓴다.
+- **123–125줄** 낙폭의 선을 만든다. 언제였는지 모르면 그대로 돌려준다.
+- **126–127줄** 5분마다 적은 기록 사이에 가장 깊은 때가 있었을 수 있다. 그때를 제자리에 끼워 넣는다. 그러지 않으면 "최대 −3.2%"라고 적혀 있는데 선은 −2.9%까지만 내려간다.
+- **131–134줄** 아래에 적을 말을 고른다.
 
-#### 사고판 표시 (133–158줄)
+#### 사고판 표시 (136–161줄)
 
 ```ts
-133  // ---- 사고판 자리 ---------------------------------------------------------------
-134
-135  export interface Mark {
-136    side: Side;
-137    x: number;
-138    /** 한자리에 겹치는 거래들. 먼저 일어난 것부터 */
-139    trades: Trade[];
-140  }
-141
-142  /** 사고판 때의 표시. 같은 방향의 표시가 gap 보다 가까우면 하나로 모은다 */
-143  export function marksOf(trades: readonly Trade[], axis: Axis, gap: number): Mark[] {
-144    const gather = (side: Side, time: (t: Trade) => Epoch | null) => {
-145      const marks: Mark[] = [];
-146      const known = trades.flatMap((trade) => {
-147        const t = time(trade);
-148        return t === null ? [] : [{ trade, x: axis.at(t) }];
-149      });
-150      for (const { trade, x } of known.sort((a, b) => a.x - b.x)) {
-151        const last = marks.at(-1);
-152        if (last && x - last.x < gap) last.trades.push(trade);
-153        else marks.push({ side, x, trades: [trade] });
-154      }
-155      return marks;
-156    };
-157    return [...gather('buy', (t) => t.buy_t), ...gather('sell', (t) => t.sell_t)];
-158  }
+136  // ---- 사고판 자리 ---------------------------------------------------------------
+137
+138  export interface Mark {
+139    side: Side;
+140    x: number;
+141    /** 한자리에 겹치는 거래들. 먼저 일어난 것부터 */
+142    trades: Trade[];
+143  }
+144
+145  /** 사고판 때의 표시. 같은 방향의 표시가 gap 보다 가까우면 하나로 모은다 */
+146  export function marksOf(trades: readonly Trade[], axis: Axis, gap: number): Mark[] {
+147    const gather = (side: Side, time: (t: Trade) => Epoch | null) => {
+148      const marks: Mark[] = [];
+149      const known = trades.flatMap((trade) => {
+150        const t = time(trade);
+151        return t === null ? [] : [{ trade, x: axis.at(t) }];
+152      });
+153      for (const { trade, x } of known.sort((a, b) => a.x - b.x)) {
+154        const last = marks.at(-1);
+155        if (last && x - last.x < gap) last.trades.push(trade);
+156        else marks.push({ side, x, trades: [trade] });
+157      }
+158      return marks;
+159    };
+160    return [...gather('buy', (t) => t.buy_t), ...gather('sell', (t) => t.sell_t)];
+161  }
 ```
 
-- **135–140줄** 표시 하나의 모양이다. 자리가 겹치는 거래를 여럿 담을 수 있다.
-- **143–144줄** `gather`는 한 방향의 표시를 모으는 함수다. 거래에서 시각을 꺼내는 방법을 함수로 받아서, 산 때와 판 때에 같은 코드를 쓴다.
-- **145–149줄** 거래마다 가로 자리를 구한다. 아직 팔지 않은 거래는 판 시각이 없으므로 뺀다.
-- **150–154줄** 왼쪽부터 보며, 앞의 표시와 `gap`보다 가까우면 거기에 넣고 아니면 새로 만든다.
-- **155–157줄** 산 표시와 판 표시를 이어 붙여 돌려준다.
+- **138–143줄** 표시 하나의 모양이다. 자리가 겹치는 거래를 여럿 담을 수 있다.
+- **146–147줄** `gather`는 한 방향의 표시를 모으는 함수다. 거래에서 시각을 꺼내는 방법을 함수로 받아서, 산 때와 판 때에 같은 코드를 쓴다.
+- **148–152줄** 거래마다 가로 자리를 구한다. 아직 팔지 않은 거래는 판 시각이 없으므로 뺀다.
+- **153–157줄** 왼쪽부터 보며, 앞의 표시와 `gap`보다 가까우면 거기에 넣고 아니면 새로 만든다.
+- **158–160줄** 산 표시와 판 표시를 이어 붙여 돌려준다.
 
-#### 날짜별 표 (160–187줄)
+#### 날짜별 표 (163–190줄)
 
 ```ts
-160  // ---- 날짜별 표 -----------------------------------------------------------------
-161
-162  export interface DayRow {
-163    /** 장이 열린 시각 */
-164    open: Epoch;
-165    /** 하루가 끝났을 때의 평가 금액 */
-166    value: number;
-167    pct: number;
-168    /** 그날 하루의 손익 */
-169    gain: number;
-170    index: number | null;
-171    /** 그날 산 거래의 수 */
-172    bought: number;
-173  }
-174
-175  export function byDay(points: readonly Point[], trades: readonly Trade[], cash: number, axis: Axis): DayRow[] {
-176    let before = cash;
-177    return axis.opens.flatMap((open) => {
-178      const last = points.findLast((p) => dayOf(p.t) === dayOf(open));
-179      if (!last) return [];
-180      const row = {
-181        open, value: last.value, pct: last.pct, gain: last.value - before, index: last.index,
-182        bought: trades.filter((t) => dayOf(t.buy_t) === dayOf(open)).length,
-183      };
-184      before = last.value;
-185      return [row];
-186    });
-187  }
+163  // ---- 날짜별 표 -----------------------------------------------------------------
+164
+165  export interface DayRow {
+166    /** 그날의 거래가 시작한 시각 */
+167    open: Epoch;
+168    /** 하루가 끝났을 때의 평가 금액 */
+169    value: number;
+170    pct: number;
+171    /** 그날 하루의 손익 */
+172    gain: number;
+173    index: number | null;
+174    /** 그날 산 거래의 수 */
+175    bought: number;
+176  }
+177
+178  export function byDay(points: readonly Point[], trades: readonly Trade[], cash: number, axis: Axis): DayRow[] {
+179    let before = cash;
+180    return axis.opens.flatMap((open) => {
+181      const last = points.findLast((p) => dayOf(p.t) === dayOf(open));
+182      if (!last) return [];
+183      const row = {
+184        open, value: last.value, pct: last.pct, gain: last.value - before, index: last.index,
+185        bought: trades.filter((t) => dayOf(t.buy_t) === dayOf(open)).length,
+186      };
+187      before = last.value;
+188      return [row];
+189    });
+190  }
 ```
 
-- **162–173줄** 표 한 줄의 모양이다. 그날 끝의 금액, 수익률, 하루의 손익, 코스피, 그날 산 횟수다.
-- **175–177줄** 전날의 금액을 들고 날마다 한 줄씩 만든다.
-- **178–179줄** 그날의 마지막 기록을 찾는다. 없으면 그날은 뺀다.
-- **180–183줄** 하루의 손익은 그날 끝의 금액에서 전날 끝의 금액을 뺀 것이다.
-- **184–185줄** 다음 날을 위해 그날의 금액을 적어 둔다.
+- **165–176줄** 표 한 줄의 모양이다. 그날 끝의 금액, 수익률, 하루의 손익, 코스피, 그날 산 횟수다.
+- **178–180줄** 전날의 금액을 들고 날마다 한 줄씩 만든다.
+- **181–182줄** 그날의 마지막 기록을 찾는다. 없으면 그날은 뺀다.
+- **183–186줄** 하루의 손익은 그날 끝의 금액에서 전날 끝의 금액을 뺀 것이다.
+- **187–188줄** 다음 날을 위해 그날의 금액을 적어 둔다.
 
 <a id="f17"></a>
 
 ### 17. `pages/backtests/useDrawings.ts`: 지난 거래의 차트에 전략이 그린 선 얻기
 
-**한마디로:** 백테스트 결과에는 거래와 금액만 있고, 전략 코드가 그린 지표 선은 들어 있지 않다. 그래서 시세 서버의 `/strategy/run`으로 **그 종목의 그 하루를 다시 돌려** 선만 받아 온다.
+**한마디로:** 백테스트 결과에는 거래와 금액만 있고, 전략 코드가 그린 지표 선은 들어 있지 않다. 그래서 브라우저의 VM으로 **그 종목의 그 하루를 다시 돌려** 선만 받아 온다.
 
 **흐름:** 디버거가 코드, 종목, 기준 종목, 거래가 있던 날을 넘긴다 → 코드에 그리기 명령이 없으면 아무것도 하지 않는다 → 있으면 `runStrategy`로 그 하루를 돌려 달라고 부탁한다 → 답을 `runOf`로 화면이 쓰는 모양으로 바꿔 그림만 꺼낸다 → 같은 부탁은 기억해 두었다가 다시 쓴다.
 
@@ -5141,7 +5228,7 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
 #### 지금 몇 번째 장인지 (29–36줄)
 
 ```tsx
- 29  /** 거래 하나를 봉마다 따라가는 화면. 보이는 모든 값은 멈춘 봉이 닫힌 때까지 알 수 있었던 것이다 */
+ 29  /** 거래 하나에서 시작해 백테스트 기간을 봉마다 따라가는 화면. 보이는 모든 값은 멈춘 봉이 닫힌 때까지 알 수 있었던 것이다 */
  30  export function Debugger({ session, backtest, later, onLater }: DebuggerProps) {
  31    const { frames, trade, source } = session;
  32    const [params, setParams] = useSearchParams();
@@ -5178,12 +5265,12 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
 ```tsx
  47    const book = useFollowed(frame.at, useCallback((t, signal) => bookThen(trade.symbol, t, signal), [trade.symbol]), playing);
  48    const graph = usePaused(frame.at, useCallback((t, signal) => graphThen(trade.symbol, t, signal), [trade.symbol]), playing);
- 49    const drawn = useDrawings(source, trade.symbol, backtest?.request.leader ?? null, kst(trade.buy_t).day);
+ 49    const drawn = useDrawings(source, trade.symbol, backtest?.request.leader ?? null, kst(frame.t).day);
 ```
 
 - **47줄** 그 순간의 호가를 읽는다. `bookThen`이 시세 서버의 `/orderbook?code=…&at=…`에 "이 시각과 같거나 앞선, 그날의 마지막 호가"를 묻는다. `useCallback`은 종목이 바뀔 때만 함수를 새로 만들게 한다. 재생하는 동안에도 따라간다. 그때의 체결을 주는 곳은 없어서 체결 칸은 1분마다의 시세를 보여 준다.
 - **48줄** 그때의 공급 관계를 읽는다. `graphThen`이 `/relations?code=…&at=…`에 묻고, 답에서 그 시각에 이미 알려져 있던 관계만 남긴다. 오래 걸리는 것이라 멈춰 있을 때만 읽는다.
-- **49줄** 전략이 그린 선을 받는다. 코드, 이 거래의 종목, 백테스트를 돌릴 때 고른 기준 종목(없으면 `null`), 산 날을 넘긴다. `??`는 앞의 값이 없을 때 뒤의 값을 쓴다는 뜻이다. [파일 17](#f17)이 그 종목의 그 하루를 다시 돌려 선을 얻는다.
+- **49줄** 전략이 그린 선을 받는다. 코드, 이 거래의 종목, 백테스트를 돌릴 때 고른 기준 종목(없으면 `null`), 멈춘 봉의 날을 넘긴다. 기간 전체를 넘겨 보므로 날이 바뀌면 그날의 선을 다시 받는다. `??`는 앞의 값이 없을 때 뒤의 값을 쓴다는 뜻이다. [파일 17](#f17)이 그 종목의 그 하루를 다시 돌려 선을 얻는다.
 
 #### 가리키는 코드 줄 (51–58줄)
 
@@ -5398,7 +5485,7 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
 
 **가장 중요한 점: 전략의 시계는 화면이 아니라 서버에 있다.** 전략을 돌리는 것은 서버다. 화면은 3초마다 새로 생긴 것만 물어서 갖고 있던 것에 잇는다. 화면이 스스로 시간을 흘려 보내는 코드는 없다.
 
-**지금 화면이 쓰는 길(#115):** 실행 상황은 시세 서버의 `/strategy/live`에 이어져 있다. `api/liveStrategy.ts`가 네 주소(켜기 `POST`, 목록 `GET`, 결과 `GET …/{id}?after=`, 끄기 `DELETE`)를 부르고, 같은 파일의 `mergeLive`가 새로 받은 조각을 갖고 있던 결과에 잇는다. 선의 점은 종목과 그 종목의 몇 번째 선인지로 나눠 뒤에 붙이고, 자산은 같은 시각이 다시 오면 새 값으로 바꾸고, 수익률과 거래 수는 새 값으로 바꾼다. `state/liveStrategies.ts`는 3초마다 `after`에 지난번의 `next`를 넣어 새 것만 묻고, 켜져 있는 것이 없으면 묻기를 멈춘다. 서버가 다시 켜져 그 번호가 404가 되면 "사라짐"으로 두고 다시 켜게 한다. 화면은 `pages/runs/LiveScreen.tsx`(결과)와 `pages/strategies/StartForm.tsx`(켜기 전에 종목·시작 금액·수수료·세금을 적는 칸)다. 조건별 신호등처럼 서버가 주지 않는 것은 비워 두고 없다고 적는다.
+**지금 화면이 쓰는 길(#115):** 실행 상황은 시세 서버의 `/strategy/live`에 이어져 있다. `api/liveStrategy.ts`가 네 주소(켜기 `POST`, 목록 `GET`, 결과 `GET …/{id}?after=`, 끄기 `DELETE`)를 부르고, 같은 파일의 `mergeLive`가 새로 받은 조각을 갖고 있던 결과에 잇는다. 선의 점은 종목과 그 종목의 몇 번째 선인지로 나눠 뒤에 붙이고, 자산은 같은 시각이 다시 오면 새 값으로 바꾸고, 수익률과 거래 수는 새 값으로 바꾼다. `state/liveStrategies.ts`는 3초마다 `after`에 지난번의 `next`를 넣어 새 것만 묻고, 켜져 있는 것이 없으면 묻기를 멈춘다. 서버가 다시 켜져 그 번호가 404가 되면 "사라짐"으로 두고 다시 켜게 한다. 화면은 `pages/runs/LiveScreen.tsx`(결과)와 `pages/strategies/StartForm.tsx`(켜기 전에 종목·시작 금액·수수료·세금을 적는 칸)다. 조건별 신호등처럼 서버가 주지 않는 것은 비워 두고 없다고 적는다. 머리말의 큰 시각은 지금 시각이 아니라 전략이 마지막으로 판단한 봉이 끝난 시각이다. 켜져 있는데 그 시각에서 3분(`liveView.ts`의 `STALL_S`)이 넘도록 새 봉이 없으면 시각 위에 "멈춘 시각"이라고 적고 "시세가 15:42부터 오지 않아요"처럼 알린다. 꺼 둔 전략에도 "멈춘 시각"이라고 적는다.
 
 예전에는 서버가 채널로 바뀐 부분을 밀어 주면 받아 합치는 코드(`pages/runs/runFeed.ts`, `merge.ts`, `RunCharts.tsx`)가 있었고 이 문서의 22–24번이 그 풀이였다. 그 길을 주는 서버가 없고 시세 서버는 물어야 답하는 주소만 주므로, 그 코드와 풀이를 지웠다.
 

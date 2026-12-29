@@ -1,10 +1,11 @@
+import { OVERLAP, pilesOf } from '../../chart/pile';
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { Trade } from '../../api/types';
 import { gridValues, niceStep, placeLabels } from '../../chart/scale';
 import { hm, md, mdhm, num, pct, won } from '../../format';
 import { averagePrice, EXIT } from '../../parts/trades';
 import { cx, dirClass } from '../../ui';
-import {
+import { DAY_MINUTES,
   fallLine, heightAt, lastBy, lineOf, marksOf, nearest, type Axis, type Fall, type Line, type Mark, type Point,
 } from './curve';
 import s from './EquityChart.module.css';
@@ -70,7 +71,7 @@ export function EquityChart({ axis, name, points, mdd, other, trades = [], selec
   const scale = (right - LEFT) / (view.to - view.from);
   const x = (v: number) => LEFT + (v - view.from) * scale;
   const shown = (v: number) => v >= view.from && v <= view.to;
-  const marks = useMemo(() => (scale > 0 ? marksOf(trades, axis, CLOSE / scale) : []), [trades, axis, scale]);
+  const marks = useMemo(() => (scale > 0 ? marksOf(trades, axis, (DOT * 2 * (1 - OVERLAP)) / scale) : []), [trades, axis, scale]);
 
   const all = [lines.mine, lines.market, rival ?? []].flatMap((l) => valuesIn(l, view));
   if (whole) all.push(0); // 전체를 볼 때는 시작한 때(0%)가 언제나 보인다
@@ -290,15 +291,15 @@ export function EquityChart({ axis, name, points, mdd, other, trades = [], selec
               {point.index !== null && (
                 <circle cx={x(point.x)} cy={y(point.index)} r={4} className={cx(s.end, s.market)} />
               )}
+              {!pointed && <circle cx={x(point.x)} cy={y(point.pct)} r={4.5} className={cx(s.end, s.mine)} />}
+            </>
+          )}
           {[...dots.filter((d) => d.pile !== open), ...dots.filter((d) => d.pile === open)].map(({ mark: m, x: left, y: top }) => (
             <Dot
               key={`${m.side}${m.trades[0]!.no}`} side={m.side} x={left} y={top}
               on={m === pointed?.mark || m.trades.some((t) => t.no === selected)}
             />
           ))}
-              {!pointed && <circle cx={x(point.x)} cy={y(point.pct)} r={4.5} className={cx(s.end, s.mine)} />}
-            </>
-          )}
         </svg>
       )}
       {pointed ? (
@@ -424,23 +425,17 @@ interface Placed {
 }
 
 /**
- * 점마다의 자리. 평소에는 선 위의 제자리에 겹쳐 있고, 옆으로 겹치는 점들은 마우스를 올리면 위로 펼친다.
+ * 점마다의 자리. 평소에는 선 위의 제자리에 겹쳐 있고, 화면에서 겹친 점들은 마우스를 올리면 위로 펼친다.
  * 펼치면 가장 나중 것이 선 위에 있고, 위에서 아래로 읽으면 일어난 순서다.
  */
 function piled(marks: Mark[], x: (v: number) => number, y: (v: number) => number): Placed[] {
   const when = ({ side, trades }: Mark) => (side === 'buy' ? trades[0]!.buy_t : trades[0]!.sell_t) ?? 0;
-  const piles: Mark[][] = [];
-  for (const mark of marks.toSorted((a, b) => when(a) - when(b))) {
-    const pile = piles.at(-1);
-    if (pile && x(mark.x) - x(pile[0]!.x) < DOT * 2) pile.push(mark);
-    else piles.push([mark]);
-  }
-  return piles.flatMap((pile) => {
+  const placed = marks.toSorted((a, b) => when(a) - when(b)).map((mark) => ({ mark, x: x(mark.x), y: y(mark.x) }));
+  return pilesOf(placed, DOT * 2).flatMap((pile) => {
     const last = pile.at(-1)!;
-    const name = `${last.side}${last.trades[0]!.no}`;
-    return pile.map((mark, k) => ({
-      mark, x: x(mark.x), y: y(mark.x), openX: x(last.x), openY: y(last.x) - (pile.length - 1 - k) * PILE,
-      pile: name, count: pile.length,
+    const name = `${last.mark.side}${last.mark.trades[0]!.no}`;
+    return pile.map((one, k) => ({
+      ...one, openX: last.x, openY: last.y - (pile.length - 1 - k) * PILE, pile: name, count: pile.length,
     }));
   });
 }
@@ -461,8 +456,8 @@ function timeLabels(axis: Axis, scale: number): { x: number; text: string }[] {
     if (!byHour) return [{ x: Math.min(i + 0.5, (i + axis.end) / 2), text: md(open) }];
     // 많이 확대하면 한 시간마다로는 한 칸도 들지 않아서 10분마다 적는다
     const every = scale >= 2_100 ? 10 : 60;
-    const minute = (m: number) => ({ x: i + m / 390, text: m === 0 && !oneDay ? md(open) : hm(open + m * 60) });
-    return Array.from({ length: Math.floor(389 / every) + 1 }, (_, n) => minute(n * every));
+    const minute = (m: number) => ({ x: i + m / DAY_MINUTES, text: m === 0 && !oneDay ? md(open) : hm(open + m * 60) });
+    return Array.from({ length: Math.floor((DAY_MINUTES - 1) / every) + 1 }, (_, n) => minute(n * every));
   });
   const shown: typeof all = [];
   for (const label of all) {

@@ -2,6 +2,7 @@ import type { BarTuple, Drawings, Epoch, Order, Side, Timeframe, Unit } from '..
 import { num, pct, short } from '../format';
 import { CLOSE, closedCount, column, countBefore, endOf, HIGH, lastAtOrBefore, previousCloses, TIME, type Bars } from './bars';
 import { computeStudy, decimal, warmup, isHex, type Color, type Layer, type Pane, type Study } from './studies';
+import { studyKey, VM_LINES, type StudyLines } from './studyCode';
 import { dayEnd, dayStarts, spansDays } from './time';
 
 /** 봉과 함께 견주어 볼 퍼센트 선 */
@@ -21,6 +22,8 @@ export interface ModelInput {
   compare?: Compare;
   cursor?: Epoch | null;
   hideAfterCursor?: boolean;
+  /** 브라우저의 VM 이 계산한 지표의 선(#139). null 은 아직 답이 없는 것이고, 주지 않으면 화면이 직접 계산한다 */
+  lines?: StudyLines | null;
 }
 
 /** 조건이 참인 구간의 배경 */
@@ -99,7 +102,7 @@ export function buildModel(input: ModelInput): Model {
 
   const panes: Pane[] = [{ id: 'price', unit: 'price', layers: [], guides: [], axis: num }];
   for (const study of input.studies ?? []) {
-    const { layer, pane } = computeStudy(study, { bars, closes, days, tf });
+    const { layer, pane } = computeStudy(study, { bars, closes, days, tf }, vmLinesOf(study, bars, input.lines));
     if (pane) panes.push({ ...pane, layers: [layer] });
     else panes[0]!.layers.push(layer);
   }
@@ -131,6 +134,52 @@ export function buildModel(input: ModelInput): Model {
     now: closed - 1,
     warmup: Math.max(0, ...(input.studies ?? []).map(warmup)),
   };
+}
+
+// ---- VM 이 계산한 지표 ------------------------------------------------------------
+
+/** 시각이 t 와 같거나 늦은 첫 자리. timeAt 은 자리의 시각을 준다 */
+function firstAt(length: number, timeAt: (i: number) => number, t: number): number {
+  let lo = 0;
+  let hi = length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (timeAt(mid) < t) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/**
+ * 계산해 둔 선이 지금의 봉에서 몇 칸 밀려 있는지. times 는 계산에 넣은 봉들의 시작 시각이다.
+ * 계산한 뒤에 새 봉이 붙거나 옛 봉을 앞에 더 읽으면 봉이 달라진다. 그때도 겹치는 봉의 값은 그대로 쓰고, 새 답이 오면 바꾼다.
+ * 겹치는 곳을 찾지 못하면 null 이다.
+ */
+function shiftOf(bars: Bars, times: Float64Array): number | null {
+  if (!times.length || !bars.length) return null;
+  const k = firstAt(bars.length, (i) => bars[i]![TIME], times[0]!);
+  if (bars[k]?.[TIME] === times[0]) return k;
+  const j = firstAt(times.length, (i) => times[i]!, bars[0]![TIME]);
+  return times[j] === bars[0]![TIME] ? -j : null;
+}
+
+/**
+ * 지표 하나의 VM 선을 지금의 봉에 맞춘 것. VM 을 쓰지 않으면(lines 가 undefined) undefined 라서 화면이 직접 계산한다.
+ * 아직 답이 없거나 이 지표의 답이 없으면 값없음(NaN)으로 채워, 답이 올 때까지 그리지 않는다.
+ */
+function vmLinesOf(study: Study, bars: Bars, lines: StudyLines | null | undefined): Float64Array[] | undefined {
+  const count = VM_LINES[study.kind];
+  if (lines === undefined || count === 0) return undefined;
+  const found = lines?.lines.get(studyKey(study));
+  const shift = found && lines ? shiftOf(bars, lines.times) : null;
+  return Array.from({ length: count }, (_, n) => {
+    const from = found?.[n];
+    if (!from || shift === null) return new Float64Array(bars.length).fill(NaN);
+    if (shift === 0 && from.length >= bars.length) return from.subarray(0, bars.length);
+    const out = new Float64Array(bars.length).fill(NaN);
+    for (let i = Math.max(0, shift); i < bars.length && i - shift < from.length; i++) out[i] = from[i - shift]!;
+    return out;
+  });
 }
 
 // ---- 코드가 그린 것 ---------------------------------------------------------------

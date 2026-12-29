@@ -3,7 +3,7 @@ import { emptyResult } from '../../api/liveStrategy';
 import { epochOf } from '../../api/market';
 import type { TeamFill } from '../../api/strategyResult';
 import type { LiveEntry } from '../../state/liveStrategies';
-import { lightOfBoard, lightOfLive, liveViewOf, noteOf } from './liveView';
+import { isStalled, lightOfBoard, lightOfLive, liveViewOf, noteOf, STALL_S } from './liveView';
 
 const at = (minute: number) => `2026-12-29T10:${String(minute).padStart(2, '0')}:00+09:00`;
 const fill = (minute: number, side: 'buy' | 'sell', price: number, more: Partial<TeamFill> = {}): TeamFill => ({
@@ -81,5 +81,20 @@ describe('등과 상태의 말', () => {
     expect(noteOf(entry({ state: 'error', errors: [{ line: null, column: null, type: 'E_RUN', message: '봉이 잘못됐어요' }] }))).toBe('돌다가 멈췄어요. 봉이 잘못됐어요');
     expect(noteOf(entry({ state: 'off', gone: true }))).toContain('다시 켜 주세요');
     expect(noteOf(entry({ kind: 'chart' }))).toContain('차트 표시와 알림만');
+  });
+});
+
+describe('시세가 오지 않아 멈췄는지', () => {
+  const judged = epochOf(at(30));
+
+  it('마지막으로 판단한 봉이 끝나고 한참 지나도 새 봉이 없으면 멈춘 것이다', () => {
+    expect(isStalled(true, judged, judged + 60)).toBe(false);
+    expect(isStalled(true, judged, judged + STALL_S)).toBe(false);
+    expect(isStalled(true, judged, judged + STALL_S + 1)).toBe(true);
+  });
+
+  it('꺼 둔 전략과 아직 판단한 봉이 없는 전략은 멈췄다고 하지 않는다', () => {
+    expect(isStalled(false, judged, judged + 10_000)).toBe(false);
+    expect(isStalled(true, null, judged + 10_000)).toBe(false);
   });
 });

@@ -22,20 +22,25 @@ const points = pointsOf({ equity, index }, 10_000_000, axis);
 
 describe('가로축', () => {
   it('주말을 건너뛰고 거래일을 같은 폭으로 놓는다', () => {
-    expect(axis.opens).toEqual([at(FRI, '09:00'), at(MON, '09:00')]);
-    expect(axis.at(at(FRI, '09:00'))).toBe(0);
-    expect(axis.at(at(FRI, '12:15'))).toBe(0.5); // 6시간 30분의 한가운데
-    expect(axis.at(at(FRI, '15:30'))).toBe(1);
-    expect(axis.at(at(MON, '09:00'))).toBe(1);
-    expect(axis.end).toBeCloseTo(1 + 115 / 390);
+    expect(axis.opens).toEqual([at(FRI, '08:00'), at(MON, '08:00')]);
+    expect(axis.at(at(FRI, '08:00'))).toBe(0);
+    expect(axis.at(at(FRI, '14:00'))).toBe(0.5); // 12시간의 한가운데
+    expect(axis.at(at(FRI, '20:00'))).toBe(1);
+    expect(axis.at(at(MON, '08:00'))).toBe(1);
+    expect(axis.end).toBeCloseTo(1 + 175 / 720);
+  });
+  it('프리마켓과 애프터마켓의 때도 제자리에 놓는다', () => {
+    expect(axis.at(at(FRI, '08:30'))).toBeCloseTo(30 / 720);
+    expect(axis.at(at(FRI, '15:30'))).toBeCloseTo(450 / 720);
+    expect(axis.at(at(FRI, '19:00'))).toBeCloseTo(660 / 720);
   });
   it('기간이 다른 두 실행을 한 축에 놓는다', () => {
     const both = axisOf([[at(MON, '09:00'), 1]], [[at(FRI, '09:00'), 1], [at(FRI, '15:30'), 1]]);
     expect(both.opens).toHaveLength(2);
-    expect(both.at(at(MON, '09:00'))).toBe(1);
+    expect(both.at(at(MON, '08:00'))).toBe(1);
   });
   it('기록이 장이 열린 때 하나뿐이어도 길이가 있다', () => {
-    expect(axisOf([[at(MON, '09:00'), 1]]).end).toBeCloseTo(5 / 390); // 기록 한 번의 간격인 5분
+    expect(axisOf([[at(MON, '08:00'), 1]]).end).toBeCloseTo(5 / 720); // 기록 한 번의 간격인 5분
   });
 });
 
@@ -68,7 +73,7 @@ describe('평가 금액', () => {
   });
   it('코스피를 모르는 때는 건너뛰고 잇는다', () => {
     const some = pointsOf({ equity, index: [index[0]!, index[2]!] }, 10_000_000, axis);
-    expect(lineOf(some, (p) => p.index)).toEqual([[0, 0], [points[2]!.x, 0.2]]);
+    expect(lineOf(some, (p) => p.index)).toEqual([[points[0]!.x, 0], [points[2]!.x, 0.2]]);
   });
   it('선 위의 높이는 앞뒤 점 사이에서, 선 밖에서는 가까운 끝에서 읽는다', () => {
     const line = lineOf(points, (p) => p.pct);
@@ -77,7 +82,7 @@ describe('평가 금액', () => {
     expect(heightAt(line, 9)).toBeCloseTo(3);
   });
   it('가리킨 자리나 시각의 기록을 찾는다', () => {
-    expect(nearest(points, 0.45)).toBe(1);
+    expect(nearest(points, 0.33)).toBe(1);
     expect(nearest(points, 99)).toBe(5);
     expect(lastBy(points, at(FRI, '12:09'))?.value).toBe(10_100_000);
     expect(lastBy(points, at(FRI, '08:59'))).toBeNull();
@@ -121,11 +126,11 @@ describe('사고판 자리', () => {
     trade(3, at(MON, '09:30'), null),
   ];
   it('가까운 것끼리 모으고, 팔지 않은 거래는 판 표시가 없다', () => {
-    const marks = marksOf(trades, axis, 10 / 390);
+    const marks = marksOf(trades, axis, 10 / 720);
     expect(marks.map((m) => [m.side, m.trades.map((t) => t.no)])).toEqual([
       ['buy', [1, 2]], ['buy', [3]], ['sell', [1]], ['sell', [2]],
     ]);
-    expect(marks[0]!.x).toBeCloseTo(60 / 390);
+    expect(marks[0]!.x).toBeCloseTo(120 / 720);
   });
   it('날짜별로 그날의 손익과 산 횟수를 센다', () => {
     const rows = byDay(points, trades, 10_000_000, axis);

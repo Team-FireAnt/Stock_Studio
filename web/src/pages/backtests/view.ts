@@ -1,4 +1,4 @@
-import { heightAt, type Line } from './curve';
+import { DAY_MINUTES, heightAt, type Line } from './curve';
 
 /** 자산 곡선에서 지금 보는 가로 구간. 하루가 1이다(curve.ts 의 Axis) */
 export interface View {
@@ -7,7 +7,7 @@ export interface View {
 }
 
 /** 가장 좁게 볼 수 있는 폭. 30분이다 */
-export const MIN_SPAN = 30 / 390;
+export const MIN_SPAN = 30 / DAY_MINUTES;
 
 /** 처음에 보여 주는 폭. 거래일 5일이다 */
 export const RECENT = 5;

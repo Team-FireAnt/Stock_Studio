@@ -14,7 +14,7 @@ services:
       - "${REPLAY_BIND:-127.0.0.1}:8100:8100"
     networks: [collector]
     cpus: 1
-    mem_limit: 512m
+    mem_limit: 1536m
     logging:
       options: { max-size: 10m, max-file: "3" }
 networks:

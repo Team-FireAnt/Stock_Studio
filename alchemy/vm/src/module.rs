@@ -361,6 +361,21 @@ impl Module {
         conditions
     }
 
+    /// `if`와 `signal`에 적힌 조건의 노드 번호. 적힌 순서대로이고, 같은 조건은 한 번만 준다.
+    pub fn find_conditions(&self) -> Vec<usize> {
+        let tests = self.outputs.iter().filter_map(|output| match output {
+            Output::Signal(_, test) | Output::Order(_, test, _) | Output::SellExpr { test, .. } => {
+                Some(*test)
+            }
+            _ => None,
+        });
+        let mut visited = HashSet::new();
+        tests
+            .flat_map(|test| self.split_conditions(test))
+            .filter(|&node| visited.insert(node))
+            .collect()
+    }
+
     pub fn load(text: &str) -> Result<Self> {
         let mut lines = text.lines();
         let header = lines

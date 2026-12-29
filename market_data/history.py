@@ -1,8 +1,8 @@
 """지난 봉, 종목 정보, 그때의 호가를 HTTP로 준다. 데이터베이스는 읽기만 한다.
 
 지난 봉은 날짜에 따라 가져오는 곳이 다르다.
-- 체결이 있는 날(2026-12-11부터): 체결로 만든다. 장중 봉, 재생기, 전략이 쓰는 봉과 똑같다.
-- 그 앞의 1분봉과 일봉: LS증권에서 받아 둔 봉(ls_candles_minute, ls_candles_daily)을 쓴다.
+- 2026-12-24까지의 1분봉과 일봉: LS증권에서 받아 둔 봉(ls_candles_minute, ls_candles_daily)을 쓴다. 체결로 만드는 것보다 훨씬 빠르다.
+- 그 뒤: 체결로 만든다. 장중 봉과 똑같다.
 주고받는 말의 모양은 market-data.md의 "지난 봉, 종목 정보, 그때의 호가"에 있다.
 """
 
@@ -23,7 +23,7 @@ from orderbook import read_orderbooks
 logger = logging.getLogger("uvicorn.error")
 
 SEOUL = timezone(timedelta(hours=9))
-FIRST_TICK_DAY = date(2026, 12, 11)
+FIRST_TICK_DAY = date(2026, 12, 28)  # 받아 둔 1분봉이 끝난 뒤 첫 거래일
 MINUTES = {"1m": 1, "5m": 5, "15m": 15, "30m": 30, "1h": 60}
 MAX_COUNT = 1000
 
@@ -147,6 +147,21 @@ FORMAT JSONEachRow
 """
 
 
+# 지수는 약 10초에 한 번 들어온다. 장이 끝난 뒤나 쉬는 날에는 마지막 거래일의 값을 준다.
+INDEX_QUERY = """
+SELECT
+    transform(code, ['001', '301'], ['KOSPI', 'KOSDAQ'], '') AS name,
+    argMax(price, (market_index.ts, recv_ts)) AS value,
+    round(argMax(change_rate, (market_index.ts, recv_ts)), 2) AS change_pct,
+    formatDateTime(max(market_index.ts), '%Y-%m-%dT%H:%i:%S+09:00', 'Asia/Seoul') AS time
+FROM market_index
+WHERE code IN ('001', '301') AND market_index.ts >= now() - INTERVAL 14 DAY
+GROUP BY code
+ORDER BY code
+FORMAT JSONEachRow
+"""
+
+
 @lru_cache(maxsize=64)
 def _read_finished_day(day: date, minutes: int, code: str) -> tuple[dict, ...]:
     return tuple(read_candles(day, minutes, [code]))
@@ -215,6 +230,11 @@ def read_stocks(codes: list[str]) -> list[dict]:
     return list(query(STOCK_QUERY, codes, param_day=day, param_first_realtime_day=FIRST_REALTIME_DAY))
 
 
+def read_indices() -> list[dict]:
+    """코스피와 코스닥의 가장 최근 값. 값이 없으면 빠진다."""
+    return list(query(INDEX_QUERY, []))
+
+
 def search_stocks(text: str) -> list[dict]:
     """이름에 text가 들어 있거나 코드가 text로 시작하는 종목."""
     text = text.replace("\\", "").strip()
@@ -244,7 +264,7 @@ router = APIRouter()
 reading = asyncio.Semaphore(2)  # 수집기와 같은 서버라서, 한꺼번에 많이 물어도 두 개씩만 읽는다
 
 
-async def _read[Result](read: Callable[..., Result], *arguments: object) -> Result:
+async def read_safely[Result](read: Callable[..., Result], *arguments: object) -> Result:
     async with reading:
         try:
             return await asyncio.to_thread(read, *arguments)
@@ -253,10 +273,20 @@ async def _read[Result](read: Callable[..., Result], *arguments: object) -> Resu
             raise HTTPException(502, "시세를 읽지 못했습니다. 서버 로그를 보세요.") from error
 
 
+async def read_days(days: list[date], minutes: int, codes: list[str]) -> list[dict]:
+    """여러 날의 분봉. 전략을 지난 며칠에 돌릴 때 쓴다."""
+    candles: list[dict] = []
+    for day in days:
+        if day.weekday() < 5 and day <= datetime.now(SEOUL).date():
+            for code in codes:
+                candles += await read_safely(_read_day, day, minutes, code)
+    return candles
+
+
 @router.get("/candles")
 async def get_candles(code: Code, interval: Literal["1m", "5m", "15m", "30m", "1h", "1d"] = "1m",
                       before: Moment | None = None, count: Annotated[int, Query(ge=1, le=MAX_COUNT)] = 600) -> dict:
-    return await _read(read_past_candles, code, interval, before or datetime.now(SEOUL).replace(microsecond=0), count)
+    return await read_safely(read_past_candles, code, interval, before or datetime.now(SEOUL).replace(microsecond=0), count)
 
 
 @router.get("/stocks")
@@ -265,10 +295,15 @@ async def get_stocks(codes: str = "", search: Annotated[str, Query(max_length=30
         wanted = codes.split(",")
         if len(wanted) > MAX_CODES or not all(len(code) == 6 and code.isascii() and code.isalnum() for code in wanted):
             raise HTTPException(422, f"codes: 종목코드 여섯 자리를 쉼표로 이어 {MAX_CODES}개까지 넣으세요.")
-        return {"stocks": await _read(read_stocks, wanted)}
-    return {"stocks": await _read(search_stocks, search)}
+        return {"stocks": await read_safely(read_stocks, wanted)}
+    return {"stocks": await read_safely(search_stocks, search)}
+
+
+@router.get("/indices")
+async def get_indices() -> dict:
+    return {"indices": await read_safely(read_indices)}
 
 
 @router.get("/orderbook")
 async def get_orderbook(code: Code, at: Moment) -> dict:
-    return {"book": await _read(read_orderbook_at, code, at)}
+    return {"book": await read_safely(read_orderbook_at, code, at)}

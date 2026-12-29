@@ -627,6 +627,7 @@ impl<'p, 'a> Compiler<'p, 'a> {
             self.module
                 .outputs
                 .push(Output::Signal(name.into(), value.node));
+            self.label_conditions(value.node);
         } else {
             self.locals.insert(name, value);
             self.module.outputs.push(Output::Eval(value.node));

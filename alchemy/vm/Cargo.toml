@@ -6,8 +6,19 @@ default-run = "alchemy-vm"
 
 [dependencies]
 chrono = { version = "0.4.46", default-features = false, features = ["alloc"] }
-redis = { version = "1.8.6", default-features = false }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 unicode-ident = "1"
 unicode-normalization = "0.1"
+
+# 서버용 이미지(Alpine)의 기본 메모리 할당기는 느려서, 봉마다 작은 메모리를 여러 번 쓰는 백테스트가 오래 걸린다.
+[target.'cfg(target_env = "musl")'.dependencies]
+dlmalloc = { version = "0.2", features = ["global"] }
+
+# 브라우저에서는 그래프 서버에 바로 연결할 수 없어 쓰지 않는다.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+redis = { version = "1.8.6", default-features = false }
+
+[profile.release]
+lto = "fat"
+codegen-units = 1

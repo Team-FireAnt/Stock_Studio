@@ -28,6 +28,8 @@ cargo run --locked --manifest-path vm/Cargo.toml -- examples/stop_loss.alc examp
 
 처음 가진 돈으로 백테스트하려면 `--cash`를 붙인다. 여러 종목을 한 계좌로 함께 돌릴 수 있다. 쓰는 법은 [처음 가진 돈으로 백테스트하기](spec/backtest.md)에 있다.
 
+브라우저 안에서 코드 검사와 백테스트를 하려면 웹어셈블리로 만들어 둔 VM을 쓴다. 쓰는 법은 [브라우저에서 VM을 쓰는 방법](spec/browser.md)에 있다.
+
 거래정지로 체결되지 않은 주문을 가리려면 `--halts 파일`을 붙인다. 그런 주문은 취소되고 이유가 `halted`로 나온다. 파일은 수집기의 `market_events`에서 아래처럼 뽑는다. 이때 시세 파일에는 `stock.ticker` 열이 있어야 하고 값이 비어 있으면 안 된다. 주문하기 전에 풀린 정지(`off`)는 주문을 막지 않는다. 파일을 주지 않으면 정지된 동안의 주문도 다시 거래된 첫 봉에서 체결된다.
 
 ```sql

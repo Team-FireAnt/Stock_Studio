@@ -2,4 +2,5 @@
 !requirements.txt
 !__init__.py
 !supply
+!trading
 **/__pycache__

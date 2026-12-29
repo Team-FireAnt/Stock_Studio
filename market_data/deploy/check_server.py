@@ -192,7 +192,7 @@ async def check_account():
     status, result, took = await asyncio.to_thread(post, "/strategy/run", body)
     say(status == 200 and result["ok"], f"가장 많이 돌리는 양(10종목 6일): {status}, {took:.1f}초 (60초를 넘으면 멈춰요)")
     year = {"source": source, "from": "2026-01-02", "to": DAY, "cash": 100_000_000}
-    for codes, name, code in ((["042700"], "1분봉 1종목", source), (busy, "5분봉 10종목", source.replace("candle(1m)", "candle(5m)"))):
+    for codes, name, code in ((["042700"], "1분봉 1종목", source), (busy, "1분봉 10종목", source), (busy, "5분봉 10종목", source.replace("candle(1m)", "candle(5m)"))):
         status, result, took = await asyncio.to_thread(post, "/strategy/run", year | {"source": code, "codes": codes})
         say(status == 200 and (result["ok"] or "액면분할" in result["errors"][0]["message"]),
             f"1년 돌리기({name}): {status}, 평가 금액 {len(result.get('equity', [])):,}개, 체결 {len(result.get('fills', [])):,}번, "

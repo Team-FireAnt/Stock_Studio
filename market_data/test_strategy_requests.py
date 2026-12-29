@@ -32,7 +32,7 @@ if sys.argv[2] == "--stream":
     tell()
 else:
     rows = [line.rstrip("\\n").split("\\t") for line in open(sys.argv[2], encoding="utf-8")]
-    tell(plots=rows, signals=sys.argv[3:])
+    tell(plots=[] if "--no-drawings" in sys.argv else rows, signals=sys.argv[3:])
 """
 
 
@@ -187,7 +187,8 @@ def test_the_strategy_chooses_the_length_of_candles(client, stored, monkeypatch)
     many = {"codes": [f"{n:06}" for n in range(10, 30)], "from": "2026-01-02"}
     assert post(client, "/strategy/run", **RUN | many | {"source": "5분봉 전략"}).json()["ok"]
     assert {parameters["param_minutes"] for parameters in stored} == {5}
-    assert "10개까지" in post(client, "/strategy/run", **RUN | many).json()["errors"][0]["message"]
+    assert post(client, "/strategy/run", **RUN | many).json()["ok"]
+    assert {parameters["param_minutes"] for parameters in stored} == {1, 5}
 
 
 def test_refuses_a_stock_that_was_split(client, stored):
@@ -208,4 +209,5 @@ def test_a_long_run_tells_when_there_are_no_candles_or_no_database(client, store
 def test_run_leaves_out_the_drawings_when_asked(client, asked):
     whole = post(client, "/strategy/run", **RUN).json()
     small = post(client, "/strategy/run", **RUN | {"drawings": False}).json()
-    assert whole["plots"] and small == whole | {"plots": [], "markers": [], "hlines": []}
+    assert whole["plots"] and small["plots"] == []
+    assert small["signals"] == [*whole["signals"], "--no-drawings"]

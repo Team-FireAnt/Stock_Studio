@@ -44,9 +44,6 @@ NO_RESULT = "VM이 결과를 내지 않고 꺼졌습니다."
 TOO_BIG = "결과가 너무 커서 끝까지 돌리지 못했습니다. 종목이나 기간, plot으로 그리는 선을 줄여 주세요."
 # 지난 봉을 돌리는 VM이 이보다 많이 쓰면 VM만 꺼진다. 시세 서버의 한도(docker-compose.yml)보다 작아야 실시간 시세가 안전하다
 MAX_VM_MEMORY_BYTES = 900 * 1024 * 1024
-# 결과에서 plots, markers, hlines는 이 순서로 이어져 있다(alchemy/vm/src/report.rs)
-DRAWINGS_START, DRAWINGS_END = b'"plots":[', b'],"signals":['
-NO_DRAWINGS = b'],"markers":[],"hlines":['
 
 
 class StrategyError(Exception):
@@ -169,11 +166,10 @@ async def open_strategy(source: str, codes: list[str], leader: str | None = None
             await _turn_off(process)
 
 
-async def run_backtest(source: str, rows: Iterable[str], options: Iterable[str], has_drawings: bool = True) -> bytes:
+async def run_backtest(source: str, rows: Iterable[str], options: Iterable[str]) -> bytes:
     """여러 종목을 계좌 하나로 지난 봉에 돌리고, VM이 낸 JSON을 그대로 준다. 전략이 틀려도 같은 모양이다.
 
-    rows는 머리글부터 시작하는 TSV다. 결과가 수십 MB일 수 있어 풀어 보지 않는다. has_drawings가 거짓이면
-    전략이 그린 것(plots, markers, hlines)을 비운다.
+    rows는 머리글부터 시작하는 TSV다. 결과가 수십 MB일 수 있어 풀어 보지 않는다.
     쓰는 법은 alchemy/spec/backtest.md에 있다.
     """
     with TemporaryDirectory() as folder:
@@ -192,7 +188,7 @@ async def run_backtest(source: str, rows: Iterable[str], options: Iterable[str],
         is_stopped = threading.Event()
         rows_written = asyncio.create_task(asyncio.to_thread(_write_rows, writing, rows, is_stopped))
         try:
-            result = await (process.stdout.read() if has_drawings else _read_without_drawings(process.stdout))
+            result = await process.stdout.read()
             code = await process.wait()
             await rows_written  # 봉을 읽다가 실패했으면 여기서 오류가 난다
         finally:
@@ -221,21 +217,6 @@ def _limit_memory(process: Process) -> None:
             resource.prlimit(process.pid, resource.RLIMIT_AS, (MAX_VM_MEMORY_BYTES, MAX_VM_MEMORY_BYTES))
         except ProcessLookupError:
             pass  # 벌써 끝났다
-
-
-async def _read_without_drawings(output: asyncio.StreamReader) -> bytes:
-    """선이 결과의 대부분이라, 읽으면서 버린다. JSON의 글자 안에 있는 따옴표에는 역슬래시가 붙어 DRAWINGS_END와 같을 수 없다."""
-    try:
-        head = await output.readuntil(DRAWINGS_START)
-    except asyncio.IncompleteReadError as error:
-        return error.partial
-    tail = b""
-    while chunk := await output.read(MAX_RESULT_BYTES):
-        tail += chunk
-        if (end := tail.find(DRAWINGS_END)) >= 0:
-            return head + NO_DRAWINGS + tail[end:] + await output.read()
-        tail = tail[-len(DRAWINGS_END):]
-    return b""
 
 
 def create_rows(codes: list[str], leader: str | None, candles: list[dict]) -> Iterator[str]:

@@ -25,8 +25,8 @@ logger = logging.getLogger("uvicorn.error")
 # 체결로 봉을 만들어 돌리는 양. 이보다 길거나 많으면 저장된 1분봉을 읽고 결과에서 그린 것을 뺀다
 MAX_TICK_DAYS = 31
 MAX_TICK_CODE_DAYS = 60  # 종목 수 × 평일 수
-MAX_CODES = 10
-MAX_RUN_CODES = 20  # 5분봉처럼 1분봉보다 긴 봉으로 지난 날을 돌릴 때
+MAX_CODES = 10  # 장중에 켜 둘 때
+MAX_RUN_CODES = 20  # 지난 날을 돌릴 때
 MAX_CASH = 1_000_000_000_000  # VM이 셀 수 있는 돈의 한도(약 9조 원)보다 작게 둔다
 TIMEOUT_SECONDS = 60
 LISTS = ("plots", "markers", "hlines", "signals", "fills", "unfilled", "equity", "trace")
@@ -137,9 +137,8 @@ async def run(request: RunRequest) -> dict | bytes:
         minutes = int(strategy.started["interval"].removesuffix("m"))
     if minutes not in ALLOWED_MINUTES:
         raise StrategyError([{"message": f"{minutes}분봉은 돌릴 수 없습니다. {ALLOWED_MINUTES} 가운데 하나로 적어 주세요."}])
-    if minutes == 1 and len(request.codes) > MAX_CODES:
-        raise StrategyError([{"message": f"1분봉 전략은 종목을 {MAX_CODES}개까지 돌릴 수 있습니다."}])
-    options = [*request.to_options(), *(request.trace.to_options() if request.trace else ())]
+    options = [*request.to_options(), *(request.trace.to_options() if request.trace else ()),
+               *(() if request.has_drawings else ("--no-drawings",))]
     run_period = run_stored if request.reads_stored else run_ticks
     return await run_period(request, minutes, options)
 
@@ -147,8 +146,7 @@ async def run(request: RunRequest) -> dict | bytes:
 async def run_ticks(request: RunRequest, minutes: int, options: list[str]) -> bytes:
     candles = await read_days(request.list_weekdays(), minutes, request.list_codes())
     require_candles(request, {candle["code"] for candle in candles})
-    return await run_backtest(request.source, create_rows(request.codes, request.leader, candles), options,
-                              request.has_drawings)
+    return await run_backtest(request.source, create_rows(request.codes, request.leader, candles), options)
 
 
 async def run_stored(request: RunRequest, minutes: int, options: list[str]) -> bytes:
@@ -164,7 +162,7 @@ async def run_stored(request: RunRequest, minutes: int, options: list[str]) -> b
             logger.exception("저장된 분봉을 읽지 못했습니다")
             raise HTTPException(502, "시세를 읽지 못했습니다. 서버 로그를 보세요.") from error
         require_candles(request, found)
-    return await run_backtest(request.source, read(), options, request.has_drawings)
+    return await run_backtest(request.source, read(), options)
 
 
 def require_candles(request: RunRequest, found: set[str]) -> None:

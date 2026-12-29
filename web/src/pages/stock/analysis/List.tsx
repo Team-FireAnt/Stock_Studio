@@ -1,13 +1,14 @@
 import type { GraphNode } from '../../../api/types';
 import { useDayName } from '../../../state/day';
 import styles from './List.module.css';
-import type { MapProps } from './Map';
+import { wordId } from './coMoves';
+import type { OrbitProps } from './Orbit';
 import { Moved } from './Moved';
 import type { Parts } from './parts';
 import { noteOf, titleOf, unchecked } from './words';
 
 /** 그림과 같은 사실을 글로 적은 목록. 좁은 화면에서는 그림 대신 이것이 나온다 */
-export function List({ parts, changeOf, picked, onPick }: Pick<MapProps, 'parts' | 'changeOf' | 'picked' | 'onPick'>) {
+export function List({ parts, changeOf, picked, onPick }: Pick<OrbitProps, 'parts' | 'changeOf' | 'picked' | 'onPick'>) {
   const { short } = useDayName();
   return (
     <div className={styles.list}>
@@ -35,6 +36,20 @@ export function List({ parts, changeOf, picked, onPick }: Pick<MapProps, 'parts'
           </ul>
         </section>
       ))}
+      {parts.keywords.length > 0 && (
+        <section aria-label="공시에 적힌 내용">
+          <h3>공시에 적힌 내용</h3>
+          <ul>
+            {parts.keywords.map(({ name, contracts }) => (
+              <li key={name}>
+                <button type="button" aria-pressed={wordId(name) === picked} onClick={() => onPick(wordId(name))}>
+                  <span className={styles.name}>{name}<small>계약 {contracts.length}건</small></span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

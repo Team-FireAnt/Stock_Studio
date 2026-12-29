@@ -60,7 +60,7 @@ npm run build
 | 전략 검사·실행 요청 | `src/api/strategyRequests.ts` | #89, #139. 브라우저의 VM(`alchemy.wasm`)이 검사하고 돌린다. 공급사·고객사를 쓰는 전략만 시세 서버의 `/strategy/run`. 정리: `docs/browser-vm.md` |
 | 브라우저의 VM | `src/api/vm.ts`, `src/api/vmWorker.ts`, `src/api/vmCandles.ts`, `src/api/vmLines.ts` | #139. 저장소의 `alchemy/browser`를 Web Worker에서 부르고, 넣을 봉을 `/candles`로 모은다 |
 | 한국어를 코드로 | `src/api/strategyRequests.ts`(모양만) | #89 (받을 곳이 정해지지 않았다) |
-| 공급 관계 | `src/api/relations.ts`, `src/state/relations.ts` | #88의 5번 |
+| 공급 관계 | `src/api/relations.ts`, `src/state/relations.ts` | #88의 5번. 지식 그래프 팀이 덧붙인 `keywords`(공시에 적힌 키워드)와 `co_movement`(함께 움직인 기록)도 읽는다. 두 칸은 `knowledge_graph/guide/data.md`에 아직 "제안"으로 적혀 있다 |
 
 지금 연결된 것과 비어 있는 것은 아래와 같다.
 
@@ -70,7 +70,7 @@ npm run build
 | 주·월·년 봉, 틱 차트, 체결 목록 | 시세 서버가 주지 않아 비어 있다 |
 | 코드 검사 | 브라우저의 VM이 한다(#139, `src/api/compile.ts`). 서버에 묻지 않는다. 틀린 줄에 밑줄이 그어진다. 조건 카드와 실행 명령은 VM이 주지 않아 비어 있다 |
 | 전략 화면의 차트 | 그 종목의 마지막 하루의 봉을 `/candles`로 읽어 브라우저의 VM으로 돌려 그린다(`src/api/preview.ts`). 기준 종목(`leader`)을 쓰는 코드는 여기서 돌리지 못한다 |
-| 백테스트 | 그 기간의 봉을 `/candles`로 읽어 브라우저의 VM으로 돌린다(#139). 공급사·고객사를 쓰는 전략만 `POST /strategy/run`으로 돌린다(#89). 사고팔 종목을 10개까지, 기준 종목, 시작 금액, 수수료, 세금을 화면에서 골라 보낸다. 1분봉이 있는 2026-01-02부터 달력에서 날을 고르고, 한 번에 31일까지, 종목 수 × 평일 수는 60까지 돌린다. 결과는 서버에 저장할 곳이 없어 이 브라우저에 8개까지 둔다(`src/api/localBacktests.ts`, `src/api/backtestResult.ts`). 같은 기간의 코스피 선은 받을 곳이 없어 없다 |
+| 백테스트 | 그 기간의 봉을 `/candles`로 읽어 브라우저의 VM으로 돌린다(#139). 공급사·고객사를 쓰는 전략만 `POST /strategy/run`으로 돌린다(#89). 사고팔 종목을 20개까지, 기준 종목, 시작 금액, 수수료, 세금을 화면에서 골라 보낸다. 1분봉이 있는 2026-01-02부터 달력에서 날을 고르고, 한 번에 31일까지, 종목 수 × 평일 수는 60까지 돌린다. 결과는 서버에 저장할 곳이 없어 이 브라우저에 8개까지 둔다(`src/api/localBacktests.ts`, `src/api/backtestResult.ts`). 같은 기간의 코스피 선은 받을 곳이 없어 없다 |
 | 전략 디버거 | 저장된 백테스트를 `trace`를 붙여 브라우저의 VM으로 다시 돌려, 거래한 종목의 봉마다 조건 값과 가진 주식을 백테스트 기간 전체로 받는다(#117, `src/pages/debug/session.ts`). 고른 거래의 매수 직전에서 시작해 기간의 어느 봉으로든 넘겨 본다. 호가는 `/orderbook?at=`, 공급 관계는 `/relations?at=`에서 그 시각의 것을 읽는다. 그때의 체결, 지수, 뉴스는 받는 곳이 없어 비어 있다. 답에 `trace`가 없으면 그렇다고 적는다 |
 | 편집기의 문법 | 색 입히기와 자동완성은 언어 팀의 컴파일러가 아는 낱말을 따른다(`src/editor/language.ts`, `src/editor/words.ts`) |
 | 전략 저장 | 서버 대신 이 브라우저에 저장한다(`src/api/localStrategies.ts`). 다른 기기에서는 보이지 않고, 로그인이 생기면 서버로 옮긴다(#98) |

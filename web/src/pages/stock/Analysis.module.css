@@ -6,8 +6,18 @@
   display: grid;
   flex: 1 0 600px;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr) 388px 308px;
+  position: relative;
   gap: 8px;
   min-height: 0;
+}
+/* 지나온 그래프를 오가는 화살표. 그래프 칸 안쪽의 왼쪽 위에 놓는다. 읽는 중이거나 읽지 못했을 때도 남는다 */
+.walk {
+  position: absolute;
+  top: 48px;
+  left: 12px;
+  z-index: 1;
+  display: flex;
+  gap: 2px;
 }
 .graph,
 .relation,

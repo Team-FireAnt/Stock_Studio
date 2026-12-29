@@ -74,9 +74,16 @@ pub enum Event {
         shares: i64,
         reason: &'static str,
     },
+    /// 주문이 없어도 남기는 봉 하나의 조건 값과, 그 봉이 끝났을 때 가진 주식.
+    Trace {
+        conditions: Vec<Condition>,
+        shares: i64,
+        entry: Option<i64>,
+        return_pct: Value,
+    },
 }
 
-/// 주문을 낸 봉에서 조건 하나가 가졌던 값.
+/// 한 봉에서 조건 하나가 가졌던 값.
 pub struct Condition {
     pub text: String,
     pub unit: Unit,
@@ -139,6 +146,7 @@ impl Display for Event {
                 shares,
                 reason,
             } => write!(output, "unfilled\t{}\t{shares}\t{reason}", side.name()),
+            Event::Trace { shares, .. } => write!(output, "trace\t{shares}"),
         }
     }
 }

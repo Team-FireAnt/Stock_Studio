@@ -1,5 +1,6 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
+use std::ops::RangeInclusive;
 use std::rc::Rc;
 
 use crate::account::Account;
@@ -339,6 +340,13 @@ impl Position {
     }
 }
 
+fn read_close_time(bar: &Bar) -> Option<i64> {
+    match bar.get("bar_close_time") {
+        Some(&Number(time)) => Some(time),
+        _ => None,
+    }
+}
+
 pub struct Engine<'a> {
     module: &'a Module,
     cache: Vec<Option<Value>>,
@@ -353,6 +361,10 @@ pub struct Engine<'a> {
     /// 마지막 봉의 날짜. 1970년부터 센 한국 날짜다.
     last_day: Option<i64>,
     is_first_of_day: bool,
+    /// 이 시각부터 끝난 봉에서만 주문한다. 없으면 처음부터 주문한다.
+    trade_from: Option<i64>,
+    /// 조건 값을 모두 남길 봉의 마감 시각.
+    trace_times: Option<RangeInclusive<i64>>,
 }
 
 impl<'a> Engine<'a> {
@@ -382,7 +394,19 @@ impl<'a> Engine<'a> {
             is_first_bar: true,
             last_day: None,
             is_first_of_day: false,
+            trade_from: None,
+            trace_times: None,
         }
+    }
+
+    /// 그 전에 끝난 봉은 지표를 계산하는 데만 쓴다.
+    pub fn set_trade_from(&mut self, close_time: i64) {
+        self.trade_from = Some(close_time);
+    }
+
+    /// 마감 시각이 이 안에 있는 봉마다 `Event::Trace`를 낸다.
+    pub fn set_trace_times(&mut self, close_times: RangeInclusive<i64>) {
+        self.trace_times = Some(close_times);
     }
 
     fn prior(&self, index: usize, lag: usize) -> Value {
@@ -532,16 +556,50 @@ impl<'a> Engine<'a> {
         if self.is_first_of_day && self.has_pending_buy() {
             events.extend(self.cancel_order(FIRST_BAR));
         }
+        // 이 봉을 history에 넣은 뒤에는 앞의 봉을 가리키는 조건의 값이 달라진다.
+        if self.is_traced(bar) {
+            events.push(self.create_trace(bar)?);
+        }
         self.is_first_bar = false;
         self.save_history(bar)?;
         Ok(events)
     }
 
+    fn can_trade(&self, bar: &Bar) -> bool {
+        let Some(start) = self.trade_from else {
+            return true;
+        };
+        read_close_time(bar).is_some_and(|time| time >= start)
+    }
+
+    fn is_traced(&self, bar: &Bar) -> bool {
+        let Some(times) = &self.trace_times else {
+            return false;
+        };
+        read_close_time(bar).is_some_and(|time| times.contains(&time))
+    }
+
+    fn create_trace(&mut self, bar: &Bar) -> Result<Event> {
+        let conditions = self
+            .module
+            .find_conditions()
+            .into_iter()
+            .map(|node| self.read_condition(node, bar))
+            .collect();
+        let close = bar.get("close").unwrap_or(&Missing);
+        Ok(Event::Trace {
+            conditions,
+            shares: self.position.shares,
+            entry: self.position.entry,
+            return_pct: self.position.return_pct(close)?,
+        })
+    }
+
     /// 봉의 시각을 모르거나 하루에 봉이 하나뿐이면 막지 않는다. 막으면 한 번도 살 수 없다.
     fn check_day(&mut self, bar: &Bar) {
         let bar_seconds = i64::from(self.module.minutes) * 60;
-        let close_time = match bar.get("bar_close_time") {
-            Some(&Number(time)) if bar_seconds < DAY_SECONDS => time,
+        let close_time = match read_close_time(bar) {
+            Some(time) if bar_seconds < DAY_SECONDS => time,
             _ => return,
         };
         let open_time = close_time - bar_seconds;
@@ -579,7 +637,9 @@ impl<'a> Engine<'a> {
             })),
             Output::Marker(marker) => self.create_marker(marker, bar),
             Output::Level(level) => self.create_hline(level, bar),
-            Output::Order(..) | Output::SellExpr { .. } if is_stopped => Ok(None),
+            Output::Order(..) | Output::SellExpr { .. } if is_stopped || !self.can_trade(bar) => {
+                Ok(None)
+            }
             Output::Order(buy, test, shares) => {
                 let side = if *buy { Side::Buy } else { Side::Sell };
                 if !self.is_true(*test, bar)? {

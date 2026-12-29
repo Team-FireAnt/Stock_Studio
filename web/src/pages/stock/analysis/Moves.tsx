@@ -1,5 +1,6 @@
 import type { GraphMoves, GraphNode, GraphPair } from '../../../api/types';
 import { NOT_GIVEN } from '../../../parts/Missing';
+import { Help } from '../../../ui';
 import { moveLine, RISE_PCT, spanOf } from './coMoves';
 import styles from './Moves.module.css';
 
@@ -19,7 +20,10 @@ export interface MovesProps {
 export function Moves({ center, other, moves, pair }: MovesProps) {
   return (
     <section className={styles.moves} aria-label="함께 움직인 기록">
-      <h3>함께 움직인 기록</h3>
+      <h3>
+        함께 움직인 기록
+        <Help label="함께 움직인 기록 설명" text={`${center.name}의 주가가 ${RISE_PCT}% 이상 오른 날 가운데 ${other.name}도 시장 평균보다 더 오른 날을 셌어요. 전날 종가에서 그날 종가까지의 움직임이에요. 과거 기록이고, 납품 때문이라는 뜻은 아니에요.`} />
+      </h3>
       {moves === undefined ? (
         <p className={styles.small}>{NOT_GIVEN}</p>
       ) : moves === null ? (
@@ -30,12 +34,25 @@ export function Moves({ center, other, moves, pair }: MovesProps) {
         <p className={styles.small}>함께 움직이는지 아직 알 수 없어요. 비슷하지 않다는 뜻은 아니에요.</p>
       ) : (
         <>
-          <p className={styles.line}>{moveLine(center, other, pair, moves.window_days)} 과거 기록이고, 납품 때문이라는 뜻은 아니에요.</p>
-          <Days {...{ center, other, moves, pair }} />
-          <p className={styles.small}>전날 종가에서 그날 종가까지의 움직임으로 셌어요.</p>
+          <Count {...{ center, other, pair }} days={moves.window_days} />
+          <Days {...{ center, moves, pair }} />
         </>
       )}
     </section>
+  );
+}
+
+/** 몇 일 가운데 몇 일이었는지를 큰 숫자로. 글은 숫자가 무엇인지 알 만큼만 적는다 */
+function Count({ center, other, pair, days }: { center: GraphNode; other: GraphNode; pair: GraphPair; days: number }) {
+  const line = moveLine(center, other, pair, days);
+  const [hit, all] = [pair.hit_days?.length ?? 0, (pair.hit_days?.length ?? 0) + (pair.miss_days?.length ?? 0)];
+  if (pair.hit_days === null || pair.miss_days === null || all === 0) return <p className={styles.small}>{line}</p>;
+  return (
+    <div className={styles.count} role="img" aria-label={`${line} 과거 기록이에요.`}>
+      <strong>{Math.round((hit / all) * 100)}<small>%</small></strong>
+      <p><b>{all}</b>일 중 <b>{hit}</b>일</p>
+      <span>{RISE_PCT}% 이상 오른 날 기준 · 최근 {days}거래일 · 과거 기록</span>
+    </div>
   );
 }
 
@@ -43,7 +60,7 @@ const [LEFT, RIGHT, AT] = [10, 350, 16];
 const time = (day: string) => Date.parse(`${day}T00:00:00Z`);
 
 /** 가운데 회사가 오른 날을 날짜 띠에 찍는다. 맞은 날만 찍으면 늘 같이 오르는 것처럼 보이므로 아닌 날도 다른 모양으로 함께 찍는다 */
-function Days({ center, other, moves, pair }: { center: GraphNode; other: GraphNode; moves: GraphMoves; pair: GraphPair }) {
+function Days({ center, moves, pair }: { center: GraphNode; moves: GraphMoves; pair: GraphPair }) {
   const span = spanOf(moves);
   const { hit_days: hits, miss_days: misses } = pair;
   if (!span || !hits || !misses || hits.length + misses.length === 0) return null;
@@ -72,7 +89,7 @@ function Days({ center, other, moves, pair }: { center: GraphNode; other: GraphN
         })}
         {hits.map((day) => <circle key={day} className={styles.hit} cx={x(time(day))} cy={AT} r={4}><title>{`${day} 함께 오름`}</title></circle>)}
       </svg>
-      <p className={styles.small}>● {other.name}도 시장 평균보다 더 오른 날&emsp;✕ 그러지 못한 날</p>
+      <p className={styles.small}>● 함께 오른 날&emsp;✕ 아닌 날</p>
     </div>
   );
 }

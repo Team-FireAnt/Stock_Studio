@@ -35,8 +35,8 @@ export function History({ rows, current }: { rows: ApiState<BacktestRow[]>; curr
   );
 }
 
-function Outcome({ row: { status, progress, summary } }: { row: BacktestRow }) {
-  if (status === 'running') return <b className={s.quiet}>{Math.round(progress * 100)}%</b>;
+function Outcome({ row: { status, progress, stage, summary } }: { row: BacktestRow }) {
+  if (status === 'running') return <b className={s.quiet}>{stage === 'receiving' ? `${Math.round(progress * 100)}%` : '계산 중'}</b>;
   if (!summary) return <b className={s.failed}>실패</b>;
   return <b className={dirClass(summary.return_pct)}>{pct(summary.return_pct)}</b>;
 }

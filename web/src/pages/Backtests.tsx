@@ -51,8 +51,8 @@ export default function Backtests() {
   // 열어 둔 백테스트는 결과 쪽과 같은 때의 값을 보여 준다
   const listed = rows.data?.map((row) => {
     if (row.id !== backtest?.id) return row;
-    const { status, progress, result } = backtest;
-    return { ...row, status, progress, summary: result?.summary ?? null };
+    const { status, progress, stage, result } = backtest;
+    return { ...row, status, progress, stage, summary: result?.summary ?? null };
   });
 
   // 결과를 열면 그 결과를 낸 설정을 칸에 채운다. 고쳐서 바로 다시 돌릴 수 있다

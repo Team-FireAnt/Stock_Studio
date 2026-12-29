@@ -147,7 +147,6 @@ export function backtestResultOf(result: TeamResult, given: Given): BacktestResu
   const traded = new Set(stocks.map((s) => s.symbol));
   const summary = summaryOf(equity, trades, result, cash);
   const count = (n: number) => n.toLocaleString('ko-KR');
-  const sides = (side: 'buy' | 'sell') => result.fills.filter((f) => f.side === side).length;
   const stops = result.fills.filter((f) => f.reason === 'stop_loss').length;
   const open = trades.filter((t) => t.exit === 'open').length;
   const facts = [
@@ -157,7 +156,7 @@ export function backtestResultOf(result: TeamResult, given: Given): BacktestResu
     open > 0 && `${count(open)}종목은 끝까지 팔지 않았어요. 마지막 종가로 셈했어요.`,
   ].filter((text): text is string => Boolean(text));
   return {
-    summary, line: `거래일 ${summary.days}일 동안 ${count(sides('buy'))}번 사고 ${count(sides('sell'))}번 팔았어요.`, facts, equity: everyFive(equity), index: [], trades,
+    summary, line: `거래일 ${summary.days}일 동안 ${count(result.fills.length)}번 거래했어요.`, facts, equity: everyFive(equity), index: [], trades,
     orders: ordersOf(result, interval, nameOf),
     symbols: [...stocks.map((s) => role(s, 'trade')), ...(leader && !traded.has(leader.symbol) ? [role(leader, 'watch')] : [])],
     watches: [], watch_hits: { bars: equity.length, on: {} }, digest: '',

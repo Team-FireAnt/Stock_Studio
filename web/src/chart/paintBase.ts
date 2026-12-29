@@ -79,7 +79,7 @@ function paintPane(f: Frame, box: Box) {
   }
   if (box.pane.id === 'price') {
     if (f.kind === 'candle') paintCandles(f, box);
-    else paintCloses(f, box, f.dots ? theme.ink : closeColor(f)); // 빨강과 파랑 점이 묻히지 않게 먹색으로 긋는다
+    else paintCloses(f, box, f.dots ? theme.result : closeColor(f)); // 빨강과 파랑 점이 묻히지 않게 진한 회색으로 긋는다
   }
   for (const layer of box.pane.layers) {
     for (const line of layer.lines) {

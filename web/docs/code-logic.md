@@ -1993,7 +1993,7 @@ export function watchLive(code: string, heard: Heard): () => void {
 - **1–3줄** 시각과 봉 간격의 모양, 봉 목록의 모양, 시각으로 봉을 찾는 함수다.
 - **4줄** `clamp`는 값을 정해진 범위 안으로 밀어 넣는 함수다. `clamp(12, 0, 10)`은 10이고 `clamp(-3, 0, 10)`은 0이다.
 
-#### 보이는 구간의 모양 (6–15줄)
+#### 보이는 구간의 모양 (6–16줄)
 
 ```ts
   6  /** 화면에 보이는 구간. 봉은 시각이 아니라 번호로 같은 간격에 놓는다. 그래서 밤이나 동시호가 시간에 빈칸이 없다. */
@@ -2004,169 +2004,175 @@ export function watchLive(code: string, heard: Heard): () => void {
  11    barW: number;
  12  }
  13
- 14  const WIDEST = 48;
- 15  const NARROWEST = 0.1;
+ 14  /** 봉 하나의 가장 넓은 너비(px). 이보다 더 확대하지 못한다 */
+ 15  export const WIDEST = 48;
+ 16  const NARROWEST = 0.1;
 ```
 
 - **7–12줄** 앞에서 말한 숫자 두 개다. 봉을 시각이 아니라 번호로 늘어놓기 때문에, 장이 열리지 않는 밤이나 주말이 빈칸으로 남지 않는다.
-- **14–15줄** 봉의 너비는 48픽셀보다 굵어지지 않고, 0.1픽셀보다 가늘어지지 않는다.
+- **16–16줄** 봉의 너비는 48픽셀보다 굵어지지 않고, 0.1픽셀보다 가늘어지지 않는다.
 
-#### 봉 번호와 가로 위치 바꾸기 (17–20줄)
-
-```ts
- 17  /** 봉 가운데의 x. width 는 봉을 그리는 곳의 너비다. */
- 18  export const xOf = (v: Viewport, width: number, index: number) => width - (v.right - index) * v.barW;
- 19  /** x 에 있는 봉 번호(소수) */
- 20  export const indexAt = (v: Viewport, width: number, x: number) => v.right - (width - x) / v.barW;
-```
-
-- **18줄** 봉 번호를 가로 위치로 바꾼다. 오른쪽 끝에서 몇 봉이나 떨어졌는지 세어 봉 너비를 곱하고, 전체 너비에서 뺀다. 289번 봉은 600 − (299 − 289) × 6 = 540픽셀에 온다.
-- **20줄** 거꾸로 가로 위치를 봉 번호로 바꾼다. 540픽셀이면 299 − (600 − 540) ÷ 6 = 289번이다. 마우스가 가리키는 봉을 찾을 때 쓴다.
-
-#### 화면에 보이는 봉 (22–28줄)
+#### 봉 번호와 가로 위치 바꾸기 (18–21줄)
 
 ```ts
- 22  /** 조금이라도 보이는 첫 봉과 마지막 봉. 하나도 없으면 from > to */
- 23  export function visibleRange(v: Viewport, width: number, count: number): { from: number; to: number } {
- 24    return {
- 25      from: Math.max(0, Math.ceil(v.right - width / v.barW - 0.5)),
- 26      to: Math.min(count - 1, Math.floor(v.right + 0.5)),
- 27    };
- 28  }
+ 18  /** 봉 가운데의 x. width 는 봉을 그리는 곳의 너비다. */
+ 19  export const xOf = (v: Viewport, width: number, index: number) => width - (v.right - index) * v.barW;
+ 20  /** x 에 있는 봉 번호(소수) */
+ 21  export const indexAt = (v: Viewport, width: number, x: number) => v.right - (width - x) / v.barW;
 ```
 
-- **23–27줄** 보이는 첫 봉과 마지막 봉의 번호를 구한다. 0.5를 빼고 더하는 것은, 봉이 가운데를 기준으로 양쪽에 반씩 걸쳐 있어서 반만 보이는 봉도 넣으려는 것이다. `Math.ceil`은 올림, `Math.floor`는 내림이다. `Math.max(0, …)`와 `Math.min(count - 1, …)`은 없는 봉의 번호가 나오지 않게 막는다.
+- **19줄** 봉 번호를 가로 위치로 바꾼다. 오른쪽 끝에서 몇 봉이나 떨어졌는지 세어 봉 너비를 곱하고, 전체 너비에서 뺀다. 289번 봉은 600 − (299 − 289) × 6 = 540픽셀에 온다.
+- **21줄** 거꾸로 가로 위치를 봉 번호로 바꾼다. 540픽셀이면 299 − (600 − 540) ÷ 6 = 289번이다. 마우스가 가리키는 봉을 찾을 때 쓴다.
 
-#### 처음에 보여 줄 구간 (30–41줄)
+#### 화면에 보이는 봉 (23–29줄)
 
 ```ts
- 30  const usualWidth = (width: number) => clamp(width / 130, 4, 8);
- 31  /** 마지막 봉을 화면 오른쪽 끝에 붙이지 않고 비워 두는 봉 수 */
- 32  const margin = (width: number, barW: number) => clamp((width * 0.06) / barW, 1.5, 12);
- 33
- 34  /** 마지막 봉을 보여 주는 구간. barW 를 주지 않으면 너비에 맞게 정하고, 봉이 몇 개뿐이면 굵게 그린다. */
- 35  export function latestView(width: number, count: number, barW = clamp((width * 0.9) / Math.max(count, 1), usualWidth(width), 40)): Viewport {
- 36    return { barW, right: Math.max(count - 1, 0) + margin(width, barW) };
- 37  }
- 38
- 39  /** first 번 봉부터 마지막 봉까지 모두 보이는 구간. 오른쪽에는 margin 이 비우는 만큼(너비의 6%까지)을 남긴다. 그런 봉이 없으면 latestView 다. */
- 40  export const sinceView = (width: number, count: number, first: number) =>
- 41    latestView(width, count, first < count ? Math.min(40, (width * 0.94) / (count - first)) : undefined);
+ 23  /** 조금이라도 보이는 첫 봉과 마지막 봉. 하나도 없으면 from > to */
+ 24  export function visibleRange(v: Viewport, width: number, count: number): { from: number; to: number } {
+ 25    return {
+ 26      from: Math.max(0, Math.ceil(v.right - width / v.barW - 0.5)),
+ 27      to: Math.min(count - 1, Math.floor(v.right + 0.5)),
+ 28    };
+ 29  }
 ```
 
-- **30줄** 보통 때의 봉 너비다. 화면 너비의 130분의 1이고, 4픽셀과 8픽셀 사이다.
-- **32줄** 마지막 봉의 오른쪽에 비워 둘 봉 수다. 너비의 6%쯤이고, 1.5봉과 12봉 사이다.
-- **35–37줄** 마지막 봉을 보여 주는 구간이다. `barW = …`는 너비를 주지 않았을 때 쓸 값이다. 봉이 몇 개뿐이면 화면을 채우도록 굵게(40픽셀까지) 그린다.
-- **40–41줄** `first`번 봉부터 끝까지 모두 보이게 봉 너비를 정한다. 그날 전체를 한눈에 보여 줄 때 쓴다.
+- **24–28줄** 보이는 첫 봉과 마지막 봉의 번호를 구한다. 0.5를 빼고 더하는 것은, 봉이 가운데를 기준으로 양쪽에 반씩 걸쳐 있어서 반만 보이는 봉도 넣으려는 것이다. `Math.ceil`은 올림, `Math.floor`는 내림이다. `Math.max(0, …)`와 `Math.min(count - 1, …)`은 없는 봉의 번호가 나오지 않게 막는다.
 
-#### 너무 멀리 가지 않게 막기 (43–50줄)
+#### 처음에 보여 줄 구간 (31–44줄)
 
 ```ts
- 43  /** 봉이 모두 화면 밖으로 나가거나, 화면의 절반보다 작게 줄지 않게 막는다. */
- 44  export function clampView(v: Viewport, width: number, count: number): Viewport {
- 45    const smallest = Math.min(usualWidth(width), Math.max(NARROWEST, (width * 0.5) / Math.max(count, 1)));
- 46    const barW = clamp(v.barW, smallest, WIDEST);
- 47    const half = width / barW / 2;
- 48    const last = Math.max(count - 1, 0);
- 49    return { barW, right: clamp(v.right, Math.min(last, half), last + half) };
- 50  }
+ 31  const usualWidth = (width: number) => clamp(width / 130, 4, 8);
+ 32  /** 마지막 봉을 화면 오른쪽 끝에 붙이지 않고 비워 두는 봉 수 */
+ 33  const margin = (width: number, barW: number) => clamp((width * 0.06) / barW, 1.5, 12);
+ 34
+ 35  /** 마지막 봉을 보여 주는 구간. barW 를 주지 않으면 너비에 맞게 정하고, 봉이 몇 개뿐이면 굵게 그린다. */
+ 36  export function latestView(width: number, count: number, barW = clamp((width * 0.9) / Math.max(count, 1), usualWidth(width), 40)): Viewport {
+ 37    return { barW, right: Math.max(count - 1, 0) + margin(width, barW) };
+ 38  }
+ 39
+ 40  /** first 번 봉부터 마지막 봉까지가 한 화면에 들 때의 봉 너비. 그런 봉이 없으면 0 */
+ 41  export const widthSince = (width: number, count: number, first: number) => (first < count ? Math.min(40, (width * 0.94) / (count - first)) : 0);
+ 42
+ 43  /** first 번 봉부터 마지막 봉까지 모두 보이는 구간. 오른쪽에는 margin 이 비우는 만큼(너비의 6%까지)을 남긴다. 그런 봉이 없으면 latestView 다. */
+ 44  export const sinceView = (width: number, count: number, first: number) =>
+ 45    latestView(width, count, widthSince(width, count, first) || undefined);
+ 46
+ 47  /** 봉이 모두 화면 밖으로 나가거나, 화면의 절반보다 작게 줄지 않게 막는다. least 를 주면 봉을 그 너비보다 좁게 줄이지 못한다. */
+ 48  export function clampView(v: Viewport, width: number, count: number, least = 0): Viewport {
+ 49    const smallest = Math.max(least, Math.min(usualWidth(width), Math.max(NARROWEST, (width * 0.5) / Math.max(count, 1))));
+ 50    const barW = clamp(v.barW, Math.min(smallest, WIDEST), WIDEST);
+ 51    const half = width / barW / 2;
 ```
 
-- **44–45줄** 보는 구간이 봉이 있는 데서 너무 벗어나지 않게 붙잡는 함수다. 45줄은 가장 많이 줄였을 때의 봉 너비다. 봉이 많으면 봉 전체가 화면의 절반이 될 때까지 줄일 수 있다. 봉이 적으면 보통 너비(30줄)까지만 줄일 수 있고, 이때는 봉 전체가 절반보다 좁을 수도 있다.
-- **46줄** 봉 너비를 그 값과 48픽셀 사이로 맞춘다.
-- **47–48줄** 화면의 절반에 들어가는 봉 수와, 마지막 봉의 번호다.
-- **49줄** 오른쪽 끝도 막는다. 마지막 봉을 지나 화면의 절반까지만 갈 수 있고, 첫 봉 쪽으로도 화면의 절반까지만 갈 수 있다. 그래서 봉이 화면에서 모두 사라지는 일이 없다.
+- **31줄** 보통 때의 봉 너비다. 화면 너비의 130분의 1이고, 4픽셀과 8픽셀 사이다.
+- **33줄** 마지막 봉의 오른쪽에 비워 둘 봉 수다. 너비의 6%쯤이고, 1.5봉과 12봉 사이다.
+- **36–38줄** 마지막 봉을 보여 주는 구간이다. `barW = …`는 너비를 주지 않았을 때 쓸 값이다. 봉이 몇 개뿐이면 화면을 채우도록 굵게(40픽셀까지) 그린다.
+- **44–44줄** `first`번 봉부터 끝까지 모두 보이게 봉 너비를 정한다. 그날 전체를 한눈에 보여 줄 때 쓴다.
 
-#### 확대하기 (52–59줄)
+#### 너무 멀리 가지 않게 막기 (51–54줄)
 
 ```ts
- 52  /** x 에 있는 봉을 그 자리에 두고 확대하거나 줄인다. 다만 줄이느라 마지막 봉의 오른쪽이 전보다 넓게 비지는 않게 한다. */
- 53  export function zoomAt(v: Viewport, width: number, count: number, x: number, factor: number): Viewport {
- 54    const anchor = indexAt(v, width, x);
- 55    const { barW } = clampView({ ...v, barW: v.barW * factor }, width, count);
- 56    const last = count - 1;
- 57    const empty = Math.max(((v.right - last) * v.barW) / barW, margin(width, barW));
- 58    return clampView({ barW, right: Math.min(anchor + (width - x) / barW, last + empty) }, width, count);
- 59  }
+ 51    const half = width / barW / 2;
+ 52    const last = Math.max(count - 1, 0);
+ 53    return { barW, right: clamp(v.right, Math.min(last, half), last + half) };
+ 54  }
 ```
 
-- **53–54줄** 마우스 자리(`x`)를 가운데 두고 확대하거나 줄인다. 마우스가 놓인 자리의 봉 번호를 먼저 적어 둔다. 확대한 뒤에도 이 봉이 같은 자리에 있어야 한다.
-- **55줄** 봉 너비에 `factor`를 곱한다. 1보다 크면 확대, 작으면 축소다. 너무 크거나 작아지지 않게 `clampView`를 거친다.
-- **56–57줄** 줄일 때 오른쪽의 빈자리가 전보다 넓어지지 않게, 비워도 되는 봉 수를 구한다. 빈자리가 없었어도 보통 여백(32줄)까지는 비운다.
-- **58줄** 적어 둔 봉이 `x`에 그대로 오도록 `right`를 다시 셈한다. 18줄의 식을 `right`에 대해 푼 것이다.
+- **51–44줄** 보는 구간이 봉이 있는 데서 너무 벗어나지 않게 붙잡는 함수다. 51줄은 가장 많이 줄였을 때의 봉 너비다. 봉이 많으면 봉 전체가 화면의 절반이 될 때까지 줄일 수 있다. 봉이 적으면 보통 너비(31줄)까지만 줄일 수 있고, 이때는 봉 전체가 절반보다 좁을 수도 있다.
+- **51줄** 봉 너비를 그 값과 48픽셀 사이로 맞춘다.
+- **51–52줄** 화면의 절반에 들어가는 봉 수와, 마지막 봉의 번호다.
+- **53줄** 오른쪽 끝도 막는다. 마지막 봉을 지나 화면의 절반까지만 갈 수 있고, 첫 봉 쪽으로도 화면의 절반까지만 갈 수 있다. 그래서 봉이 화면에서 모두 사라지는 일이 없다.
 
-#### 끌기와 따라가기 (61–66줄)
+#### 확대하기 (56–63줄)
 
 ```ts
- 61  /** 오른쪽으로 dx 만큼 끈다. 옛 봉이 나온다. */
- 62  export const panBy = (v: Viewport, width: number, count: number, dx: number) =>
- 63    clampView({ ...v, right: v.right - dx / v.barW }, width, count);
- 64
- 65  /** 마지막 봉이 화면 안에 있는지. 이때는 새 봉이 생기면 따라간다. */
- 66  export const atLatest = (v: Viewport, count: number) => v.right >= count - 1;
+ 56  /** x 에 있는 봉을 그 자리에 두고 확대하거나 줄인다. 다만 줄이느라 마지막 봉의 오른쪽이 전보다 넓게 비지는 않게 한다. */
+ 57  export function zoomAt(v: Viewport, width: number, count: number, x: number, factor: number, least = 0): Viewport {
+ 58    const anchor = indexAt(v, width, x);
+ 59    const { barW } = clampView({ ...v, barW: v.barW * factor }, width, count, least);
+ 60    const last = count - 1;
+ 61    const empty = Math.max(((v.right - last) * v.barW) / barW, margin(width, barW));
+ 62    return clampView({ barW, right: Math.min(anchor + (width - x) / barW, last + empty) }, width, count, least);
+ 63  }
 ```
 
-- **62–63줄** 오른쪽으로 `dx`픽셀 끌면 `right`가 그만큼(`dx`를 봉 너비로 나눈 수) 줄어든다. 번호가 작은 봉, 곧 옛 봉이 나온다.
-- **66줄** 마지막 봉이 화면 안에 있는지다. 있으면 새 봉이 생길 때 따라간다.
+- **58–58줄** 마우스 자리(`x`)를 가운데 두고 확대하거나 줄인다. 마우스가 놓인 자리의 봉 번호를 먼저 적어 둔다. 확대한 뒤에도 이 봉이 같은 자리에 있어야 한다.
+- **60줄** 봉 너비에 `factor`를 곱한다. 1보다 크면 확대, 작으면 축소다. 너무 크거나 작아지지 않게 `clampView`를 거친다.
+- **60–61줄** 줄일 때 오른쪽의 빈자리가 전보다 넓어지지 않게, 비워도 되는 봉 수를 구한다. 빈자리가 없었어도 보통 여백(33줄)까지는 비운다.
+- **63줄** 적어 둔 봉이 `x`에 그대로 오도록 `right`를 다시 셈한다. 19줄의 식을 `right`에 대해 푼 것이다.
 
-#### 처음부터 다시 맞출지 정하기 (68–85줄)
+#### 끌기와 따라가기 (65–70줄)
 
 ```ts
- 68  /** 무엇을 보는 차트인지. 보는 구간은 이것이 바뀔 때 처음부터 다시 맞춘다 */
- 69  export interface Scene {
- 70    symbol: string;
- 71    tf: Timeframe;
- 72    since: Epoch | null;
- 73    /** 멈춘 봉이 있는지 */
- 74    paused: boolean;
- 75  }
- 76
- 77  /**
- 78   * 보던 자리를 버리고 처음부터 다시 맞출지. moved 는 사용자가 끌거나 확대해 놓았는지다.
- 79   * 보던 재생이 끝나서 since 가 생겼을 때는 옮겨 놓은 자리를 지킨다. 멈춘 봉에서 돌아온 것이면 하루 전체를 보려고 누른 것이다.
- 80   */
- 81  export function startsOver(before: Scene, after: Scene, moved: boolean): boolean {
- 82    if (before.symbol !== after.symbol || before.tf !== after.tf) return true;
- 83    const ended = before.since === null && !before.paused;
- 84    return before.since !== after.since && !(ended && moved);
- 85  }
+ 65  /** 오른쪽으로 dx 만큼 끈다. 옛 봉이 나온다. */
+ 66  export const panBy = (v: Viewport, width: number, count: number, dx: number, least = 0) =>
+ 67    clampView({ ...v, right: v.right - dx / v.barW }, width, count, least);
+ 68
+ 69  /** 마지막 봉이 화면 안에 있는지. 이때는 새 봉이 생기면 따라간다. */
+ 70  export const atLatest = (v: Viewport, count: number) => v.right >= count - 1;
 ```
 
-- **69–75줄** 무엇을 보는 차트인지를 네 가지로 적는다. 종목, 간격, 어디서부터 볼지(`since`), 멈춘 봉이 있는지(`paused`)다.
-- **81–82줄** 종목이나 간격이 바뀌었으면 보던 자리는 뜻이 없으므로 처음부터 다시 맞춘다.
-- **83–84줄** `since`가 바뀌었을 때도 다시 맞춘다. 다만 보고 있던 실행이 끝나서 `since`가 생긴 것이고 사용자가 화면을 옮겨 놓았으면, 그 자리를 지킨다. 코드의 설명 글에 있는 "재생"은 하루 재생 화면이 있던 때의 말이고, 지금은 끝난 실행이 이 길을 쓴다.
+- **68–65줄** 오른쪽으로 `dx`픽셀 끌면 `right`가 그만큼(`dx`를 봉 너비로 나눈 수) 줄어든다. 번호가 작은 봉, 곧 옛 봉이 나온다.
+- **70줄** 마지막 봉이 화면 안에 있는지다. 있으면 새 봉이 생길 때 따라간다.
 
-#### 봉이 늘어도 보던 자리 지키기 (87–94줄)
+#### 처음부터 다시 맞출지 정하기 (72–89줄)
 
 ```ts
- 87  /** 봉이 새로 생기거나 앞에 옛 봉이 붙어도 보던 자리를 지킨다. 마지막 봉을 보고 있었으면 새 마지막 봉을 따라간다. */
- 88  export function carryView(v: Viewport, width: number, before: Bars, after: Bars): Viewport {
- 89    if (!before.length || !after.length) return latestView(width, after.length);
- 90    if (atLatest(v, before.length)) return clampView({ ...v, right: v.right + (after.length - before.length) }, width, after.length);
- 91    const anchor = clamp(Math.round(v.right), 0, before.length - 1);
- 92    const moved = lastAtOrBefore(after, before[anchor]![TIME]);
- 93    return clampView({ ...v, right: v.right + (moved - anchor) }, width, after.length);
- 94  }
+ 72  /** 무엇을 보는 차트인지. 보는 구간은 이것이 바뀔 때 처음부터 다시 맞춘다 */
+ 73  export interface Scene {
+ 74    symbol: string;
+ 75    tf: Timeframe;
+ 76    since: Epoch | null;
+ 77    /** 멈춘 봉이 있는지 */
+ 78    paused: boolean;
+ 79  }
+ 80
+ 81  /**
+ 82   * 보던 자리를 버리고 처음부터 다시 맞출지. moved 는 사용자가 끌거나 확대해 놓았는지다.
+ 83   * 보던 재생이 끝나서 since 가 생겼을 때는 옮겨 놓은 자리를 지킨다. 멈춘 봉에서 돌아온 것이면 하루 전체를 보려고 누른 것이다.
+ 84   */
+ 85  export function startsOver(before: Scene, after: Scene, moved: boolean): boolean {
+ 86    if (before.symbol !== after.symbol || before.tf !== after.tf) return true;
+ 87    const ended = before.since === null && !before.paused;
+ 88    return before.since !== after.since && !(ended && moved);
+ 89  }
 ```
 
-- **88–89줄** 바뀌기 전 목록이나 바뀐 뒤 목록에 봉이 하나도 없으면 지킬 자리가 없으니 마지막 봉을 보여 준다.
-- **90줄** 마지막 봉을 보고 있었으면 늘어난 봉 수만큼 `right`를 더한다. 새 마지막 봉을 따라가는 셈이다.
-- **91–93줄** 옛 봉을 보고 있었으면, 오른쪽 끝에 있던 봉이 새 목록에서 몇 번이 됐는지 **시각으로** 찾아서 그 차이만큼 옮긴다. 앞에 옛 봉 600개가 붙으면 모든 봉의 번호가 600씩 밀리는데, 이 계산 덕분에 화면은 그대로다.
+- **73–79줄** 무엇을 보는 차트인지를 네 가지로 적는다. 종목, 간격, 어디서부터 볼지(`since`), 멈춘 봉이 있는지(`paused`)다.
+- **85–86줄** 종목이나 간격이 바뀌었으면 보던 자리는 뜻이 없으므로 처음부터 다시 맞춘다.
+- **87–88줄** `since`가 바뀌었을 때도 다시 맞춘다. 다만 보고 있던 실행이 끝나서 `since`가 생긴 것이고 사용자가 화면을 옮겨 놓았으면, 그 자리를 지킨다. 코드의 설명 글에 있는 "재생"은 하루 재생 화면이 있던 때의 말이고, 지금은 끝난 실행이 이 길을 쓴다.
 
-#### 봉 하나를 화면 안으로 들이기 (96–102줄)
+#### 봉이 늘어도 보던 자리 지키기 (91–98줄)
 
 ```ts
- 96  /** index 가 화면 밖이나 가장자리에 있으면 보이게 옮긴다. place(0 왼쪽 끝 ~ 1 오른쪽 끝)를 주지 않으면 가까운 쪽 끝에 둔다. */
- 97  export function reveal(v: Viewport, width: number, count: number, index: number, place?: number): Viewport {
- 98    const at = xOf(v, width, index) / width;
- 99    if (at >= 0.03 && at <= 0.97) return v;
-100    const target = place ?? clamp(at, 0.03, 0.97);
-101    return clampView({ ...v, right: index + ((1 - target) * width) / v.barW }, width, count);
-102  }
+ 91  /** 봉이 새로 생기거나 앞에 옛 봉이 붙어도 보던 자리를 지킨다. 마지막 봉을 보고 있었으면 새 마지막 봉을 따라간다. */
+ 92  export function carryView(v: Viewport, width: number, before: Bars, after: Bars): Viewport {
+ 93    if (!before.length || !after.length) return latestView(width, after.length);
+ 94    if (atLatest(v, before.length)) return clampView({ ...v, right: v.right + (after.length - before.length) }, width, after.length);
+ 95    const anchor = clamp(Math.round(v.right), 0, before.length - 1);
+ 96    const moved = lastAtOrBefore(after, before[anchor]![TIME]);
+ 97    return clampView({ ...v, right: v.right + (moved - anchor) }, width, after.length);
+ 98  }
 ```
 
-- **97–99줄** `index`번 봉이 화면에 보이게 옮기는 함수다. 그 봉이 화면의 왼쪽에서 몇 % 자리에 있는지 본다. 3%와 97% 사이면 이미 잘 보이므로 그대로 둔다.
-- **100–101줄** 아니면 `place`로 받은 자리에, 없으면 가까운 쪽 끝에 오도록 `right`를 다시 셈한다.
+- **92–93줄** 바뀌기 전 목록이나 바뀐 뒤 목록에 봉이 하나도 없으면 지킬 자리가 없으니 마지막 봉을 보여 준다.
+- **94줄** 마지막 봉을 보고 있었으면 늘어난 봉 수만큼 `right`를 더한다. 새 마지막 봉을 따라가는 셈이다.
+- **95–97줄** 옛 봉을 보고 있었으면, 오른쪽 끝에 있던 봉이 새 목록에서 몇 번이 됐는지 **시각으로** 찾아서 그 차이만큼 옮긴다. 앞에 옛 봉 600개가 붙으면 모든 봉의 번호가 600씩 밀리는데, 이 계산 덕분에 화면은 그대로다.
+
+#### 봉 하나를 화면 안으로 들이기 (100–106줄)
+
+```ts
+100  /** index 가 화면 밖이나 가장자리에 있으면 보이게 옮긴다. place(0 왼쪽 끝 ~ 1 오른쪽 끝)를 주지 않으면 가까운 쪽 끝에 둔다. */
+101  export function reveal(v: Viewport, width: number, count: number, index: number, place?: number): Viewport {
+102    const at = xOf(v, width, index) / width;
+103    if (at >= 0.03 && at <= 0.97) return v;
+104    const target = place ?? clamp(at, 0.03, 0.97);
+105    return clampView({ ...v, right: index + ((1 - target) * width) / v.barW }, width, count);
+106  }
+```
+
+- **101–103줄** `index`번 봉이 화면에 보이게 옮기는 함수다. 그 봉이 화면의 왼쪽에서 몇 % 자리에 있는지 본다. 3%와 97% 사이면 이미 잘 보이므로 그대로 둔다.
+- **104–105줄** 아니면 `place`로 받은 자리에, 없으면 가까운 쪽 끝에 오도록 `right`를 다시 셈한다.
 
 <a id="f08"></a>
 
@@ -2485,11 +2491,11 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
 
 **이 다섯 함수부터 읽는다.** 나머지는 여기에 살을 붙인 것이다.
 
-1. `update`(144줄): 새 재료를 받는다.
-2. `redraw`(434줄): "다음 화면 갱신 때 그려 달라"고 예약한다.
-3. `draw`(471줄): 예약된 때가 되면 불린다.
-4. `drawBase`(493줄): 아래 장을 그린다.
-5. `askOlder`(276줄): 왼쪽 끝에 가까우면 옛 봉을 부른다.
+1. `update`(146줄): 새 재료를 받는다.
+2. `redraw`(443줄): "다음 화면 갱신 때 그려 달라"고 예약한다.
+3. `draw`(481줄): 예약된 때가 되면 불린다.
+4. `drawBase`(503줄): 아래 장을 그린다.
+5. `askOlder`(285줄): 왼쪽 끝에 가까우면 옛 봉을 부른다.
 
 #### 가져오기 (1–24줄)
 
@@ -2515,7 +2521,7 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
  19  import { countdown, isMinutes } from './time';
  20  import type { UiStore } from './ui';
  21  import {
- 22    atLatest, carryView, clampView, indexAt, latestView, panBy, reveal, sinceView, startsOver, visibleRange, xOf, zoomAt, type Scene,
+ 22    atLatest, carryView, clampView, indexAt, latestView, panBy, reveal, sinceView, startsOver, visibleRange, widthSince, xOf, zoomAt, type Scene,
  23    type Viewport,
  24  } from './viewport';
 ```
@@ -2525,7 +2531,7 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
 - **14–20줄** 세로 계산, 사용자가 그린 선을 담은 상자, 여러 차트를 맞추는 도구, 색, 시각, 화면에 알릴 작은 상태다.
 - **21–24줄** [파일 7](#f07)의 가로 계산이다.
 
-#### 받는 재료 (26–37줄)
+#### 받는 재료 (26–39줄)
 
 ```ts
  26  export interface EngineInput {
@@ -2536,749 +2542,751 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
  31    compact: boolean;
  32    tools: boolean;
  33    since: Epoch | null;
- 34    onPick?: (t: Epoch) => void;
- 35    onNeedOlder?: () => void;
- 36  }
- 37
+ 34    /** since 부터 끝까지가 한 화면에 드는 것보다 더 줄이지 못하게 한다 */
+ 35    whole?: boolean;
+ 36    onPick?: (t: Epoch) => void;
+ 37    onNeedOlder?: () => void;
+ 38  }
+ 39
 ```
 
 - **26–27줄** 차트가 엔진에 건네는 재료의 모양이다. `model`은 [파일 6](#f06)이 만든 재료다.
 - **28–33줄** 그리는 모양, 실시간인지, 작은 차트인지, 그리기 도구를 쓰는지, 어디서부터 볼지다.
-- **34–35줄** 사용자가 봉을 골랐을 때(`onPick`)와 옛 봉이 필요할 때(`onNeedOlder`) 부를 함수다. 뒤의 것이 [파일 5](#f05)의 `loadOlder`로 이어진다.
+- **36–37줄** 사용자가 봉을 골랐을 때(`onPick`)와 옛 봉이 필요할 때(`onNeedOlder`) 부를 함수다. 뒤의 것이 [파일 5](#f05)의 `loadOlder`로 이어진다.
 
-#### 정해 둔 숫자 (39–55줄)
+#### 정해 둔 숫자 (41–57줄)
 
 ```ts
- 39  const GLIDE = 160;
- 40  /** 옛 봉을 불렀는데 답이 없으면 다시 부를 때까지 기다리는 시간(ms) */
- 41  const ASK_AGAIN = 3_000;
- 42  /** 멈춘 봉을 놓는 가로 자리(0 왼쪽 끝 ~ 1 오른쪽 끝). 그 앞의 흐름을 볼 수 있게 오른쪽에 치우쳐 둔다 */
- 43  const CURSOR_AT = 0.7;
- 44  /** 너비나 높이가 이보다 작으면 범례를 접는다 */
- 45  const SMALL = 420;
- 46  /** 비교 선의 왼쪽 축 너비 */
- 47  const COMPARE_AXIS = 54;
- 48  /** 봉이 끝나고 다음 봉의 첫 체결을 기다리는 시간(초). 이름표가 깜빡이지 않게 그동안 00:00 을 둔다 */
- 49  const NEXT_BAR = 5;
- 50
- 51  const sceneOf = ({ model: { symbol, tf, cursor }, since }: EngineInput): Scene => ({ symbol, tf, since, paused: cursor !== null });
+ 41  const GLIDE = 160;
+ 42  /** 옛 봉을 불렀는데 답이 없으면 다시 부를 때까지 기다리는 시간(ms) */
+ 43  const ASK_AGAIN = 3_000;
+ 44  /** 멈춘 봉을 놓는 가로 자리(0 왼쪽 끝 ~ 1 오른쪽 끝). 그 앞의 흐름을 볼 수 있게 오른쪽에 치우쳐 둔다 */
+ 45  const CURSOR_AT = 0.7;
+ 46  /** 너비나 높이가 이보다 작으면 범례를 접는다 */
+ 47  const SMALL = 420;
+ 48  /** 비교 선의 왼쪽 축 너비 */
+ 49  const COMPARE_AXIS = 54;
+ 50  /** 봉이 끝나고 다음 봉의 첫 체결을 기다리는 시간(초). 이름표가 깜빡이지 않게 그동안 00:00 을 둔다 */
+ 51  const NEXT_BAR = 5;
  52
- 53  /** 브라우저가 알려 준 기기 픽셀 수. 개발자 도구로 화면 배율을 흉내 낼 때는 배율이 빠진 값이 오므로, 어림한 값과 비슷할 때만 믿는다. */
- 54  const devicePixels = (guess: number, exact = guess) => Math.round(Math.abs(exact - guess) < 1 ? exact : guess);
- 55
+ 53  const sceneOf = ({ model: { symbol, tf, cursor }, since }: EngineInput): Scene => ({ symbol, tf, since, paused: cursor !== null });
+ 54
+ 55  /** 브라우저가 알려 준 기기 픽셀 수. 개발자 도구로 화면 배율을 흉내 낼 때는 배율이 빠진 값이 오므로, 어림한 값과 비슷할 때만 믿는다. */
+ 56  const devicePixels = (guess: number, exact = guess) => Math.round(Math.abs(exact - guess) < 1 ? exact : guess);
+ 57
 ```
 
-- **39줄** 마지막 봉으로 돌아갈 때 0.16초 동안 미끄러지듯 움직인다.
-- **41줄** 옛 봉을 불렀는데 답이 없으면, 3초가 지나야 다시 부를 수 있다.
-- **43줄** 멈춘 봉은 화면의 왼쪽에서 70% 자리에 둔다.
-- **45줄** 너비나 높이가 420픽셀보다 작으면 범례를 접는다.
-- **47줄** 비교 선이 있을 때 왼쪽 축의 너비다.
-- **49줄** 봉이 끝난 뒤 다음 체결이 올 때까지 5초 동안은 남은 시간을 00:00으로 둔다.
-- **51줄** 받은 재료에서 "무엇을 보는 차트인지"만 뽑는다. [파일 7](#f07)의 `Scene`이다.
-- **54줄** 캔버스의 크기를 화면의 실제 점 수에 맞추는 계산이다. 맞지 않으면 선이 번져 보인다.
+- **41줄** 마지막 봉으로 돌아갈 때 0.16초 동안 미끄러지듯 움직인다.
+- **43줄** 옛 봉을 불렀는데 답이 없으면, 3초가 지나야 다시 부를 수 있다.
+- **45줄** 멈춘 봉은 화면의 왼쪽에서 70% 자리에 둔다.
+- **47줄** 너비나 높이가 420픽셀보다 작으면 범례를 접는다.
+- **49줄** 비교 선이 있을 때 왼쪽 축의 너비다.
+- **51줄** 봉이 끝난 뒤 다음 체결이 올 때까지 5초 동안은 남은 시간을 00:00으로 둔다.
+- **53줄** 받은 재료에서 "무엇을 보는 차트인지"만 뽑는다. [파일 7](#f07)의 `Scene`이다.
+- **56줄** 캔버스의 크기를 화면의 실제 점 수에 맞추는 계산이다. 맞지 않으면 선이 번져 보인다.
 
-#### 기억하는 것 (57–94줄)
+#### 기억하는 것 (59–96줄)
 
 ```ts
- 57   * 캔버스 두 장을 맡는다. 아래 장에는 봉과 축을, 위 장에는 십자선과 사용자가 그린 것을 그린다.
- 58   * 바뀐 것이 있을 때만 다음 화면 갱신에 맞춰 한 번 그린다.
- 59   */
- 60  export class Engine implements SyncMember {
- 61    readonly pencil: Pencil;
- 62    private input: EngineInput | null = null;
- 63    private theme = readTheme();
- 64    private size = { width: 0, height: 0, dpr: 1 };
- 65    /** 가격 축의 너비. shared 는 함께 보는 차트 가운데 가장 넓은 것 */
- 66    private axis = { own: 0, shared: 0 };
- 67    /** 범례의 높이. used 만큼 봉을 내려 그린다 */
- 68    private legend = { height: 0, used: 0 };
- 69
- 70    /** 봉이 없거나 처음부터 다시 맞춰야 하면 null */
- 71    private view: Viewport | null = null;
- 72    /** 아직 끌거나 확대하지 않았다. 그동안은 봉이 늘거나 크기가 바뀌면 화면에 다시 맞춘다 */
- 73    private untouched = true;
- 74    /** 가격 축을 끌어서 정한 범위. null 이면 보이는 봉에 맞춘다 */
- 75    private manual: Range | null = null;
- 76    private glide: { from: number; to: number; start: number } | null = null;
- 77
- 78    private pointer: Point | null = null;
- 79    private cross: Cross | null = null;
- 80
- 81    private frame: Frame | null = null;
- 82    private deals: DealBox[] = [];
- 83    /** 마우스를 올려 펼쳐 놓은 겹친 점들의 번호 */
- 84    private openPile: number | null = null;
- 85    /** 지금 화면에 적혀 있는 남은 시간 */
- 86    private rest: string | null = null;
- 87    private baseStale = true;
- 88    private request = 0;
- 89    private asked = { oldest: 0, at: 0 };
- 90
- 91    private sync: { name: string; group: SyncGroup; leave: () => void } | null = null;
- 92    private shapes: { symbol: string; leave: () => void } | null = null;
- 93    private readonly cleanup: (() => void)[] = [];
- 94
+ 59   * 캔버스 두 장을 맡는다. 아래 장에는 봉과 축을, 위 장에는 십자선과 사용자가 그린 것을 그린다.
+ 60   * 바뀐 것이 있을 때만 다음 화면 갱신에 맞춰 한 번 그린다.
+ 61   */
+ 62  export class Engine implements SyncMember {
+ 63    readonly pencil: Pencil;
+ 64    private input: EngineInput | null = null;
+ 65    private theme = readTheme();
+ 66    private size = { width: 0, height: 0, dpr: 1 };
+ 67    /** 가격 축의 너비. shared 는 함께 보는 차트 가운데 가장 넓은 것 */
+ 68    private axis = { own: 0, shared: 0 };
+ 69    /** 범례의 높이. used 만큼 봉을 내려 그린다 */
+ 70    private legend = { height: 0, used: 0 };
+ 71
+ 72    /** 봉이 없거나 처음부터 다시 맞춰야 하면 null */
+ 73    private view: Viewport | null = null;
+ 74    /** 아직 끌거나 확대하지 않았다. 그동안은 봉이 늘거나 크기가 바뀌면 화면에 다시 맞춘다 */
+ 75    private untouched = true;
+ 76    /** 가격 축을 끌어서 정한 범위. null 이면 보이는 봉에 맞춘다 */
+ 77    private manual: Range | null = null;
+ 78    private glide: { from: number; to: number; start: number } | null = null;
+ 79
+ 80    private pointer: Point | null = null;
+ 81    private cross: Cross | null = null;
+ 82
+ 83    private frame: Frame | null = null;
+ 84    private deals: DealBox[] = [];
+ 85    /** 마우스를 올려 펼쳐 놓은 겹친 점들의 번호 */
+ 86    private openPile: number | null = null;
+ 87    /** 지금 화면에 적혀 있는 남은 시간 */
+ 88    private rest: string | null = null;
+ 89    private baseStale = true;
+ 90    private request = 0;
+ 91    private asked = { oldest: 0, at: 0 };
+ 92
+ 93    private sync: { name: string; group: SyncGroup; leave: () => void } | null = null;
+ 94    private shapes: { symbol: string; leave: () => void } | null = null;
+ 95    private readonly cleanup: (() => void)[] = [];
+ 96
 ```
 
-- **60–61줄** `Engine`이라는 틀이다. `implements SyncMember`는 "다른 차트와 맞추는 데 필요한 함수들을 갖추겠다"는 약속이다.
-- **62–64줄** 마지막으로 받은 재료, 색, 크기다. `dpr`은 화면의 점이 얼마나 촘촘한지다. 맥북 화면에서는 보통 2다.
-- **66–68줄** 가격 축의 너비와 범례의 높이다.
-- **71줄** 지금 보는 구간이다. `null`이면 "처음부터 다시 맞춰라"는 뜻이다.
-- **73줄** 사용자가 아직 끌거나 확대하지 않았는지다. 손대지 않았으면 봉이 늘거나 크기가 바뀔 때 알아서 다시 맞춘다.
-- **75줄** 사용자가 가격 축을 끌어 정한 범위다.
-- **76줄** 미끄러지는 중이면 어디서 어디로 가는지다.
-- **78–79줄** 마우스의 위치와 십자선이다.
-- **81–89줄** 마지막으로 정한 자리, 체결 표시의 자리, 적혀 있는 남은 시간, 아래 장을 다시 그려야 하는지(`baseStale`), 예약 번호(`request`), 마지막으로 옛 봉을 부른 때다.
-- **91–93줄** 다른 차트와의 연결, 사용자가 그린 선과의 연결, 치울 때 부를 함수들이다.
+- **62–63줄** `Engine`이라는 틀이다. `implements SyncMember`는 "다른 차트와 맞추는 데 필요한 함수들을 갖추겠다"는 약속이다.
+- **64–66줄** 마지막으로 받은 재료, 색, 크기다. `dpr`은 화면의 점이 얼마나 촘촘한지다. 맥북 화면에서는 보통 2다.
+- **68–70줄** 가격 축의 너비와 범례의 높이다.
+- **73줄** 지금 보는 구간이다. `null`이면 "처음부터 다시 맞춰라"는 뜻이다.
+- **75줄** 사용자가 아직 끌거나 확대하지 않았는지다. 손대지 않았으면 봉이 늘거나 크기가 바뀔 때 알아서 다시 맞춘다.
+- **77줄** 사용자가 가격 축을 끌어 정한 범위다.
+- **78줄** 미끄러지는 중이면 어디서 어디로 가는지다.
+- **80–81줄** 마우스의 위치와 십자선이다.
+- **83–91줄** 마지막으로 정한 자리, 체결 표시의 자리, 적혀 있는 남은 시간, 아래 장을 다시 그려야 하는지(`baseStale`), 예약 번호(`request`), 마지막으로 옛 봉을 부른 때다.
+- **93–95줄** 다른 차트와의 연결, 사용자가 그린 선과의 연결, 치울 때 부를 함수들이다.
 
-#### 만들어질 때 한 번 하는 준비 (96–135줄)
+#### 만들어질 때 한 번 하는 준비 (98–137줄)
 
 ```ts
- 96      host: HTMLElement,
- 97      private readonly key: HTMLElement,
- 98      private readonly base: HTMLCanvasElement,
- 99      private readonly overlay: HTMLCanvasElement,
-100      private readonly ui: UiStore,
-101    ) {
-102      this.pencil = new Pencil({
-103        symbol: () => this.input!.model.symbol,
-104        frame: () => this.frame,
-105        redraw: () => this.redraw(false),
-106        onTool: (tool) => {
-107          overlay.style.touchAction = tool === 'cursor' ? '' : 'none'; // 손가락으로 위아래로 그을 때 화면이 내려가지 않게
-108          ui.set({ tool, typing: null });
-109        },
-110        onType: (at, point) => ui.set({ typing: { at, point } }),
-111      });
-112      const resize = new ResizeObserver((entries) => {
-113        for (const entry of entries) if (entry.target === host) this.resize(entry);
-114        else this.legendResized(entry.contentRect.height);
-115      });
-116      resize.observe(key); // 처음 그릴 때 범례의 높이를 알 수 있게 먼저 본다
-117      // 기기 픽셀로 센 크기를 받아야 캔버스가 번지지 않는다. 사파리는 이 값을 주지 않아서 resize 에서 직접 계산한다
-118      resize.observe(host, 'devicePixelContentBoxSize' in ResizeObserverEntry.prototype ? { box: 'device-pixel-content-box' } : undefined);
-119      const clock = setInterval(() => {
-120        if (this.countdown() !== this.rest) this.redraw();
-121      }, 500);
-122      const relook = () => {
-123        this.theme = readTheme();
-124        this.redraw();
-125      };
-126      document.fonts.addEventListener('loadingdone', relook); // 글꼴이 늦게 오면 글자 너비가 달라진다
-127      this.cleanup.push(
-128        () => resize.disconnect(),
-129        () => clearInterval(clock),
-130        () => cancelAnimationFrame(this.request),
-131        () => document.fonts.removeEventListener('loadingdone', relook),
-132        onThemeChange(relook),
-133      );
-134    }
-135
+ 98      host: HTMLElement,
+ 99      private readonly key: HTMLElement,
+100      private readonly base: HTMLCanvasElement,
+101      private readonly overlay: HTMLCanvasElement,
+102      private readonly ui: UiStore,
+103    ) {
+104      this.pencil = new Pencil({
+105        symbol: () => this.input!.model.symbol,
+106        frame: () => this.frame,
+107        redraw: () => this.redraw(false),
+108        onTool: (tool) => {
+109          overlay.style.touchAction = tool === 'cursor' ? '' : 'none'; // 손가락으로 위아래로 그을 때 화면이 내려가지 않게
+110          ui.set({ tool, typing: null });
+111        },
+112        onType: (at, point) => ui.set({ typing: { at, point } }),
+113      });
+114      const resize = new ResizeObserver((entries) => {
+115        for (const entry of entries) if (entry.target === host) this.resize(entry);
+116        else this.legendResized(entry.contentRect.height);
+117      });
+118      resize.observe(key); // 처음 그릴 때 범례의 높이를 알 수 있게 먼저 본다
+119      // 기기 픽셀로 센 크기를 받아야 캔버스가 번지지 않는다. 사파리는 이 값을 주지 않아서 resize 에서 직접 계산한다
+120      resize.observe(host, 'devicePixelContentBoxSize' in ResizeObserverEntry.prototype ? { box: 'device-pixel-content-box' } : undefined);
+121      const clock = setInterval(() => {
+122        if (this.countdown() !== this.rest) this.redraw();
+123      }, 500);
+124      const relook = () => {
+125        this.theme = readTheme();
+126        this.redraw();
+127      };
+128      document.fonts.addEventListener('loadingdone', relook); // 글꼴이 늦게 오면 글자 너비가 달라진다
+129      this.cleanup.push(
+130        () => resize.disconnect(),
+131        () => clearInterval(clock),
+132        () => cancelAnimationFrame(this.request),
+133        () => document.fonts.removeEventListener('loadingdone', relook),
+134        onThemeChange(relook),
+135      );
+136    }
+137
 ```
 
-- **95–100줄** 차트가 놓인 상자, 범례, 캔버스 두 장, 화면에 알릴 상태를 받는다.
-- **102–111줄** 추세선을 긋는 도구를 만들고, 그 도구가 필요할 때 부를 함수들을 건넨다. 종목, 마지막 자리, 다시 그리기, 도구가 바뀌었을 때, 글자를 적을 때다.
-- **112–115줄** 상자나 범례의 크기가 바뀌면 브라우저가 알려 주게 한다.
-- **116–118줄** 범례와 상자를 지켜보기 시작한다. 될 수 있으면 실제 점 수로 센 크기를 받는다.
-- **119–121줄** 0.5초마다 남은 시간의 글자가 달라졌는지 보고, 달라졌을 때만 다시 그린다.
-- **122–125줄** 색을 다시 읽고 그리는 함수다.
-- **126줄** 글꼴이 늦게 도착하면 글자 너비가 달라지므로 다시 그린다.
-- **127–133줄** 차트가 사라질 때 할 일을 모아 둔다. 지켜보기를 멈추고, 시계를 멈추고, 예약을 거둔다. 화면의 밝기 설정이 바뀔 때 다시 그리는 부탁도 여기서 함께 한다.
+- **98–102줄** 차트가 놓인 상자, 범례, 캔버스 두 장, 화면에 알릴 상태를 받는다.
+- **104–113줄** 추세선을 긋는 도구를 만들고, 그 도구가 필요할 때 부를 함수들을 건넨다. 종목, 마지막 자리, 다시 그리기, 도구가 바뀌었을 때, 글자를 적을 때다.
+- **114–117줄** 상자나 범례의 크기가 바뀌면 브라우저가 알려 주게 한다.
+- **118–120줄** 범례와 상자를 지켜보기 시작한다. 될 수 있으면 실제 점 수로 센 크기를 받는다.
+- **121–123줄** 0.5초마다 남은 시간의 글자가 달라졌는지 보고, 달라졌을 때만 다시 그린다.
+- **124–127줄** 색을 다시 읽고 그리는 함수다.
+- **128줄** 글꼴이 늦게 도착하면 글자 너비가 달라지므로 다시 그린다.
+- **129–135줄** 차트가 사라질 때 할 일을 모아 둔다. 지켜보기를 멈추고, 시계를 멈추고, 예약을 거둔다. 화면의 밝기 설정이 바뀔 때 다시 그리는 부탁도 여기서 함께 한다.
 
-#### 치우기 (137–141줄)
-
-```ts
-137      this.sync?.leave();
-138      this.shapes?.leave();
-139      this.cleanup.forEach((f) => f());
-140    }
-141
-```
-
-- **136–140줄** 차트가 화면에서 사라질 때 불린다. 다른 차트, 그린 선과의 연결을 끊고 모아 둔 함수를 모두 부른다.
-
-#### update: 새 재료 받기 (143–166줄)
+#### 치우기 (139–143줄)
 
 ```ts
+139      this.sync?.leave();
+140      this.shapes?.leave();
+141      this.cleanup.forEach((f) => f());
+142    }
 143
-144    update(next: EngineInput) {
-145      const prev = this.input;
-146      this.input = next;
-147      const { symbol, bars, cursor } = next.model;
-148      if (this.shapes?.symbol !== symbol) {
-149        this.shapes?.leave();
-150        this.shapes = { symbol, leave: shapeStore.subscribe(symbol, () => this.redraw(false)) };
-151      }
-152      const moved = !this.untouched && bars.length > 0; // 봉을 새로 읽느라 비어 있으면 지킬 자리가 없다
-153      if (!prev || startsOver(sceneOf(prev), sceneOf(next), moved)) {
-154        this.view = this.manual = this.glide = null;
-155        this.untouched = true;
-156        this.asked = { oldest: 0, at: 0 };
-157        this.setCross(null);
-158        this.pencil.cancel();
-159      } else if (prev.model.bars !== bars) {
-160        this.carry(prev.model);
-161      }
-162      if (prev?.tools && !next.tools) this.pencil.cancel();
-163      if (cursor && cursor.t !== prev?.model.cursor?.t) this.showCursor();
-164      this.redraw();
-165    }
-166
 ```
 
-- **144–147줄** 앞의 재료를 따로 적어 두고 새 재료로 바꾼다. 둘을 견주어 무엇이 달라졌는지 본다.
-- **148–151줄** 종목이 바뀌었으면, 그 종목에 사용자가 그려 둔 선을 새로 이어 받는다.
-- **152줄** 사용자가 화면을 옮겨 놓았는지다. 봉이 비어 있으면 지킬 자리가 없으니 아니라고 본다.
-- **153–158줄** 처음 받았거나 종목, 간격, `since` 가운데 하나가 바뀌었으면 처음부터 다시 맞춘다. 판단은 [파일 7](#f07)의 `startsOver`가 한다. `a = b = c = null`은 셋을 모두 `null`로 만드는 줄임이다.
-- **159–161줄** 봉만 바뀌었으면 보던 자리를 지킨다.
-- **162줄** 그리기 도구를 끈 차트가 됐으면 긋던 선을 취소한다.
-- **163줄** 멈춘 시각이 바뀌었으면 그 봉이 보이게 옮긴다.
-- **164줄** 다시 그리도록 예약한다.
+- **139–142줄** 차트가 화면에서 사라질 때 불린다. 다른 차트, 그린 선과의 연결을 끊고 모아 둔 함수를 모두 부른다.
 
-#### carry: 봉이 바뀌어도 보던 자리 지키기 (168–176줄)
+#### update: 새 재료 받기 (145–168줄)
 
 ```ts
-168    private carry(before: Model) {
-169      const { bars, cursor } = this.input!.model;
-170      const paused = cursor !== null && cursor.index < bars.length - 1;
-171      if (this.view) this.view = !bars.length || (this.untouched && !paused) ? null : carryView(this.view, this.plotWidth, before.bars, bars);
-172      const t = this.cross && !this.pointer && before.bars[this.cross.index]?.[TIME];
-173      if (t) this.cross = { index: Math.max(0, lastAtOrBefore(bars, t)), y: null };
-174      this.ui.set({ index: this.crossIndex });
-175    }
-176
+145
+146    update(next: EngineInput) {
+147      const prev = this.input;
+148      this.input = next;
+149      const { symbol, bars, cursor } = next.model;
+150      if (this.shapes?.symbol !== symbol) {
+151        this.shapes?.leave();
+152        this.shapes = { symbol, leave: shapeStore.subscribe(symbol, () => this.redraw(false)) };
+153      }
+154      const moved = !this.untouched && bars.length > 0; // 봉을 새로 읽느라 비어 있으면 지킬 자리가 없다
+155      if (!prev || startsOver(sceneOf(prev), sceneOf(next), moved)) {
+156        this.view = this.manual = this.glide = null;
+157        this.untouched = true;
+158        this.asked = { oldest: 0, at: 0 };
+159        this.setCross(null);
+160        this.pencil.cancel();
+161      } else if (prev.model.bars !== bars) {
+162        this.carry(prev.model);
+163      }
+164      if (prev?.tools && !next.tools) this.pencil.cancel();
+165      if (cursor && cursor.t !== prev?.model.cursor?.t) this.showCursor();
+166      this.redraw();
+167    }
+168
 ```
 
-- **168–170줄** 재료가 바뀌었을 때 보던 자리를 지키는 함수다. 멈춘 봉 뒤에 봉이 더 있는지 본다.
-- **171줄** 사용자가 손대지 않았고 멈춘 것도 아니면 `null`로 두어 새로 맞춘다. 아니면 [파일 7](#f07)의 `carryView`로 자리를 지킨다.
-- **172–173줄** 마우스가 아니라 키보드나 다른 차트가 세운 십자선이면, 같은 시각의 봉을 새 목록에서 다시 찾아 놓는다.
-- **174줄** 십자선이 가리키는 봉 번호를 범례에 알린다.
+- **146–149줄** 앞의 재료를 따로 적어 두고 새 재료로 바꾼다. 둘을 견주어 무엇이 달라졌는지 본다.
+- **150–153줄** 종목이 바뀌었으면, 그 종목에 사용자가 그려 둔 선을 새로 이어 받는다.
+- **154줄** 사용자가 화면을 옮겨 놓았는지다. 봉이 비어 있으면 지킬 자리가 없으니 아니라고 본다.
+- **155–160줄** 처음 받았거나 종목, 간격, `since` 가운데 하나가 바뀌었으면 처음부터 다시 맞춘다. 판단은 [파일 7](#f07)의 `startsOver`가 한다. `a = b = c = null`은 셋을 모두 `null`로 만드는 줄임이다.
+- **161–163줄** 봉만 바뀌었으면 보던 자리를 지킨다.
+- **164줄** 그리기 도구를 끈 차트가 됐으면 긋던 선을 취소한다.
+- **165줄** 멈춘 시각이 바뀌었으면 그 봉이 보이게 옮긴다.
+- **166줄** 다시 그리도록 예약한다.
 
-#### 다른 차트와 묶기, 되돌리기 (178–197줄)
+#### carry: 봉이 바뀌어도 보던 자리 지키기 (170–178줄)
 
 ```ts
-178      if (this.sync?.name === name) return;
-179      this.sync?.leave();
-180      this.axis.shared = 0;
-181      this.sync = name ? { name, ...joinSync(name, this) } : null;
-182      this.redraw();
-183    }
-184
-185    /** 그린 것을 한 단계 되돌린다. 그리기 도구가 없는 차트면 false */
-186    undo(): boolean {
-187      if (this.usesTools) shapeStore.undo(this.input!.model.symbol);
-188      return this.usesTools;
-189    }
-190
-191    get compact() {
-192      return this.input?.compact ?? false;
-193    }
-194    get usesTools() {
-195      return this.input?.tools ?? false;
-196    }
-197
+170    private carry(before: Model) {
+171      const { bars, cursor } = this.input!.model;
+172      const paused = cursor !== null && cursor.index < bars.length - 1;
+173      if (this.view) this.view = !bars.length || (this.untouched && !paused) ? null : carryView(this.view, this.plotWidth, before.bars, bars);
+174      const t = this.cross && !this.pointer && before.bars[this.cross.index]?.[TIME];
+175      if (t) this.cross = { index: Math.max(0, lastAtOrBefore(bars, t)), y: null };
+176      this.ui.set({ index: this.crossIndex });
+177    }
+178
 ```
 
-- **177–183줄** 이름이 같은 차트끼리 십자선과 구간을 맞춘다. 이름이 바뀌었으면 앞의 묶음에서 나오고 새 묶음에 들어간다.
-- **186–189줄** 사용자가 그린 선을 한 단계 되돌린다.
-- **191–196줄** 작은 차트인지, 그리기 도구를 쓰는지 묻는 값이다. `get`이 붙은 것은 괄호 없이 `this.compact`처럼 쓴다.
+- **170–172줄** 재료가 바뀌었을 때 보던 자리를 지키는 함수다. 멈춘 봉 뒤에 봉이 더 있는지 본다.
+- **173줄** 사용자가 손대지 않았고 멈춘 것도 아니면 `null`로 두어 새로 맞춘다. 아니면 [파일 7](#f07)의 `carryView`로 자리를 지킨다.
+- **174–175줄** 마우스가 아니라 키보드나 다른 차트가 세운 십자선이면, 같은 시각의 봉을 새 목록에서 다시 찾아 놓는다.
+- **176줄** 십자선이 가리키는 봉 번호를 범례에 알린다.
 
-#### 끌기와 확대 (199–219줄)
+#### 다른 차트와 묶기, 되돌리기 (180–199줄)
 
 ```ts
+180      if (this.sync?.name === name) return;
+181      this.sync?.leave();
+182      this.axis.shared = 0;
+183      this.sync = name ? { name, ...joinSync(name, this) } : null;
+184      this.redraw();
+185    }
+186
+187    /** 그린 것을 한 단계 되돌린다. 그리기 도구가 없는 차트면 false */
+188    undo(): boolean {
+189      if (this.usesTools) shapeStore.undo(this.input!.model.symbol);
+190      return this.usesTools;
+191    }
+192
+193    get compact() {
+194      return this.input?.compact ?? false;
+195    }
+196    get usesTools() {
+197      return this.input?.tools ?? false;
+198    }
 199
-200    /** 차트를 오른쪽으로 dx, 아래로 dy 만큼 끈다. 위아래는 가격 축을 손으로 맞춰 둔 동안에만 움직인다. */
-201    pan(dx: number, dy = 0) {
-202      if (!this.view) return;
-203      const box = this.frame?.boxes[0];
-204      if (this.manual && box) {
-205        const by = valueAt(box, 0) - valueAt(box, dy);
-206        this.manual = { min: this.manual.min + by, max: this.manual.max + by };
-207      }
-208      this.look(panBy(this.view, this.plotWidth, this.count, dx));
-209    }
-210
-211    /** x 에 있는 봉을 그 자리에 두고 확대한다. x 를 주지 않으면 십자선이 놓인 봉, 마지막 봉, 화면 가운데 순으로 있는 것을 기준으로 한다. */
-212    zoom(factor: number, x?: number) {
-213      if (!this.view) return;
-214      const width = this.plotWidth;
-215      const pin = this.cross?.index ?? (atLatest(this.view, this.count) ? this.count - 1 : null);
-216      const anchor = x !== undefined ? x - this.left : pin === null ? width / 2 : xOf(this.view, width, pin);
-217      this.look(zoomAt(this.view, width, this.count, clamp(anchor, 0, width), factor));
+```
+
+- **180–185줄** 이름이 같은 차트끼리 십자선과 구간을 맞춘다. 이름이 바뀌었으면 앞의 묶음에서 나오고 새 묶음에 들어간다.
+- **188–191줄** 사용자가 그린 선을 한 단계 되돌린다.
+- **193–198줄** 작은 차트인지, 그리기 도구를 쓰는지 묻는 값이다. `get`이 붙은 것은 괄호 없이 `this.compact`처럼 쓴다.
+
+#### 끌기와 확대 (208–228줄)
+
+```ts
+208
+209    /** 차트를 오른쪽으로 dx, 아래로 dy 만큼 끈다. 위아래는 가격 축을 손으로 맞춰 둔 동안에만 움직인다. */
+210    pan(dx: number, dy = 0) {
+211      if (!this.view) return;
+212      const box = this.frame?.boxes[0];
+213      if (this.manual && box) {
+214        const by = valueAt(box, 0) - valueAt(box, dy);
+215        this.manual = { min: this.manual.min + by, max: this.manual.max + by };
+216      }
+217      this.look(panBy(this.view, this.plotWidth, this.count, dx, this.least));
 218    }
 219
+220    /** x 에 있는 봉을 그 자리에 두고 확대한다. x 를 주지 않으면 십자선이 놓인 봉, 마지막 봉, 화면 가운데 순으로 있는 것을 기준으로 한다. */
+221    zoom(factor: number, x?: number) {
+222      if (!this.view) return;
+223      const width = this.plotWidth;
+224      const pin = this.cross?.index ?? (atLatest(this.view, this.count) ? this.count - 1 : null);
+225      const anchor = x !== undefined ? x - this.left : pin === null ? width / 2 : xOf(this.view, width, pin);
+226      this.look(zoomAt(this.view, width, this.count, clamp(anchor, 0, width), factor, this.least));
+227    }
+228
 ```
 
-- **201–202줄** 차트를 끈다. 아직 보는 구간이 없으면 아무것도 하지 않는다.
-- **203–207줄** 가격 축을 손으로 맞춰 둔 동안에는 위아래로도 끌 수 있다. 끈 픽셀이 몇 원인지 구해서 범위를 옮긴다.
-- **208줄** 가로로 옮긴 구간을 정한다.
-- **212–216줄** 확대의 기준이 될 자리를 고른다. 마우스 자리, 십자선이 놓인 봉, 마지막 봉, 화면 가운데 순서다.
-- **217줄** 그 자리를 두고 확대한다.
+- **210–211줄** 차트를 끈다. 아직 보는 구간이 없으면 아무것도 하지 않는다.
+- **212–216줄** 가격 축을 손으로 맞춰 둔 동안에는 위아래로도 끌 수 있다. 끈 픽셀이 몇 원인지 구해서 범위를 옮긴다.
+- **218줄** 가로로 옮긴 구간을 정한다.
+- **221–225줄** 확대의 기준이 될 자리를 고른다. 마우스 자리, 십자선이 놓인 봉, 마지막 봉, 화면 가운데 순서다.
+- **227줄** 그 자리를 두고 확대한다.
 
-#### 마지막 봉으로, 멈춘 봉으로, 첫 봉으로 (221–246줄)
+#### 마지막 봉으로, 멈춘 봉으로, 첫 봉으로 (230–255줄)
 
 ```ts
-221      if (this.view) this.jump(this.count - 1, latestView(this.plotWidth, this.count, this.view.barW).right);
-222    }
-223
-224    /** 떠나온 자리로 돌아간다. 멈춰 있는 차트에서는 멈춘 봉이고, 아니면 마지막 봉이다. */
-225    jumpBack() {
-226      const cursor = this.input?.model.cursor;
-227      if (!cursor) return this.jumpToLatest();
-228      if (this.view) this.jump(cursor.index, reveal(this.view, this.plotWidth, this.count, cursor.index, CURSOR_AT).right);
-229    }
-230
-231    /** 십자선을 지우고 봉 하나를 소리로 읽으면서, 오른쪽 끝이 to 가 될 때까지 미끄러진다. */
-232    private jump(index: number, to: number) {
-233      this.pointer = null;
-234      this.setCross(null, null, describeBar(this.input!.model, index));
-235      const { barW, right } = this.view!;
-236      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return this.look({ barW, right: to });
-237      const screen = this.plotWidth / barW;
-238      const from = clamp(right, to - screen, to + screen); // 멀리 있으면 마지막 한 화면만 움직인다
-239      this.look({ barW, right: from });
-240      this.glide = { from, to, start: performance.now() };
-241    }
-242
-243    jumpToOldest() {
-244      if (this.view && this.count) this.stand(0);
-245    }
-246
+230      if (this.view) this.jump(this.count - 1, latestView(this.plotWidth, this.count, this.view.barW).right);
+231    }
+232
+233    /** 떠나온 자리로 돌아간다. 멈춰 있는 차트에서는 멈춘 봉이고, 아니면 마지막 봉이다. */
+234    jumpBack() {
+235      const cursor = this.input?.model.cursor;
+236      if (!cursor) return this.jumpToLatest();
+237      if (this.view) this.jump(cursor.index, reveal(this.view, this.plotWidth, this.count, cursor.index, CURSOR_AT).right);
+238    }
+239
+240    /** 십자선을 지우고 봉 하나를 소리로 읽으면서, 오른쪽 끝이 to 가 될 때까지 미끄러진다. */
+241    private jump(index: number, to: number) {
+242      this.pointer = null;
+243      this.setCross(null, null, describeBar(this.input!.model, index));
+244      const { barW, right } = this.view!;
+245      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return this.look({ barW, right: to });
+246      const screen = this.plotWidth / barW;
+247      const from = clamp(right, to - screen, to + screen); // 멀리 있으면 마지막 한 화면만 움직인다
+248      this.look({ barW, right: from });
+249      this.glide = { from, to, start: performance.now() };
+250    }
+251
+252    jumpToOldest() {
+253      if (this.view && this.count) this.stand(0);
+254    }
+255
 ```
 
-- **220–222줄** 마지막 봉으로 돌아간다. 봉의 너비는 그대로 둔다.
-- **225–229줄** 멈춘 봉이 있으면 멈춘 봉으로, 없으면 마지막 봉으로 간다.
-- **232–234줄** 십자선을 지우고, 그 봉을 설명하는 문장을 화면 읽기 프로그램이 읽게 한다.
-- **235–236줄** 움직임을 줄여 달라고 컴퓨터에 설정한 사람에게는 미끄러지지 않고 바로 옮긴다.
-- **237–240줄** 미끄러지기를 시작한다. 아주 멀리 있으면 마지막 한 화면만큼만 움직여 보인다.
-- **243–245줄** 첫 봉으로 간다.
+- **230–231줄** 마지막 봉으로 돌아간다. 봉의 너비는 그대로 둔다.
+- **234–238줄** 멈춘 봉이 있으면 멈춘 봉으로, 없으면 마지막 봉으로 간다.
+- **241–243줄** 십자선을 지우고, 그 봉을 설명하는 문장을 화면 읽기 프로그램이 읽게 한다.
+- **244–245줄** 움직임을 줄여 달라고 컴퓨터에 설정한 사람에게는 미끄러지지 않고 바로 옮긴다.
+- **246–249줄** 미끄러지기를 시작한다. 아주 멀리 있으면 마지막 한 화면만큼만 움직여 보인다.
+- **252–254줄** 첫 봉으로 간다.
 
-#### 가격 축 끌기, 구간 옮기기 (248–274줄)
+#### 가격 축 끌기, 구간 옮기기 (257–283줄)
 
 ```ts
-248    scalePrice(dy: number) {
-249      const box = this.frame?.boxes[0];
-250      if (!box || !this.count) return;
-251      this.manual = stretch(this.manual ?? { min: box.min, max: box.max }, Math.exp(dy * 0.006));
-252      this.redraw();
-253    }
-254
-255    autoScale() {
-256      this.manual = null;
-257      this.redraw();
-258    }
-259
-260    /** 사용자가 고른 구간으로 옮기고 함께 보는 차트에 알린다. */
-261    private look(view: Viewport) {
-262      this.view = clampView(view, this.plotWidth, this.count);
-263      this.untouched = false;
-264      this.glide = null;
-265      this.shareRange();
+257    scalePrice(dy: number) {
+258      const box = this.frame?.boxes[0];
+259      if (!box || !this.count) return;
+260      this.manual = stretch(this.manual ?? { min: box.min, max: box.max }, Math.exp(dy * 0.006));
+261      this.redraw();
+262    }
+263
+264    autoScale() {
+265      this.manual = null;
 266      this.redraw();
 267    }
 268
-269    /** 멈춘 시각이 화면 밖에 있으면 보이게 옮긴다. */
-270    private showCursor() {
-271      const cursor = this.input!.model.cursor;
-272      if (this.view && cursor) this.view = reveal(this.view, this.plotWidth, this.count, cursor.index, CURSOR_AT);
-273    }
-274
+269    /** 사용자가 고른 구간으로 옮기고 함께 보는 차트에 알린다. */
+270    private look(view: Viewport) {
+271      this.view = clampView(view, this.plotWidth, this.count, this.least);
+272      this.untouched = false;
+273      this.glide = null;
+274      this.shareRange();
+275      this.redraw();
+276    }
+277
+278    /** 멈춘 시각이 화면 밖에 있으면 보이게 옮긴다. */
+279    private showCursor() {
+280      const cursor = this.input!.model.cursor;
+281      if (this.view && cursor) this.view = reveal(this.view, this.plotWidth, this.count, cursor.index, CURSOR_AT);
+282    }
+283
 ```
 
-- **248–252줄** 가격 축을 아래로 끌면 범위가 넓어져 봉이 납작해지고, 위로 끌면 좁아진다. 이때부터 `manual`에 값이 생겨, 저절로 맞추는 계산을 쓰지 않는다.
-- **255–258줄** 축을 두 번 누르거나 단추를 누르면 다시 저절로 맞춘다.
-- **261–267줄** 사용자가 구간을 옮길 때 모두 여기를 지난다. 벗어나지 않게 막고, "손댔다"고 적고, 함께 보는 차트에 알리고, 다시 그리도록 예약한다.
-- **270–273줄** 멈춘 봉이 화면 밖이면 70% 자리에 오게 옮긴다.
+- **257–261줄** 가격 축을 아래로 끌면 범위가 넓어져 봉이 납작해지고, 위로 끌면 좁아진다. 이때부터 `manual`에 값이 생겨, 저절로 맞추는 계산을 쓰지 않는다.
+- **264–267줄** 축을 두 번 누르거나 단추를 누르면 다시 저절로 맞춘다.
+- **270–276줄** 사용자가 구간을 옮길 때 모두 여기를 지난다. 벗어나지 않게 막고, "손댔다"고 적고, 함께 보는 차트에 알리고, 다시 그리도록 예약한다.
+- **279–282줄** 멈춘 봉이 화면 밖이면 70% 자리에 오게 옮긴다.
 
-#### askOlder: 옛 봉 부르기 (276–286줄)
+#### askOlder: 옛 봉 부르기 (285–295줄)
 
 ```ts
-276    private askOlder() {
-277      const { model, onNeedOlder } = this.input!;
-278      const oldest = model.bars[0]?.[TIME];
-279      if (!this.view || oldest === undefined || !onNeedOlder) return;
-280      const seen = this.plotWidth / this.view.barW;
-281      if (this.view.right - seen - model.warmup > Math.max(20, seen * 0.5)) return;
-282      if (this.asked.oldest === oldest && performance.now() - this.asked.at < ASK_AGAIN) return;
-283      this.asked = { oldest, at: performance.now() };
-284      onNeedOlder();
-285    }
-286
+285    private askOlder() {
+286      const { model, onNeedOlder } = this.input!;
+287      const oldest = model.bars[0]?.[TIME];
+288      if (!this.view || oldest === undefined || !onNeedOlder) return;
+289      const seen = this.plotWidth / this.view.barW;
+290      if (this.view.right - seen - model.warmup > Math.max(20, seen * 0.5)) return;
+291      if (this.asked.oldest === oldest && performance.now() - this.asked.at < ASK_AGAIN) return;
+292      this.asked = { oldest, at: performance.now() };
+293      onNeedOlder();
+294    }
+295
 ```
 
-- **276–279줄** 가장 옛 봉의 시각을 본다. 보는 구간이나 봉이 없으면 그만둔다.
-- **280–281줄** 화면 왼쪽에 남은 봉이 넉넉하면 부르지 않는다. "넉넉"은 20봉과 화면 절반 가운데 큰 쪽이고, 지표를 계산하는 데 필요한 봉(`warmup`)은 빼고 센다.
-- **282줄** 같은 자리에서 부른 지 3초가 안 됐으면 또 부르지 않는다.
-- **283–284줄** 부른 때를 적고 부른다.
+- **285–288줄** 가장 옛 봉의 시각을 본다. 보는 구간이나 봉이 없으면 그만둔다.
+- **289–290줄** 화면 왼쪽에 남은 봉이 넉넉하면 부르지 않는다. "넉넉"은 20봉과 화면 절반 가운데 큰 쪽이고, 지표를 계산하는 데 필요한 봉(`warmup`)은 빼고 센다.
+- **291줄** 같은 자리에서 부른 지 3초가 안 됐으면 또 부르지 않는다.
+- **292–293줄** 부른 때를 적고 부른다.
 
-#### 십자선 (288–340줄)
+#### 십자선 (297–349줄)
 
 ```ts
-288
-289    hover(p: Point) {
-290      this.pointer = p;
-291      this.followPointer();
-292      if (this.usesTools) this.pencil.move(p);
-293    }
-294
-295    leave() {
-296      this.pointer = null;
-297      this.setCross(null);
-298    }
-299
-300    /** 십자선을 포인터 아래의 봉에 붙인다. 포인터가 가만히 있어도 차트가 움직이면 다시 붙여야 한다. */
-301    private followPointer() {
-302      const f = this.frame;
-303      if (!this.pointer || !f) return;
-304      const { x, y } = this.pointer;
-305      if (x < f.left || x > f.right || y > f.bottom) return this.setCross(null);
-306      // 펼친 줄 위에 있는 동안은 그대로 두고, 겹친 점에 닿으면 그 점들을 펼친다
-307      const kept = this.opened();
-308      const inside = kept.length > 0 && Math.abs(kept[0]!.x - x) <= 12
-309        && y >= Math.min(...kept.map((d) => d.y)) - 12 && y <= Math.max(...kept.map((d) => d.y)) + 12;
-310      if (!inside) this.openPile = this.deals.find((d) => d.open && Math.hypot(d.x - x, d.y - y) <= d.half + 4)?.pile ?? null;
-311      const placed = [...this.deals.filter((d) => !d.open || d.pile !== this.openPile), ...this.opened()];
-312      // 겹쳐 있던 점은 서로 가까워서 바로 그 점 위에 있을 때만 고른다
-313      const near = placed.filter((d) => Math.abs(d.x - x) <= (d.open ? d.half + 4 : Math.max(d.half, 14)) && Math.abs(d.y - y) <= (d.open ? d.half + 4 : 16));
-314      near.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
-315      this.setCross({ index: Math.max(0, this.indexUnder(this.pointer)), y }, near[0]);
-316    }
-317
-318    /** 펼쳐 놓은 점들. 자리는 펼친 자리다 */
-319    private opened(): DealBox[] {
-320      return this.deals.flatMap((d) => (d.open && d.pile === this.openPile ? [{ ...d, ...d.open }] : []));
-321    }
-322
-323    private setCross(cross: Cross | null, deal: DealBox | null = null, spoken = '') {
-324      this.cross = cross;
-325      this.ui.set({ index: this.crossIndex, deal, spoken });
-326      this.sync?.group.crosshair(this, this.crossSpan);
-327      this.redraw(!cross && this.legend.used !== this.legend.height);
-328    }
-329
-330    private get crossIndex() {
-331      return this.cross && this.cross.index < this.count ? this.cross.index : null;
-332    }
-333    private get crossSpan(): Span | null {
-334      const index = this.crossIndex;
-335      if (index === null) return null;
-336      const { bars, tf } = this.input!.model;
-337      const start = bars[index]![TIME];
-338      return [start, endOf(bars[index]!, tf)];
-339    }
-340
+297
+298    hover(p: Point) {
+299      this.pointer = p;
+300      this.followPointer();
+301      if (this.usesTools) this.pencil.move(p);
+302    }
+303
+304    leave() {
+305      this.pointer = null;
+306      this.setCross(null);
+307    }
+308
+309    /** 십자선을 포인터 아래의 봉에 붙인다. 포인터가 가만히 있어도 차트가 움직이면 다시 붙여야 한다. */
+310    private followPointer() {
+311      const f = this.frame;
+312      if (!this.pointer || !f) return;
+313      const { x, y } = this.pointer;
+314      if (x < f.left || x > f.right || y > f.bottom) return this.setCross(null);
+315      // 펼친 줄 위에 있는 동안은 그대로 두고, 겹친 점에 닿으면 그 점들을 펼친다
+316      const kept = this.opened();
+317      const inside = kept.length > 0 && Math.abs(kept[0]!.x - x) <= 12
+318        && y >= Math.min(...kept.map((d) => d.y)) - 12 && y <= Math.max(...kept.map((d) => d.y)) + 12;
+319      if (!inside) this.openPile = this.deals.find((d) => d.open && Math.hypot(d.x - x, d.y - y) <= d.half + 4)?.pile ?? null;
+320      const placed = [...this.deals.filter((d) => !d.open || d.pile !== this.openPile), ...this.opened()];
+321      // 겹쳐 있던 점은 서로 가까워서 바로 그 점 위에 있을 때만 고른다
+322      const near = placed.filter((d) => Math.abs(d.x - x) <= (d.open ? d.half + 4 : Math.max(d.half, 14)) && Math.abs(d.y - y) <= (d.open ? d.half + 4 : 16));
+323      near.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
+324      this.setCross({ index: Math.max(0, this.indexUnder(this.pointer)), y }, near[0]);
+325    }
+326
+327    /** 펼쳐 놓은 점들. 자리는 펼친 자리다 */
+328    private opened(): DealBox[] {
+329      return this.deals.flatMap((d) => (d.open && d.pile === this.openPile ? [{ ...d, ...d.open }] : []));
+330    }
+331
+332    private setCross(cross: Cross | null, deal: DealBox | null = null, spoken = '') {
+333      this.cross = cross;
+334      this.ui.set({ index: this.crossIndex, deal, spoken });
+335      this.sync?.group.crosshair(this, this.crossSpan);
+336      this.redraw(!cross && this.legend.used !== this.legend.height);
+337    }
+338
+339    private get crossIndex() {
+340      return this.cross && this.cross.index < this.count ? this.cross.index : null;
+341    }
+342    private get crossSpan(): Span | null {
+343      const index = this.crossIndex;
+344      if (index === null) return null;
+345      const { bars, tf } = this.input!.model;
+346      const start = bars[index]![TIME];
+347      return [start, endOf(bars[index]!, tf)];
+348    }
+349
 ```
 
-- **289–293줄** 마우스가 움직이면 위치를 적고 십자선을 옮긴다. 그리기 도구가 있는 차트면 그 도구에도 알린다. 그래야 긋던 선이 마우스를 따라오고, 이미 그린 선 위에 왔는지도 안다.
-- **295–298줄** 마우스가 나가면 십자선을 지운다.
-- **301–305줄** 마우스가 봉을 그리는 곳을 벗어났으면 십자선을 지운다.
-- **306–310줄** 겹친 점을 펼칠지 정한다. 펼친 줄 위에 마우스가 있으면 그대로 두고, 아니면 겹친 점에 닿았을 때 그 점들을 펼친다. 어디에도 닿지 않으면 닫는다.
-- **311–315줄** 가까이 있는 체결 표시를 찾고, 마우스 아래의 봉에 십자선을 붙인다. 펼친 점들은 펼친 자리로 견주고, 마우스에 가장 가까운 것 하나를 고른다.
-- **318–321줄** 펼쳐 놓은 점들을 펼친 자리로 바꿔 돌려준다. 위 캔버스에 덧그릴 때와 가까운 점을 찾을 때 쓴다.
-- **323–328줄** 마우스나 키보드로 십자선을 옮기거나 지울 때 지나는 자리다. 봉이 바뀌었을 때(173줄)와 다른 차트가 알려 줬을 때(366줄)는 여기를 지나지 않는다. 범례와 말풍선에 알리고, 함께 보는 차트에 알리고, 위 장만 다시 그린다. 십자선을 지웠는데 범례의 높이가 달라져 있으면 아래 장도 그린다.
-- **330–332줄** 십자선이 가리키는 봉 번호다. 그 봉이 없으면 `null`이다.
-- **333–339줄** 그 봉의 시작과 끝 시각이다. 끝 시각은 `endOf`로 읽는다. 서버가 봉에 끝나는 시각을 적어 보냈으면 그것이고, 없으면 시작 시각과 봉의 길이로 계산한 것이다([파일 6](#f06)의 3줄). 간격이 다른 차트와는 봉 번호가 다르므로 시각으로 주고받는다.
+- **298–302줄** 마우스가 움직이면 위치를 적고 십자선을 옮긴다. 그리기 도구가 있는 차트면 그 도구에도 알린다. 그래야 긋던 선이 마우스를 따라오고, 이미 그린 선 위에 왔는지도 안다.
+- **304–307줄** 마우스가 나가면 십자선을 지운다.
+- **310–314줄** 마우스가 봉을 그리는 곳을 벗어났으면 십자선을 지운다.
+- **315–319줄** 겹친 점을 펼칠지 정한다. 펼친 줄 위에 마우스가 있으면 그대로 두고, 아니면 겹친 점에 닿았을 때 그 점들을 펼친다. 어디에도 닿지 않으면 닫는다.
+- **320–324줄** 가까이 있는 체결 표시를 찾고, 마우스 아래의 봉에 십자선을 붙인다. 펼친 점들은 펼친 자리로 견주고, 마우스에 가장 가까운 것 하나를 고른다.
+- **327–330줄** 펼쳐 놓은 점들을 펼친 자리로 바꿔 돌려준다. 위 캔버스에 덧그릴 때와 가까운 점을 찾을 때 쓴다.
+- **332–337줄** 마우스나 키보드로 십자선을 옮기거나 지울 때 지나는 자리다. 봉이 바뀌었을 때(175줄)와 다른 차트가 알려 줬을 때(375줄)는 여기를 지나지 않는다. 범례와 말풍선에 알리고, 함께 보는 차트에 알리고, 위 장만 다시 그린다. 십자선을 지웠는데 범례의 높이가 달라져 있으면 아래 장도 그린다.
+- **339–341줄** 십자선이 가리키는 봉 번호다. 그 봉이 없으면 `null`이다.
+- **342–348줄** 그 봉의 시작과 끝 시각이다. 끝 시각은 `endOf`로 읽는다. 서버가 봉에 끝나는 시각을 적어 보냈으면 그것이고, 없으면 시작 시각과 봉의 길이로 계산한 것이다([파일 6](#f06)의 3줄). 간격이 다른 차트와는 봉 번호가 다르므로 시각으로 주고받는다.
 
-#### 키보드로 움직이기, 봉 고르기 (342–358줄)
+#### 키보드로 움직이기, 봉 고르기 (351–367줄)
 
 ```ts
-342    step(by: number) {
-343      if (this.view && this.count) this.stand(clamp(this.cross ? this.cross.index + by : Math.floor(this.view.right), 0, this.count - 1));
-344    }
-345
-346    /** 십자선을 봉 하나에 세우고 그 봉을 소리로 읽는다. */
-347    private stand(index: number) {
-348      this.pointer = null;
-349      this.look(reveal(this.view!, this.plotWidth, this.count, index));
-350      this.setCross({ index, y: null }, this.deals.find((d) => d.deal.index === index) ?? null, describeBar(this.input!.model, index));
-351    }
-352
-353    /** 봉을 고른다. 번호를 주지 않으면 십자선이 놓인 봉이다. */
-354    pick(index = this.cross?.index) {
-355      const bar = index === undefined ? undefined : this.input?.model.bars[index];
-356      if (bar) this.input!.onPick?.(bar[TIME]);
-357    }
-358
+351    step(by: number) {
+352      if (this.view && this.count) this.stand(clamp(this.cross ? this.cross.index + by : Math.floor(this.view.right), 0, this.count - 1));
+353    }
+354
+355    /** 십자선을 봉 하나에 세우고 그 봉을 소리로 읽는다. */
+356    private stand(index: number) {
+357      this.pointer = null;
+358      this.look(reveal(this.view!, this.plotWidth, this.count, index));
+359      this.setCross({ index, y: null }, this.deals.find((d) => d.deal.index === index) ?? null, describeBar(this.input!.model, index));
+360    }
+361
+362    /** 봉을 고른다. 번호를 주지 않으면 십자선이 놓인 봉이다. */
+363    pick(index = this.cross?.index) {
+364      const bar = index === undefined ? undefined : this.input?.model.bars[index];
+365      if (bar) this.input!.onPick?.(bar[TIME]);
+366    }
+367
 ```
 
-- **342–344줄** 화살표 키를 누르면 십자선을 봉 몇 개만큼 옮긴다. 십자선이 없었으면 화면의 오른쪽 끝에서 시작한다.
-- **347–351줄** 그 봉이 보이게 옮기고, 십자선을 세우고, 봉을 말로 읽게 한다.
-- **354–357줄** 봉을 고르면 그 봉의 시각을 `onPick`에 전한다. 디버거에서 봉을 눌러 멈추는 것이 이것이다.
+- **351–353줄** 화살표 키를 누르면 십자선을 봉 몇 개만큼 옮긴다. 십자선이 없었으면 화면의 오른쪽 끝에서 시작한다.
+- **356–360줄** 그 봉이 보이게 옮기고, 십자선을 세우고, 봉을 말로 읽게 한다.
+- **363–366줄** 봉을 고르면 그 봉의 시각을 `onPick`에 전한다. 디버거에서 봉을 눌러 멈추는 것이 이것이다.
 
-#### 다른 차트가 십자선을 옮겼을 때 (360–381줄)
+#### 다른 차트가 십자선을 옮겼을 때 (369–390줄)
 
 ```ts
-360
-361    onCrosshair(span: Span | null) {
-362      const model = this.input?.model;
-363      if (!model) return;
-364      const index = span === null ? -1 : barDuring(model.bars, model.tf, ...span);
-365      this.pointer = null;
-366      this.cross = this.shows(index) ? { index, y: null } : null;
-367      this.ui.set({ index: this.crossIndex, deal: null, spoken: '' });
-368      this.redraw(false);
-369    }
-370
-371    /**
-372     * 봉이 화면 안에 있는지. 단위가 다른 차트가 가리킨 때의 봉은 화면 밖에 있는 일이 많다. 선은 보이지 않는데 값만 바뀌면
-373     * 보이는 봉의 값으로 읽힌다. 봉이 바뀌어 아직 다시 맞추지 않은 사이에는 마지막으로 그린 자리로 본다.
-374     */
-375    private shows(index: number): boolean {
-376      const view = this.view ?? this.frame?.view;
-377      if (!view) return false;
-378      const { from, to } = visibleRange(view, this.plotWidth, this.count);
-379      return index >= from && index <= to;
-380    }
-381
+369
+370    onCrosshair(span: Span | null) {
+371      const model = this.input?.model;
+372      if (!model) return;
+373      const index = span === null ? -1 : barDuring(model.bars, model.tf, ...span);
+374      this.pointer = null;
+375      this.cross = this.shows(index) ? { index, y: null } : null;
+376      this.ui.set({ index: this.crossIndex, deal: null, spoken: '' });
+377      this.redraw(false);
+378    }
+379
+380    /**
+381     * 봉이 화면 안에 있는지. 단위가 다른 차트가 가리킨 때의 봉은 화면 밖에 있는 일이 많다. 선은 보이지 않는데 값만 바뀌면
+382     * 보이는 봉의 값으로 읽힌다. 봉이 바뀌어 아직 다시 맞추지 않은 사이에는 마지막으로 그린 자리로 본다.
+383     */
+384    private shows(index: number): boolean {
+385      const view = this.view ?? this.frame?.view;
+386      if (!view) return false;
+387      const { from, to } = visibleRange(view, this.plotWidth, this.count);
+388      return index >= from && index <= to;
+389    }
+390
 ```
 
-- **361–364줄** 다른 차트가 알려 준 시각에 해당하는 내 봉을 찾는다.
-- **365–368줄** 그 봉이 화면에 보일 때만 십자선을 세운다. 위 장만 다시 그린다.
-- **375–380줄** 봉이 화면 안에 있는지 본다.
+- **370–373줄** 다른 차트가 알려 준 시각에 해당하는 내 봉을 찾는다.
+- **374–377줄** 그 봉이 화면에 보일 때만 십자선을 세운다. 위 장만 다시 그린다.
+- **384–389줄** 봉이 화면 안에 있는지 본다.
 
-#### 구간과 축의 너비 맞추기 (383–405줄)
-
-```ts
-383      const model = this.input?.model;
-384      if (!model?.bars.length || !this.size.width || range.tf !== model.tf) return;
-385      const right = Math.max(0, lastAtOrBefore(model.bars, range.t)) + range.extra;
-386      this.view = clampView({ right, barW: this.plotWidth / range.count }, this.plotWidth, this.count);
-387      this.untouched = false;
-388      this.glide = null;
-389      this.redraw();
-390    }
-391
-392    onAxis(width: number) {
-393      if (this.axis.shared === width) return;
-394      this.axis.shared = width;
-395      if (this.untouched) this.view = null; // 봉을 그리는 곳의 너비가 달라졌다. 다시 맞춰야 옆 차트와 같은 구간을 본다
-396      this.redraw();
-397    }
-398
-399    private shareRange() {
-400      if (!this.sync || !this.view || !this.count) return;
-401      const { bars, tf } = this.input!.model;
-402      const at = clamp(Math.floor(this.view.right), 0, this.count - 1);
-403      this.sync.group.range(this, { tf, t: bars[at]![TIME], extra: this.view.right - at, count: this.plotWidth / this.view.barW });
-404    }
-405
-```
-
-- **382–384줄** 다른 차트가 구간을 옮겼다. 간격이 다르면 따라가지 않는다.
-- **385–389줄** 받은 시각의 봉을 내 목록에서 찾아 같은 구간을 만든다.
-- **392–397줄** 가격 축의 너비를 가장 넓은 차트에 맞춘다. 그래야 위아래로 놓인 차트에서 같은 시각이 한 줄에 온다.
-- **399–404줄** 내 구간을 시각으로 바꾸어 알린다.
-
-#### 자리 묻기 (407–430줄)
+#### 구간과 축의 너비 맞추기 (392–414줄)
 
 ```ts
+392      const model = this.input?.model;
+393      if (!model?.bars.length || !this.size.width || range.tf !== model.tf) return;
+394      const right = Math.max(0, lastAtOrBefore(model.bars, range.t)) + range.extra;
+395      this.view = clampView({ right, barW: this.plotWidth / range.count }, this.plotWidth, this.count, this.least);
+396      this.untouched = false;
+397      this.glide = null;
+398      this.redraw();
+399    }
+400
+401    onAxis(width: number) {
+402      if (this.axis.shared === width) return;
+403      this.axis.shared = width;
+404      if (this.untouched) this.view = null; // 봉을 그리는 곳의 너비가 달라졌다. 다시 맞춰야 옆 차트와 같은 구간을 본다
+405      this.redraw();
+406    }
 407
-408    private get count() {
-409      return this.input?.model.bars.length ?? 0;
-410    }
-411    private get left() {
-412      return this.input?.model.compare && !this.compact ? COMPARE_AXIS : 0;
+408    private shareRange() {
+409      if (!this.sync || !this.view || !this.count) return;
+410      const { bars, tf } = this.input!.model;
+411      const at = clamp(Math.floor(this.view.right), 0, this.count - 1);
+412      this.sync.group.range(this, { tf, t: bars[at]![TIME], extra: this.view.right - at, count: this.plotWidth / this.view.barW });
 413    }
-414    private get axisW() {
-415      return Math.max(this.axis.own, this.axis.shared);
-416    }
-417    private get plotWidth() {
-418      return Math.max(1, this.size.width - this.left - this.axisW);
+414
+```
+
+- **392–393줄** 다른 차트가 구간을 옮겼다. 간격이 다르면 따라가지 않는다.
+- **394–398줄** 받은 시각의 봉을 내 목록에서 찾아 같은 구간을 만든다.
+- **401–406줄** 가격 축의 너비를 가장 넓은 차트에 맞춘다. 그래야 위아래로 놓인 차트에서 같은 시각이 한 줄에 온다.
+- **408–413줄** 내 구간을 시각으로 바꾸어 알린다.
+
+#### 자리 묻기 (416–439줄)
+
+```ts
+416
+417    private get count() {
+418      return this.input?.model.bars.length ?? 0;
 419    }
-420
-421    areaAt(p: Point): 'plot' | 'price' | 'other' {
-422      const f = this.frame;
-423      if (!f || p.y > f.bottom || p.x < f.left) return 'other';
-424      return p.x <= f.right ? 'plot' : boxAt(f, p.y) === 0 ? 'price' : 'other';
+420    private get left() {
+421      return this.input?.model.compare && !this.compact ? COMPARE_AXIS : 0;
+422    }
+423    private get axisW() {
+424      return Math.max(this.axis.own, this.axis.shared);
 425    }
-426
-427    indexUnder(p: Point): number {
-428      return this.view ? Math.round(indexAt(this.view, this.plotWidth, p.x - this.left)) : -1;
-429    }
-430
+426    private get plotWidth() {
+427      return Math.max(1, this.size.width - this.left - this.axisW);
+428    }
+429
+430    areaAt(p: Point): 'plot' | 'price' | 'other' {
+431      const f = this.frame;
+432      if (!f || p.y > f.bottom || p.x < f.left) return 'other';
+433      return p.x <= f.right ? 'plot' : boxAt(f, p.y) === 0 ? 'price' : 'other';
+434    }
+435
+436    indexUnder(p: Point): number {
+437      return this.view ? Math.round(indexAt(this.view, this.plotWidth, p.x - this.left)) : -1;
+438    }
+439
 ```
 
-- **408–410줄** 봉의 수다.
-- **411–413줄** 왼쪽 여백이다. 비교 선이 있을 때만 생긴다.
-- **414–419줄** 가격 축의 너비와, 봉을 그리는 곳의 너비다.
-- **421–425줄** 이 자리가 봉을 그리는 곳인지, 가격 축인지, 그 밖인지 알려 준다. 끌 때 무엇을 움직일지 정하는 데 쓴다.
-- **427–429줄** 이 자리의 봉 번호다.
+- **417–419줄** 봉의 수다.
+- **420–422줄** 왼쪽 여백이다. 비교 선이 있을 때만 생긴다.
+- **423–428줄** 가격 축의 너비와, 봉을 그리는 곳의 너비다.
+- **430–434줄** 이 자리가 봉을 그리는 곳인지, 가격 축인지, 그 밖인지 알려 준다. 끌 때 무엇을 움직일지 정하는 데 쓴다.
+- **436–438줄** 이 자리의 봉 번호다.
 
-#### redraw와 크기 바뀜 (432–460줄)
+#### redraw와 크기 바뀜 (441–469줄)
 
 ```ts
-432
-433    /** 다음 화면 갱신 때 그린다. base 가 false 면 위 캔버스만 다시 그린다. */
-434    redraw(base = true) {
-435      this.baseStale ||= base;
-436      if (!this.request) this.request = requestAnimationFrame(() => this.draw());
-437    }
-438
-439    private resize(entry: ResizeObserverEntry) {
-440      const dpr = window.devicePixelRatio;
-441      const exact = entry.devicePixelContentBoxSize?.[0];
-442      const w = devicePixels(entry.contentRect.width * dpr, exact?.inlineSize);
-443      const h = devicePixels(entry.contentRect.height * dpr, exact?.blockSize);
-444      if (w === this.base.width && h === this.base.height && dpr === this.size.dpr) return;
-445      this.size = { width: w / dpr, height: h / dpr, dpr };
-446      for (const canvas of [this.base, this.overlay]) {
-447        canvas.width = w;
-448        canvas.height = h;
-449      }
-450      this.ui.set({ small: Math.min(this.size.width, this.size.height) < SMALL });
-451      if (this.untouched) this.view = null;
-452      this.baseStale = true;
-453      this.draw(); // 크기를 바꾸면 캔버스가 비워지므로 다음 갱신을 기다리지 않는다
-454    }
-455
-456    private legendResized(height: number) {
-457      this.legend.height = height;
-458      this.redraw();
-459    }
-460
+441
+442    /** 다음 화면 갱신 때 그린다. base 가 false 면 위 캔버스만 다시 그린다. */
+443    redraw(base = true) {
+444      this.baseStale ||= base;
+445      if (!this.request) this.request = requestAnimationFrame(() => this.draw());
+446    }
+447
+448    private resize(entry: ResizeObserverEntry) {
+449      const dpr = window.devicePixelRatio;
+450      const exact = entry.devicePixelContentBoxSize?.[0];
+451      const w = devicePixels(entry.contentRect.width * dpr, exact?.inlineSize);
+452      const h = devicePixels(entry.contentRect.height * dpr, exact?.blockSize);
+453      if (w === this.base.width && h === this.base.height && dpr === this.size.dpr) return;
+454      this.size = { width: w / dpr, height: h / dpr, dpr };
+455      for (const canvas of [this.base, this.overlay]) {
+456        canvas.width = w;
+457        canvas.height = h;
+458      }
+459      this.ui.set({ small: Math.min(this.size.width, this.size.height) < SMALL });
+460      if (this.untouched) this.view = null;
+461      this.baseStale = true;
+462      this.draw(); // 크기를 바꾸면 캔버스가 비워지므로 다음 갱신을 기다리지 않는다
+463    }
+464
+465    private legendResized(height: number) {
+466      this.legend.height = height;
+467      this.redraw();
+468    }
+469
 ```
 
-- **434–437줄** 다시 그리기를 예약한다. `||=`는 한 번 참이 되면 그릴 때까지 참으로 남긴다는 뜻이다. `requestAnimationFrame`은 "화면이 다음에 바뀔 때 불러 달라"는 부탁이고, 이미 예약이 있으면 또 하지 않는다. 그래서 1초에 체결이 1,000번 와도 그리는 것은 화면이 바뀌는 횟수(보통 60번)를 넘지 않는다.
-- **439–444줄** 크기가 바뀌었을 때 실제 점 수로 센 크기를 구한다. 달라진 것이 없으면 끝낸다.
-- **445–449줄** 캔버스 두 장의 크기를 바꾼다.
-- **450–453줄** 너비나 높이가 420픽셀보다 작은지(45줄) 알리고, 손대지 않은 차트면 다시 맞추고, 바로 그린다. 크기를 바꾸면 캔버스가 지워지기 때문에 기다리지 않는다.
-- **456–459줄** 범례의 높이가 바뀌면 적어 두고 다시 그린다.
+- **443–446줄** 다시 그리기를 예약한다. `||=`는 한 번 참이 되면 그릴 때까지 참으로 남긴다는 뜻이다. `requestAnimationFrame`은 "화면이 다음에 바뀔 때 불러 달라"는 부탁이고, 이미 예약이 있으면 또 하지 않는다. 그래서 1초에 체결이 1,000번 와도 그리는 것은 화면이 바뀌는 횟수(보통 60번)를 넘지 않는다.
+- **448–453줄** 크기가 바뀌었을 때 실제 점 수로 센 크기를 구한다. 달라진 것이 없으면 끝낸다.
+- **454–458줄** 캔버스 두 장의 크기를 바꾼다.
+- **459–462줄** 너비나 높이가 420픽셀보다 작은지(47줄) 알리고, 손대지 않은 차트면 다시 맞추고, 바로 그린다. 크기를 바꾸면 캔버스가 지워지기 때문에 기다리지 않는다.
+- **465–468줄** 범례의 높이가 바뀌면 적어 두고 다시 그린다.
 
-#### 봉이 끝날 때까지 남은 시간 (462–470줄)
+#### 봉이 끝날 때까지 남은 시간 (471–479줄)
 
 ```ts
-462    private countdown(): string | null {
-463      if (!this.input?.live) return null;
-464      const { bars, tf, cursor } = this.input.model;
-465      const last = bars.at(-1);
-466      if (!last || cursor || !isMinutes(tf)) return null;
-467      const left = endOf(last, tf) - serverNow();
-468      return left > -NEXT_BAR ? countdown(left) : null;
-469    }
-470
+471    private countdown(): string | null {
+472      if (!this.input?.live) return null;
+473      const { bars, tf, cursor } = this.input.model;
+474      const last = bars.at(-1);
+475      if (!last || cursor || !isMinutes(tf)) return null;
+476      const left = endOf(last, tf) - serverNow();
+477      return left > -NEXT_BAR ? countdown(left) : null;
+478    }
+479
 ```
 
-- **462–466줄** 실시간 차트이고, 봉이 있고, 멈추지 않았고, 분봉일 때만 보여 준다.
-- **467–468줄** 마지막 봉이 끝나는 시각(`endOf`)에서 지금을 뺀다. 끝난 지 5초가 넘었으면 보여 주지 않는다.
+- **471–475줄** 실시간 차트이고, 봉이 있고, 멈추지 않았고, 분봉일 때만 보여 준다.
+- **476–477줄** 마지막 봉이 끝나는 시각(`endOf`)에서 지금을 뺀다. 끝난 지 5초가 넘었으면 보여 주지 않는다.
 
-#### draw: 실제로 그리기 (472–492줄)
+#### draw: 실제로 그리기 (481–501줄)
 
 ```ts
-472      const { input } = this;
-473      cancelAnimationFrame(this.request);
-474      this.request = -1; // 그리는 동안 바뀐 것은 이번에 함께 그리므로 다음 갱신을 또 부르지 않게 한다
-475      try {
-476        if (input && this.size.width && this.size.height) {
-477          if (this.baseStale) {
-478            this.drawBase(input);
-479            this.followPointer();
-480          }
-481          paintOverlay({ ...this.frame!, pen: this.penFor(this.overlay) }, this.cross, input.tools ? this.pencil : null, this.cross ? this.opened() : []);
-482        }
-483      } finally {
-484        this.request = 0; // 그리다 실패해도 다음에 바뀐 것은 다시 그린다
-485      }
-486      if (this.glide) this.redraw();
-487    }
-488
-489    private penFor(canvas: HTMLCanvasElement) {
-490      return new Pen(canvas.getContext('2d')!, this.size.dpr, this.theme, this.compact ? 11 : 12);
-491    }
-492
+481      const { input } = this;
+482      cancelAnimationFrame(this.request);
+483      this.request = -1; // 그리는 동안 바뀐 것은 이번에 함께 그리므로 다음 갱신을 또 부르지 않게 한다
+484      try {
+485        if (input && this.size.width && this.size.height) {
+486          if (this.baseStale) {
+487            this.drawBase(input);
+488            this.followPointer();
+489          }
+490          paintOverlay({ ...this.frame!, pen: this.penFor(this.overlay) }, this.cross, input.tools ? this.pencil : null, this.cross ? this.opened() : []);
+491        }
+492      } finally {
+493        this.request = 0; // 그리다 실패해도 다음에 바뀐 것은 다시 그린다
+494      }
+495      if (this.glide) this.redraw();
+496    }
+497
+498    private penFor(canvas: HTMLCanvasElement) {
+499      return new Pen(canvas.getContext('2d')!, this.size.dpr, this.theme, this.compact ? 11 : 12);
+500    }
+501
 ```
 
-- **471–475줄** 예약을 거두고, 그리는 동안 또 예약하지 않게 표시해 둔다.
-- **476–480줄** 아래 장을 다시 그려야 하면 그린다. 봉이 움직였을 수 있으니 십자선도 마우스 아래의 봉에 다시 붙인다.
-- **481줄** 위 장은 언제나 다시 그린다.
-- **483–485줄** `finally`는 도중에 고장이 나도 꼭 하는 일이다. 예약 표시를 지워 다음에 다시 그릴 수 있게 한다.
-- **486줄** 미끄러지는 중이면 다음 화면 갱신도 예약한다. 이것이 되풀이되어 움직임이 된다.
-- **489–491줄** 캔버스에 그릴 펜을 만든다. 작은 차트는 글자 크기가 11, 보통은 12다.
+- **481–484줄** 예약을 거두고, 그리는 동안 또 예약하지 않게 표시해 둔다.
+- **485–489줄** 아래 장을 다시 그려야 하면 그린다. 봉이 움직였을 수 있으니 십자선도 마우스 아래의 봉에 다시 붙인다.
+- **490줄** 위 장은 언제나 다시 그린다.
+- **492–494줄** `finally`는 도중에 고장이 나도 꼭 하는 일이다. 예약 표시를 지워 다음에 다시 그릴 수 있게 한다.
+- **495줄** 미끄러지는 중이면 다음 화면 갱신도 예약한다. 이것이 되풀이되어 움직임이 된다.
+- **498–500줄** 캔버스에 그릴 펜을 만든다. 작은 차트는 글자 크기가 11, 보통은 12다.
 
-#### drawBase: 아래 장 그리기 (494–520줄)
+#### drawBase: 아래 장 그리기 (503–529줄)
 
 ```ts
-494      const pen = this.penFor(this.base);
-495      this.axis.own = Math.ceil(Math.max(compact ? 50 : 60, pen.measure(num(model.highest), { weight: 600 }) + 16));
-496      this.sync?.group.axisWidth(this, this.axis.own);
-497      // 십자선을 옮기는 동안에는 숫자의 길이 때문에 범례의 줄 수가 바뀌어도 봉이 들썩이지 않게 한다
-498      if (!this.cross || !this.legend.used) this.legend.used = this.legend.height;
-499      this.settleView();
-500
-501      const { left, axisW } = this;
-502      const axisH = compact ? 20 : 24;
-503      this.rest = this.countdown();
-504      this.frame = makeFrame({
-505        pen, model, kind, dots, compact, width: this.size.width, height: this.size.height, left, axisW, axisH, legendH: this.legend.used,
-506        legendW: compact ? 0 : Math.max(0, ...[...this.key.children].map((row) => (row as HTMLElement).offsetWidth)),
-507        view: this.view ?? { right: 0, barW: 8 }, manual: this.manual,
-508      });
-509      this.deals = paintBase(this.frame, this.rest);
-510      this.baseStale = false;
-511
-512      const tops = this.frame.boxes.map((b) => b.y0);
-513      const known = this.ui.get().tops;
-514      this.ui.set({
-515        away: this.away(), scaled: this.manual !== null, left, axisW, axisH,
-516        tops: tops.join() === known.join() ? known : tops,
+503      const pen = this.penFor(this.base);
+504      this.axis.own = Math.ceil(Math.max(compact ? 50 : 60, pen.measure(num(model.highest), { weight: 600 }) + 16));
+505      this.sync?.group.axisWidth(this, this.axis.own);
+506      // 십자선을 옮기는 동안에는 숫자의 길이 때문에 범례의 줄 수가 바뀌어도 봉이 들썩이지 않게 한다
+507      if (!this.cross || !this.legend.used) this.legend.used = this.legend.height;
+508      this.settleView();
+509
+510      const { left, axisW } = this;
+511      const axisH = compact ? 20 : 24;
+512      this.rest = this.countdown();
+513      this.frame = makeFrame({
+514        pen, model, kind, dots, compact, width: this.size.width, height: this.size.height, left, axisW, axisH, legendH: this.legend.used,
+515        legendW: compact ? 0 : Math.max(0, ...[...this.key.children].map((row) => (row as HTMLElement).offsetWidth)),
+516        view: this.view ?? { right: 0, barW: 8 }, manual: this.manual,
 517      });
-518      this.askOlder();
-519    }
+518      this.deals = paintBase(this.frame, this.rest);
+519      this.baseStale = false;
 520
-```
-
-- **493–496줄** 가장 긴 가격 글자를 재서 가격 축의 너비를 정하고, 함께 보는 차트에 알린다.
-- **498줄** 범례의 높이만큼 봉을 내려 그린다. 다만 십자선이 있는 동안에는 높이를 바꾸지 않아 봉이 들썩이지 않는다.
-- **499줄** 보는 구간을 확정한다.
-- **501–503줄** 왼쪽 여백, 축의 너비와 높이, 남은 시간을 구한다.
-- **504–508줄** [파일 8](#f08)의 `makeFrame`에 모두 넘겨 자리를 정한다.
-- **509–510줄** `paintBase`가 실제로 그린다. 체결 표시를 놓은 자리를 돌려받아, 마우스가 가까이 왔을 때 쓴다.
-- **512–517줄** 캔버스 바깥의 화면(범례, "최신 봉으로" 단추)에 필요한 것을 알린다. 칸의 위치가 그대로면 앞의 목록을 그대로 써서 화면을 또 그리지 않게 한다.
-- **518줄** 옛 봉이 필요한지 본다.
-
-#### 돌아갈 봉이 어느 쪽에 있는지 (522–529줄)
-
-```ts
-522    private away(): 'left' | 'right' | null {
-523      if (!this.view) return null;
-524      const { cursor } = this.input!.model;
-525      if (!cursor) return this.view.right < this.count - 1.5 ? 'right' : null;
-526      const { from, to } = this.frame!;
-527      return cursor.index < 0 ? null : cursor.index < from ? 'left' : cursor.index > to ? 'right' : null;
+521      const tops = this.frame.boxes.map((b) => b.y0);
+522      const known = this.ui.get().tops;
+523      this.ui.set({
+524        away: this.away(), scaled: this.manual !== null, left, axisW, axisH,
+525        tops: tops.join() === known.join() ? known : tops,
+526      });
+527      this.askOlder();
 528    }
 529
 ```
 
-- **522–525줄** 멈추지 않은 차트에서 마지막 봉이 화면의 오른쪽 밖에 있으면 `right`다. 이때 "최신 봉으로" 단추가 나온다.
-- **526–527줄** 멈춘 차트에서는 멈춘 봉이 왼쪽 밖인지 오른쪽 밖인지 알려 준다. 이때 단추의 글자는 "멈춘 봉으로"다.
+- **503–505줄** 가장 긴 가격 글자를 재서 가격 축의 너비를 정하고, 함께 보는 차트에 알린다.
+- **507줄** 범례의 높이만큼 봉을 내려 그린다. 다만 십자선이 있는 동안에는 높이를 바꾸지 않아 봉이 들썩이지 않는다.
+- **508줄** 보는 구간을 확정한다.
+- **510–512줄** 왼쪽 여백, 축의 너비와 높이, 남은 시간을 구한다.
+- **513–517줄** [파일 8](#f08)의 `makeFrame`에 모두 넘겨 자리를 정한다.
+- **518–519줄** `paintBase`가 실제로 그린다. 체결 표시를 놓은 자리를 돌려받아, 마우스가 가까이 왔을 때 쓴다.
+- **521–526줄** 캔버스 바깥의 화면(범례, "최신 봉으로" 단추)에 필요한 것을 알린다. 칸의 위치가 그대로면 앞의 목록을 그대로 써서 화면을 또 그리지 않게 한다.
+- **527줄** 옛 봉이 필요한지 본다.
 
-#### settleView: 보는 구간 확정하기 (531–549줄)
+#### 돌아갈 봉이 어느 쪽에 있는지 (531–538줄)
 
 ```ts
-531    private settleView() {
-532      if (!this.count) return;
-533      if (!this.view) {
-534        const { model: { bars }, since } = this.input!;
-535        this.view = since === null
-536          ? latestView(this.plotWidth, this.count)
-537          : sinceView(this.plotWidth, this.count, countBefore(bars, since));
-538        this.showCursor();
-539      }
-540      if (this.glide) {
-541        const { from, to, start } = this.glide;
-542        const done = Math.min(1, (performance.now() - start) / GLIDE);
-543        this.view = { ...this.view, right: from + (to - from) * (1 - (1 - done) ** 3) };
-544        if (done === 1) this.glide = null;
-545        this.shareRange();
-546      }
-547      this.view = clampView(this.view, this.plotWidth, this.count);
-548    }
-549
+531    private away(): 'left' | 'right' | null {
+532      if (!this.view) return null;
+533      const { cursor } = this.input!.model;
+534      if (!cursor) return this.view.right < this.count - 1.5 ? 'right' : null;
+535      const { from, to } = this.frame!;
+536      return cursor.index < 0 ? null : cursor.index < from ? 'left' : cursor.index > to ? 'right' : null;
+537    }
+538
 ```
 
-- **531–532줄** 보는 구간을 정하는 함수다. 봉이 없으면 할 일이 없다.
-- **533–539줄** 처음부터 맞춰야 하면 마지막 봉을 보여 주거나(`latestView`), `since`부터 끝까지 보여 준다(`sinceView`). 멈춘 봉이 있으면 그 봉이 보이게 한다.
-- **540–546줄** 미끄러지는 중이면 지금까지 지난 시간으로 자리를 구한다. `** 3`은 같은 수를 세 번 곱한다는 뜻이고, 이 셈 덕분에 처음에는 빠르고 끝에서 느려진다. 다 왔으면 멈춘다.
-- **547줄** 마지막으로 벗어나지 않게 막는다.
+- **531–534줄** 멈추지 않은 차트에서 마지막 봉이 화면의 오른쪽 밖에 있으면 `right`다. 이때 "최신 봉으로" 단추가 나온다.
+- **535–536줄** 멈춘 차트에서는 멈춘 봉이 왼쪽 밖인지 오른쪽 밖인지 알려 준다. 이때 단추의 글자는 "멈춘 봉으로"다.
+
+#### settleView: 보는 구간 확정하기 (540–558줄)
+
+```ts
+540    private settleView() {
+541      if (!this.count) return;
+542      if (!this.view) {
+543        const { model: { bars }, since } = this.input!;
+544        this.view = since === null
+545          ? latestView(this.plotWidth, this.count)
+546          : sinceView(this.plotWidth, this.count, countBefore(bars, since));
+547        this.showCursor();
+548      }
+549      if (this.glide) {
+550        const { from, to, start } = this.glide;
+551        const done = Math.min(1, (performance.now() - start) / GLIDE);
+552        this.view = { ...this.view, right: from + (to - from) * (1 - (1 - done) ** 3) };
+553        if (done === 1) this.glide = null;
+554        this.shareRange();
+555      }
+556      this.view = clampView(this.view, this.plotWidth, this.count, this.least);
+557    }
+558
+```
+
+- **540–541줄** 보는 구간을 정하는 함수다. 봉이 없으면 할 일이 없다.
+- **542–548줄** 처음부터 맞춰야 하면 마지막 봉을 보여 주거나(`latestView`), `since`부터 끝까지 보여 준다(`sinceView`). 멈춘 봉이 있으면 그 봉이 보이게 한다.
+- **549–555줄** 미끄러지는 중이면 지금까지 지난 시간으로 자리를 구한다. `** 3`은 같은 수를 세 번 곱한다는 뜻이고, 이 셈 덕분에 처음에는 빠르고 끝에서 느려진다. 다 왔으면 멈춘다.
+- **557줄** 마지막으로 벗어나지 않게 막는다.
 
 <a id="part5"></a>
 
@@ -4596,7 +4604,7 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
 
 관련 이슈: [#36 백테스트 결과](https://github.com/Team-FireAnt/Stock_Studio/issues/36), [#37 거래 디버깅](https://github.com/Team-FireAnt/Stock_Studio/issues/37)
 
-**결과 화면의 구성:** 위에는 자산 곡선(`pages/backtests/EquityChart.tsx`)이 있다. 계좌 전체의 수익률을 5분마다의 점으로 이어 그리고, 그 선 위에 산 때를 빨간 점, 판 때를 파란 점으로 찍고, 마우스를 올리면 그때의 평가 금액과 그 근처의 매매(종목, 수량, 가격, 판 거래의 수익률)를 상자로 보여 준다. 처음에는 마지막 거래일 5일을 보여 주고, 휠로 확대하고 축소하며 끌어서 앞뒤로 옮긴다. 두 번 누르면 처음 구간으로 돌아간다. 세로축과 아래의 낙폭 칸은 보이는 구간의 값에 맞춘다. 보는 구간의 계산은 `pages/backtests/view.ts`다. 아래에는 종목별 차트와 거래 목록(`pages/backtests/TradesPanel.tsx`)이 있다. 차트(`pages/backtests/TradeChart.tsx`)는 고른 종목의 주가를 백테스트 기간 전체의 선으로 그리고 그 종목을 사고판 때를 모두 선 위의 점으로 찍는다. 산 때는 빨강, 판 때는 파랑이고 마우스를 올리면 그 주문의 수량, 가격, 시각이 뜬다(`Chart`의 `dealDots`, `chart/paintNotes.ts`의 `paintDealDots`). 선은 점이 묻히지 않게 오름·내림 색 대신 먹색(밝은 화면에서 검정, 어두운 화면에서 흰색)으로 긋는다. 화면에서 지름의 70% 넘게 겹친 점들(`chart/pile.ts`의 `pilesOf`, 가로와 세로를 함께 보므로 같은 때의 점이라도 놓인 자리가 다르면 겹친 것이 아니다)은 평소에는 제자리에 겹쳐 두고, 마우스를 올리면 위로 펼친다(`chart/engine.ts`의 `openPile`, 펼친 점은 위 캔버스에 덧그린다). 펼치면 가장 나중 것이 선 위에 있고, 위에서 아래로 읽으면 일어난 순서다. 펼친 줄 위에 있는 동안은 닫히지 않고, 점마다 마우스를 대면 그 점의 주문만 뜬다. 자산 곡선의 점도 같은 규칙이고(`EquityChart.tsx`의 `piled`), 점 위에서는 곡선의 값 대신 그 점의 거래와 시각만 적는다. 전략 화면의 미리 보기 차트(`pages/strategies/ChartPane.tsx`)도 같은 점으로 찍는다. 기간은 달력(`pages/backtests/DayPicker.tsx`)에서 고르는데, 시세가 저장되지 않은 날과 첫날보다 앞선 마지막 날은 흐리게 두고 누르지 못한다. 거래 번호로 앞뒤로 넘기던 화살표는 종목 단위로 보게 되면서 뺐고, 거래는 아래 목록에서 고른다. 다른 화면의 차트는 전처럼 봉 옆의 화살표로 찍는다. 봉의 길이는 기간이 한 화면에 들도록 거래일 수로 고른다(`tradeView.ts`의 `frameForDays`). 전략이 그린 지표 선은 여기에 그리지 않는다. 다른 거래를 고르면 그 거래가 가운데에 오도록 옮겨 간다(`chart/engine.ts`의 `show`). 산 때부터 판 때까지가 한 화면에 들면 그 한가운데를, 들지 않으면 산 때를 가운데에 둔다. 차트와 목록은 늘 한 종목만 보여 준다. 처음에는 고른 거래의 종목이고, 거래한 종목이 둘 이상이면 오른쪽 위의 고르기 상자에서 볼 종목을 바꾼다. 종목을 고르는 계산은 `pages/backtests/filter.ts`의 `stocksIn`과 `pickTrades`다.
+**결과 화면의 구성:** 위에는 자산 곡선(`pages/backtests/EquityChart.tsx`)이 있다. 계좌 전체의 수익률을 5분마다의 점으로 이어 그리고, 그 선 위에 산 때를 빨간 점, 판 때를 파란 점으로 찍고, 마우스를 올리면 그때의 평가 금액과 그 근처의 매매(종목, 수량, 가격, 판 거래의 수익률)를 상자로 보여 준다. 처음에는 마지막 거래일 5일을 보여 주고, 휠로 확대하고 축소하며 끌어서 앞뒤로 옮긴다. 두 번 누르면 처음 구간으로 돌아간다. 세로축과 아래의 낙폭 칸은 보이는 구간의 값에 맞춘다. 보는 구간의 계산은 `pages/backtests/view.ts`다. 아래에는 종목별 차트와 거래 목록(`pages/backtests/TradesPanel.tsx`)이 있다. 차트(`pages/backtests/TradeChart.tsx`)는 고른 종목의 주가를 백테스트 기간 전체의 선으로 그리고 그 종목을 사고판 때를 모두 선 위의 점으로 찍는다. 산 때는 빨강, 판 때는 파랑이고 마우스를 올리면 그 주문의 수량, 가격, 시각이 뜬다(`Chart`의 `dealDots`, `chart/paintNotes.ts`의 `paintDealDots`). 선은 점이 묻히지 않게 오름·내림 색 대신 진한 회색(`--chart-result`. 어두운 화면에서는 밝은 회색)으로 긋는다. 화면에서 지름의 70% 넘게 겹친 점들(`chart/pile.ts`의 `pilesOf`, 가로와 세로를 함께 보므로 같은 때의 점이라도 놓인 자리가 다르면 겹친 것이 아니다)은 평소에는 제자리에 겹쳐 두고, 마우스를 올리면 위로 펼친다(`chart/engine.ts`의 `openPile`, 펼친 점은 위 캔버스에 덧그린다). 펼치면 가장 나중 것이 선 위에 있고, 위에서 아래로 읽으면 일어난 순서다. 펼친 줄 위에 있는 동안은 닫히지 않고, 점마다 마우스를 대면 그 점의 주문만 뜬다. 자산 곡선의 점도 같은 규칙이고(`EquityChart.tsx`의 `piled`), 점 위에서는 곡선의 값 대신 그 점의 거래와 시각만 적는다. 전략 화면의 미리 보기 차트(`pages/strategies/ChartPane.tsx`)도 같은 점으로 찍는다. 기간은 달력(`pages/backtests/DayPicker.tsx`)에서 고르는데, 시세가 저장되지 않은 날과 첫날보다 앞선 마지막 날은 흐리게 두고 누르지 못한다. 거래 번호로 앞뒤로 넘기던 화살표는 종목 단위로 보게 되면서 뺐고, 거래는 아래 목록에서 고른다. 다른 화면의 차트는 전처럼 봉 옆의 화살표로 찍는다. 봉의 길이는 기간이 한 화면에 들도록 거래일 수로 고른다(`tradeView.ts`의 `frameForDays`). 전략이 그린 지표 선은 여기에 그리지 않는다. 다른 거래를 고르면 그 거래가 가운데에 오도록 옮겨 간다(`chart/engine.ts`의 `show`). 산 때부터 판 때까지가 한 화면에 들면 그 한가운데를, 들지 않으면 산 때를 가운데에 둔다. 차트와 목록은 늘 한 종목만 보여 준다. 처음에는 고른 거래의 종목이고, 거래한 종목이 둘 이상이면 오른쪽 위의 고르기 상자에서 볼 종목을 바꾼다. 종목을 고르는 계산은 `pages/backtests/filter.ts`의 `stocksIn`과 `pickTrades`다. 맨 위의 한 줄 요약은 "거래일 241일 동안 338번 거래했어요"처럼 산 횟수와 판 횟수를 따로 적지 않고 둘을 더한 거래 횟수 하나로 적으며(산 것 한 번, 판 것 한 번을 각각 센다), 그 숫자만 주황으로 적는다.
 
 <a id="f15"></a>
 
@@ -4605,6 +4613,14 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
 **한마디로:** 전략, 종목, 기간을 골라 백테스트를 시키고, 끝날 때까지 0.5초마다 다시 물어보고, 결과를 연다.
 
 **흐름:** 실행을 누른다 → `POST /backtests`가 "시작했다, 번호는 12번"이라고 답한다 → 주소가 `/backtests/12`로 바뀐다 → 0.5초마다 `GET /backtests/12`를 읽는다 → 상태가 `running`에서 `done`으로 바뀌면 그만 읽고 결과를 그린다.
+
+**기준 종목 차트:** 기준 종목을 쓴 전략이면 "종목별 차트와 거래" 위에 그 종목의 주가 차트(`pages/backtests/TradeChart.tsx`의 `LeaderChart`)를 둔다. 두 차트는 같은 이름(`backtest`)으로 묶여(`chart/sync.ts`) 끌거나 확대하면 함께 움직이고 십자선도 같은 시각에 놓인다. 멀티차트의 "함께 움직이기"와 같은 장치다. 봉 길이도 함께 쓴다(`useFrame`). 보고 있는 종목이 기준 종목과 같으면 같은 차트가 둘이 되므로 넣지 않는다.
+
+**확대와 축소의 한도:** 두 종목 차트는 `whole`을 받아, 백테스트 기간 전체가 한 화면에 드는 것보다 더 줄어들지 않는다(`chart/viewport.ts`의 `widthSince`가 그때의 봉 너비를 세고 `clampView`가 그보다 좁아지지 않게 막는다). 옛 봉을 아직 다 읽지 못했으면 읽은 데까지가 한도이고, 더 읽히면 한도도 따라 넓어진다. 자산 곡선은 가장 크게 확대했을 때 보이는 시간을 종목 차트와 맞춘다(`pages/backtests/view.ts`의 `spanLike`). 종목 차트는 봉 하나를 48px까지 넓히므로, 곡선의 폭에 드는 봉 수에 봉의 길이를 곱한 시간이 곡선의 가장 좁은 폭이다. 봉 길이를 바꾸면 이 한도도 바뀐다.
+
+**도는 동안 보여 주는 것:** 서버는 계산을 마친 뒤에야 답을 보내기 시작하고, 계산이 어디까지 왔는지는 알려 주지 않는다. 그래서 둘로 나눠 보여 준다. 답이 오기 전에는 "서버가 지난 시세로 계산하고 있어요"와 지난 초를, 답이 오기 시작하면 "결과를 받고 있어요"와 받은 비율(%)을 적는다. 받은 비율은 `api/market.ts`의 `readWatched`가 답을 조각마다 읽으며 답의 크기(`content-length`)와 견주어 센다. 서버가 크기를 알려 주지 않거나 압축해서 보내면 비율을 알 수 없어 0%로 둔다. 이 값은 자주 바뀌므로 저장하지 않고 `api/localBacktests.ts`의 `live`에 두었다가 읽을 때 얹는다.
+
+**기간 고르기:** 빠른 버튼은 "5 거래일", "10 거래일", "20 거래일"이다. 첫날과 마지막 날의 달력(`pages/backtests/DayPicker.tsx`)은 둘 다 기간 줄의 왼쪽 끝 아래에 뜬다(`ui/Popover.tsx`의 `anchor`). 달력 위의 "2026년 12월"을 누르면 달을 고르는 화면이, 거기서 "2026년"을 누르면 연도를 고르는 화면이 나온다. 시세가 저장되지 않은 달은 흐리게 두고, 연도는 시세가 있는 해만 보여 준다. 세 화면의 높이를 같게 해서 바뀔 때 달력의 자리가 튀지 않는다.
 
 **누가 돌리나:** 이 화면이 부르는 `/backtests`는 서버의 주소가 아니다. [파일 2](#f02)가 `api/localBacktests.ts`에 넘긴다. 그 파일은 "도는 중"이라고 적은 기록을 이 브라우저에 저장하고 번호를 곧바로 돌려준 뒤, `api/strategyRequests.ts`의 `runOnServer`로 시세 서버의 `POST /strategy/run`에 보내 돌린다. 서버는 저장된 봉을 바로 읽으므로 브라우저가 봉을 읽어 와 VM으로 돌리는 것보다 빠르다. 서버는 한 번에 하나만 돌려서 앞의 것이 끝날 때까지 기다린다. 결과 화면은 코드가 그린 선을 쓰지 않아서 `drawings: false`로 빼고 받는다. 함께 넣는 것은 사고팔 종목(`codes`, 20개까지), 기준 종목(`leader`, 쓰지 않으면 `null`), 기간(`from`, `to`), 처음에 가진 돈(`cash`), 사용자가 적은 수수료와 세금(`fee_pct`, `tax_pct`)이다. 답이 오면 `api/backtestResult.ts`의 `backtestResultOf`가 화면이 쓰는 모양으로 바꾸고, 기록을 "끝남"으로 고친다. 결과는 이 브라우저에 가장 새것부터 8개까지 남는다. 그래서 화면은 예전처럼 0.5초마다 다시 읽기만 하면 된다. 도는 동안 화면을 새로 열면 그 실행은 멈춘 것이라 실패로 보여 준다. 서버가 받는 한도는 종목 20개까지, 2026-12-28부터의 날에 한해 종목 수 × 평일 수 60까지다(#89). 기간에는 한도가 없다. 설정 칸(`pages/backtests/settings.ts`)이 이것을 넘는지 먼저 본다. 서버가 거절하면 `api/market.ts`가 서버가 적은 까닭을 그대로 오류 문장으로 쓴다.
 
@@ -4689,8 +4705,8 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
  51    // 열어 둔 백테스트는 결과 쪽과 같은 때의 값을 보여 준다
  52    const listed = rows.data?.map((row) => {
  53      if (row.id !== backtest?.id) return row;
- 54      const { status, progress, result } = backtest;
- 55      return { ...row, status, progress, summary: result?.summary ?? null };
+ 54      const { status, progress, stage, result } = backtest;
+ 55      return { ...row, status, progress, stage, summary: result?.summary ?? null };
  56    });
 ```
 
@@ -5494,9 +5510,11 @@ export const yOf = (s: Scale, value: number) => s.bottom - ((value - s.min) / (s
 - 가운데 회사를 한가운데에 두고 납품으로 이어진 회사를 둘레에 동그라미로 놓는다. 납품하는 회사와 납품받는 회사가 다 있으면 왼쪽과 오른쪽으로 나눈다. 화살표의 끝이 사는 회사다.
 - **동그라미의 크기**는 하루 등락률이 가운데 회사와 비슷했던 정도(`score`)다. 0 이하는 가장 작게 그리고 숫자는 적지 않는다. 아직 모르는 회사는 점선 동그라미다.
 - **작은 원**은 공시에 적힌 납품 내용(키워드)이다. 그 말이 적힌 계약의 회사들과 가는 선으로 잇고, 계약이 많은 키워드일수록 조금 크다. 이름은 적지 않고, 마우스를 올리거나 키보드로 초점을 옮기면 그 위에 뜬다. 같은 키워드의 회사끼리 붙여 놓고, 원이 동그라미나 이름을 덮지 않게 위아래로 옮긴다. 한 그림에 14개까지 놓는다.
-- 회사를 고르면 옆 칸에 납품 내용, 키워드, **함께 움직인 기록**(`analysis/Moves.tsx`)이 나온다. 가운데 회사가 3% 이상 오른 날을 날짜 띠에 찍는데, 상대 회사도 시장 평균보다 더 오른 날은 ●, 그러지 못한 날은 ✕다. 맞은 날만 찍으면 늘 같이 오르는 것처럼 보이므로 둘을 함께 찍는다. 과거 기록으로만 적고, 납품 때문이라거나 따라 오를 것이라고 쓰지 않는다.
+- 가운데 회사의 이름은 원 안에 다 들어가게 적는다(`ring.ts`의 `centerLabel`). 한 줄로 들어가면 한 줄로, 아니면 원에 들어가는 정사각형 안에서 여러 줄로 접고 들어가는 가장 큰 글자(14~9px)를 고른다.
+- 회사를 고르면 옆 칸에 납품 내용, 키워드, **함께 움직인 기록**(`analysis/Moves.tsx`)이 나온다. 맨 위에 비율과 "34일 중 28일"을 큰 숫자로 적는다. 가운데 회사가 3% 이상 오른 날 가운데 상대도 시장 평균보다 더 오른 날의 수다. 글은 "3% 이상 오른 날 기준 · 최근 120거래일 · 과거 기록" 한 줄만 두고, 세는 방법은 제목 옆 ⓘ에 넣었다. 그 아래에 가운데 회사가 3% 이상 오른 날을 날짜 띠에 찍는데, 상대 회사도 시장 평균보다 더 오른 날은 ●, 그러지 못한 날은 ✕다. 맞은 날만 찍으면 늘 같이 오르는 것처럼 보이므로 둘을 함께 찍는다. 과거 기록으로만 적고, 납품 때문이라거나 따라 오를 것이라고 쓰지 않는다.
 - **납품 선(화살표)을 누르면** 옆 칸에 그 선으로 이어진 두 회사의 관계가 나온다. 납품 내용, 키워드, 살아 있는 계약 전부, 함께 움직인 기록이다. 고른 선은 색이 바뀐다. 선이 가늘어서 누르는 자리는 보이는 것보다 넓다.
-- 작은 원을 누르면 옆 칸에 그 키워드의 계약들(누가 누구에게, 알려진 날, 공시 원문)이 나온다(`Relation.tsx`의 `WordPanel`).
+- 작은 원을 누르면 옆 칸에 그 키워드의 계약들(누가 누구에게, 알려진 날)이 나온다(`Relation.tsx`의 `WordPanel`).
+- 계약 한 건과 그 위의 납품 관계 줄은 통째로 누르는 카드다(`Relation.tsx`의 `ContractItem`, `TieItem`). 마우스를 올리면 바탕과 테두리가 생기고, 누르면 공시 원문이 새 창에 열린다. "공시 원문 보기" 글자는 따로 두지 않는다. 열 수 없는 주소면 글로만 둔다.
 - **회사를 누르면 종목 화면은 그대로 두고 지식 그래프의 가운데만 그 회사로 바꾼다.** 지나온 가운데는 `analysis/trail.ts`가 기억하고, 그래프 칸 안쪽 왼쪽 위의 앞뒤 화살표(<, >)로 오간다. 옮길 때마다 떠나온 회사를 골라 두어 옆 칸에 두 회사의 관계가 이어서 보인다. 지나온 길은 주소에 적지 않으므로, 다른 탭이나 화면에 갔다가 분석 탭으로 돌아오면 이 종목의 그래프부터 다시 보인다. 옮기지 않고 옆 칸에서 볼 회사만 바꾸려면 그 회사로 가는 선을 누른다.
 - 자리와 크기는 모두 정수 픽셀로 맞춘다. 반 픽셀에 걸치면 선이 번져 보인다. 회사 이름과 키워드 이름은 SVG 안에 그리지 않고 그 위에 일반 글자(`span`)로 올린다. SVG의 글자는 브라우저에 따라 번져 보여서다.
 

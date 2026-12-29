@@ -51,12 +51,13 @@ export function Summary({ backtest, actions, next }: SummaryProps) {
 
       {backtest?.status === 'running' ? (
         <Meter
-          className={s.line} label="지난 시세로 돌리고 있어요" value={backtest.progress} max={1}
-          text={`${Math.round(backtest.progress * 100)}%`}
+          className={s.line} value={backtest.progress} max={1}
+          label={backtest.stage === 'receiving' ? '결과를 받고 있어요' : '서버가 지난 시세로 계산하고 있어요'}
+          text={backtest.stage === 'receiving' ? `${Math.round(backtest.progress * 100)}%` : `${Math.max(0, Math.round(Date.now() / 1_000 - backtest.created))}초`}
         />
       ) : (
         <div className={s.line}>
-          {result ? <p>{result.line}</p> : <Skeleton width="60%" height={20} />}
+          {result ? <p><Line text={result.line} /></p> : <Skeleton width="60%" height={20} />}
           {next}
         </div>
       )}
@@ -110,4 +111,10 @@ function Request({ of: { request: r, result } }: { of: Backtest }) {
   const period = r.from === r.to ? longDay(r.from) : `${longDay(r.from)} ~ ${longDay(r.to)}`;
   const days = result && `거래일 ${result.summary.days}일`;
   return <>{[stock, period, days, `${won(r.cash)}으로 시작`, `수수료 ${r.fee_pct}%`, `세금 ${r.tax_pct}%`].filter(Boolean).join(' · ')}</>;
+}
+
+/** 한 줄 요약에서 거래 횟수만 다른 색으로 적는다 */
+function Line({ text }: { text: string }) {
+  const found = /^(.*?)([\d,]+번)( 거래했어요\.)$/.exec(text);
+  return found ? <>{found[1]}<b className={s.trades}>{found[2]}</b>{found[3]}</> : text;
 }

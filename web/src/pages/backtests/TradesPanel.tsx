@@ -5,7 +5,7 @@ import { EXIT } from '../../parts/trades';
 import { TradeTable } from '../../parts/TradeTable';
 import { Button, Empty, Panel, Segmented, Select } from '../../ui';
 import { EVERY_TRADE, isLost, isWon, pickTrades, stocksIn } from './filter';
-import { TradeChart } from './TradeChart';
+import { TradeChart, type Frame } from './TradeChart';
 import s from './TradesPanel.module.css';
 
 export interface TradesPanelProps {
@@ -13,13 +13,14 @@ export interface TradesPanelProps {
   result: BacktestResult;
   selected: Trade;
   onSelect: (trade: Trade) => void;
+  frame: Frame;
 }
 
 /** 목록 위에 붙어 있는 머리 줄의 높이(px) */
 const HEAD = 37;
 
 /** 한 종목을 기간 전체로 그린 차트와 그 종목의 거래 목록. 거래한 종목이 여럿이면 볼 종목을 고른다. 목록은 안에서 스크롤되어 차트가 늘 함께 보인다 */
-export function TradesPanel({ backtest, result, selected, onSelect }: TradesPanelProps) {
+export function TradesPanel({ backtest, result, selected, onSelect, frame }: TradesPanelProps) {
   const { trades } = result;
   const navigate = useNavigate();
   // 차트는 한 종목만 그리므로 목록도 늘 그 종목의 거래만 보여 준다. 볼 종목은 고른 거래의 종목이다
@@ -59,7 +60,7 @@ export function TradesPanel({ backtest, result, selected, onSelect }: TradesPane
         />
       )}
     >
-      <TradeChart result={result} trade={selected} onDebug={debug} />
+      <TradeChart result={result} trade={selected} frame={frame} onDebug={debug} />
       <div className={s.filters}>
         <Segmented
           label="번 거래와 잃은 거래" size="s" value={filter.outcome}

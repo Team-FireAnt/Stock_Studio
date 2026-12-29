@@ -9,7 +9,8 @@ import { DAY_MINUTES,
   fallLine, heightAt, lastBy, lineOf, marksOf, nearest, type Axis, type Fall, type Line, type Mark, type Point,
 } from './curve';
 import s from './EquityChart.module.css';
-import { fitView, isWhole, panView, pinchView, recentView, sameView, valuesIn, zoomView, type View } from './view';
+import { WIDEST } from '../../chart/viewport';
+import { fitView, isWhole, MIN_SPAN, panView, pinchView, recentView, sameView, spanLike, valuesIn, zoomView, type View } from './view';
 
 export interface EquityChartProps {
   axis: Axis;
@@ -24,6 +25,8 @@ export interface EquityChartProps {
   selected?: number | null;
   /** 사고판 표시를 눌렀을 때 */
   onSelect?: (trade: Trade) => void;
+  /** 아래 종목 차트의 봉 길이(분). 주면 가장 크게 확대했을 때 보이는 시간을 그 차트와 맞춘다 */
+  barMinutes?: number;
 }
 
 const TOP = 16;
@@ -46,7 +49,7 @@ const STEP = 1.5;
  * 자산 곡선. 거래일을 같은 폭으로 이어 붙이고, 모두 시작한 때와 견준 퍼센트로 그려 축이 하나다.
  * 처음에는 마지막 며칠을 보여 주고, 휠로 확대하고 축소하며 끌어서 옮긴다. 두 번 누르면 처음으로 돌아간다. 세로축은 보이는 구간의 값에 맞춘다.
  */
-export function EquityChart({ axis, name, points, mdd, other, trades = [], selected = null, onSelect }: EquityChartProps) {
+export function EquityChart({ axis, name, points, mdd, other, trades = [], selected = null, onSelect, barMinutes }: EquityChartProps) {
   const [box, width] = useWidth();
   const [at, setAt] = useState<number | null>(null);
   const [zoomed, setZoomed] = useState<View | null>(null);
@@ -66,7 +69,8 @@ export function EquityChart({ axis, name, points, mdd, other, trades = [], selec
 
   const right = width - (width < NARROW ? 14 : other ? NAMES.compared : NAMES.alone);
   // 건드리기 전에는 마지막 며칠을 본다. 더 앞은 끌거나 축소해서 본다
-  const view = fitView(zoomed ?? recentView(axis.end), axis.end);
+  const least = barMinutes ? spanLike(right - LEFT, barMinutes, WIDEST) : MIN_SPAN;
+  const view = fitView(zoomed ?? recentView(axis.end), axis.end, least);
   const whole = isWhole(view, axis.end);
   const scale = (right - LEFT) / (view.to - view.from);
   const x = (v: number) => LEFT + (v - view.from) * scale;
@@ -98,7 +102,7 @@ export function EquityChart({ axis, name, points, mdd, other, trades = [], selec
   /** 화면의 가로 자리(px)가 가리키는 축의 자리 */
   const spot = (clientX: number) => view.from + (clientX - svg.current!.getBoundingClientRect().left - LEFT) / scale;
   const zoom = (factor: number, anchor = point?.x ?? (view.from + view.to) / 2) =>
-    setZoomed(zoomView(view, axis.end, factor, anchor));
+    setZoomed(zoomView(view, axis.end, factor, anchor, least));
 
   function press(e: PointerEvent<SVGSVGElement>) {
     if (e.button !== 0) return;
@@ -123,7 +127,7 @@ export function EquityChart({ axis, name, points, mdd, other, trades = [], selec
     const before = measure();
     fingers.current.set(e.pointerId, e.clientX);
     const after = measure();
-    setZoomed(pinchView(view, axis.end, spot(before.x), after.gap / before.gap, (after.x - before.x) / scale));
+    setZoomed(pinchView(view, axis.end, spot(before.x), after.gap / before.gap, (after.x - before.x) / scale, least));
   }
   function lift(e: PointerEvent<SVGSVGElement>) {
     fingers.current.delete(e.pointerId);
@@ -137,7 +141,7 @@ export function EquityChart({ axis, name, points, mdd, other, trades = [], selec
       held.moved = true;
       setAt(null);
       leave();
-      setZoomed(panView(held.view, axis.end, (held.x - e.clientX) / scale));
+      setZoomed(panView(held.view, axis.end, (held.x - e.clientX) / scale, least));
       return;
     }
     setAt(nearest(points, spot(e.clientX)));
@@ -167,8 +171,8 @@ export function EquityChart({ axis, name, points, mdd, other, trades = [], selec
     const sideways = Math.abs(e.deltaX) > Math.abs(e.deltaY);
     const unit = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
     const next = sideways && !e.ctrlKey
-      ? panView(view, axis.end, (e.deltaX * unit) / scale)
-      : zoomView(view, axis.end, Math.exp(-e.deltaY * unit * (e.ctrlKey ? 0.01 : 0.0015)), spot(e.clientX));
+      ? panView(view, axis.end, (e.deltaX * unit) / scale, least)
+      : zoomView(view, axis.end, Math.exp(-e.deltaY * unit * (e.ctrlKey ? 0.01 : 0.0015)), spot(e.clientX), least);
     // 더 확대하거나 축소하거나 옮길 데가 없으면 화면이 내려가게 둔다
     if (sameView(next, view)) return;
     e.preventDefault();
@@ -213,7 +217,7 @@ export function EquityChart({ axis, name, points, mdd, other, trades = [], selec
       const next = Math.max(0, Math.min(last, to));
       const { x: px } = points[next]!;
       // 보이는 구간을 벗어나면 그 기록이 보이는 데까지만 옮긴다
-      if (!shown(px)) setZoomed(panView(view, axis.end, px < view.from ? px - view.from : px - view.to));
+      if (!shown(px)) setZoomed(panView(view, axis.end, px < view.from ? px - view.from : px - view.to, least));
       setAt(next);
     } else return;
     e.preventDefault();

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Line } from './curve';
-import { fitView, isWhole, MIN_SPAN, panView, pinchView, recentView, sameView, valuesIn, wholeView, zoomView } from './view';
+import { DAY_MINUTES } from './curve';
+import { fitView, isWhole, MIN_SPAN, panView, spanLike, pinchView, recentView, sameView, valuesIn, wholeView, zoomView } from './view';
 
 const END = 4;
 
@@ -54,5 +55,19 @@ describe('구간 안의 값', () => {
   });
   it('빈 선에는 값이 없다', () => {
     expect(valuesIn([], { from: 0, to: 1 })).toEqual([]);
+  });
+});
+
+describe('종목 차트와 맞춘 가장 좁은 폭', () => {
+  it('종목 차트를 끝까지 확대했을 때 한 화면에 드는 시간과 같다', () => {
+    // 폭 480px 에 48px 짜리 봉이 10개 든다. 30분봉이면 300분이다
+    expect(spanLike(480, 30, 48) * DAY_MINUTES).toBeCloseTo(300);
+    expect(spanLike(480, 5, 48) * DAY_MINUTES).toBeCloseTo(50);
+  });
+  it('곡선의 점이 5분마다 있어서 10분보다 좁히지 않는다', () => expect(spanLike(480, 1, 48) * DAY_MINUTES).toBeCloseTo(10));
+  it('그 폭보다 더 확대되지 않는다', () => {
+    const least = spanLike(480, 30, 48);
+    const view = zoomView({ from: 1, to: 2 }, 5, 1_000, 1.5, least);
+    expect(view.to - view.from).toBeCloseTo(least);
   });
 });

@@ -11,7 +11,8 @@ export interface Viewport {
   barW: number;
 }
 
-const WIDEST = 48;
+/** 봉 하나의 가장 넓은 너비(px). 이보다 더 확대하지 못한다 */
+export const WIDEST = 48;
 const NARROWEST = 0.1;
 
 /** 봉 가운데의 x. width 는 봉을 그리는 곳의 너비다. */
@@ -36,31 +37,34 @@ export function latestView(width: number, count: number, barW = clamp((width * 0
   return { barW, right: Math.max(count - 1, 0) + margin(width, barW) };
 }
 
+/** first 번 봉부터 마지막 봉까지가 한 화면에 들 때의 봉 너비. 그런 봉이 없으면 0 */
+export const widthSince = (width: number, count: number, first: number) => (first < count ? Math.min(40, (width * 0.94) / (count - first)) : 0);
+
 /** first 번 봉부터 마지막 봉까지 모두 보이는 구간. 오른쪽에는 margin 이 비우는 만큼(너비의 6%까지)을 남긴다. 그런 봉이 없으면 latestView 다. */
 export const sinceView = (width: number, count: number, first: number) =>
-  latestView(width, count, first < count ? Math.min(40, (width * 0.94) / (count - first)) : undefined);
+  latestView(width, count, widthSince(width, count, first) || undefined);
 
-/** 봉이 모두 화면 밖으로 나가거나, 화면의 절반보다 작게 줄지 않게 막는다. */
-export function clampView(v: Viewport, width: number, count: number): Viewport {
-  const smallest = Math.min(usualWidth(width), Math.max(NARROWEST, (width * 0.5) / Math.max(count, 1)));
-  const barW = clamp(v.barW, smallest, WIDEST);
+/** 봉이 모두 화면 밖으로 나가거나, 화면의 절반보다 작게 줄지 않게 막는다. least 를 주면 봉을 그 너비보다 좁게 줄이지 못한다. */
+export function clampView(v: Viewport, width: number, count: number, least = 0): Viewport {
+  const smallest = Math.max(least, Math.min(usualWidth(width), Math.max(NARROWEST, (width * 0.5) / Math.max(count, 1))));
+  const barW = clamp(v.barW, Math.min(smallest, WIDEST), WIDEST);
   const half = width / barW / 2;
   const last = Math.max(count - 1, 0);
   return { barW, right: clamp(v.right, Math.min(last, half), last + half) };
 }
 
 /** x 에 있는 봉을 그 자리에 두고 확대하거나 줄인다. 다만 줄이느라 마지막 봉의 오른쪽이 전보다 넓게 비지는 않게 한다. */
-export function zoomAt(v: Viewport, width: number, count: number, x: number, factor: number): Viewport {
+export function zoomAt(v: Viewport, width: number, count: number, x: number, factor: number, least = 0): Viewport {
   const anchor = indexAt(v, width, x);
-  const { barW } = clampView({ ...v, barW: v.barW * factor }, width, count);
+  const { barW } = clampView({ ...v, barW: v.barW * factor }, width, count, least);
   const last = count - 1;
   const empty = Math.max(((v.right - last) * v.barW) / barW, margin(width, barW));
-  return clampView({ barW, right: Math.min(anchor + (width - x) / barW, last + empty) }, width, count);
+  return clampView({ barW, right: Math.min(anchor + (width - x) / barW, last + empty) }, width, count, least);
 }
 
 /** 오른쪽으로 dx 만큼 끈다. 옛 봉이 나온다. */
-export const panBy = (v: Viewport, width: number, count: number, dx: number) =>
-  clampView({ ...v, right: v.right - dx / v.barW }, width, count);
+export const panBy = (v: Viewport, width: number, count: number, dx: number, least = 0) =>
+  clampView({ ...v, right: v.right - dx / v.barW }, width, count, least);
 
 /** 마지막 봉이 화면 안에 있는지. 이때는 새 봉이 생기면 따라간다. */
 export const atLatest = (v: Viewport, count: number) => v.right >= count - 1;

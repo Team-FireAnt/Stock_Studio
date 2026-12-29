@@ -26,14 +26,38 @@ export const marketGet = <T>(path: string, params: Record<string, string | numbe
   ask<T>(marketUrl(path, params), { signal });
 
 /** 값을 JSON 으로 보낸다. 전략을 검사하고 실행해 달라는 요청(#89)이 쓴다 */
-export const marketPost = <T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> =>
-  ask<T>(marketUrl(path, {}), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal });
+export const marketPost = <T>(path: string, body: unknown, signal?: AbortSignal, watch?: Watch): Promise<T> =>
+  ask<T>(marketUrl(path, {}), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal }, watch);
+
+/**
+ * 답을 얼마나 받았는지 듣는다. 서버가 답을 보내기 시작하면 0 으로 처음 불리고, 다 받으면 1 이다.
+ * 서버가 답의 크기를 알려 주지 않거나 압축해서 보내면 얼마나 받았는지 알 수 없어 null 이다.
+ */
+export type Watch = (received: number | null) => void;
+
+/** 답을 조각마다 읽으면서 받은 만큼을 알린다 */
+async function readWatched(res: Response, watch: Watch): Promise<unknown> {
+  const total = res.headers.get('content-encoding') ? 0 : Number(res.headers.get('content-length')) || 0;
+  watch(total ? 0 : null);
+  if (!res.body) return res.json();
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    got += value.length;
+    if (total) watch(Math.min(1, got / total));
+  }
+  return JSON.parse(await new Blob(chunks as BlobPart[]).text());
+}
 
 /** 지워 달라고 한다. 켜 둔 전략을 끌 때 쓴다(#115) */
 export const marketDelete = <T>(path: string, params: Record<string, string | number | undefined>, signal?: AbortSignal): Promise<T> =>
   ask<T>(marketUrl(path, params), { method: 'DELETE', signal });
 
-async function ask<T>(url: string, init: RequestInit): Promise<T> {
+async function ask<T>(url: string, init: RequestInit, watch?: Watch): Promise<T> {
   const { signal } = init;
   let res: Response;
   try {
@@ -42,7 +66,7 @@ async function ask<T>(url: string, init: RequestInit): Promise<T> {
     if (signal?.aborted) throw e;
     throw new ApiError(UNREACHED, 0);
   }
-  const data: unknown = await res.json().catch(() => null);
+  const data: unknown = await (watch && res.ok ? readWatched(res, watch) : res.json()).catch(() => null);
   if (signal?.aborted) throw signal.reason;
   // 서버 주소를 적지 않았으면 개발 서버가 화면 파일을 대신 준다. JSON 이 아니므로 연결하지 못한 것이다
   if (res.ok && data === null) throw new ApiError(UNREACHED, 0);

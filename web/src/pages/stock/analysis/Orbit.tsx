@@ -1,7 +1,7 @@
 import { useMemo, useState, type KeyboardEvent } from 'react';
 import type { GraphNode } from '../../../api/types';
 import { wordId } from './coMoves';
-import { nameY, orbitOf } from './ring';
+import { centerLabel, nameY, orbitOf } from './ring';
 import styles from './Orbit.module.css';
 import type { Parts } from './parts';
 
@@ -40,6 +40,7 @@ export function Orbit({ parts, picked, onPick, onOpen, width, height }: OrbitPro
     },
   });
   const named = drawn.words.find((w) => w.name === shown);
+  const inside = centerLabel(parts.center.name, drawn.center.r);
   // 글자는 SVG 안에 그리지 않고 그 위에 일반 글자로 올린다. SVG 의 글자는 브라우저에 따라 번져 보인다
   const label = (x: number, top: number) => ({ left: x - LABEL / 2, top, width: LABEL });
   return (
@@ -84,7 +85,12 @@ export function Orbit({ parts, picked, onPick, onOpen, width, height }: OrbitPro
         </g>
       ))}
     </svg>
-      <span aria-hidden className={styles.centerName} style={label(drawn.center.x, drawn.center.y - 10)}>{parts.center.name}</span>
+      <span
+        aria-hidden className={styles.centerName}
+        style={{ left: drawn.center.x - inside.side / 2, top: drawn.center.y - drawn.center.r, width: inside.side, height: drawn.center.r * 2, fontSize: inside.font }}
+      >
+        {parts.center.name}
+      </span>
       {drawn.partners.map((p) => (
         <span key={p.node.id} aria-hidden className={styles.name} style={label(p.x, nameY(p) - 14)} onClick={() => onOpen(p.node)}>
           <b>{p.node.name}</b>

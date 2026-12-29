@@ -14,6 +14,7 @@ import { worstOf } from './filter';
 import { NoTrades } from './NoTrades';
 import { RunButton } from './RunButton';
 import { Summary } from './Summary';
+import { LeaderChart, useFrame } from './TradeChart';
 import { TradesPanel } from './TradesPanel';
 
 export interface ResultProps {
@@ -79,6 +80,9 @@ function Done({ backtest, result, rows, onRun, whole, actions }: DoneProps) {
   const navigate = useNavigate();
   const { trades } = result;
   const { cash } = backtest.request;
+  const frame = useFrame(result);
+  // 기준 종목을 쓴 전략이면 그 종목의 차트를 종목 차트 위에 둔다
+  const leader = result.symbols.find((x) => x.symbol === backtest.request.leader);
 
   const { axis, points } = useMemo(() => {
     const made = axisOf(result.equity);
@@ -107,8 +111,13 @@ function Done({ backtest, result, rows, onRun, whole, actions }: DoneProps) {
       />
       {chosen ? (
         <>
-          <EquityPanel {...{ axis, points, trades, cash }} mdd={result.summary} selected={chosen.no} onSelect={select} />
-          <TradesPanel {...{ backtest, result }} selected={chosen} onSelect={select} />
+          <EquityPanel {...{ axis, points, trades, cash }} barMinutes={Number.parseInt(frame.tf) || undefined} mdd={result.summary} selected={chosen.no} onSelect={select} />
+          {leader && leader.symbol !== chosen.symbol && (
+            <Panel title="기준 종목 차트" sub="전략이 값을 본 종목의 주가" flush>
+              <LeaderChart result={result} leader={leader} trade={chosen} tf={frame.tf} />
+            </Panel>
+          )}
+          <TradesPanel {...{ backtest, result, frame }} selected={chosen} onSelect={select} />
         </>
       ) : (
         <NoTrades {...{ backtest, result }} onWiden={whole && (() => onRun({ ...backtest.request, ...whole }))} />

@@ -36,6 +36,23 @@ export interface Word extends GraphKeyword {
   r: number;
   t: number;
 }
+/** 글자 하나의 폭을 글자 크기로 나눈 어림. 한글과 한자는 1, 영문과 숫자는 0.62 이다 */
+const wide = (name: string) => [...name].reduce((sum, ch) => sum + (ch > '\u2e7f' ? 1 : 0.62), 0);
+
+/**
+ * 가운데 원 안에 이름을 넣을 상자와 글자 크기. 한 줄로 들어가면 원의 가운데 폭을 다 써서 한 줄로 적는다.
+ * 아니면 원에 들어가는 정사각형 안에서 여러 줄로 접고, 다 들어가는 가장 큰 글자를 고른다. 아주 긴 이름은 가장 작은 글자로 적는다.
+ */
+export function centerLabel(name: string, r: number): { side: number; font: number } {
+  // 한 줄일 때: 글자 높이만큼 위아래로 벗어난 자리의 원의 폭
+  const across = (font: number) => Math.floor(2 * Math.sqrt(Math.max(0, r * r - (font * 0.65) ** 2))) - 8;
+  const line = [14, 13, 12, 11].find((font) => wide(name) * font <= across(font));
+  if (line) return { side: across(line), font: line };
+  const side = Math.floor(r * Math.SQRT2) - 4;
+  const fits = (font: number) => Math.ceil((wide(name) * font) / side) * Math.ceil(font * 1.25) <= side;
+  return { side, font: [14, 13, 12, 11, 10].find(fits) ?? 9 };
+}
+
 export interface Orbit {
   width: number;
   height: number;

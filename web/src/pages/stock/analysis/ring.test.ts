@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Graph, GraphEdge, GraphNode } from '../../../api/types';
 import { partsOf } from './parts';
-import { orbitOf, radiusOf, wordRadius } from './ring';
+import { centerLabel, orbitOf, radiusOf, wordRadius } from './ring';
 
 const node = (id: string): GraphNode => ({ id, kind: 'stock', name: id, symbol: id, change_pct: null, t: null, link: '' });
 const edge = (from: string, to: string): GraphEdge =>
@@ -66,6 +66,23 @@ describe('둥글게 놓기', () => {
       expect(w.x - w.r).toBeGreaterThanOrEqual(0);
       expect(w.x + w.r).toBeLessThanOrEqual(500);
       expect([w.x % 1, w.y % 1]).toEqual([0, 0]);
+    }
+  });
+});
+
+describe('가운데 원 안의 이름', () => {
+  it('짧은 이름은 한 줄로 적는다', () => {
+    expect(centerLabel('SK하이닉스', 62).font).toBe(14);
+    const small = centerLabel('SK하이닉스', 36);
+    expect(5.24 * small.font).toBeLessThanOrEqual(small.side);
+  });
+  it('긴 이름은 원 안에 다 들어가도록 글자를 줄인다', () => {
+    const name = 'LIG디펜스앤에어로스페이스';
+    for (const r of [36, 48, 62]) {
+      const { side, font } = centerLabel(name, r);
+      expect(side).toBeLessThan(r * 2);
+      const lines = Math.ceil((11.5 * font) / side); // 한글 10자와 영문 3자
+      expect(lines * Math.ceil(font * 1.25)).toBeLessThanOrEqual(side);
     }
   });
 });

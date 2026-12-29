@@ -19,6 +19,8 @@ export interface PopoverProps {
   trigger: (props: TriggerProps) => ReactNode;
   /** 판을 버튼의 왼쪽 끝(start), 가운데, 오른쪽 끝(end) 가운데 어디에 맞출지 */
   align?: Align;
+  /** 판을 버튼 말고 다른 것 옆에 놓을 때. 나란한 버튼 둘의 판을 같은 자리에 띄울 때 쓴다 */
+  anchor?: RefObject<Element | null>;
   className?: string;
   /** 열려 있을 때만 그린다. 안에서 닫아야 하면 함수로 적어 close 를 받는다 */
   children: ReactNode | ((close: () => void) => ReactNode);
@@ -35,7 +37,7 @@ interface Inner extends PopoverProps {
  * 돌아오며, 넘치는 것을 자르는 상자 안에 있어도 잘리지 않는다.
  */
 export function Popover({
-  label, trigger, align = 'start', className, children, role = 'dialog', onKeyDown, firstFocus,
+  label, trigger, align = 'start', anchor: beside, className, children, role = 'dialog', onKeyDown, firstFocus,
 }: Inner) {
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
@@ -44,7 +46,7 @@ export function Popover({
   const close = () => panel.current?.hidePopover();
 
   useEffect(() => {
-    const anchor = button.current;
+    const anchor = beside?.current ?? button.current;
     const box = panel.current;
     if (!open || !anchor || !box?.firstElementChild) return;
     const put = () => putBeside(anchor, box, align);
@@ -63,7 +65,7 @@ export function Popover({
       window.removeEventListener('resize', put);
       window.removeEventListener('scroll', follow, { capture: true });
     };
-  }, [open, align]);
+  }, [open, align, beside]);
 
   return (
     <>

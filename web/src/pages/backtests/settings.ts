@@ -35,9 +35,9 @@ export const MOST_LOAD = 60;
 const USUAL = { cash: 10_000_000, fee: 0.015, tax: 0.2, symbols: [] as string[], leader: null };
 
 export const QUICK = [
-  { value: '5', label: '최근 5일' },
-  { value: '10', label: '최근 10일' },
-  { value: '20', label: '최근 20일' },
+  { value: '5', label: '5 거래일' },
+  { value: '10', label: '10 거래일' },
+  { value: '20', label: '20 거래일' },
 ] as const;
 export type Quick = (typeof QUICK)[number]['value'];
 

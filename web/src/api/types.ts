@@ -605,7 +605,10 @@ export interface Backtest {
   strategy_id: number | null;
   created: Epoch;
   status: 'running' | 'done' | 'failed';
+  /** 도는 동안 결과를 얼마나 받았는지(0~1). 서버가 계산하는 동안에는 0 이다 */
   progress: number;
+  /** 도는 동안 어디까지 왔는지. computing 은 서버가 계산하는 중, receiving 은 결과를 받는 중이다 */
+  stage?: 'computing' | 'receiving';
   error: string;
   request: BacktestRequest;
   source: string;
@@ -619,6 +622,7 @@ export interface BacktestRow {
   created: Epoch;
   status: Backtest['status'];
   progress: number;
+  stage?: Backtest['stage'];
   from: string;
   to: string;
   summary: BacktestSummary | null;

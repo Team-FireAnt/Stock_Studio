@@ -1,6 +1,7 @@
 import type { TeamInterval } from './candles';
 import { ApiError, unlinked } from './client';
 import { marketPost } from './market';
+import type { Watch } from './market';
 import type { TeamError, TeamResult } from './strategyResult';
 import { vmCheck, vmRun } from './vm';
 import { periodCandles } from './vmCandles';
@@ -100,8 +101,8 @@ export function checkStrategy(source: string, signal?: AbortSignal): Promise<Tea
  * 시세 서버에서 돌린다(#89). 백테스트와 디버거, 공급사나 고객사를 쓰는 전략이 쓴다.
  * 서버는 저장된 봉을 바로 읽으므로 긴 기간도 브라우저가 봉을 읽어 오는 것보다 빠르다. 한 번에 하나만 돌려서 앞의 것이 끝날 때까지 기다린다.
  */
-export const runOnServer = (request: TeamRunRequest, signal?: AbortSignal): Promise<TeamResult> =>
-  marketPost<TeamResult>('/strategy/run', request, signal).catch(orUnlinked);
+export const runOnServer = (request: TeamRunRequest, signal?: AbortSignal, watch?: Watch): Promise<TeamResult> =>
+  marketPost<TeamResult>('/strategy/run', request, signal, watch).catch(orUnlinked);
 
 /**
  * 코드를 지난 며칠에 돌린다. 그 기간의 봉을 시세 서버의 /candles 로 읽어 브라우저의 VM 에 넣는다.

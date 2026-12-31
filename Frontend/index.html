@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ko" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <title>Stock Studio</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <script>
+      // 화면이 그려지기 전에 테마를 정한다. 늦게 정하면 밝은 화면이 잠깐 보인다.
+      try {
+        var saved = JSON.parse(localStorage.getItem("ss:theme") || "null");
+        var light = saved ? saved === "light" : matchMedia("(prefers-color-scheme: light)").matches;
+        document.documentElement.dataset.theme = light ? "light" : "dark";
+      } catch (error) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

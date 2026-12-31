@@ -1,0 +1,90 @@
+.debugger-page { max-width: 1920px; margin: 0 auto; padding: 16px 8px 8px; display: grid; gap: 8px; }
+.debug-head { display: flex; align-items: center; gap: 8px; padding: 10px 16px 10px 14px; min-width: 0; }
+.debug-title { min-width: 0; padding: 0 6px 0 8px; line-height: 1.4; }
+.debug-title h1 { font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.debug-title p { font-size: 13px; }
+
+/* 봉 넘기기. 아래로 내려가도 따라온다. */
+.debug-controls { position: sticky; top: 8px; z-index: 8; display: flex; align-items: center; gap: 10px 18px; flex-wrap: wrap; padding: 10px 18px; box-shadow: 0 0 0 1px var(--border), 0 8px 20px rgba(0, 0, 0, 0.12); }
+.debug-clock { display: grid; line-height: 1.15; }
+.debug-clock small { color: var(--muted); font-size: 13px; }
+.debug-clock strong { font-size: 28px; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.debug-count { display: grid; font-size: 13px; line-height: 1.5; font-variant-numeric: tabular-nums; min-width: 84px; }
+.debug-buttons { display: flex; align-items: center; gap: 6px; }
+.play-button { width: 44px; height: 44px; border-radius: 12px; background: var(--inverse); color: var(--inverse-text); display: grid; place-items: center; }
+.play-button:hover { background: var(--inverse-hover); }
+.play-button:disabled { opacity: 0.4; }
+.debug-slider { position: relative; flex: 1 1 220px; min-width: 160px; height: 30px; }
+.debug-slider input { position: absolute; inset: 0 0 auto; width: 100%; height: 20px; margin: 0; appearance: none; background: none; cursor: pointer; }
+.debug-slider input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--inverse) var(--done), var(--border-strong) var(--done)); }
+.debug-slider input::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--inverse) var(--done), var(--border-strong) var(--done)); }
+.debug-slider input::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; margin-top: -7px; border-radius: 50%; background: var(--inverse); border: 4px solid var(--surface); box-shadow: 0 0 0 1.5px var(--inverse); }
+.debug-slider input::-moz-range-thumb { width: 10px; height: 10px; border-radius: 50%; background: var(--inverse); border: 4px solid var(--surface); box-shadow: 0 0 0 1.5px var(--inverse); }
+/* 손잡이의 가운데가 지나는 길과 눈금을 맞춘다. */
+.debug-ticks { position: absolute; left: 9px; right: 9px; top: 21px; height: 6px; pointer-events: none; }
+.debug-ticks i { position: absolute; width: 2px; height: 6px; margin-left: -1px; border-radius: 1px; background: var(--muted); }
+.debug-speed { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+
+.debug-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; padding: 10px 16px; }
+.debug-steps button { display: flex; align-items: center; gap: 12px; width: 100%; height: 100%; min-height: 64px; padding: 10px 14px; border-radius: 12px; border: 2px solid transparent; background: var(--row-open); text-align: left; color: var(--text-soft); }
+.debug-steps button:hover { background: var(--control); }
+.debug-steps button.active { border-color: var(--text); background: transparent; }
+.debug-steps button.seen { color: var(--text); }
+.debug-steps i { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--control); color: var(--muted); font-style: normal; font-weight: 700; font-size: 13px; }
+.debug-steps .seen i { background: var(--inverse); color: var(--inverse-text); }
+.debug-steps span { display: grid; min-width: 0; line-height: 1.45; }
+.debug-steps small { color: var(--muted); font-size: 13px; }
+
+/* 패널 */
+.debug-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.debug-panel > h2 { padding: 14px 16px 8px; font-size: 16px; flex: none; }
+.debug-panel > h2 small { font-size: 13px; font-weight: 400; margin-left: 4px; }
+.debug-scroll { flex: 1; min-height: 0; overflow: auto; padding: 0 8px 12px; position: relative; }
+.debug-charts { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.debug-holding { display: flex; align-items: center; gap: 6px; padding: 12px 18px 8px; flex: none; }
+.debug-market { margin-left: 10px; font-size: 13px; white-space: nowrap; }
+.debug-chart-area { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.debug-chart-area > div:not(.resize-handle) { flex-basis: 0; min-height: 0; display: flex; }
+.debug-chart-foot { display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 18px; border-top: 1px solid var(--border); font-size: 13px; flex: none; }
+
+.debug-group h3 { padding: 6px 8px; font-size: 13px; color: var(--muted); font-weight: 600; display: flex; align-items: center; gap: 4px; }
+.debug-group ul { display: grid; gap: 3px; }
+.debug-condition { display: flex; gap: 10px; padding: 9px 12px; border-radius: 10px; }
+.debug-condition.on { background: var(--green-bg); }
+.debug-condition > i { width: 20px; height: 20px; margin-top: 1px; border-radius: 50%; border: 1.5px solid var(--muted); display: grid; place-items: center; flex: none; font-style: normal; font-size: 12px; font-weight: 700; color: var(--muted); }
+.debug-condition.on > i { border-color: var(--green); background: var(--green); color: var(--surface); }
+.debug-condition > span { min-width: 0; display: grid; line-height: 1.5; }
+.debug-condition code { font: 600 14px/1.5 var(--font); overflow-wrap: anywhere; }
+.debug-condition small { font-size: 13px; color: var(--text-soft); font-variant-numeric: tabular-nums; }
+.debug-condition small b { margin-right: 4px; color: var(--muted); font-weight: 600; }
+.debug-condition.on small b { color: var(--green); }
+.debug-stop { display: flex; flex-wrap: wrap; gap: 2px 8px; padding: 4px 12px 8px; font-size: 14px; }
+.debug-did { flex: none; margin: 0 16px; padding: 11px 0 13px; border-top: 1px solid var(--border); font-size: 13px; line-height: 1.6; }
+.debug-did .muted:not(li) { font-variant-numeric: tabular-nums; margin-right: 2px; }
+
+.recent-table td, .recent-table th { padding-block: 5px; }
+.recent-table thead { position: sticky; top: 0; background: var(--surface); z-index: 1; }
+
+.fact-panel > .tabs { flex: none; padding: 0 18px; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.fact-panel .tab small { margin-left: 5px; }
+.fact-panel .table-scroll { padding: 0 4px; }
+.fact-note { padding: 10px 14px; font-size: 13px; }
+.events-then { display: grid; gap: 8px; padding: 4px 12px 8px; }
+.events-then h3 { font-size: 14px; padding-top: 6px; }
+.events-then h3 small { font-weight: 400; margin-left: 4px; font-size: 13px; }
+.market-then { display: flex; flex-wrap: wrap; gap: 4px 24px; }
+.news-then { display: grid; gap: 2px; }
+.news-then li { display: flex; align-items: baseline; gap: 10px; padding: 6px 0; line-height: 1.5; }
+.news-then li > .muted, .news-then li > .soft { flex: none; font-size: 13px; }
+.news-then a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.code-then { display: grid; gap: 8px; }
+.code-then .notice { align-items: center; margin: 0 8px; }
+
+@container (max-width: 860px) {
+  .debug-speed .muted { display: none; }
+}
+@media (max-width: 899px) {
+  .debug-controls { padding: 10px 14px; gap: 8px 12px; }
+  .debug-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 8px; }
+  .debug-steps button { padding: 8px 10px; gap: 8px; }
+}

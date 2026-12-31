@@ -1,0 +1,52 @@
+/* 전략, 백테스트, 디버거, 내 투자가 함께 쓰는 모양 */
+.select { height: 36px; padding: 0 32px 0 12px; border: 1px solid var(--border-strong); border-radius: 9px; background: var(--surface); color: var(--text); font-weight: 500; appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: right 16px center, right 11px center; background-size: 5px 5px; background-repeat: no-repeat; max-width: 100%; text-overflow: ellipsis; }
+.select.small { height: 30px; font-size: 13px; }
+.select:hover { background-color: var(--control); }
+.select option { background: var(--surface-raised); color: var(--text); }
+
+.condition-cards { display: grid; gap: 14px; }
+.condition-cards h3 { padding-bottom: 6px; }
+.condition-cards ul { display: grid; gap: 8px; }
+.condition-card { padding: 11px 14px; border-radius: 12px; background: var(--row-open); }
+.condition-card p { line-height: 1.9; }
+.condition-value { display: inline-flex; align-items: center; height: 24px; margin: 0 1px; padding: 0 8px; border-radius: 7px; background: var(--control-active); color: var(--text); font-weight: 700; vertical-align: baseline; line-height: 24px; }
+button.condition-value:hover { background: var(--inverse); color: var(--inverse-text); }
+.condition-value.editing { outline: 2px solid var(--down); }
+.condition-value input { background: none; border: 0; padding: 0; font-weight: 700; text-align: right; }
+.condition-now { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding-top: 4px; color: var(--text-soft); font-size: 12px; white-space: nowrap; }
+.condition-now .lamp { width: 7px; height: 7px; }
+.condition-now .muted { margin-left: auto; }
+
+.trade-table { display: grid; gap: 10px; min-width: 0; }
+.table-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.table-scroll { overflow-x: auto; position: relative; }
+.table td small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
+.table td small.up { color: var(--up); }
+.table td small.down { color: var(--down); }
+.table td.wrap { white-space: normal; min-width: 160px; }
+.table td.center { text-align: center; padding: 28px 10px; }
+.table tr.pickable { cursor: pointer; }
+.table tr.picked, .table tbody tr.picked:hover { background: var(--control); }
+.table tr:has(.button) td { height: 52px; }
+.sort-button { display: inline-flex; align-items: center; gap: 3px; color: inherit; }
+.sort-button svg { opacity: 0.35; }
+th[aria-sort="ascending"] .sort-button, th[aria-sort="descending"] .sort-button { color: var(--text); }
+th[aria-sort="ascending"] svg, th[aria-sort="descending"] svg { opacity: 1; }
+.button.more { justify-self: center; margin: 4px auto 0; }
+
+.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px 20px; padding: 14px 0 6px; }
+.figures dt { color: var(--muted); font-size: 13px; }
+.figures dd { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.4; }
+.figures small { color: var(--muted); font-size: 13px; }
+
+.live-page { display: grid; gap: 12px; min-width: 0; }
+.live-page > .card { min-width: 0; display: grid; gap: 10px; }
+.live-now .lamp { margin-right: 4px; }
+.live-facts { display: flex; flex-wrap: wrap; gap: 10px 32px; }
+.live-facts dt { color: var(--muted); font-size: 13px; }
+.live-facts dd { font-weight: 600; }
+.live-stocks { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+.live-stocks > div { display: grid; gap: 7px; align-content: start; padding: 12px 14px; border-radius: 12px; background: var(--row-open); min-width: 0; }
+.live-stocks .row { min-width: 0; }
+.live-stocks .lamp { width: 8px; height: 8px; margin: 0 3px; }
+.live-stocks code { font-family: var(--mono); font-size: 12px; }

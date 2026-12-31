@@ -1,0 +1,13 @@
+.data-page { max-width: 1320px; gap: 12px; }
+.data-page .card-pad > h2 small { font-weight: 400; margin-left: 4px; }
+.data-page .card-pad > h3 { display: flex; align-items: center; gap: 12px; margin: 14px 0 8px; font-size: 14px; }
+.data-page .table-scroll { margin: 8px -10px 0; }
+.data-page .table .stock-name { min-width: 128px; }
+.source-card h2 { display: flex; align-items: center; gap: 10px; }
+.day-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 2px 0; }
+.day-line h2 { font-size: 18px; letter-spacing: -0.02em; }
+.line-key { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 400; color: var(--muted); }
+.line-key i { width: 9px; height: 9px; border-radius: 3px; }
+.line-key i.ticks { background: var(--orange); }
+.line-key i.books { background: var(--purple); margin-left: 8px; }
+.symbol-find { width: 200px; }

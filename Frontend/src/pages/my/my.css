@@ -1,0 +1,92 @@
+.my-page { max-width: 1320px; gap: 12px; }
+.my-page > .page-head { gap: 10px; }
+.my-tabs { border-bottom: 1px solid var(--border); padding: 0 12px; margin-bottom: 4px; overflow-x: auto; scrollbar-width: none; }
+.my-page .card-pad > h2 small { font-weight: 400; margin-left: 4px; }
+.my-page .table-scroll { margin: 8px -10px 0; }
+.my-columns { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; align-items: start; }
+.my-columns > :only-child { grid-column: 1 / -1; }
+.my-columns.even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.row-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.row-actions .up { color: var(--up); }
+.row-actions .down { color: var(--down); }
+.my-page .table .stock-name { min-width: 128px; }
+
+/* 보유 */
+.total-value { display: block; font-size: 32px; letter-spacing: -0.03em; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.money-split { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding-top: 12px; }
+.split-bar { flex: 1 0 100%; height: 8px; border-radius: 4px; background: var(--control-hover); overflow: hidden; display: flex; }
+.split-bar > span { background: var(--teal); border-right: 2px solid var(--surface); }
+.money-split i { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 3px; background: var(--control-hover); }
+.money-split i.stock { background: var(--teal); }
+.weights-card ul { display: grid; gap: 12px; margin-top: 12px; }
+.weights-card li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 10px; font-size: 14px; }
+.weights-card b { font-variant-numeric: tabular-nums; }
+.weight-bar { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--control); overflow: hidden; }
+.weight-bar > span { display: block; height: 100%; border-radius: 3px; background: var(--teal); }
+.weight-bar > .cash { background: var(--muted); }
+
+/* 주문 */
+.orders-table .order-reason { max-width: 260px; line-height: 1.45; white-space: normal; }
+.fills-row td { padding: 4px 10px 14px; }
+.fills-row ul { display: flex; flex-wrap: wrap; gap: 6px 20px; padding: 10px 14px; border-radius: 10px; background: var(--surface-sunken); font-size: 13px; }
+.table tbody tr.fills-row:hover { background: none; }
+
+/* 거래 헌법 */
+.limit-list { display: grid; margin-top: 6px; }
+.limit-list > li { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(240px, 1fr) minmax(0, 1fr); gap: 6px 28px; align-items: start; padding: 14px 0 8px; border-top: 1px solid var(--border); }
+.limit-list > li:first-child { border-top: 0; }
+.limit-list p { font-size: 13px; line-height: 1.55; }
+.limit-when { min-height: 24px; padding: 4px 2px 0; color: var(--muted); }
+.limit-when.now { color: var(--green); }
+.limit-when.later { color: var(--orange); }
+.limit-used { display: grid; gap: 8px; font-size: 14px; padding-top: 8px; }
+.progress.full > span { background: var(--up); }
+.form-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-top: 14px; border-top: 1px solid var(--border); }
+.about-limits dl { display: grid; margin-top: 12px; line-height: 1.6; }
+.about-limits dt { font-weight: 600; }
+.about-limits dd { color: var(--text-soft); margin-bottom: 12px; }
+.about-limits dd:last-child { margin-bottom: 0; }
+.blocked-list { display: grid; margin-top: 6px; }
+.blocked-list li { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 12px 0; border-top: 1px solid var(--border); font-size: 14px; line-height: 1.5; }
+.blocked-list li:first-child { border-top: 0; }
+.blocked-list time { font-size: 13px; }
+
+/* 알림 */
+.alerts-card h3 { padding: 16px 0 6px; font-size: 13px; color: var(--muted); }
+.alerts-card .alert-row { margin: 0 -12px; width: calc(100% + 24px); }
+
+/* 전략 */
+.strategy-rows { display: grid; gap: 4px; margin: 10px -8px 0; }
+.strategy-rows > li { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 12px; background: var(--surface); }
+.strategy-rows > li:hover { background: var(--hover); }
+.strategy-rows > li.dragging { background: var(--control); box-shadow: var(--shadow); position: relative; z-index: 1; }
+.strategy-rows a { display: grid; min-width: 0; line-height: 1.5; }
+.strategy-rows a strong { font-weight: 600; }
+.drag-handle { cursor: grab; touch-action: none; }
+.dragging .drag-handle { cursor: grabbing; }
+
+/* 계좌 연결 */
+.connection-card { display: grid; gap: 14px; justify-items: start; }
+.connection-card h2 { display: flex; align-items: center; gap: 10px; }
+.broker-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; width: 100%; }
+.broker-list > button { display: grid; gap: 2px; align-content: center; min-height: 60px; padding: 10px 14px; border-radius: 12px; border: 2px solid transparent; background: var(--control); text-align: left; }
+.broker-list > button:hover { background: var(--control-hover); }
+.broker-list > button[aria-checked="true"] { border-color: var(--text); background: transparent; }
+.broker-form { display: grid; gap: 14px; width: min(100%, 420px); }
+.broker-form > .button { justify-self: start; }
+.confirm-real { display: grid; gap: 14px; line-height: 1.6; }
+.confirm-real h3 { font-size: 14px; margin-bottom: 8px; }
+
+@media (max-width: 1239px) {
+  .my-columns { grid-template-columns: minmax(0, 1fr); }
+  .weights-card ul { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px 24px; }
+}
+@media (max-width: 959px) {
+  .my-columns.even { grid-template-columns: minmax(0, 1fr); }
+  .limit-list > li { grid-template-columns: minmax(0, 1fr) minmax(220px, 1fr); }
+  .limit-used { grid-column: 1 / -1; padding: 0 0 8px; }
+  .limit-used:empty { display: none; }
+  .orders-table th, .orders-table td { padding-inline: 7px; }
+  .orders-table .order-reason { max-width: 130px; }
+  .orders-table .stock-name { min-width: 104px; }
+}

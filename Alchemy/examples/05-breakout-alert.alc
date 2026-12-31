@@ -1,0 +1,6 @@
+// 최고가 돌파 알림
+// 앞 3봉의 최고가를 넘으면 알려요
+on candle(1m) {
+    peak = highest(high[1], 3)
+    signal breakout = close > peak
+}

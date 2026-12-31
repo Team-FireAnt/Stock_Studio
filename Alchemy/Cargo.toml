@@ -1,0 +1,24 @@
+[workspace]
+resolver = "2"
+members = ["module", "compiler", "vm"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace.dependencies]
+alchemy-module = { path = "module" }
+alchemy-compiler = { path = "compiler" }
+unicode-ident = "1"
+unicode-normalization = "0.1"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+
+# 시험은 봉을 많이 돌리므로 조금 최적화한다. 넘침 검사는 그대로 켜져 있다.
+[profile.dev]
+opt-level = 1

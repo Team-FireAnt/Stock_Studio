@@ -1,0 +1,255 @@
+=== 01
+2:23-2:31 E_GUARD
+on candle(1m) {
+    if close > open { buy(10주) }
+}
+
+=== 02
+1:21-1:23 E_GUARD
+guard { stop_loss = 0% }
+on candle(1m) {
+
+}
+
+=== 03
+1:21-1:25 E_GUARD
+guard { stop_loss = 100% }
+on candle(1m) {
+
+}
+
+=== 04
+1:21-1:26 E_GUARD
+guard { stop_loss = close }
+on candle(1m) {
+
+}
+
+=== 05
+1:9-1:13 E_GUARD
+guard { loss = 3% }
+on candle(1m) {
+
+}
+
+=== 06
+3:23-3:31 E_UNIT
+guard { stop_loss = 3% }
+on candle(1m) {
+    if close > open { buy(10원) }
+}
+
+=== 07
+2:23-2:31 E_UNIT
+on candle(1m) {
+    if close > open { sell(0주) }
+}
+
+=== 08
+2:23-2:32 E_UNIT
+on candle(1m) {
+    if close > open { sell(-2주) }
+}
+
+=== 09
+2:23-2:38 E_UNIT
+on candle(1m) {
+    if close > open { sell(close / 2) }
+}
+
+=== 10
+2:5-2:12 E_CALL
+on candle(1m) {
+    buy(1주)
+}
+
+=== 11
+2:32-2:34 E_UNIT
+on candle(1m) {
+    if close > open { sell(1주, 2주) }
+}
+
+=== 12
+2:23-2:34 E_CALL
+on candle(1m) {
+    if close > open { plot(close) }
+}
+
+=== 13
+2:5-2:13 E_TYPE
+on candle(1m) {
+    if close { sell(1주) }
+}
+
+=== 14
+2:5-2:12 E_TYPE
+on candle(1m) {
+    plot(2)
+}
+
+=== 15
+2:5-2:7 E_SYNTAX
+on candle(1m) {
+    if close > open {}
+}
+
+=== 16
+2:5-2:7 E_SYNTAX
+on candle(1m) {
+    if close > open { x = close }
+}
+
+=== 17
+2:5-2:7 E_SYNTAX
+on candle(1m) {
+    if close > open { if close > open { sell(1주) } }
+}
+
+=== 18
+2:30-2:31 E_SYNTAX
+on candle(1m) {
+    signal bad = low < close < high
+}
+
+=== 19
+2:26-2:29 E_SYNTAX
+on candle(1m) {
+    signal bad = close > not false
+}
+
+=== 20
+2:16-2:20 E_HISTORY
+on candle(1m) {
+    bad = close[-1]
+}
+
+=== 21
+2:16-2:24 E_HISTORY
+on candle(1m) {
+    bad = close[volume]
+}
+
+=== 22
+2:12-2:15 E_HISTORY
+on candle(1m) {
+    bad = 7[1]
+}
+
+=== 23
+2:11-2:24 E_WINDOW
+on candle(1m) {
+    bad = sma(close, 0)
+}
+
+=== 24
+2:11-2:25 E_ARITY
+on candle(1m) {
+    bad = highest(close)
+}
+
+=== 25
+2:11-2:25 E_UNIT
+on candle(1m) {
+    bad = sma(close, 3m)
+}
+
+=== 26
+2:11-2:14 E_NAME
+on candle(1m) {
+    bad = zzz(close)
+}
+
+=== 27
+2:11-2:31 E_NAME
+on candle(1m) {
+    bad = stock.adjusted_close
+}
+
+=== 28
+2:5-2:10 E_NAME
+on candle(1m) {
+    close = open
+}
+
+=== 29
+3:5-3:6 E_NAME
+on candle(1m) {
+    가 = close
+    가 = open
+}
+
+=== 30
+2:12-2:23 E_TYPE
+on candle(1m) {
+    signal bad = close
+}
+
+=== 31
+2:22-2:23 E_DELIMITER
+on candle(1m) {
+    bad = sma(close[1), 2)
+}
+
+=== 32
+1:15-1:16 E_DELIMITER
+on candle(1m) {
+    value = open
+
+=== 33
+2:11-2:13 E_LITERAL
+on candle(1m) {
+    bad = 03
+}
+
+=== 34
+2:11-2:20 E_LITERAL
+on candle(1m) {
+    bad = 1.2shares
+}
+
+=== 35
+2:11-2:21 E_LITERAL
+on candle(1m) {
+    bad = 0.000001만주
+}
+
+=== 36
+2:11-2:20 E_LITERAL
+on candle(1m) {
+    bad = 0.0000001
+}
+
+=== 37
+2:11-2:21 E_LITERAL
+on candle(1m) {
+    bad = "invalid\q"
+}
+
+=== 38
+2:11-2:15 E_LITERAL
+on candle(1m) {
+    bad = 1.2m
+}
+
+=== 39
+1:11-1:13 E_TYPE
+on candle(0m) {
+}
+
+=== 40
+2:16-2:17 E_LEX
+on candle(1m) {
+    가격 = close @ 2
+}
+
+=== 41
+2:17-2:18 E_ZERO
+on candle(1m) {
+    bad = close / (2 - 2)
+}
+
+=== 42
+2:25-2:26 E_RANGE
+on candle(1m) {
+    bad = 9223372036854 + 10
+}

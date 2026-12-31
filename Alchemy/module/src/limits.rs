@@ -1,0 +1,16 @@
+//! 소스와 저장 모듈에 똑같이 적용하는 한도다. 숫자를 바꾸면 명세 13.1과 시험도 함께 바꾼다.
+
+/// 지표 노드(이동창, 교차, WITHIN)의 최대 개수.
+pub const MAX_INDICATORS: usize = 100;
+/// 한 번에 주문할 수 있는 고정 수량.
+pub const MAX_ORDER_SHARES: i64 = 10_000;
+/// 손절의 최댓값 30%. 비율은 백만 배 한 정수다.
+pub const MAX_STOP_LOSS: i64 = 300_000;
+/// 식과 블록의 깊이.
+pub const MAX_DEPTH: usize = 256;
+/// `stdev`의 가장 작은 창.
+pub const MIN_STDEV_WINDOW: u16 = 2;
+/// 준비 봉 수의 상한(결정 R22).
+pub const MAX_WARMUP_BARS: u32 = 5_000;
+/// 한 종목을 전량 청산할 때까지 허용하는 매수 주문 수. 분할 매수(R14)는 정하지 않아 1만 쓴다.
+pub const MAX_BUYS: u32 = 1;

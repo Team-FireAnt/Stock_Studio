@@ -1,0 +1,8 @@
+// 거래량이 붙은 상승
+// 거래량이 평소의 1.5배이고 오른 봉에서 5주를 사요
+guard { stop_loss = 3% }
+
+on candle(1m) {
+    usual_volume = sma(volume[1], 20)
+    if volume >= usual_volume * 1.5 and close > open { buy(5주) }
+}

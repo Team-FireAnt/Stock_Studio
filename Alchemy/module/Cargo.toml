@@ -1,0 +1,6 @@
+[package]
+name = "alchemy-module"
+description = "컴파일러와 VM이 함께 쓰는 실행 계획과 고정소수점 계산"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true

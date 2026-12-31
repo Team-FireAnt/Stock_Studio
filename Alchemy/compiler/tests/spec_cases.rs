@@ -1,0 +1,383 @@
+//! 명세의 인수 사례 가운데 소스 검사만으로 판정할 수 있는 것(13.4의 L·V05, 13.10의 X01·X11·X20, 13.11의 S-01·S-05).
+
+use alchemy_compiler::{compile, Compiled, Diagnostic};
+use alchemy_module::{Module, StrategyKind};
+
+fn compiled(source: &str) -> Compiled {
+    compile(source).unwrap_or_else(|error| panic!("{error:?}\n{source}"))
+}
+
+fn module_text(source: &str) -> String {
+    compiled(source).module.to_text()
+}
+
+fn error(source: &str) -> Diagnostic {
+    match compile(source) {
+        Ok(_) => panic!("통과하면 안 되는 소스다\n{source}"),
+        Err(error) => error,
+    }
+}
+
+fn error_code(source: &str) -> &'static str {
+    error(source).code
+}
+
+/// `on candle(1m)` 안에 한 줄을 넣는다.
+fn in_block(line: &str) -> String {
+    format!("on candle(1m) {{\n    {line}\n}}\n")
+}
+
+/// 손절이 있는 전략 안에 한 줄을 넣는다.
+fn in_trade(line: &str) -> String {
+    format!("guard {{ stop_loss = 3% }}\n{}", in_block(line))
+}
+
+#[test]
+fn the_disassembly_of_the_first_signal_matches_the_spec() {
+    // 명세 4.2의 기준 결과.
+    let source = "on bar_close(1m) {
+    prior_avg_close = sma(close[1], 3)
+    signal above_avg_close = close > prior_avg_close
+    plot(prior_avg_close)
+}";
+    let expected = "ALCHEMY 1 1 0
+FIELD close
+NUM 1000000
+LAG 0 1
+NUM 3000000
+SMA 2 3
+FIELD close
+GT 5 4
+OUTPUTS
+EVAL 4
+SIGNAL x61626f76655f6176675f636c6f7365 6
+PLOT x7072696f725f6176675f636c6f7365 4
+LABEL 4 WON x
+LABEL 6 WON x636c6f7365203e207072696f725f6176675f636c6f7365
+";
+    assert_eq!(module_text(source), expected);
+}
+
+#[test]
+fn both_spellings_of_a_bar_and_of_shares_mean_the_same() {
+    // L01
+    let korean = in_trade("if close > open { buy(10주) }");
+    let english = korean
+        .replace("candle", "bar_close")
+        .replace("10주", "10shares");
+    assert_eq!(module_text(&korean), module_text(&english));
+}
+
+#[test]
+fn units_that_do_not_fit_are_refused() {
+    // L02
+    assert_eq!(error_code(&in_block("x = close + 1주")), "E_UNIT");
+    compiled(&in_block("x = close + 1원"));
+    // L03
+    assert_eq!(error_code(&in_block("x = sma(close, 5m)")), "E_UNIT");
+    assert_eq!(error_code(&in_block("x = sma(close, 0)")), "E_WINDOW");
+    for (line, code) in [
+        ("x = close > volume", "E_UNIT"),
+        ("x = close * close", "E_UNIT"),
+        ("x = close > 100", "E_UNIT"),
+        ("x = close + open > traded_value", "E_UNIT"),
+        ("x = close and open", "E_UNIT"),
+        ("x = true + 1", "E_UNIT"),
+        ("x = stock.ticker > \"990010\"", "E_UNIT"),
+        ("x = not close", "E_TYPE"),
+        ("x = -true", "E_TYPE"),
+        ("signal x = stock.vi.started", "E_TYPE"),
+        ("x = contains_stock(leader.suppliers, stock)", "E_LEADER"),
+    ] {
+        let source = in_block(line);
+        assert_eq!(error_code(&source), code, "{line}");
+    }
+    for line in [
+        "x = close * 1.01",
+        "x = close - open > 100원",
+        "x = close / open > 1.02",
+        "x = (close - open) / open > 3%",
+        "x = traded_value / volume > close",
+        "x = close > 1억원 / 10000",
+        "x = volume > sma(volume, 20) * 1.5",
+        "x = change_from_prev_close_pct >= 3%",
+        "x = bar_open_time < bar_close_time",
+        "x = stock.ticker == \"990010\"",
+    ] {
+        compiled(&in_block(line));
+    }
+}
+
+#[test]
+fn history_reaches_back_but_never_forward() {
+    // L04
+    for index in ["-1", "65536", "volume", "1.5", "1m"] {
+        let source = in_block(&format!("x = close[{index}]"));
+        assert_eq!(error_code(&source), "E_HISTORY", "{index}");
+    }
+    compiled(&in_block("x = close[0]"));
+    compiled(&in_block("x = close[65535]"));
+}
+
+#[test]
+fn buying_needs_a_stop_loss_within_the_limit() {
+    // L05, S-01
+    let with_stop_loss = |stop_loss: &str| {
+        let guard = format!("guard {{ stop_loss = {stop_loss} }}\n");
+        format!("{guard}{}", in_block("if close > open { buy(1주) }"))
+    };
+    let without = in_block("if close > open { buy(1주) }");
+    assert_eq!(error_code(&without), "E_GUARD");
+    for stop_loss in ["0%", "-3%", "31%", "30.0001%", "3", "3원", "close / open"] {
+        let source = with_stop_loss(stop_loss);
+        assert_eq!(error_code(&source), "E_GUARD", "{stop_loss}");
+    }
+    for stop_loss in ["0.0001%", "3%", "30%"] {
+        compiled(&with_stop_loss(stop_loss));
+    }
+    // 팔기만 하는 전략에는 없어도 된다.
+    compiled(&in_block("if close < open { sell(position.shares) }"));
+}
+
+#[test]
+fn names_are_compared_after_normalization_and_places_follow_the_source() {
+    // L06. 분해형 `평균`으로 정하고 조합형으로 읽는다.
+    let decomposed = "\u{1111}\u{1167}\u{11bc}\u{1100}\u{1172}\u{11ab}";
+    let source = |name: &str| {
+        in_block(&format!(
+            "{name} = sma(close, 3)\n    signal 넘음 = close > 평균\n    plot({name})"
+        ))
+    };
+    assert_eq!(
+        module_text(&source(decomposed)),
+        module_text(&source("평균"))
+    );
+
+    // BOM과 CRLF는 줄과 칸을 바꾸지 않는다.
+    let plain = in_block("평균 = sma(close, 3)\n    x = 평균 + 1주");
+    let windows = format!("\u{feff}{}", plain.replace('\n', "\r\n"));
+    assert_eq!(error(&plain), error(&windows));
+    let start = error(&windows).span.start;
+    assert_eq!((start.line, start.column), (3, 12));
+
+    // 분해형 이름 뒤의 칸은 화면에 보이는 글자가 아니라 소스에 있는 글자 수로 센다.
+    let line = format!("{decomposed} = close + 1주");
+    let place = line.chars().position(|letter| letter == '+').unwrap() + 1;
+    assert_eq!(error(&in_block(&line)).span.start.column, place + 4);
+}
+
+#[test]
+fn a_hundred_indicators_fit_and_one_more_does_not() {
+    // V05
+    let source = |count: usize| {
+        let lines = (1..=count)
+            .map(|size| format!("    v{size} = sma(close, {size})\n"))
+            .collect::<String>();
+        format!("on candle(1m) {{\n{lines}}}\n")
+    };
+    compiled(&source(100));
+    assert_eq!(error_code(&source(101)), "E_RESOURCE");
+}
+
+#[test]
+fn limits_hold_in_the_source_and_in_a_saved_module() {
+    // S-05. 저장한 모듈을 손으로 고쳐도 소스에서 막은 것을 지나갈 수 없다.
+    let source = in_trade("if close > sma(close[7], 9) { buy(10000주) }");
+    let text = module_text(&source);
+    Module::load(&text).unwrap();
+    for (line, code, from, to) in [
+        (
+            "if close > open { buy(10001주) }",
+            "E_LIMIT",
+            " 10000\n",
+            " 10001\n",
+        ),
+        (
+            "x = sma(close, 65536)",
+            "E_WINDOW",
+            "SMA 4 9",
+            "SMA 4 65536",
+        ),
+        ("x = sma(close, 0)", "E_WINDOW", "SMA 4 9", "SMA 4 0"),
+        ("x = close[65536]", "E_HISTORY", "LAG 2 7", "LAG 2 65536"),
+    ] {
+        assert_eq!(error_code(&in_trade(line)), code, "{line}");
+        assert!(text.contains(from), "{from}\n{text}");
+        assert!(Module::load(&text.replace(from, to)).is_err(), "{to}");
+    }
+    // 손절이 없는 매수와 상한을 넘는 손절.
+    let (header, _) = text.split_once('\n').unwrap();
+    let (rest, stop_loss) = header.rsplit_once(' ').unwrap();
+    assert_eq!(stop_loss, "30000");
+    for broken in ["0", "300001"] {
+        let changed = text.replacen(header, &format!("{rest} {broken}"), 1);
+        assert!(Module::load(&changed).is_err(), "{broken}");
+    }
+}
+
+#[test]
+fn a_standard_deviation_needs_two_bars() {
+    // X01의 첫 판정.
+    assert_eq!(error_code(&in_block("x = stdev(close, 1)")), "E_WINDOW");
+    assert_eq!(error_code(&in_block("x = stdev(close, 3m)")), "E_UNIT");
+    assert_eq!(error_code(&in_block("x = stdev(close)")), "E_ARITY");
+    compiled(&in_block("x = sma(close, 20) + 2 * stdev(close, 20)"));
+    compiled(&in_block("x = stdev(volume, 2) > 10주"));
+}
+
+#[test]
+fn the_kind_follows_the_code_and_not_the_comments() {
+    // X11, R08
+    let kind = |source: &str| compiled(source).module.kind;
+    let comment = in_block("plot(close) // buy(10주), sell, guard, position");
+    assert_eq!(kind(&comment), StrategyKind::Chart);
+    let text = in_block("marker(close > open, \"buy(1주)\")");
+    assert_eq!(kind(&text), StrategyKind::Chart);
+    let mixed = in_block("plot(close)\n    if close < open { sell(1주) }");
+    assert_eq!(kind(&mixed), StrategyKind::Trade);
+    assert_eq!(
+        kind("guard { stop_loss = 3% }\non candle(1m) {\n    plot(close)\n}\n"),
+        StrategyKind::Trade
+    );
+    assert_eq!(
+        kind(&in_block("plot(position.shares)")),
+        StrategyKind::Trade
+    );
+    // 첫 줄에 적으면 그대로 따른다.
+    let named = |name: &str, source: &str| format!("{name}\n{source}");
+    assert_eq!(kind(&named("chart", &comment)), StrategyKind::Chart);
+    assert_eq!(kind(&named("trade", &comment)), StrategyKind::Trade);
+    assert_eq!(
+        kind(&named("\n// 설명\ntrade", &mixed)),
+        StrategyKind::Trade
+    );
+
+    for source in [
+        named("chart", &mixed),
+        named("chart", &in_block("if false { sell(1주) }")),
+        named("chart", &in_block("plot(position.shares)")),
+        named(
+            "chart",
+            "guard { stop_loss = 3% }\non candle(1m) {\n    plot(close)\n}\n",
+        ),
+    ] {
+        assert_eq!(error_code(&source), "E_KIND", "{source}");
+    }
+}
+
+#[test]
+fn a_leader_is_declared_once_with_a_stock_code() {
+    // X20, R20
+    let body = in_block("signal x = leader.close > leader.close[1]");
+    let declared = compiled(&format!("leader = \"990010\"\n{body}"));
+    let leader = declared.leader.unwrap();
+    assert_eq!(leader.code, "990010");
+    let (start, end) = (leader.span.start, leader.span.end);
+    assert_eq!(
+        (start.line, start.column, end.line, end.column),
+        (1, 10, 1, 18)
+    );
+    assert_eq!(declared.module.leader.as_deref(), Some("990010"));
+
+    assert_eq!(error_code(&body), "E_LEADER");
+    let twice = format!("leader = \"990010\"\nleader = \"990020\"\n{body}");
+    assert_eq!(error_code(&twice), "E_LEADER");
+    let named = error(&format!("leader = \"가상전자\"\n{body}"));
+    assert_eq!(named.code, "E_LEADER");
+    assert_eq!((named.span.start.column, named.span.end.column), (10, 16));
+
+    // 순서는 종류, 기준 종목, 손절이다.
+    compiled(&format!(
+        "trade\nleader = \"990010\"\nguard {{ stop_loss = 3% }}\n{body}"
+    ));
+    let late = format!("guard {{ stop_loss = 3% }}\nleader = \"990010\"\n{body}");
+    assert_eq!(error_code(&late), "E_LEADER");
+    assert_eq!(error_code(&in_block("leader = \"990010\"")), "E_NAME");
+}
+
+#[test]
+fn fills_are_read_only_by_a_chart() {
+    // R21
+    let body =
+        in_block("marker(fill.buy_shares > 0주, \"매수\", \"빨강\", \"위\", fill.buy_price)");
+    let chart = compiled(&body);
+    assert_eq!(chart.module.kind, StrategyKind::Chart);
+    assert_eq!(chart.module.version, 2);
+    assert_eq!(error_code(&format!("trade\n{body}")), "E_KIND");
+    let mixed = in_trade("if fill.sell_shares > 0주 { buy(1주) }");
+    assert_eq!(error_code(&mixed), "E_KIND");
+}
+
+#[test]
+fn a_limit_order_takes_a_price_and_minutes() {
+    // R19
+    for line in [
+        "if close > open { buy(10주, close) }",
+        "if close > open { buy(10주, close - 100원, 5m) }",
+        "if close > open { buy(10주, 70000원, 5m) }",
+        "if close < open { sell(position.shares / 2, high, 30m) }",
+    ] {
+        assert_eq!(compiled(&in_trade(line)).module.version, 2, "{line}");
+    }
+    for (line, code) in [
+        ("if close > open { buy(10주, volume) }", "E_UNIT"),
+        ("if close > open { buy(10주, 100) }", "E_UNIT"),
+        ("if close > open { buy(10주, close, 5) }", "E_UNIT"),
+        ("if close > open { buy(10주, close, 0m) }", "E_UNIT"),
+        ("if close > open { buy(10주, close, 5m, 1) }", "E_CALL"),
+        ("if close > open { buy() }", "E_CALL"),
+    ] {
+        assert_eq!(error_code(&in_trade(line)), code, "{line}");
+    }
+}
+
+#[test]
+fn features_that_are_only_proposed_say_so() {
+    // 제안이나 미정인 문법은 만들지 않았다. 조용히 다르게 동작하지 않고 까닭을 말해야 한다.
+    let trade = "if close > open { sell(1주) }";
+    for (source, code, reason) in [
+        (
+            format!(
+                "guard {{ stop_loss = 3% max_buys = 2 }}\n{}",
+                in_block(trade)
+            ),
+            "E_GUARD",
+            "max_buys)는 아직 지원하지 않습니다",
+        ),
+        (
+            format!(
+                "guard {{\n    stop_loss = 3%\n    max_buys = 2\n}}\n{}",
+                in_block(trade)
+            ),
+            "E_GUARD",
+            "max_buys)는 아직 지원하지 않습니다",
+        ),
+        (
+            in_trade("if close > open { buy(100만원) }"),
+            "E_UNIT",
+            "금액으로 사는 주문은 아직 지원하지 않습니다",
+        ),
+        (
+            in_trade("if close > open { buy_max() }"),
+            "E_NAME",
+            "아직 지원하지 않습니다",
+        ),
+        (
+            "on tick {\n    plot(close)\n}\n".into(),
+            "E_SYNTAX",
+            "체결마다",
+        ),
+        (
+            format!(
+                "leader = \"990010\"\n{}",
+                in_block("signal x = within(leader.contract.signed, 10m)")
+            ),
+            "E_NAME",
+            "공급계약 사건은 아직 지원하지 않습니다",
+        ),
+    ] {
+        let error = error(&source);
+        assert_eq!(error.code, code, "{source}");
+        assert!(error.message.contains(reason), "{}", error.message);
+    }
+}

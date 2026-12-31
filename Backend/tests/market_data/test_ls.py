@@ -56,14 +56,42 @@ def test_reads_an_orderbook() -> None:
     assert (ask_volumes[1], bid_volumes[1], total_ask, total_bid) == (2, 4, 550, 660)  # KRX와 NXT를 합친 잔량을 쓴다
 
 
-def test_reads_halts_market_state_and_indices() -> None:
-    halt = ls.read_message(message("UVI", "0000000000", {"vi_gubun": "1", "ref_shcode": "990030", "vi_trgprice": "12000", "time": "101500", "exchname": "KRX"}), NOW, "k")
-    assert isinstance(halt, Row) and halt.values[0] == "990030" and halt.values[6:9] == ("vi", "static", 12_000)
+def test_reads_market_state_and_indices() -> None:
     state = ls.read_message(message("JIF", "0", {"jangubun": "1", "jstatus": "21"}), NOW, "k")
     assert isinstance(state, Row) and state.values[5:8] == ("KOSPI", "market", "21")
     index = ls.read_message(message("IJ_", "001", {"time": "093000", "jisu": "2712.34", "sign": "5", "change": "10.00", "drate": "9.99", "upcode": "001"}), NOW, "k")
     assert isinstance(index, Row) and index.values[8:11] == (2712.34, -10.0, round(-10 / 2722.34 * 100, 2))  # LS의 등락률은 쓰지 않는다
     assert ls.read_message(message("IJ_", "101", {"time": "093000", "jisu": "300.00", "upcode": "101"}), NOW, "k") is None
+
+
+VI_BODY = {
+    "shcode": "000000000", "ref_shcode": "990030", "ex_shcode": "U990030", "exchname": "1X", "krx_vi_gubun": "1", "krx_time": "092901", "krx_vi_trgprice": "12300",
+    "krx_svi_recprice": "0", "krx_dvi_recprice": "0", "nxt_vi_gubun": "", "nxt_time": "", "nxt_vi_trgprice": "0", "nxt_svi_recprice": "0", "nxt_dvi_recprice": "0",
+}  # fmt: skip
+
+
+def read_vi(**changes: str) -> list[tuple[object, ...]]:
+    """(종목, 시각, 거래소, 종류, 상태, 가격)만 본다."""
+    rows = ls.read_message(message("UVI", "0000000000", {**VI_BODY, **changes}), NOW, "k")
+    assert isinstance(rows, list) and all(row.table == "market_events" for row in rows)
+    return [(row.values[0], row.values[1], *row.values[5:9]) for row in rows]
+
+
+def test_a_vi_is_one_row_for_each_venue() -> None:
+    krx = ("990030", clock.at(DAY, 9, 29, 1) * 1_000, "KRX", "vi")
+    assert read_vi() == [(*krx, "static", 12_300)]
+    both = read_vi(krx_vi_gubun="0", nxt_vi_gubun="2", nxt_time="092902", nxt_vi_trgprice="12500")
+    assert both == [(*krx, "off", 12_300), ("990030", clock.at(DAY, 9, 29, 2) * 1_000, "NXT", "vi", "dynamic", 12_500)]
+    assert read_vi(ref_shcode="", krx_vi_gubun="7") == [(*krx, "7", 12_300)]  # 모르는 구분을 해제로 바꾸지 않는다
+
+
+def test_a_vi_without_a_state_is_reported(caplog: pytest.LogCaptureFixture) -> None:
+    assert read_vi(krx_vi_gubun="") == [] and "no state for KRX or NXT" in caplog.text
+
+
+def test_nxt_market_state() -> None:
+    state = ls.read_message(message("JIF", "0", {"jangubun": "6", "jstatus": "21"}), NOW, "k")
+    assert isinstance(state, Row) and state.values[5] == "NXT"
 
 
 def test_registration_result_is_not_a_price() -> None:

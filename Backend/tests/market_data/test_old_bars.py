@@ -20,6 +20,7 @@ from tests.market_data.helpers import start_program
 CODE, OTHER = "990010", "990030"
 FIRST, SECOND, THIRD, FOURTH = date(2026, 11, 27), date(2026, 11, 30), date(2026, 12, 1), date(2026, 12, 2)  # 금, 월, 화, 수
 MINUTE_COLUMNS = ["symbol", "ts", "open", "high", "low", "close", "volume", "value"]
+DAY_COLUMNS = ["symbol", "day", *MINUTE_COLUMNS[2:]]
 
 
 @pytest.fixture
@@ -29,7 +30,7 @@ def ls(config: Config, client: db.Client, set_clock: Callable[..., None], monkey
     set_clock(20, 40)
     prices = "open UInt32, high UInt32, low UInt32, close UInt32, volume UInt64, value UInt64"
     client.command(f"CREATE TABLE ls_candles_minute (symbol LowCardinality(String), ts DateTime('Asia/Seoul'), {prices}) ENGINE = ReplacingMergeTree ORDER BY (symbol, ts)")
-    client.command(f"CREATE TABLE ls_candles_daily (symbol LowCardinality(String), ts Date, {prices}) ENGINE = ReplacingMergeTree ORDER BY (symbol, ts)")
+    client.command(f"CREATE TABLE ls_candles_daily (symbol LowCardinality(String), day Date, {prices}) ENGINE = ReplacingMergeTree ORDER BY (symbol, day)")
     yield config
     client.command("DROP TABLE ls_candles_minute SYNC")
     client.command("DROP TABLE ls_candles_daily SYNC")
@@ -45,7 +46,7 @@ def add_minutes(client: db.Client, code: str, day: date, *bars: tuple[str, int, 
 
 
 def add_day(client: db.Client, code: str, day: date, close: int, volume: int = 1_000) -> None:
-    client.insert("ls_candles_daily", [(code, day, close - 5, close + 10, close - 10, close, volume, close * volume)], column_names=MINUTE_COLUMNS, column_type_names=["LowCardinality(String)", "Date", *["UInt32"] * 4, *["UInt64"] * 2])
+    client.insert("ls_candles_daily", [(code, day, close - 5, close + 10, close - 10, close, volume, close * volume)], column_names=DAY_COLUMNS, column_type_names=["LowCardinality(String)", "Date", *["UInt32"] * 4, *["UInt64"] * 2])
 
 
 def add_both(client: db.Client, code: str, day: date, close: int, ratio: int = 1) -> None:
@@ -88,7 +89,7 @@ def test_a_late_closing_trade_joins_the_closing_bar(ls: Config, client: db.Clien
 def test_values_in_millions_become_won(ls: Config, client: db.Client) -> None:
     add_minutes(client, CODE, FIRST, ("09:01", 70_000, 100))
     client.insert("ls_candles_minute", [(CODE, clock.at(FIRST, 9, 2), 70_000, 70_000, 70_000, 70_000, 1_000, 70)], column_names=MINUTE_COLUMNS, column_type_names=["LowCardinality(String)", "DateTime('Asia/Seoul')", *["UInt32"] * 4, *["UInt64"] * 2])
-    client.insert("ls_candles_daily", [(CODE, FIRST, 70_000, 70_000, 70_000, 70_000, 1_100, 77)], column_names=MINUTE_COLUMNS, column_type_names=["LowCardinality(String)", "Date", *["UInt32"] * 4, *["UInt64"] * 2])
+    client.insert("ls_candles_daily", [(CODE, FIRST, 70_000, 70_000, 70_000, 70_000, 1_100, 77)], column_names=DAY_COLUMNS, column_type_names=["LowCardinality(String)", "Date", *["UInt32"] * 4, *["UInt64"] * 2])
     move(ls)
     assert [row[8] for row in stored(client)] == [7_000_000, 70_000_000]
     assert client.query("SELECT traded_value FROM candles_day FINAL").result_rows == [(77_000_000,)]
@@ -145,7 +146,7 @@ def test_daily_bars_go_back_to_the_beginning(ls: Config, client: db.Client) -> N
     """1분봉이 시작하기 전의 일봉도 옮긴다. 가격이 0인 줄은 뺀다."""
     for day, close in ((date(1995, 5, 2), 300), (date(1995, 5, 3), 310), (FIRST, 1_000), (DAY, 9_000)):
         add_day(client, CODE, day, close)
-    client.insert("ls_candles_daily", [(CODE, date(1995, 5, 4), 0, 0, 0, 310, 0, 0)], column_names=MINUTE_COLUMNS, column_type_names=["LowCardinality(String)", "Date", *["UInt32"] * 4, *["UInt64"] * 2])
+    client.insert("ls_candles_daily", [(CODE, date(1995, 5, 4), 0, 0, 0, 310, 0, 0)], column_names=DAY_COLUMNS, column_type_names=["LowCardinality(String)", "Date", *["UInt32"] * 4, *["UInt64"] * 2])
     move(ls)
     rows = client.query("SELECT day, open, high, low, close, volume, traded_value, prev_close FROM candles_day FINAL ORDER BY day").result_rows
     assert rows == [
@@ -222,7 +223,7 @@ def test_it_stops_when_the_market_opens(ls: Config, client: db.Client, set_clock
 def test_wrong_guesses_stop_before_anything_moves(ls: Config, client: db.Client) -> None:
     add_both(client, CODE, FIRST, 1_000)
     client.command("ALTER TABLE ls_candles_daily RENAME COLUMN value TO amount SETTINGS mutations_sync = 1")
-    with pytest.raises(SystemExit, match=r"ls_candles_daily has no column value \(found: symbol, ts, open, high, low, close, volume, amount\)"):
+    with pytest.raises(SystemExit, match=r"ls_candles_daily has no column value \(found: symbol, day, open, high, low, close, volume, amount\)"):
         move(ls)
     assert stored(client) == [] and changes(client) == []
 

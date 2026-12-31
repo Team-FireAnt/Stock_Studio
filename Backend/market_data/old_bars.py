@@ -36,9 +36,9 @@ log = logging.getLogger(__name__)
 FIRST_DAY = date(2026, 1, 2)
 CLOSE_LOOK_BACK_DAYS = 20  # 전날 종가를 찾는 범위. 긴 연휴가 있다(지금-규칙 3번)
 
-# LS 봉의 표와 칸. 문서로 확인한 이름은 1분봉의 ts, close, volume, value뿐이고 나머지는 짐작이다(확인 필요). 다르면 여기만 고친다.
+# LS 봉의 표와 칸. 일봉의 날짜는 day, 1분봉의 시각은 ts다. 다르면 여기만 고친다.
 MINUTES = {"table": "ls_candles_minute", "code": "symbol", "end": "ts", "open": "open", "high": "high", "low": "low", "close": "close", "volume": "volume", "value": "value"}
-DAYS = {"table": "ls_candles_daily", "code": "symbol", "day": "ts", "open": "open", "high": "high", "low": "low", "close": "close", "volume": "volume", "value": "value"}
+DAYS = {"table": "ls_candles_daily", "code": "symbol", "day": "day", "open": "open", "high": "high", "low": "low", "close": "close", "volume": "volume", "value": "value"}
 
 # 봉이 끝난 시각에서 1분을 빼면 시작한 시각이다. 15:30으로 적힌 봉만은 종가 거래라 그대로 15:30에 둔다(지금-규칙 3번).
 # 그래서 15:31로 적힌 봉이 따로 있으면 둘이 한 봉이 된다. 거래대금은 백만 원 단위일 때가 있어 원으로 고친다.

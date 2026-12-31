@@ -14,3 +14,7 @@ Backend/var/
 KG/var/
 Frontend/.vite/
 *.log
+*.pem
+*.key
+*.db
+/data/

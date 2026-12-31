@@ -1,0 +1,2 @@
+# 윈도우에서 받아도 줄바꿈을 LF로 둔다. CRLF면 dev.sh가 실행되지 않는다.
+* text=auto eol=lf

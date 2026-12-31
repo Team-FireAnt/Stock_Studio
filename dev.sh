@@ -24,6 +24,8 @@ compose() { docker compose --env-file "$ROOT/.env" -f "$ROOT/DB/docker-compose.y
 need_setup() {
   [ -f "$ROOT/.env" ] && [ -x "$BACKEND_PYTHON" ] && [ -x "$KG_PYTHON" ] && [ -d "$ROOT/Frontend/node_modules" ] \
     && [ -x "$ROOT/Alchemy/target/release/alchemy-vm" ] || fail "먼저 ./dev.sh setup을 돌린다."
+  # 키 이름이 비어 있으면 수집기만 꺼져서 체결이 오지 않는다. 가짜 LS는 이름만 있으면 받아 준다.
+  grep -q '^LS_KEYS=.' "$ROOT/.env" || fail ".env의 LS_KEYS가 비어 있다. LS_KEYS=sample1로 바꾼다."
   # 이 스크립트는 시험 시세만 쓴다. 진짜 LS에 붙는 설정이면 켜지 않는다.
   grep -q '^MARKET_SOURCE=sample$' "$ROOT/.env" || fail ".env의 MARKET_SOURCE가 sample이 아니라서 켜지 않는다."
 }
@@ -56,7 +58,7 @@ GRAPH_VM_ADDRESS=127.0.0.1:18301
 MARKET_SOURCE=sample
 LS_REST_URL=http://127.0.0.1:18090
 LS_WS_URL=ws://127.0.0.1:18090/websocket
-LS_KEYS=
+LS_KEYS=sample1
 SESSION_SECRET={secrets.token_urlsafe(48)}
 BROKER_KEY_SECRET={secrets.token_urlsafe(48)}
 PUBLIC_URL=http://localhost:5273

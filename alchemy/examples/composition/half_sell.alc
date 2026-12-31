@@ -1,0 +1,9 @@
+guard { stop_loss = 3% }
+on candle(1m) {
+    moving = sma(close, 3)
+    below = close < moving[1]
+    half = position.shares / 2
+    signal falling = below
+    if close > moving[1] { buy(5주) }
+    if below { sell(half) }
+}

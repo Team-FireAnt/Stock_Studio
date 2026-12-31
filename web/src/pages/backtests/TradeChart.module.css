@@ -1,0 +1,27 @@
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  min-height: 40px;
+  padding: 0 20px 6px 12px;
+}
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.story {
+  color: var(--text-2);
+}
+.story > b {
+  margin-left: 4px;
+}
+
+.chart {
+  height: 320px;
+}
+.leader {
+  height: 220px;
+}

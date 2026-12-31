@@ -1,0 +1,81 @@
+.panel {
+  width: 336px;
+}
+
+.list {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+.row {
+  display: grid;
+  grid-template-columns: 32px 1fr 124px 32px;
+  align-items: center;
+  column-gap: 4px;
+  min-height: 32px;
+}
+.name {
+  font-weight: 600;
+}
+.inline {
+  grid-column: 3;
+}
+.remove {
+  grid-column: 4;
+  margin-right: -6px;
+}
+
+/* 누르는 자리는 32px, 보이는 색은 그보다 작게 */
+.color {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-left: -8px;
+  border-radius: 50%;
+}
+.color > i {
+  forced-color-adjust: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  color: var(--surface);
+  transition: scale 140ms;
+}
+.color:hover > i {
+  scale: 1.15;
+}
+.colors {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 4px;
+  padding: 2px 0 8px;
+}
+.colors .color {
+  margin: 0;
+}
+.colors .color > i {
+  width: 22px;
+  height: 22px;
+}
+
+.params {
+  display: grid;
+  grid-column: 1 / -1;
+  margin-top: 6px;
+  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+  gap: 8px;
+}
+
+.title {
+  margin-bottom: 8px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

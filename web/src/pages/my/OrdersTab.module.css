@@ -1,0 +1,10 @@
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.count {
+  margin-left: 2px;
+  color: var(--text-2);
+  font-weight: 450;
+}

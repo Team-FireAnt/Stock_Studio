@@ -1,0 +1,14 @@
+on candle(1m) {
+    fast = ema(close, 12)
+    slow = ema(close, 26)
+    rsi14 = rsi(close, 14)
+    plot(fast, "빨강")
+    plot(slow, "파랑")
+    hline(80000원, "회색")
+    marker(crosses_above(fast, slow), "골든크로스", "노랑", "별", low)
+    panel("RSI") {
+        plot(rsi14, "보라")
+        hline(70, "빨강")
+        hline(30, "파랑")
+    }
+}

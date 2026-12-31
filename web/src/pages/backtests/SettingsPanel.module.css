@@ -1,0 +1,95 @@
+.panel {
+  flex: none;
+}
+.form {
+  display: grid;
+  gap: 16px;
+}
+
+.strategy {
+  position: relative;
+}
+/* 이름표와 같은 줄의 오른쪽 */
+.open {
+  position: absolute;
+  top: -8px;
+  right: 0;
+  padding: 8px 0;
+  color: var(--text-2);
+  font-size: 13px;
+  text-decoration: underline 1px var(--line-strong);
+  text-underline-offset: 3px;
+}
+.open:hover {
+  color: var(--text);
+}
+@media (pointer: coarse) {
+  .open {
+    top: -10px;
+    padding: 10px 0;
+  }
+}
+.stocks {
+  margin-top: 6px;
+  color: var(--text-3);
+  font-size: 13px;
+}
+.stocks b {
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+.period {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.period > legend {
+  margin-bottom: 6px;
+  padding: 0;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.range {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+}
+/* fieldset 안의 자리는 이름표 아래에서 시작하므로, 이름표와 같은 줄에 놓으려면 그 위로 올린다 */
+.count {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  color: var(--text-3);
+  font-size: 13px;
+}
+
+.money {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
+.money > :first-child {
+  grid-column: 1 / -1;
+}
+
+.failed {
+  margin-top: 8px;
+  color: var(--bad);
+}
+
+.picked {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}

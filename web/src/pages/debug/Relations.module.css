@@ -1,0 +1,44 @@
+.list {
+  display: grid;
+  gap: 8px;
+  padding: 12px 20px 14px;
+  transition: opacity 160ms;
+}
+.stale {
+  opacity: 0.45;
+}
+.when {
+  color: var(--text-3);
+  font-size: 12px;
+}
+.list > dl {
+  display: grid;
+  gap: 4px;
+}
+.list dl > div {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 8px;
+}
+.list dt {
+  color: var(--text-3);
+  font-size: 13px;
+  line-height: 22px;
+}
+.list :is(a, b) {
+  font-weight: 600;
+}
+.list a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.list :is(small, time) {
+  color: var(--text-2);
+  font-size: 13px;
+}
+.list small a {
+  color: var(--text-3);
+  font-weight: 450;
+  text-decoration: underline 1px var(--line-strong);
+  text-underline-offset: 3px;
+}

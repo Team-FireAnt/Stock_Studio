@@ -1,9 +1,0 @@
-.note {
-  margin-bottom: 12px;
-  color: var(--text-2);
-}
-.code {
-  height: min(56dvh, 560px);
-  overflow: hidden;
-  border-radius: var(--r-m);
-}

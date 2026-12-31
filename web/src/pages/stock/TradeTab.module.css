@@ -1,9 +1,0 @@
-/* 도구가 많은 화면이라 제목 줄을 낮춘다 */
-.desk > * > * > section > header {
-  min-height: 44px;
-  padding: 6px 16px 4px;
-}
-
-.bones {
-  padding: 12px 16px;
-}

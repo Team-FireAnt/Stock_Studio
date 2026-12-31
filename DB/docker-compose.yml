@@ -1,0 +1,48 @@
+# 이 컴퓨터에서 시험할 때만 쓴다. 운영 서버의 DB와 상관없다.
+# 켜기: docker compose --env-file ../.env up -d   (DB 폴더에서)
+# 끄기: docker compose --env-file ../.env stop
+name: realtime-test
+
+services:
+  redis:
+    image: redis:7.4-alpine
+    container_name: realtime-test-redis
+    command: ["redis-server", "--maxmemory", "512mb", "--maxmemory-policy", "noeviction", "--appendonly", "yes", "--appendfsync", "everysec"]
+    ports: ["127.0.0.1:16379:6379"]
+    volumes: ["realtime-test-redis:/data"]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 2s, timeout: 3s, retries: 30 }
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:25.8
+    container_name: realtime-test-clickhouse
+    environment:
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+      CLICKHOUSE_DB: ${CLICKHOUSE_DB}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+      TZ: Asia/Seoul
+    ports: ["127.0.0.1:18123:8123"]
+    volumes: ["realtime-test-clickhouse:/var/lib/clickhouse"]
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+    healthcheck: { test: ["CMD", "wget", "--quiet", "--output-document=-", "http://127.0.0.1:8123/ping"], interval: 2s, timeout: 3s, retries: 60 }
+
+  postgres:
+    image: postgres:17-alpine
+    container_name: realtime-test-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: stockstudio_app
+      TZ: Asia/Seoul
+    ports: ["127.0.0.1:15432:5432"]
+    volumes:
+      - "realtime-test-postgres:/var/lib/postgresql/data"
+      - "./postgres/create-databases.sql:/docker-entrypoint-initdb.d/create-databases.sql:ro"
+    # 처음 켤 때는 데이터베이스를 만드는 동안 소켓으로만 답한다. 다 된 뒤에 열리는 주소로 물어본다.
+    healthcheck: { test: ["CMD-SHELL", "pg_isready --quiet --host 127.0.0.1 --username $$POSTGRES_USER --dbname stockstudio_kg"], interval: 2s, timeout: 3s, retries: 30 }
+
+volumes:
+  realtime-test-redis:
+  realtime-test-clickhouse:
+  realtime-test-postgres:

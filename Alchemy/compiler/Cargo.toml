@@ -1,0 +1,15 @@
+[package]
+name = "alchemy-compiler"
+description = "Alchemy 소스를 검사하고 실행 계획으로 바꾼다"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "alchemy-compiler"
+path = "src/main.rs"
+
+[dependencies]
+alchemy-module.workspace = true
+unicode-ident.workspace = true
+unicode-normalization.workspace = true

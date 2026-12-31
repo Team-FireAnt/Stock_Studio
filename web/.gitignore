@@ -1,9 +1,0 @@
-# 내려받은 라이브러리와 빌드 결과
-node_modules/
-dist/
-
-# 이 컴퓨터에서만 쓰는 설정
-.env
-.env.*
-!.env.example
-.DS_Store

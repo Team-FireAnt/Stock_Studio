@@ -1,8 +1,0 @@
-*
-!requirements.txt
-!__init__.py
-!supply
-!price_reaction
-!co_movement
-!trading
-**/__pycache__

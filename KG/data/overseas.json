@@ -1,0 +1,11 @@
+{
+  "note": "해외 회사는 여기에 적힌 것만 점이 된다(명세 4절). 이름과 검색어는 명세에 적힌 것만 넣었다. 30개쯤이 되게 사람이 보고 더한다. AI가 스스로 더하지 않는다.",
+  "companies": [
+    {"name": "엔비디아", "other_names": ["NVIDIA"], "country": "US"},
+    {"name": "TSMC", "other_names": [], "country": "TW"},
+    {"name": "테슬라", "other_names": ["Tesla"], "country": "US"},
+    {"name": "애플", "other_names": ["Apple"], "country": "US"},
+    {"name": "마이크론", "other_names": ["Micron"], "country": "US"}
+  ],
+  "world_keywords": ["관세", "금리", "환율", "유가", "전쟁"]
+}

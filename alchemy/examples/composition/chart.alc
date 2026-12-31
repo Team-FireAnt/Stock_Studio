@@ -1,5 +1,0 @@
-on candle(1m) {
-    period = 3
-    average = sma(close, period)
-    plot(average)
-}

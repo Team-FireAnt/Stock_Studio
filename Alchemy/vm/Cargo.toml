@@ -1,0 +1,14 @@
+[package]
+name = "alchemy-vm"
+description = "Alchemy 실행 계획을 봉에 돌린다"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "alchemy-vm"
+path = "src/main.rs"
+
+[dependencies]
+alchemy-module.workspace = true
+alchemy-compiler.workspace = true

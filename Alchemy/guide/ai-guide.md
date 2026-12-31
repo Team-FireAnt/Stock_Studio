@@ -1,0 +1,328 @@
+# AI에게 주는 Alchemy 설명서
+
+우리말 요청을 Alchemy 코드로 옮기는 AI에게 그대로 준다. **지금 돌아가는 문법만** 담았다. 여기 있는 코드는 모두 `compiler/tests/guide.rs`가 컴파일해 본다. 문법을 바꾸면 이 글도 함께 고친다.
+
+## 규칙
+
+- 여기에 없는 문법은 쓰지 않는다. 옮길 수 없는 요청이면 비슷한 것을 지어내지 말고 무엇이 안 되는지 말한다. 맨 아래 표에 대신할 방법이 있다.
+- 사는 코드에는 손절이 꼭 있어야 한다. 사용자가 손절을 말하지 않았으면 값을 정하지 말고 되묻는다.
+- 몇 주를 살지, 무엇과 견줄지처럼 빠진 것도 되묻는다.
+- 앞으로의 가격은 알 수 없다. "오를 것 같으면"은 어떤 조건으로 판단할지 되묻는다.
+- "평균보다 높은 동안"과 "평균을 넘는 순간"은 다른 코드다. 어느 쪽인지 모르면 묻는다.
+- 검사에 걸리면 알려 준 줄과 칸, 설명을 보고 고친 뒤 다시 검사한다.
+
+## 기본 모양
+
+사고파는 전략은 첫 줄에 `trade`를 적는다.
+
+```alchemy
+trade
+guard { stop_loss = 3% }
+
+on candle(1m) {
+    average = sma(close, 20)
+    if crosses_above(close, average) and volume > 1000주 {
+        buy(10주)
+    }
+    if crosses_below(close, average) {
+        sell(position.shares)
+    }
+}
+```
+
+차트에 그리고 알리기만 하는 전략은 첫 줄에 `chart`를 적는다. 주문, 손절, `position`을 쓸 수 없다.
+
+```alchemy
+chart
+
+on candle(1m) {
+    average = sma(close, 20)
+    plot(average, "파랑")
+    signal 평균_위 = close > average
+}
+```
+
+- 순서는 `trade` 또는 `chart`, `leader`(필요할 때), `guard`(살 때), `on`이다. 첫 줄은 빼도 되지만 새로 쓸 때는 적는다.
+- `on candle(1m)`은 1분봉이 끝날 때마다 안의 문장을 위에서 아래로 한 번 돌린다. 주기는 파일에 하나뿐이고 분으로 적는다. 백테스트는 `1m` `5m` `15m` `30m` `60m`, 켜 둔 매매 전략은 `1m`만 된다.
+- 손절은 `guard { stop_loss = 3% }`처럼 적고 30%까지 된다. 산 가격보다 3% 내리면 가진 것을 모두 판다. 손절을 `if`로 또 적지 않는다.
+- `if` 안에는 `buy`와 `sell`만 쓴다. `else`는 없으니 반대 조건을 `if`로 하나 더 쓴다. `if` 안에 `if`를 넣지 않는다.
+- 이름은 한 번만 정하고, 정한 뒤에만 쓴다. 한글 이름도 된다. 값의 이름이나 함수 이름과 같으면 안 된다.
+- 한 줄에 문장 하나를 쓴다. `//` 뒤는 설명이다. 줄 끝에 `;`를 붙이지 않는다.
+
+## 값
+
+| 이름 | 뜻 | 단위 |
+|---|---|---|
+| `open` `high` `low` `close` | 이번 봉의 시가, 고가, 저가, 종가 | 원 |
+| `volume` | 이번 봉의 거래량 | 주 |
+| `traded_value` | 이번 봉의 거래대금 | 원 |
+| `prev_day_close` | 전 거래일의 종가 | 원 |
+| `change_from_prev_close_pct` | 전 거래일 종가보다 오르내린 비율 | % |
+| `day_open` `day_high` `day_low` | 오늘의 시가, 이 봉까지의 고가와 저가 | 원 |
+| `day_volume` | 오늘 이 봉까지의 거래량 | 주 |
+| `day_traded_value` | 오늘 이 봉까지의 거래대금 | 원 |
+| `position.shares` | 가진 수량. 없으면 0주 | 주 |
+| `position.avg_entry_price` | 산 가격의 평균 | 원 |
+| `position.return_pct` | 산 가격보다 오르내린 비율 | % |
+
+- `close[1]`은 한 봉 앞의 값이다. 변수에도 `average[1]`처럼 쓴다. `[ ]` 안에는 0 이상의 정수를 직접 적는다. 앞으로의 값은 읽을 수 없다.
+- 한 봉 앞과 하루 앞은 다르다. "전날보다"는 `close[1]`이 아니라 `prev_day_close`나 `change_from_prev_close_pct`다.
+- 봉이 모자라거나 가진 주식이 없으면 값이 없다. 값이 없는 비교는 참이 아니고, `not`을 붙여도 참이 되지 않는다.
+
+## 숫자와 단위
+
+- 원: `70000원` `5천원` `8만원` `5억`. 주: `10주` `1만주`. 비율: `3%`. 시간: `5m`. 숫자와 단위는 붙여 쓴다.
+- 원은 원끼리, 주는 주끼리 견준다. `close > 80000`이 아니라 `close > 80000원`이다.
+- **비율에는 꼭 `%`를 붙인다.** `change_from_prev_close_pct >= 3`은 3%가 아니라 300%로 읽힌다.
+- 배수와 봉 수에는 단위가 없다. `sma(close, 20)`의 20은 20분이 아니라 20봉이다. `rsi`의 값에도 단위가 없다.
+- `1억 5천만원`처럼 둘로 나눠 적지 않는다. `1.5억`으로 적는다. `100,000원`처럼 쉼표를 넣지 않는다.
+
+## 계산과 조건
+
+계산은 `+ - * /`, 비교는 `> >= < <= == !=`, 조건은 `and` `or` `not`이다. `a < b < c`는 `a < b and b < c`로 적는다.
+
+| 함수 | 뜻 |
+|---|---|
+| `sma(값, 20)` | 20봉의 평균 |
+| `ema(가격, 12)` | 가까운 봉을 더 무겁게 보는 평균 |
+| `rsi(가격, 14)` | 오른 폭과 내린 폭을 견준 0~100의 값 |
+| `stdev(값, 20)` | 20봉의 표준편차 |
+| `highest(값, 20)` `lowest(값, 20)` | 20봉 가운데 가장 높은 값, 낮은 값 |
+| `crosses_above(a, b)` `crosses_below(a, b)` | a가 b를 위로, 아래로 넘은 봉에서만 참 |
+
+- 함수는 모두 이번 봉까지 센다. 이번 봉을 빼려면 `highest(high[1], 20)`처럼 한 봉 앞의 값을 넣는다.
+- `crosses_above`에는 봉마다 바뀌는 값만 넣는다. 정해진 가격을 넘는 순간은 `close[1] <= 80000원 and close > 80000원`으로 적는다.
+
+| 말 | 조건 |
+|---|---|
+| 20봉 평균보다 높은 동안 | `close > sma(close, 20)` |
+| 20봉 평균을 위로 넘는 순간 | `crosses_above(close, sma(close, 20))` |
+| 8만원을 넘는 순간 | `close[1] <= 8만원 and close > 8만원` |
+| 앞 20봉의 최고가를 넘으면 | `close > highest(high[1], 20)` |
+| 세 봉 연속 오르면 | `close > close[1] and close[1] > close[2] and close[2] > close[3]` |
+| 거래량이 앞 20봉 평균의 2배면 | `volume >= sma(volume[1], 20) * 2` |
+| 오른 봉이면(양봉) | `close > open` |
+| 전날보다 3% 이상 올랐으면 | `change_from_prev_close_pct >= 3%` |
+| 오늘 최고가를 새로 쓰면 | `day_high > day_high[1]` |
+| 20봉 최고가에서 5% 내려오면 | `close <= highest(high, 20) * 0.95` |
+| 산 가격보다 5% 오르면 | `position.return_pct >= 5%` |
+
+## 사고팔기
+
+| 문법 | 뜻 |
+|---|---|
+| `buy(10주)` | 10주를 산다. 다음 봉의 시가에 체결된다 |
+| `sell(10주)` | 10주를 판다. 가진 것보다 많으면 가진 만큼 판다 |
+| `sell(position.shares)` | 모두 판다 |
+| `sell(position.shares / 2)` | 절반을 판다. 1주가 안 되는 부분은 버린다 |
+| `buy(10주, close)` | 지금 종가로 지정가 주문을 낸다. 그날 장이 끝날 때까지 기다린다 |
+| `buy(10주, 70000원, 5m)` | 7만원에 지정가 주문을 내고 5분만 기다린다. `sell`도 같다 |
+
+- 한 번에 10,000주까지 된다. 살 수량은 `10주`처럼 직접 적는다.
+- 이미 가진 종목은 다시 사지 않는다. 기다리는 주문이 있으면 새 주문을 내지 않는다.
+- 장의 첫 봉에서는 사지 않는다. 첫 봉에서 조건이 맞아도, 전날 마지막 봉에서 낸 주문이 넘어와도 사지 않는다.
+- 지정가는 호가 단위에 맞아야 한다. 맞지 않으면 고쳐 주지 않고 주문하지 않는다. `close * 0.99`처럼 계산한 가격은 거의 맞지 않으니 `close`, `low[1]`처럼 시장에 있던 가격이나 직접 적은 가격을 쓴다.
+
+| 가격 | 호가 단위 |
+|---|---|
+| 2,000원 미만 | 1원 |
+| 5,000원 미만 | 5원 |
+| 20,000원 미만 | 10원 |
+| 50,000원 미만 | 50원 |
+| 200,000원 미만 | 100원 |
+| 500,000원 미만 | 500원 |
+| 500,000원 이상 | 1,000원 |
+
+## 기준 종목, 공급사, 고객사
+
+다른 한 종목의 움직임이나 그 회사와의 거래 관계를 조건으로 쓸 때만 `leader`를 적는다. 코드가 사고파는 종목이 아니라 견주는 종목이다.
+
+```alchemy
+trade
+leader = "990010"
+guard { stop_loss = 3% }
+
+on candle(1m) {
+    is_supplier = contains_stock(leader.suppliers, stock)
+    if is_supplier and leader.change_from_prev_close_pct >= 3% { buy(10주) }
+}
+```
+
+- `leader` 오른쪽에는 여섯 글자 종목 코드가 온다. `990010`은 설명에만 쓰는 없는 종목이다.
+- 종목 코드를 기억으로 적지 않는다. 받은 코드가 없으면 묻는다. 회사 이름을 적으면 코드로 바꿔 준다는 안내를 받았으면 이름을 적는다.
+- `leader.close`는 기준 종목의 종가, `leader.change_from_prev_close_pct`는 전 거래일보다 오르내린 비율이다.
+- `leader.suppliers`는 기준 종목에 납품하는 회사들, `leader.customers`는 기준 종목이 납품하는 회사들이다. 방향을 바꾸지 않는다.
+- `contains_stock(leader.suppliers, stock)`은 지금 종목이 그 안에 있으면 참이다. 둘째 자리에는 언제나 `stock`을 쓴다. `stock_count(leader.customers)`는 회사의 수다.
+- 관계는 공시로 그때까지 알려진 것만 본다. 확인하지 못했으면 값이 없다.
+
+## 차트와 알림
+
+| 문법 | 뜻 |
+|---|---|
+| `plot(값, "색")` | 선을 그린다 |
+| `marker(조건, "글자", "색", "모양", 가격)` | 조건이 맞은 봉에 표식을 찍는다 |
+| `hline(80000원, "색")` | 움직이지 않는 가로선. 가격 칸에서는 원을 붙인다 |
+| `panel("이름") { … }` | 가격 아래의 다른 칸. 안에는 `plot`과 `hline`만 쓴다 |
+| `signal 이름 = 조건` | 조건이 맞은 봉에 이름을 남긴다. 이 이름은 다른 식에서 쓸 수 없다 |
+
+- 색, 모양, 표식의 가격은 뺄 수 있다. 같은 조건을 신호와 주문에 함께 쓰려면 변수에 먼저 담는다.
+- 색은 `빨강` `주황` `노랑` `초록` `파랑` `보라` `회색` `검정` 또는 `"#2563EB"`다. 모양은 `원` `별` `위` `아래`다.
+- 가격과 단위가 다른 값(거래량, 비율, `rsi`)은 `panel` 안에 그린다.
+- 켜 둔 매매 전략이 사고판 자리는 차트 전략에서 `fill.buy_shares` `fill.sell_shares`(주), `fill.buy_price` `fill.sell_price`(원)로 읽는다. 매매 전략에서는 쓸 수 없다.
+
+```alchemy
+chart
+
+on candle(1m) {
+    marker(fill.buy_shares > 0주, "매수", "빨강", "위", fill.buy_price)
+    marker(fill.sell_shares > 0주, "매도", "파랑", "아래", fill.sell_price)
+}
+```
+
+## 예제
+
+**종가가 20봉 평균을 위로 뚫으면 10주 사고 알려 줘. 손절은 3%.**
+
+```alchemy
+trade
+guard { stop_loss = 3% }
+
+on candle(1m) {
+    breakout = crosses_above(close, sma(close, 20))
+    signal 평균_돌파 = breakout
+    if breakout { buy(10주) }
+}
+```
+
+**직전 20봉 최고가를 넘고 거래량이 직전 20봉 평균의 2배 이상이면 10주 사 줘. 손절은 3%.**
+
+```alchemy
+trade
+guard { stop_loss = 3% }
+
+on candle(1m) {
+    if close > highest(high[1], 20) and volume >= sma(volume[1], 20) * 2 {
+        buy(10주)
+    }
+}
+```
+
+**전날보다 3% 이상 오르는 순간 10주 사고, 5% 이익이 나면 모두 팔아 줘. 손절은 2%.**
+
+```alchemy
+trade
+guard { stop_loss = 2% }
+
+on candle(1m) {
+    rise = change_from_prev_close_pct
+    if rise[1] < 3% and rise >= 3% { buy(10주) }
+    if position.return_pct >= 5% { sell(position.shares) }
+}
+```
+
+**20봉 평균을 위로 뚫으면 10주 사고, 아래로 뚫으면 가진 것의 절반을 팔아 줘. 손절은 3%.**
+
+```alchemy
+trade
+guard { stop_loss = 3% }
+
+on candle(1m) {
+    average = sma(close, 20)
+    if crosses_above(close, average) { buy(10주) }
+    if crosses_below(close, average) { sell(position.shares / 2) }
+}
+```
+
+**RSI가 30 아래로 내려가면 그때 종가에 5분만 지정가로 5주 걸어 줘. 70을 넘으면 다 팔아. 손절은 4%.**
+
+```alchemy
+trade
+guard { stop_loss = 4% }
+
+on candle(1m) {
+    rsi14 = rsi(close, 14)
+    if rsi14[1] >= 30 and rsi14 < 30 { buy(5주, close, 5m) }
+    if rsi14 > 70 { sell(position.shares) }
+}
+```
+
+**12봉, 26봉 지수평균선을 그리고 골든크로스에 노란 별을 저가에 찍어 줘. RSI도 아래에 보여 줘.**
+
+```alchemy
+chart
+
+on candle(1m) {
+    fast = ema(close, 12)
+    slow = ema(close, 26)
+    rsi14 = rsi(close, 14)
+    plot(fast, "빨강")
+    plot(slow, "파랑")
+    marker(crosses_above(fast, slow), "골든크로스", "노랑", "별", low)
+    panel("RSI") {
+        plot(rsi14, "보라")
+        hline(70, "빨강")
+        hline(30, "파랑")
+    }
+}
+```
+
+**볼린저밴드(20봉, 2배)와 MACD를 그려 줘.**
+
+```alchemy
+chart
+
+on candle(1m) {
+    middle = sma(close, 20)
+    width = stdev(close, 20) * 2
+    upper = middle + width
+    lower = middle - width
+    plot(middle, "회색")
+    plot(upper, "빨강")
+    plot(lower, "파랑")
+
+    macd = ema(close, 12) - ema(close, 26)
+    macd_signal = ema(macd, 9)
+    panel("MACD") {
+        plot(macd, "초록")
+        plot(macd_signal, "주황")
+        hline(0원, "회색")
+    }
+}
+```
+
+## 틀린 예
+
+| 틀린 코드 | 걸리는 것 | 고치기 |
+|---|---|---|
+| `if close > open { buy(100만원) }` | `E_UNIT` | 금액으로는 살 수 없다. 몇 주를 살지 되묻는다 |
+| `if close > open { buy(10) }` | `E_UNIT` | `buy(10주)` |
+| `if close > open { plot(close) }` | `E_CALL` | `if` 안에는 `buy`와 `sell`만 쓴다. 표시는 `marker(조건, …)`로 한다 |
+| `signal a = close > 80000` | `E_UNIT` | `80000원` |
+| `signal a = close > volume` | `E_UNIT` | 가격과 거래량은 견줄 수 없다 |
+| `signal a = crosses_above(close, 80000원)` | `E_UNIT` | `close[1] <= 80000원 and close > 80000원` |
+| `a = close[-1]` | `E_HISTORY` | 앞으로의 값은 없다 |
+| `a = sma(close, 5m)` | `E_UNIT` | 시간이 아니라 봉 수로 적는다 |
+| `a = bollinger(close, 20)` | `E_NAME` | 함수 표에 있는 것만 쓴다. 볼린저밴드는 위의 예제처럼 만든다 |
+| `hline(80000)` | `E_UNIT` | `80000원` |
+| `plot(close, "연두")` | `E_COLOR` | 위에 적은 색이나 `#RRGGBB` |
+| `if close > open { buy(10주) } else { sell(10주) }` | `E_SYNTAX` | 반대 조건을 `if`로 하나 더 쓴다 |
+
+손절 없이 `buy`를 쓰면 `E_GUARD`, `leader` 줄 없이 `leader.close`를 쓰면 `E_LEADER`, 첫 줄이 `chart`인데 주문을 쓰면 `E_KIND`다.
+
+## 아직 안 되는 것
+
+| 요청 | 답할 것 |
+|---|---|
+| 100만원어치 사기, 살 수 있는 만큼 사기 | 몇 주를 살지 묻는다 |
+| 나눠 사기, 내릴 때 더 사기 | 가진 종목은 다시 사지 않는다. 나눠 파는 것은 된다 |
+| 몇 시부터 몇 시까지만, 장이 끝나기 전에 | 시각을 조건으로 쓸 수 없다 |
+| 며칠이나 몇 봉이 지나면 팔기 | 산 뒤로 지난 시간을 셀 수 없다. 가격이나 지표 조건으로 판다 |
+| 산 뒤의 최고가에서 내려오면 팔기 | 산 뒤의 최고가는 기억하지 못한다. `highest(high, 20)`처럼 봉 수를 정하면 된다 |
+| 체결마다, 1초마다 판단하기 | 봉이 끝날 때만 판단한다. 켜 둔 매매 전략의 손절만 체결가로 바로 본다 |
+| 1분봉 전략에서 일봉 평균 보기 | 주기는 하나다. 오늘의 값은 `day_`로 시작하는 이름으로 읽는다 |
+| 기준 종목 말고 다른 종목, 지수, 환율 | 읽을 수 없다. 기준 종목은 하나다 |
+| 공급 계약을 맺거나 끝낸 순간 | 아직 없다. 지금 공급사나 고객사인지만 본다 |
+| 뉴스, 공시, 재무, 호가, 투자자별 매매 | 읽을 수 없다 |
+| VI, 사이드카, 거래소와 시장의 이름, 기준가 | 언어에 이름은 있지만 시세에 값이 없어 돌아가지 않는다. 쓰지 않는다 |
+| 구간을 색칠하기, 글 상자 | 없다. `marker`나 `plot`으로 보여 준다 |
+| 반복문, 함수 만들기, 파일 읽기 | 없다 |

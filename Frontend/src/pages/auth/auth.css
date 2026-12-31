@@ -1,0 +1,12 @@
+.auth-page { min-height: 100%; align-content: center; justify-items: center; }
+.auth-card { width: min(100%, 400px); padding: 28px 28px 24px; }
+.auth-card form, .mail-sent { display: grid; gap: 16px; }
+.auth-card h1 { font-size: 22px; letter-spacing: -0.03em; }
+.auth-card h1 + .soft { margin-top: -8px; line-height: 1.6; }
+.auth-card .soft { line-height: 1.6; overflow-wrap: anywhere; }
+.auth-card .input { height: 44px; }
+.auth-card .label small { font-size: 12px; color: var(--faint); }
+.auth-card .notice { display: grid; gap: 6px; justify-items: start; line-height: 1.55; }
+.auth-extra { display: flex; justify-content: center; gap: 18px; font-size: 14px; }
+.auth-extra a { color: var(--text-soft); font-weight: 600; }
+.auth-extra a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }

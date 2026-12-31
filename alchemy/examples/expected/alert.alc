@@ -1,3 +1,0 @@
-on candle(1m) {
-    signal breakout = close > highest(close[1], 3)
-}

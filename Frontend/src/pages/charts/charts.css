@@ -1,0 +1,35 @@
+.charts-page { max-width: 2400px; height: 100%; margin: 0 auto; padding: 16px 8px 8px; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; }
+.charts-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; padding: 6px 8px; min-width: 0; }
+.charts-toolbar .segmented { height: 36px; }
+.split-picker > button { padding: 0 6px; display: grid; place-items: center; }
+.charts-button { display: inline-flex; align-items: center; gap: 7px; height: 36px; max-width: 220px; padding: 0 12px; border-radius: 10px; background: var(--control); font-size: 14px; font-weight: 600; white-space: nowrap; }
+.charts-button > svg { flex: none; }
+.charts-button:hover, .charts-button.active { background: var(--control-hover); }
+.charts-button[aria-pressed="true"] { background: var(--inverse); color: var(--inverse-text); }
+
+.chart-cells { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; min-height: 0; }
+.chart-cell { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; container-type: inline-size; }
+.chart-cell > header { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 6px 0 12px; flex: none; min-width: 0; }
+.chart-cell > .empty { flex: 1; }
+.cell-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; font-size: 15px; }
+.cell-name:hover { text-decoration: underline; text-underline-offset: 4px; }
+.cell-price { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cell-price b + b { margin-left: 4px; }
+.cell-interval { height: 28px; padding: 0 8px; border-radius: 8px; }
+.cell-interval:hover, .cell-interval.active { background: var(--control); }
+.cell-intervals { display: grid; grid-template-columns: repeat(3, 1fr); min-width: 180px; }
+.cell-body { flex: 1; min-height: 0; }
+@container (max-width: 300px) {
+  .chart-cell > header { gap: 6px; padding-left: 10px; }
+  .cell-name { font-size: 14px; }
+  .cell-price { font-size: 13px; }
+}
+/* 가격은 차트의 오른쪽 축에도 있다. 좁으면 종목 이름을 먼저 보인다. */
+@container (max-width: 290px) {
+  .cell-price b:first-child { display: none; }
+  .cell-price b + b { margin-left: 0; }
+}
+
+.saved-boards { padding: 12px; display: grid; gap: 10px; }
+.saved-boards ul { display: grid; max-height: 320px; overflow: auto; margin: 0 -6px; }
+.saved-boards li { display: flex; align-items: center; gap: 2px; }

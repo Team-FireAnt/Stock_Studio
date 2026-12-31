@@ -18,3 +18,5 @@ Frontend/.vite/
 *.key
 *.db
 /data/
+samples/*.tsv
+samples/*.jsonl

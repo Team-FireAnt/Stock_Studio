@@ -1,0 +1,1876 @@
+{
+ "note": "모두 지어낸 회사, 계약, 기사다. 실제 회사와 이름이 같더라도 관계가 없다. 실제 시세나 공시를 여기에 넣지 않는다.",
+ "scenario": {
+  "first_day": "2026-01-02",
+  "last_full_day": "2026-12-29",
+  "live_day": "2026-12-30",
+  "live_starts_at": "2026-12-30T09:30:00+09:00",
+  "holidays": [
+   "2026-01-01",
+   "2026-02-16",
+   "2026-02-17",
+   "2026-02-18",
+   "2026-03-02",
+   "2026-05-05",
+   "2026-05-25",
+   "2026-06-03",
+   "2026-08-17",
+   "2026-09-24",
+   "2026-09-25",
+   "2026-10-05",
+   "2026-10-09",
+   "2026-12-25",
+   "2026-12-31",
+   "2027-01-01"
+  ]
+ },
+ "indices": [
+  {
+   "name": "KOSPI",
+   "base": 2680.0,
+   "daily_volatility_pct": 1.0
+  },
+  {
+   "name": "KOSDAQ",
+   "base": 812.0,
+   "daily_volatility_pct": 1.3
+  }
+ ],
+ "companies": [
+  {
+   "code": "990010",
+   "name": "미리내반도체",
+   "market": "KOSPI",
+   "sector": "반도체",
+   "group": "chip",
+   "base_price": 187000,
+   "listed_shares": 420000000,
+   "daily_volatility_pct": 2.2,
+   "beta": 1.25,
+   "activity": 10,
+   "founded": "1987-05-11",
+   "ceo": null,
+   "homepage": null,
+   "summary": "메모리 반도체를 만드는 지어낸 회사.",
+   "yearly_revenue": 70720100000000
+  },
+  {
+   "code": "990020",
+   "name": "도래울전자",
+   "market": "KOSPI",
+   "sector": "전자제품",
+   "group": "chip",
+   "base_price": 71200,
+   "listed_shares": 900000000,
+   "daily_volatility_pct": 1.7,
+   "beta": 1.1,
+   "activity": 10,
+   "founded": "1979-02-01",
+   "ceo": null,
+   "homepage": null,
+   "summary": "휴대전화와 가전을 만드는 지어낸 회사.",
+   "yearly_revenue": 49663200000000
+  },
+  {
+   "code": "990030",
+   "name": "윤슬소재",
+   "market": "KOSDAQ",
+   "sector": "반도체 소재",
+   "group": "chip",
+   "base_price": 48250,
+   "listed_shares": 31000000,
+   "daily_volatility_pct": 3.4,
+   "beta": 1.2,
+   "activity": 6,
+   "founded": "2001-09-17",
+   "ceo": null,
+   "homepage": null,
+   "summary": "반도체 세정액과 연마재를 만드는 지어낸 회사.",
+   "yearly_revenue": 1150400000000
+  },
+  {
+   "code": "990040",
+   "name": "시나브로정밀",
+   "market": "KOSDAQ",
+   "sector": "반도체 장비",
+   "group": "chip",
+   "base_price": 132400,
+   "listed_shares": 18000000,
+   "daily_volatility_pct": 3.9,
+   "beta": 1.3,
+   "activity": 7,
+   "founded": "1998-11-03",
+   "ceo": null,
+   "homepage": null,
+   "summary": "웨이퍼 검사 장비를 만드는 지어낸 회사.",
+   "yearly_revenue": 2074600000000
+  },
+  {
+   "code": "990050",
+   "name": "여울장비",
+   "market": "KOSDAQ",
+   "sector": "반도체 장비",
+   "group": "chip",
+   "base_price": 26850,
+   "listed_shares": 42000000,
+   "daily_volatility_pct": 3.6,
+   "beta": 1.2,
+   "activity": 5,
+   "founded": "2004-04-22",
+   "ceo": null,
+   "homepage": null,
+   "summary": "증착 장비를 만드는 지어낸 회사.",
+   "yearly_revenue": 605700000000
+  },
+  {
+   "code": "990060",
+   "name": "물마루테크",
+   "market": "KOSDAQ",
+   "sector": "반도체 부품",
+   "group": "chip",
+   "base_price": 9870,
+   "listed_shares": 61000000,
+   "daily_volatility_pct": 4.1,
+   "beta": 1.1,
+   "activity": 5,
+   "founded": "2009-01-15",
+   "ceo": null,
+   "homepage": null,
+   "summary": "석영 부품을 만드는 지어낸 회사.",
+   "yearly_revenue": 285000000000
+  },
+  {
+   "code": "990070",
+   "name": "가람케이스",
+   "market": "KOSDAQ",
+   "sector": "반도체 부품",
+   "group": "chip",
+   "base_price": 3405,
+   "listed_shares": 74000000,
+   "daily_volatility_pct": 4.4,
+   "beta": 1.0,
+   "activity": 4,
+   "founded": "2006-07-07",
+   "ceo": null,
+   "homepage": null,
+   "summary": "웨이퍼 운반 상자를 만드는 지어낸 회사.",
+   "yearly_revenue": 235200000000
+  },
+  {
+   "code": "990080",
+   "name": "초롱테스트",
+   "market": "KOSDAQ",
+   "sector": "반도체 후공정",
+   "group": "chip",
+   "base_price": 41800,
+   "listed_shares": 26000000,
+   "daily_volatility_pct": 3.5,
+   "beta": 1.15,
+   "activity": 5,
+   "founded": "2000-10-30",
+   "ceo": null,
+   "homepage": null,
+   "summary": "반도체 검사를 대신 해 주는 지어낸 회사.",
+   "yearly_revenue": 753000000000
+  },
+  {
+   "code": "990090",
+   "name": "벼리화학",
+   "market": "KOSPI",
+   "sector": "화학",
+   "group": "chip",
+   "base_price": 88700,
+   "listed_shares": 29000000,
+   "daily_volatility_pct": 2.5,
+   "beta": 0.95,
+   "activity": 5,
+   "founded": "1974-03-19",
+   "ceo": null,
+   "homepage": null,
+   "summary": "특수 가스를 만드는 지어낸 회사.",
+   "yearly_revenue": 2491200000000
+  },
+  {
+   "code": "990100",
+   "name": "해찬전장",
+   "market": "KOSPI",
+   "sector": "전자부품",
+   "group": "auto",
+   "base_price": 156300,
+   "listed_shares": 37000000,
+   "daily_volatility_pct": 2.4,
+   "beta": 1.05,
+   "activity": 6,
+   "founded": "1983-08-08",
+   "ceo": null,
+   "homepage": null,
+   "summary": "자동차용 기판을 만드는 지어낸 회사.",
+   "yearly_revenue": 4382500000000
+  },
+  {
+   "code": "990110",
+   "name": "아사달시스템",
+   "market": "KOSPI",
+   "sector": "방위산업",
+   "group": "defense",
+   "base_price": 412500,
+   "listed_shares": 22000000,
+   "daily_volatility_pct": 2.9,
+   "beta": 0.8,
+   "activity": 8,
+   "founded": "1977-06-25",
+   "ceo": null,
+   "homepage": null,
+   "summary": "유도무기 체계를 만드는 지어낸 회사.",
+   "yearly_revenue": 4714500000000
+  },
+  {
+   "code": "990120",
+   "name": "가온누리항공",
+   "market": "KOSPI",
+   "sector": "항공우주",
+   "group": "defense",
+   "base_price": 63900,
+   "listed_shares": 97000000,
+   "daily_volatility_pct": 2.8,
+   "beta": 0.85,
+   "activity": 7,
+   "founded": "1999-10-01",
+   "ceo": null,
+   "homepage": null,
+   "summary": "항공기와 무인기를 만드는 지어낸 회사.",
+   "yearly_revenue": 5829400000000
+  },
+  {
+   "code": "990130",
+   "name": "온새미중공업",
+   "market": "KOSPI",
+   "sector": "방위산업",
+   "group": "defense",
+   "base_price": 231000,
+   "listed_shares": 45000000,
+   "daily_volatility_pct": 2.7,
+   "beta": 0.85,
+   "activity": 7,
+   "founded": "1973-12-05",
+   "ceo": null,
+   "homepage": null,
+   "summary": "장갑차와 발전 설비를 만드는 지어낸 회사.",
+   "yearly_revenue": 10116400000000
+  },
+  {
+   "code": "990140",
+   "name": "새녘레이더",
+   "market": "KOSPI",
+   "sector": "방위산업",
+   "group": "defense",
+   "base_price": 71100,
+   "listed_shares": 188000000,
+   "daily_volatility_pct": 3.1,
+   "beta": 0.8,
+   "activity": 8,
+   "founded": "2000-01-20",
+   "ceo": null,
+   "homepage": null,
+   "summary": "레이더와 위성 통신 장비를 만드는 지어낸 회사.",
+   "yearly_revenue": 10684300000000
+  },
+  {
+   "code": "990150",
+   "name": "마루전파",
+   "market": "KOSDAQ",
+   "sector": "통신장비",
+   "group": "defense",
+   "base_price": 38450,
+   "listed_shares": 27000000,
+   "daily_volatility_pct": 4.2,
+   "beta": 0.9,
+   "activity": 7,
+   "founded": "1999-07-29",
+   "ceo": null,
+   "homepage": null,
+   "summary": "화합물 반도체와 전파 부품을 만드는 지어낸 회사.",
+   "yearly_revenue": 637400000000
+  },
+  {
+   "code": "990160",
+   "name": "한별추진",
+   "market": "KOSDAQ",
+   "sector": "항공우주",
+   "group": "defense",
+   "base_price": 17320,
+   "listed_shares": 52000000,
+   "daily_volatility_pct": 4.6,
+   "beta": 0.8,
+   "activity": 5,
+   "founded": "2011-05-16",
+   "ceo": null,
+   "homepage": null,
+   "summary": "로켓 추진 부품을 만드는 지어낸 회사.",
+   "yearly_revenue": 989600000000
+  },
+  {
+   "code": "990170",
+   "name": "두레광학",
+   "market": "KOSDAQ",
+   "sector": "광학장비",
+   "group": "defense",
+   "base_price": 12780,
+   "listed_shares": 39000000,
+   "daily_volatility_pct": 4.3,
+   "beta": 0.85,
+   "activity": 4,
+   "founded": "2003-02-27",
+   "ceo": null,
+   "homepage": null,
+   "summary": "조준경과 적외선 렌즈를 만드는 지어낸 회사.",
+   "yearly_revenue": 272900000000
+  },
+  {
+   "code": "990180",
+   "name": "솔빛배터리",
+   "market": "KOSPI",
+   "sector": "2차전지",
+   "group": "battery",
+   "base_price": 318500,
+   "listed_shares": 70000000,
+   "daily_volatility_pct": 2.6,
+   "beta": 1.1,
+   "activity": 8,
+   "founded": "1996-04-02",
+   "ceo": null,
+   "homepage": null,
+   "summary": "전기차용 전지를 만드는 지어낸 회사.",
+   "yearly_revenue": 23418400000000
+  },
+  {
+   "code": "990190",
+   "name": "이든양극",
+   "market": "KOSPI",
+   "sector": "2차전지 소재",
+   "group": "battery",
+   "base_price": 142900,
+   "listed_shares": 77000000,
+   "daily_volatility_pct": 3.5,
+   "beta": 1.15,
+   "activity": 7,
+   "founded": "2012-08-14",
+   "ceo": null,
+   "homepage": null,
+   "summary": "양극재를 만드는 지어낸 회사.",
+   "yearly_revenue": 12103000000000
+  },
+  {
+   "code": "990200",
+   "name": "늘솔음극",
+   "market": "KOSDAQ",
+   "sector": "2차전지 소재",
+   "group": "battery",
+   "base_price": 61300,
+   "listed_shares": 49000000,
+   "daily_volatility_pct": 3.7,
+   "beta": 1.1,
+   "activity": 5,
+   "founded": "2010-03-05",
+   "ceo": null,
+   "homepage": null,
+   "summary": "음극재를 만드는 지어낸 회사.",
+   "yearly_revenue": 2525900000000
+  },
+  {
+   "code": "990210",
+   "name": "다온분리막",
+   "market": "KOSDAQ",
+   "sector": "2차전지 소재",
+   "group": "battery",
+   "base_price": 22150,
+   "listed_shares": 68000000,
+   "daily_volatility_pct": 3.8,
+   "beta": 1.1,
+   "activity": 5,
+   "founded": "2015-06-18",
+   "ceo": null,
+   "homepage": null,
+   "summary": "분리막을 만드는 지어낸 회사.",
+   "yearly_revenue": 1286100000000
+  },
+  {
+   "code": "990220",
+   "name": "아람전해",
+   "market": "KOSDAQ",
+   "sector": "2차전지 소재",
+   "group": "battery",
+   "base_price": 35600,
+   "listed_shares": 33000000,
+   "daily_volatility_pct": 3.9,
+   "beta": 1.05,
+   "activity": 4,
+   "founded": "2008-09-09",
+   "ceo": null,
+   "homepage": null,
+   "summary": "전해액을 만드는 지어낸 회사.",
+   "yearly_revenue": 1061500000000
+  },
+  {
+   "code": "990230",
+   "name": "큰솔리튬",
+   "market": "KOSDAQ",
+   "sector": "광물",
+   "group": "battery",
+   "base_price": 8120,
+   "listed_shares": 99000000,
+   "daily_volatility_pct": 5.0,
+   "beta": 1.0,
+   "activity": 6,
+   "founded": "2013-01-31",
+   "ceo": null,
+   "homepage": null,
+   "summary": "리튬을 가공하는 지어낸 회사.",
+   "yearly_revenue": 837400000000
+  },
+  {
+   "code": "990240",
+   "name": "한길자동차",
+   "market": "KOSPI",
+   "sector": "자동차",
+   "group": "auto",
+   "base_price": 243500,
+   "listed_shares": 209000000,
+   "daily_volatility_pct": 1.8,
+   "beta": 0.95,
+   "activity": 9,
+   "founded": "1967-12-29",
+   "ceo": null,
+   "homepage": null,
+   "summary": "승용차와 상용차를 만드는 지어낸 회사.",
+   "yearly_revenue": 34152500000000
+  },
+  {
+   "code": "990250",
+   "name": "바른길모비",
+   "market": "KOSPI",
+   "sector": "자동차부품",
+   "group": "auto",
+   "base_price": 251000,
+   "listed_shares": 93000000,
+   "daily_volatility_pct": 1.7,
+   "beta": 0.9,
+   "activity": 6,
+   "founded": "1977-06-25",
+   "ceo": null,
+   "homepage": null,
+   "summary": "제동 장치와 모듈을 만드는 지어낸 회사.",
+   "yearly_revenue": 14452100000000
+  },
+  {
+   "code": "990260",
+   "name": "차오름로봇",
+   "market": "KOSDAQ",
+   "sector": "로봇",
+   "group": "robot",
+   "base_price": 164200,
+   "listed_shares": 19000000,
+   "daily_volatility_pct": 4.8,
+   "beta": 1.2,
+   "activity": 8,
+   "founded": "2011-02-11",
+   "ceo": null,
+   "homepage": null,
+   "summary": "협동 로봇을 만드는 지어낸 회사.",
+   "yearly_revenue": 3089100000000
+  },
+  {
+   "code": "990270",
+   "name": "나래감속기",
+   "market": "KOSDAQ",
+   "sector": "로봇 부품",
+   "group": "robot",
+   "base_price": 53400,
+   "listed_shares": 15000000,
+   "daily_volatility_pct": 4.9,
+   "beta": 1.15,
+   "activity": 6,
+   "founded": "2013-11-20",
+   "ceo": null,
+   "homepage": null,
+   "summary": "로봇용 감속기를 만드는 지어낸 회사.",
+   "yearly_revenue": 296800000000
+  },
+  {
+   "code": "990280",
+   "name": "꽃샘제어",
+   "market": "KOSDAQ",
+   "sector": "로봇 부품",
+   "group": "robot",
+   "base_price": 19850,
+   "listed_shares": 23000000,
+   "daily_volatility_pct": 4.5,
+   "beta": 1.1,
+   "activity": 5,
+   "founded": "2007-05-28",
+   "ceo": null,
+   "homepage": null,
+   "summary": "모터 제어기를 만드는 지어낸 회사.",
+   "yearly_revenue": 195200000000
+  },
+  {
+   "code": "990290",
+   "name": "늘품바이오",
+   "market": "KOSPI",
+   "sector": "바이오",
+   "group": "bio",
+   "base_price": 1012000,
+   "listed_shares": 71000000,
+   "daily_volatility_pct": 2.1,
+   "beta": 0.8,
+   "activity": 7,
+   "founded": "2011-04-21",
+   "ceo": null,
+   "homepage": null,
+   "summary": "바이오 의약품을 대신 만들어 주는 지어낸 회사.",
+   "yearly_revenue": 47105900000000
+  },
+  {
+   "code": "990300",
+   "name": "다솜제약",
+   "market": "KOSPI",
+   "sector": "제약",
+   "group": "bio",
+   "base_price": 97400,
+   "listed_shares": 58000000,
+   "daily_volatility_pct": 2.6,
+   "beta": 0.7,
+   "activity": 5,
+   "founded": "1955-10-10",
+   "ceo": null,
+   "homepage": null,
+   "summary": "만성 질환 약을 만드는 지어낸 회사.",
+   "yearly_revenue": 5904800000000
+  },
+  {
+   "code": "990310",
+   "name": "샛별신약",
+   "market": "KOSDAQ",
+   "sector": "바이오",
+   "group": "bio",
+   "base_price": 73600,
+   "listed_shares": 54000000,
+   "daily_volatility_pct": 5.2,
+   "beta": 0.9,
+   "activity": 8,
+   "founded": "2006-12-12",
+   "ceo": null,
+   "homepage": null,
+   "summary": "항체 신약을 개발하는 지어낸 회사.",
+   "yearly_revenue": 1703300000000
+  },
+  {
+   "code": "990320",
+   "name": "도담진단",
+   "market": "KOSDAQ",
+   "sector": "의료기기",
+   "group": "bio",
+   "base_price": 14950,
+   "listed_shares": 41000000,
+   "daily_volatility_pct": 4.0,
+   "beta": 0.8,
+   "activity": 4,
+   "founded": "2002-08-23",
+   "ceo": null,
+   "homepage": null,
+   "summary": "혈액 진단 시약을 만드는 지어낸 회사.",
+   "yearly_revenue": 344500000000
+  },
+  {
+   "code": "990330",
+   "name": "누리솔검색",
+   "market": "KOSPI",
+   "sector": "인터넷",
+   "group": "soft",
+   "base_price": 219500,
+   "listed_shares": 158000000,
+   "daily_volatility_pct": 2.1,
+   "beta": 1.0,
+   "activity": 8,
+   "founded": "1999-06-02",
+   "ceo": null,
+   "homepage": null,
+   "summary": "검색과 쇼핑을 운영하는 지어낸 회사.",
+   "yearly_revenue": 21460500000000
+  },
+  {
+   "code": "990340",
+   "name": "모람메신저",
+   "market": "KOSPI",
+   "sector": "인터넷",
+   "group": "soft",
+   "base_price": 52100,
+   "listed_shares": 443000000,
+   "daily_volatility_pct": 2.4,
+   "beta": 1.05,
+   "activity": 7,
+   "founded": "2006-12-04",
+   "ceo": null,
+   "homepage": null,
+   "summary": "메신저와 결제를 운영하는 지어낸 회사.",
+   "yearly_revenue": 9493500000000
+  },
+  {
+   "code": "990350",
+   "name": "슬기소프트",
+   "market": "KOSDAQ",
+   "sector": "소프트웨어",
+   "group": "soft",
+   "base_price": 31250,
+   "listed_shares": 25000000,
+   "daily_volatility_pct": 3.6,
+   "beta": 1.1,
+   "activity": 5,
+   "founded": "2003-03-03",
+   "ceo": null,
+   "homepage": null,
+   "summary": "문서 인식 소프트웨어를 만드는 지어낸 회사.",
+   "yearly_revenue": 839200000000
+  },
+  {
+   "code": "990360",
+   "name": "보람구름",
+   "market": "KOSDAQ",
+   "sector": "소프트웨어",
+   "group": "soft",
+   "base_price": 24700,
+   "listed_shares": 34000000,
+   "daily_volatility_pct": 3.9,
+   "beta": 1.1,
+   "activity": 5,
+   "founded": "2014-07-01",
+   "ceo": null,
+   "homepage": null,
+   "summary": "데이터 센터를 운영하는 지어낸 회사.",
+   "yearly_revenue": 324900000000
+  },
+  {
+   "code": "990370",
+   "name": "푸른돛조선",
+   "market": "KOSPI",
+   "sector": "조선",
+   "group": "ship",
+   "base_price": 128600,
+   "listed_shares": 88000000,
+   "daily_volatility_pct": 2.8,
+   "beta": 0.9,
+   "activity": 7,
+   "founded": "1972-03-23",
+   "ceo": null,
+   "homepage": null,
+   "summary": "액화가스 운반선을 만드는 지어낸 회사.",
+   "yearly_revenue": 5925400000000
+  },
+  {
+   "code": "990380",
+   "name": "너울해운",
+   "market": "KOSPI",
+   "sector": "해운",
+   "group": "ship",
+   "base_price": 19980,
+   "listed_shares": 881000000,
+   "daily_volatility_pct": 2.3,
+   "beta": 0.85,
+   "activity": 6,
+   "founded": "1976-04-15",
+   "ceo": null,
+   "homepage": null,
+   "summary": "컨테이너선을 운영하는 지어낸 회사.",
+   "yearly_revenue": 11976600000000
+  },
+  {
+   "code": "990390",
+   "name": "산들식품",
+   "market": "KOSPI",
+   "sector": "식품",
+   "group": "food",
+   "base_price": 1187000,
+   "listed_shares": 7500000,
+   "daily_volatility_pct": 2.2,
+   "beta": 0.5,
+   "activity": 5,
+   "founded": "1961-09-15",
+   "ceo": null,
+   "homepage": null,
+   "summary": "라면과 과자를 만드는 지어낸 회사.",
+   "yearly_revenue": 9058500000000
+  },
+  {
+   "code": "990400",
+   "name": "아침들유통",
+   "market": "KOSPI",
+   "sector": "유통",
+   "group": "food",
+   "base_price": 87200,
+   "listed_shares": 28000000,
+   "daily_volatility_pct": 1.6,
+   "beta": 0.6,
+   "activity": 4,
+   "founded": "1993-11-12",
+   "ceo": null,
+   "homepage": null,
+   "summary": "마트와 편의점을 운영하는 지어낸 회사.",
+   "yearly_revenue": 1716500000000
+  }
+ ],
+ "themes": [
+  {
+   "id": "T01",
+   "name": "반도체 장비·소재",
+   "starts_on": "2026-01-02",
+   "codes": [
+    "990010",
+    "990030",
+    "990040",
+    "990050",
+    "990060",
+    "990070",
+    "990080",
+    "990090"
+   ]
+  },
+  {
+   "id": "T02",
+   "name": "방위산업",
+   "starts_on": "2026-01-02",
+   "codes": [
+    "990110",
+    "990120",
+    "990130",
+    "990140",
+    "990150",
+    "990170"
+   ]
+  },
+  {
+   "id": "T03",
+   "name": "우주항공",
+   "starts_on": "2026-01-02",
+   "codes": [
+    "990120",
+    "990140",
+    "990150",
+    "990160"
+   ]
+  },
+  {
+   "id": "T04",
+   "name": "2차전지",
+   "starts_on": "2026-01-02",
+   "codes": [
+    "990180",
+    "990190",
+    "990200",
+    "990210",
+    "990220",
+    "990230"
+   ]
+  },
+  {
+   "id": "T05",
+   "name": "로봇",
+   "starts_on": "2026-01-02",
+   "codes": [
+    "990260",
+    "990270",
+    "990280",
+    "990240"
+   ]
+  },
+  {
+   "id": "T06",
+   "name": "자동차 부품",
+   "starts_on": "2026-01-02",
+   "codes": [
+    "990240",
+    "990250",
+    "990100"
+   ]
+  },
+  {
+   "id": "T07",
+   "name": "바이오",
+   "starts_on": "2026-01-02",
+   "codes": [
+    "990290",
+    "990300",
+    "990310",
+    "990320"
+   ]
+  },
+  {
+   "id": "T08",
+   "name": "인공지능",
+   "starts_on": "2026-01-02",
+   "codes": [
+    "990330",
+    "990340",
+    "990350",
+    "990360",
+    "990010"
+   ]
+  },
+  {
+   "id": "T09",
+   "name": "조선·해운",
+   "starts_on": "2026-01-02",
+   "codes": [
+    "990370",
+    "990380",
+    "990130"
+   ]
+  },
+  {
+   "id": "T10",
+   "name": "음식료",
+   "starts_on": "2026-01-02",
+   "codes": [
+    "990390",
+    "990400"
+   ]
+  }
+ ],
+ "contracts": [
+  {
+   "id": "K001",
+   "seller": "990030",
+   "buyer": "990010",
+   "buyer_text": "미리내반도체",
+   "product": "반도체 세정액",
+   "keywords": [
+    "세정액",
+    "반도체 소재"
+   ],
+   "amount": 41200000000,
+   "starts_on": "2026-02-01",
+   "ends_on": "2027-04-03",
+   "disclosed_at": "2026-01-28T15:12:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K002",
+   "seller": "990040",
+   "buyer": "990010",
+   "buyer_text": "미리내반도체",
+   "product": "웨이퍼 검사 장비",
+   "keywords": [
+    "검사 장비",
+    "웨이퍼"
+   ],
+   "amount": 83600000000,
+   "starts_on": "2026-03-10",
+   "ends_on": "2027-04-09",
+   "disclosed_at": "2026-03-09T16:40:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K003",
+   "seller": "990040",
+   "buyer": "990010",
+   "buyer_text": "미리내반도체",
+   "product": "웨이퍼 검사 장비 추가 공급",
+   "keywords": [
+    "검사 장비",
+    "웨이퍼"
+   ],
+   "amount": 29100000000,
+   "starts_on": "2026-11-20",
+   "ends_on": "2027-07-21",
+   "disclosed_at": "2026-11-19T10:22:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K004",
+   "seller": "990050",
+   "buyer": "990010",
+   "buyer_text": "미리내반도체",
+   "product": "반도체 증착 장비",
+   "keywords": [
+    "증착 장비"
+   ],
+   "amount": 52700000000,
+   "starts_on": "2026-04-15",
+   "ends_on": "2027-04-15",
+   "disclosed_at": "2026-04-14T11:05:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K005",
+   "seller": "990050",
+   "buyer": "990010",
+   "buyer_text": "미리내반도체",
+   "product": "반도체 증착 장비",
+   "keywords": [
+    "증착 장비"
+   ],
+   "amount": 18800000000,
+   "starts_on": "2026-12-22",
+   "ends_on": "2027-07-23",
+   "disclosed_at": "2026-12-21T13:31:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K006",
+   "seller": "990060",
+   "buyer": "990010",
+   "buyer_text": "미리내반도체",
+   "product": "석영 부품",
+   "keywords": [
+    "석영 부품",
+    "반도체 소재"
+   ],
+   "amount": 9600000000,
+   "starts_on": "2026-05-02",
+   "ends_on": "2027-05-02",
+   "disclosed_at": "2026-04-30T09:41:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K007",
+   "seller": "990070",
+   "buyer": "990010",
+   "buyer_text": "미리내반도체",
+   "product": "웨이퍼 운반 상자",
+   "keywords": [
+    "운반 상자",
+    "웨이퍼"
+   ],
+   "amount": 7400000000,
+   "starts_on": "2026-01-15",
+   "ends_on": "2027-02-14",
+   "disclosed_at": "2026-01-14T14:20:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K008",
+   "seller": "990080",
+   "buyer": "990010",
+   "buyer_text": "미리내반도체",
+   "product": "메모리 검사 용역",
+   "keywords": [
+    "검사 용역"
+   ],
+   "amount": 65500000000,
+   "starts_on": "2026-06-01",
+   "ends_on": "2027-06-01",
+   "disclosed_at": "2026-05-29T17:03:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K009",
+   "seller": "990090",
+   "buyer": "990010",
+   "buyer_text": "미리내반도체",
+   "product": "반도체용 특수 가스",
+   "keywords": [
+    "특수 가스",
+    "반도체 소재"
+   ],
+   "amount": 124000000000,
+   "starts_on": "2026-01-01",
+   "ends_on": "2028-01-01",
+   "disclosed_at": "2025-12-30T16:10:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K010",
+   "seller": "990100",
+   "buyer": "990010",
+   "buyer_text": "미리내반도체",
+   "product": "메모리 모듈 기판",
+   "keywords": [
+    "기판"
+   ],
+   "amount": 71000000000,
+   "starts_on": "2026-07-01",
+   "ends_on": "2027-07-01",
+   "disclosed_at": "2026-06-30T15:55:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K011",
+   "seller": "990280",
+   "buyer": "990010",
+   "buyer_text": "미리내반도체",
+   "product": "장비용 모터 제어기",
+   "keywords": [
+    "제어기"
+   ],
+   "amount": 5800000000,
+   "starts_on": "2026-08-10",
+   "ends_on": "2027-06-10",
+   "disclosed_at": "2026-08-07T10:48:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K012",
+   "seller": "990360",
+   "buyer": "990010",
+   "buyer_text": "미리내반도체",
+   "product": "생산 데이터 처리 서버",
+   "keywords": [
+    "서버"
+   ],
+   "amount": 13300000000,
+   "starts_on": "2026-09-01",
+   "ends_on": "2027-09-01",
+   "disclosed_at": "2026-08-31T13:15:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K013",
+   "seller": "990010",
+   "buyer": "990020",
+   "buyer_text": "도래울전자",
+   "product": "휴대전화용 메모리",
+   "keywords": [
+    "메모리"
+   ],
+   "amount": 512000000000,
+   "starts_on": "2026-01-01",
+   "ends_on": "2027-01-01",
+   "disclosed_at": "2025-12-29T17:20:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K014",
+   "seller": "990010",
+   "buyer": "990020",
+   "buyer_text": "도래울전자",
+   "product": "가전용 메모리",
+   "keywords": [
+    "메모리"
+   ],
+   "amount": 86000000000,
+   "starts_on": "2026-10-01",
+   "ends_on": "2027-10-01",
+   "disclosed_at": "2026-09-30T16:32:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K015",
+   "seller": "990010",
+   "buyer": "990360",
+   "buyer_text": "보람구름",
+   "product": "데이터 센터용 메모리",
+   "keywords": [
+    "메모리",
+    "서버"
+   ],
+   "amount": 94000000000,
+   "starts_on": "2026-11-01",
+   "ends_on": "2027-08-02",
+   "disclosed_at": "2026-10-30T11:26:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K016",
+   "seller": "990140",
+   "buyer": "990110",
+   "buyer_text": "아사달시스템",
+   "product": "유도무기용 탐색기",
+   "keywords": [
+    "레이더",
+    "탐색기"
+   ],
+   "amount": 131000000000,
+   "starts_on": "2026-03-02",
+   "ends_on": "2027-12-31",
+   "disclosed_at": "2026-02-27T15:48:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K017",
+   "seller": "990140",
+   "buyer": "990110",
+   "buyer_text": "아사달시스템",
+   "product": "다기능 레이더",
+   "keywords": [
+    "레이더"
+   ],
+   "amount": 224000000000,
+   "starts_on": "2026-05-22",
+   "ends_on": "2028-11-19",
+   "disclosed_at": "2026-05-22T10:00:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K018",
+   "seller": "990140",
+   "buyer": "990110",
+   "buyer_text": "아사달시스템",
+   "product": "레이더 정비 용역",
+   "keywords": [
+    "레이더",
+    "정비"
+   ],
+   "amount": 18000000000,
+   "starts_on": "2026-12-01",
+   "ends_on": "2027-12-01",
+   "disclosed_at": "2026-11-30T14:09:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K019",
+   "seller": "990150",
+   "buyer": "990110",
+   "buyer_text": "아사달시스템",
+   "product": "전파 증폭 부품",
+   "keywords": [
+    "증폭 부품",
+    "레이더"
+   ],
+   "amount": 41200000000,
+   "starts_on": "2026-04-20",
+   "ends_on": "2027-06-20",
+   "disclosed_at": "2026-04-17T13:37:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K020",
+   "seller": "990150",
+   "buyer": "990110",
+   "buyer_text": "아사달시스템",
+   "product": "전파 증폭 부품 2차",
+   "keywords": [
+    "증폭 부품"
+   ],
+   "amount": 26800000000,
+   "starts_on": "2026-12-29",
+   "ends_on": "2027-12-29",
+   "disclosed_at": "2026-12-29T10:41:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K021",
+   "seller": "990160",
+   "buyer": "990110",
+   "buyer_text": "아사달시스템",
+   "product": "추진 기관 부품",
+   "keywords": [
+    "추진 기관"
+   ],
+   "amount": 38500000000,
+   "starts_on": "2026-06-15",
+   "ends_on": "2027-10-14",
+   "disclosed_at": "2026-06-12T16:02:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K022",
+   "seller": "990170",
+   "buyer": "990110",
+   "buyer_text": "아사달시스템",
+   "product": "적외선 영상 장치",
+   "keywords": [
+    "영상 장치"
+   ],
+   "amount": 14700000000,
+   "starts_on": "2026-07-20",
+   "ends_on": "2027-07-20",
+   "disclosed_at": "2026-07-17T09:58:00+09:00",
+   "corrected": {
+    "at": "2026-09-02T15:20:00+09:00",
+    "amount": 16300000000,
+    "ends_on": "2027-09-30"
+   },
+   "terminated_at": null
+  },
+  {
+   "id": "K023",
+   "seller": "990130",
+   "buyer": "990110",
+   "buyer_text": "아사달시스템",
+   "product": "발사대 차체",
+   "keywords": [
+    "발사대"
+   ],
+   "amount": 90500000000,
+   "starts_on": "2026-02-10",
+   "ends_on": "2027-10-11",
+   "disclosed_at": "2026-02-09T15:11:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K024",
+   "seller": "990090",
+   "buyer": "990110",
+   "buyer_text": "아사달시스템",
+   "product": "추진제 원료",
+   "keywords": [
+    "추진 기관",
+    "추진제"
+   ],
+   "amount": 12200000000,
+   "starts_on": "2026-03-25",
+   "ends_on": "2027-03-25",
+   "disclosed_at": "2026-03-24T10:33:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K025",
+   "seller": "990110",
+   "buyer": "990120",
+   "buyer_text": "가온누리항공",
+   "product": "공대지 유도무기",
+   "keywords": [
+    "유도무기"
+   ],
+   "amount": 189000000000,
+   "starts_on": "2026-01-20",
+   "ends_on": "2028-03-20",
+   "disclosed_at": "2026-01-19T14:44:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K026",
+   "seller": "990110",
+   "buyer": "990130",
+   "buyer_text": "온새미중공업",
+   "product": "차량용 사격 통제 장치",
+   "keywords": [
+    "사격 통제"
+   ],
+   "amount": 64000000000,
+   "starts_on": "2026-08-24",
+   "ends_on": "2027-10-24",
+   "disclosed_at": "2026-08-21T15:27:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K027",
+   "seller": "990140",
+   "buyer": "990120",
+   "buyer_text": "가온누리항공",
+   "product": "항공기용 레이더",
+   "keywords": [
+    "레이더"
+   ],
+   "amount": 152000000000,
+   "starts_on": "2026-04-06",
+   "ends_on": "2028-04-05",
+   "disclosed_at": "2026-04-03T16:15:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K028",
+   "seller": "990150",
+   "buyer": "990140",
+   "buyer_text": "새녘레이더",
+   "product": "전파 증폭 반도체",
+   "keywords": [
+    "증폭 부품"
+   ],
+   "amount": 23300000000,
+   "starts_on": "2026-05-28",
+   "ends_on": "2027-05-28",
+   "disclosed_at": "2026-05-27T11:19:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K029",
+   "seller": "990170",
+   "buyer": "990130",
+   "buyer_text": "온새미중공업",
+   "product": "차량용 조준경",
+   "keywords": [
+    "조준경"
+   ],
+   "amount": 11800000000,
+   "starts_on": "2026-03-16",
+   "ends_on": "2027-01-14",
+   "disclosed_at": "2026-03-13T14:51:00+09:00",
+   "corrected": null,
+   "terminated_at": "2026-10-15T16:08:00+09:00"
+  },
+  {
+   "id": "K030",
+   "seller": "990160",
+   "buyer": "990120",
+   "buyer_text": "가온누리항공",
+   "product": "위성 발사체 부품",
+   "keywords": [
+    "추진 기관",
+    "발사체"
+   ],
+   "amount": 20400000000,
+   "starts_on": "2026-09-14",
+   "ends_on": "2027-12-14",
+   "disclosed_at": "2026-09-11T10:07:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K031",
+   "seller": "990190",
+   "buyer": "990180",
+   "buyer_text": "솔빛배터리",
+   "product": "양극재",
+   "keywords": [
+    "양극재"
+   ],
+   "amount": 880000000000,
+   "starts_on": "2026-01-01",
+   "ends_on": "2028-01-01",
+   "disclosed_at": "2025-12-26T15:36:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K032",
+   "seller": "990200",
+   "buyer": "990180",
+   "buyer_text": "솔빛배터리",
+   "product": "음극재",
+   "keywords": [
+    "음극재"
+   ],
+   "amount": 143000000000,
+   "starts_on": "2026-03-01",
+   "ends_on": "2027-03-01",
+   "disclosed_at": "2026-02-26T13:08:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K033",
+   "seller": "990210",
+   "buyer": "990180",
+   "buyer_text": "솔빛배터리",
+   "product": "분리막",
+   "keywords": [
+    "분리막"
+   ],
+   "amount": 67000000000,
+   "starts_on": "2026-05-01",
+   "ends_on": "2027-05-01",
+   "disclosed_at": "2026-04-29T16:45:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K034",
+   "seller": "990220",
+   "buyer": "990180",
+   "buyer_text": "솔빛배터리",
+   "product": "전해액",
+   "keywords": [
+    "전해액"
+   ],
+   "amount": 54000000000,
+   "starts_on": "2026-06-10",
+   "ends_on": "2027-06-10",
+   "disclosed_at": "2026-06-09T14:12:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K035",
+   "seller": "990230",
+   "buyer": "990190",
+   "buyer_text": "이든양극",
+   "product": "수산화리튬",
+   "keywords": [
+    "리튬"
+   ],
+   "amount": 76000000000,
+   "starts_on": "2026-02-15",
+   "ends_on": "2027-02-15",
+   "disclosed_at": "2026-02-13T09:49:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K036",
+   "seller": "990180",
+   "buyer": "990240",
+   "buyer_text": "한길자동차",
+   "product": "전기차용 전지",
+   "keywords": [
+    "전지"
+   ],
+   "amount": 1260000000000,
+   "starts_on": "2026-01-01",
+   "ends_on": "2028-12-30",
+   "disclosed_at": "2025-12-22T17:30:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K037",
+   "seller": "990250",
+   "buyer": "990240",
+   "buyer_text": "한길자동차",
+   "product": "제동 장치",
+   "keywords": [
+    "제동 장치"
+   ],
+   "amount": 940000000000,
+   "starts_on": "2026-01-01",
+   "ends_on": "2027-01-01",
+   "disclosed_at": "2025-12-24T15:02:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K038",
+   "seller": "990100",
+   "buyer": "990240",
+   "buyer_text": "한길자동차",
+   "product": "차량용 기판",
+   "keywords": [
+    "기판"
+   ],
+   "amount": 88000000000,
+   "starts_on": "2026-04-01",
+   "ends_on": "2027-04-01",
+   "disclosed_at": "2026-03-31T15:58:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K039",
+   "seller": "990270",
+   "buyer": "990260",
+   "buyer_text": "차오름로봇",
+   "product": "로봇용 감속기",
+   "keywords": [
+    "감속기"
+   ],
+   "amount": 15600000000,
+   "starts_on": "2026-05-11",
+   "ends_on": "2027-05-11",
+   "disclosed_at": "2026-05-08T10:14:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K040",
+   "seller": "990280",
+   "buyer": "990260",
+   "buyer_text": "차오름로봇",
+   "product": "모터 제어기",
+   "keywords": [
+    "제어기"
+   ],
+   "amount": 8800000000,
+   "starts_on": "2026-07-06",
+   "ends_on": "2027-07-06",
+   "disclosed_at": "2026-07-03T13:42:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K041",
+   "seller": "990260",
+   "buyer": "990240",
+   "buyer_text": "한길자동차",
+   "product": "조립용 협동 로봇",
+   "keywords": [
+    "협동 로봇"
+   ],
+   "amount": 34700000000,
+   "starts_on": "2026-10-12",
+   "ends_on": "2027-08-12",
+   "disclosed_at": "2026-10-08T11:33:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K042",
+   "seller": "990320",
+   "buyer": "990290",
+   "buyer_text": "늘품바이오",
+   "product": "품질 검사 시약",
+   "keywords": [
+    "검사 시약"
+   ],
+   "amount": 6400000000,
+   "starts_on": "2026-06-22",
+   "ends_on": "2027-06-22",
+   "disclosed_at": "2026-06-19T15:07:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K043",
+   "seller": "990290",
+   "buyer": "990310",
+   "buyer_text": "샛별신약",
+   "product": "항체 신약 위탁 생산",
+   "keywords": [
+    "위탁 생산"
+   ],
+   "amount": 117000000000,
+   "starts_on": "2026-08-03",
+   "ends_on": "2028-08-02",
+   "disclosed_at": "2026-07-31T16:38:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K044",
+   "seller": "990370",
+   "buyer": "990380",
+   "buyer_text": "너울해운",
+   "product": "컨테이너선 6척",
+   "keywords": [
+    "컨테이너선"
+   ],
+   "amount": 1180000000000,
+   "starts_on": "2026-02-20",
+   "ends_on": "2028-08-20",
+   "disclosed_at": "2026-02-19T14:25:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K045",
+   "seller": "990130",
+   "buyer": "990370",
+   "buyer_text": "푸른돛조선",
+   "product": "선박용 발전 설비",
+   "keywords": [
+    "발전 설비"
+   ],
+   "amount": 73000000000,
+   "starts_on": "2026-06-29",
+   "ends_on": "2027-12-28",
+   "disclosed_at": "2026-06-26T10:52:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K046",
+   "seller": "990390",
+   "buyer": "990400",
+   "buyer_text": "아침들유통",
+   "product": "라면과 과자",
+   "keywords": [
+    "식품"
+   ],
+   "amount": 98000000000,
+   "starts_on": "2026-01-01",
+   "ends_on": "2027-01-01",
+   "disclosed_at": "2025-12-23T13:21:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K047",
+   "seller": "990350",
+   "buyer": "990340",
+   "buyer_text": "모람메신저",
+   "product": "문서 인식 소프트웨어",
+   "keywords": [
+    "소프트웨어"
+   ],
+   "amount": 4700000000,
+   "starts_on": "2026-09-21",
+   "ends_on": "2027-09-21",
+   "disclosed_at": "2026-09-18T09:36:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K048",
+   "seller": "990360",
+   "buyer": "990330",
+   "buyer_text": "누리솔검색",
+   "product": "데이터 센터 운영",
+   "keywords": [
+    "서버"
+   ],
+   "amount": 61200000000,
+   "starts_on": "2026-03-30",
+   "ends_on": "2028-03-29",
+   "disclosed_at": "2026-03-27T15:44:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K049",
+   "seller": "990160",
+   "buyer": null,
+   "buyer_text": "노스필드 에어로",
+   "product": "위성 추진기",
+   "keywords": [
+    "추진 기관"
+   ],
+   "amount": 17100000000,
+   "starts_on": "2026-11-09",
+   "ends_on": "2028-05-09",
+   "disclosed_at": "2026-11-06T16:20:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  },
+  {
+   "id": "K050",
+   "seller": "990030",
+   "buyer": null,
+   "buyer_text": "비밀 유지로 밝히지 않음",
+   "product": "연마재",
+   "keywords": [
+    "연마재"
+   ],
+   "amount": 8300000000,
+   "starts_on": "2026-10-05",
+   "ends_on": "2027-10-05",
+   "disclosed_at": "2026-10-02T14:58:00+09:00",
+   "corrected": null,
+   "terminated_at": null
+  }
+ ],
+ "news": [
+  {
+   "id": "N001",
+   "at": "2026-12-30T08:12:00+09:00",
+   "codes": [
+    "990010"
+   ],
+   "title": "미리내반도체, 데이터 센터용 메모리 생산 라인 증설 검토",
+   "summary": "미리내반도체가 데이터 센터용 메모리 생산 라인을 늘리는 방안을 검토하고 있다.",
+   "body": "미리내반도체가 데이터 센터용 메모리 생산 라인을 늘리는 방안을 검토하고 있다. 회사는 규모와 시기는 정해지지 않았다고 밝혔다.",
+   "press": "예시경제"
+  },
+  {
+   "id": "N002",
+   "at": "2026-12-30T08:40:00+09:00",
+   "codes": [
+    "990150",
+    "990110"
+   ],
+   "title": "마루전파, 아사달시스템과 268억 원 규모 공급계약 체결",
+   "summary": "마루전파가 아사달시스템에 전파 증폭 부품을 공급하는 계약을 맺었다.",
+   "body": "마루전파가 아사달시스템에 전파 증폭 부품을 공급하는 계약을 맺었다. 계약 금액은 268억 원이다. 회사는 29일 이를 공시했다.",
+   "press": "예시경제"
+  },
+  {
+   "id": "N003",
+   "at": "2026-12-30T09:05:00+09:00",
+   "codes": [
+    "990180"
+   ],
+   "title": "솔빛배터리, 새 전지 공장 상업 생산 시작",
+   "summary": "솔빛배터리가 새 전지 공장에서 상업 생산을 시작했다.",
+   "body": "솔빛배터리가 새 전지 공장에서 상업 생산을 시작했다. 회사는 30일부터 전기차용 전지를 만든다고 밝혔다.",
+   "press": "예시경제"
+  },
+  {
+   "id": "N004",
+   "at": "2026-12-30T09:18:00+09:00",
+   "codes": [
+    "990260"
+   ],
+   "title": "차오름로봇, 물류 창고용 로봇 공개",
+   "summary": "차오름로봇이 물류 창고에서 쓰는 새 로봇을 공개했다.",
+   "body": "차오름로봇이 물류 창고에서 쓰는 새 로봇을 공개했다. 판매 시작일은 정해지지 않았다.",
+   "press": "예시경제"
+  },
+  {
+   "id": "N005",
+   "at": "2026-12-29T10:52:00+09:00",
+   "codes": [
+    "990150",
+    "990110"
+   ],
+   "title": "마루전파 268억 원 공급계약 공시",
+   "summary": "마루전파가 29일 아사달시스템과의 공급계약을 공시했다.",
+   "body": "마루전파가 29일 아사달시스템과의 공급계약을 공시했다. 전파 증폭 부품을 268억 원에 공급하는 내용이다.",
+   "press": "지어낸일보"
+  },
+  {
+   "id": "N006",
+   "at": "2026-12-29T13:20:00+09:00",
+   "codes": [
+    "990310"
+   ],
+   "title": "샛별신약, 항체 신약 임상 2상 환자 모집 마쳐",
+   "summary": "샛별신약이 항체 신약 후보의 임상 2상 환자 모집을 마쳤다.",
+   "body": "샛별신약이 항체 신약 후보의 임상 2상 환자 모집을 마쳤다. 결과가 나오는 때는 밝히지 않았다.",
+   "press": "예시경제"
+  },
+  {
+   "id": "N007",
+   "at": "2026-12-28T09:33:00+09:00",
+   "codes": [
+    "990370"
+   ],
+   "title": "푸른돛조선, 액화가스 운반선 2척 수주 협상",
+   "summary": "푸른돛조선이 액화가스 운반선 2척을 두고 협상하고 있다.",
+   "body": "푸른돛조선이 액화가스 운반선 2척을 두고 협상하고 있다. 계약은 아직 맺지 않았다.",
+   "press": "예시경제"
+  },
+  {
+   "id": "N008",
+   "at": "2026-12-28T14:05:00+09:00",
+   "codes": [
+    "990190",
+    "990180"
+   ],
+   "title": "이든양극, 양극재 공장 안전 점검으로 하루 가동 중단",
+   "summary": "이든양극이 안전 점검을 위해 공장을 하루 멈췄다.",
+   "body": "이든양극이 안전 점검을 위해 공장을 하루 멈췄다. 29일부터 다시 가동했다.",
+   "press": "예시경제"
+  },
+  {
+   "id": "N009",
+   "at": "2026-12-24T11:16:00+09:00",
+   "codes": [
+    "990050",
+    "990010"
+   ],
+   "title": "여울장비, 미리내반도체에 증착 장비 188억 원 공급",
+   "summary": "여울장비가 미리내반도체와 증착 장비 공급계약을 맺었다.",
+   "body": "여울장비가 미리내반도체와 증착 장비 공급계약을 맺었다. 계약 금액은 188억 원이다.",
+   "press": "예시경제"
+  },
+  {
+   "id": "N010",
+   "at": "2026-12-23T15:10:00+09:00",
+   "codes": [
+    "990330"
+   ],
+   "title": "누리솔검색, 쇼핑 수수료 체계 개편",
+   "summary": "누리솔검색이 내년 3월부터 쇼핑 수수료 체계를 바꾼다.",
+   "body": "누리솔검색이 내년 3월부터 쇼핑 수수료 체계를 바꾼다. 자세한 요율은 2월에 알린다.",
+   "press": "예시경제"
+  },
+  {
+   "id": "N011",
+   "at": "2026-12-22T10:27:00+09:00",
+   "codes": [
+    "990110"
+   ],
+   "title": "정부, 방위산업 수출 금융 지원 확대 방안 발표",
+   "summary": "정부가 방위산업 수출 금융 지원을 늘리는 방안을 발표했다.",
+   "body": "정부가 방위산업 수출 금융 지원을 늘리는 방안을 발표했다. 시행 시기는 내년 상반기다.",
+   "press": "지어낸일보"
+  },
+  {
+   "id": "N012",
+   "at": "2026-12-21T13:58:00+09:00",
+   "codes": [
+    "990050",
+    "990010"
+   ],
+   "title": "여울장비 188억 원 규모 공급계약",
+   "summary": "여울장비가 21일 공급계약을 공시했다.",
+   "body": "여울장비가 21일 공급계약을 공시했다. 상대는 미리내반도체이고 금액은 188억 원이다.",
+   "press": "지어낸일보"
+  },
+  {
+   "id": "N013",
+   "at": "2026-12-18T09:47:00+09:00",
+   "codes": [
+    "990240"
+   ],
+   "title": "한길자동차, 전기 상용차 신차 공개",
+   "summary": "한길자동차가 전기 상용차를 공개했다.",
+   "body": "한길자동차가 전기 상용차를 공개했다. 판매는 내년 2분기에 시작한다.",
+   "press": "예시경제"
+  },
+  {
+   "id": "N014",
+   "at": "2026-12-16T16:21:00+09:00",
+   "codes": [
+    "990300"
+   ],
+   "title": "다솜제약, 고혈압 복합제 품목 허가",
+   "summary": "다솜제약이 고혈압 복합제의 품목 허가를 받았다.",
+   "body": "다솜제약이 고혈압 복합제의 품목 허가를 받았다. 출시일은 정해지지 않았다.",
+   "press": "예시경제"
+  },
+  {
+   "id": "N015",
+   "at": "2026-12-11T10:09:00+09:00",
+   "codes": [
+    "990360"
+   ],
+   "title": "보람구름 데이터 센터 정전으로 1시간 장애",
+   "summary": "보람구름의 데이터 센터가 정전으로 1시간 동안 멈췄다.",
+   "body": "보람구름의 데이터 센터가 정전으로 1시간 동안 멈췄다. 회사는 원인을 조사하고 있다.",
+   "press": "예시경제"
+  },
+  {
+   "id": "N016",
+   "at": "2026-11-30T14:31:00+09:00",
+   "codes": [
+    "990140",
+    "990110"
+   ],
+   "title": "새녘레이더, 레이더 정비 용역 180억 원 계약",
+   "summary": "새녘레이더가 아사달시스템과 레이더 정비 계약을 맺었다.",
+   "body": "새녘레이더가 아사달시스템과 레이더 정비 계약을 맺었다. 계약 금액은 180억 원이다.",
+   "press": "예시경제"
+  },
+  {
+   "id": "N017",
+   "at": "2026-11-19T10:40:00+09:00",
+   "codes": [
+    "990040",
+    "990010"
+   ],
+   "title": "시나브로정밀, 미리내반도체에 검사 장비 추가 공급",
+   "summary": "시나브로정밀이 미리내반도체와 추가 공급계약을 맺었다.",
+   "body": "시나브로정밀이 미리내반도체와 추가 공급계약을 맺었다. 계약 금액은 291억 원이다.",
+   "press": "예시경제"
+  },
+  {
+   "id": "N018",
+   "at": "2026-10-15T16:30:00+09:00",
+   "codes": [
+    "990170",
+    "990130"
+   ],
+   "title": "두레광학, 온새미중공업과의 공급계약 해지",
+   "summary": "두레광학이 조준경 공급계약이 해지됐다고 공시했다.",
+   "body": "두레광학이 조준경 공급계약이 해지됐다고 공시했다. 상대는 온새미중공업이다.",
+   "press": "예시경제"
+  },
+  {
+   "id": "N019",
+   "at": "2026-10-08T11:50:00+09:00",
+   "codes": [
+    "990260",
+    "990240"
+   ],
+   "title": "차오름로봇, 한길자동차에 협동 로봇 공급",
+   "summary": "차오름로봇이 한길자동차와 공급계약을 맺었다.",
+   "body": "차오름로봇이 한길자동차와 공급계약을 맺었다. 계약 금액은 347억 원이다.",
+   "press": "예시경제"
+  }
+ ]
+}

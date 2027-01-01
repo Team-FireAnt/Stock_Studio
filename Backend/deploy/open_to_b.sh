@@ -22,6 +22,7 @@ docker exec -i stock-clickhouse sh -c 'clickhouse-client --user "$CLICKHOUSE_USE
 CREATE USER IF NOT EXISTS server_b IDENTIFIED BY '$password';
 ALTER USER server_b IDENTIFIED BY '$password' SETTINGS readonly = 2, max_memory_usage = 3000000000 MAX 3000000000;
 GRANT SELECT ON stock.* TO server_b;
+GRANT SELECT ON system.parts TO server_b; -- 체결이 며칠부터 있는지 본다
 SQL
 
 docker rm -f $NAME >/dev/null 2>&1 || true

@@ -28,7 +28,8 @@ start() { # 이름 메모리 명령...  (값을 적지 않은 -e는 위의 환�
 }
 echo "2) 켜기"
 down
-options=(-e MARKET_SERVER_HOST=0.0.0.0 -p 127.0.0.1:18100:18100) # 서버 안에서만 열린다
+# 통로로 온 팀원은 모두 같은 주소로 보여서 한 주소의 연결 한도를 늘린다
+options=(-e MARKET_SERVER_HOST=0.0.0.0 -e MARKET_MAX_CONNECTIONS_PER_PERSON=100 -p 127.0.0.1:18100:18100) # 서버 안에서만 열린다
 start stock-market-server 1500m python -m market_data.server || exit 1
 options=(-e TZ=Asia/Seoul)
 start stock-minute-store 1g python -m market_data.minute_store || exit 1

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# 이 컴퓨터에서 Stock Studio를 통째로 켜고 끈다. 지어낸 시험 시세만 쓰고, 바깥 서버에는 붙지 않는다.
+# 이 컴퓨터에서 Stock Studio를 통째로 켜고 끈다. 지어낸 시험 시세만 쓰고, live 말고는 바깥 서버에 붙지 않는다.
 #
 #   ./dev.sh setup        처음 한 번. .env, 꾸러미, Alchemy, 저장소를 준비한다
 #   ./dev.sh up           모두 켠다. 시계를 시험 날 09:30으로 맞추고 그날의 시세를 처음부터 다시 시작한다
+#   ./dev.sh live         진짜 시세로 켠다. 먼저 서버와의 통로를 열어 둔다(docs/live-server.md)
 #   ./dev.sh down         켠 프로그램을 끈다. 저장소(DB, 큐)까지 끄려면 ./dev.sh down --all
 #   ./dev.sh status       무엇이 켜져 있는지
 #   ./dev.sh log 이름     그 프로그램의 기록을 이어서 본다. 이름은 status에 나온다
@@ -20,6 +21,8 @@ PROGRAMS="fake_ls db_writer collector minute_store market_server graph_server ap
 say() { printf '%s\n' "$*"; }
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 compose() { docker compose --env-file "$ROOT/.env" -f "$ROOT/DB/docker-compose.yml" "$@"; }
+
+from_env() { sed -n "s/^$1=//p" "$ROOT/.env" | tail -n 1; }
 
 need_setup() {
   [ -f "$ROOT/.env" ] && [ -x "$BACKEND_PYTHON" ] && [ -x "$KG_PYTHON" ] && [ -d "$ROOT/Frontend/node_modules" ] \
@@ -207,6 +210,47 @@ up() {
   say "화면: http://localhost:5273   (지어낸 시험 시세다)"
 }
 
+# 시세는 서버의 것을 통로로 읽기만 하고, 회원·전략·주문은 이 컴퓨터의 DB에 둔다. 시험 날의 기록과 섞이지 않게 DB를 따로 쓴다.
+# 백테스트는 봉 파일을 읽어서 여기서도 시험 시세로 돈다. 관계도 지어낸 것이라 진짜 종목에는 나오지 않는다.
+live() {
+  need_setup
+  mkdir -p "$RUN"
+  local name queue state database
+  for name in $PROGRAMS; do
+    if is_running "$name"; then fail "이미 켜져 있다. ./dev.sh down을 먼저 한다."; fi
+  done
+  need_free_ports
+  MARKET_SERVER_URL="$(from_env LIVE_MARKET_URL)"
+  export MARKET_SERVER_URL="${MARKET_SERVER_URL:-http://127.0.0.1:28100}" CLOCK_OFFSET_SECONDS=0
+  state="$(curl -fsS --max-time 5 "$MARKET_SERVER_URL/api/market/state" 2>/dev/null)" || fail "서버의 시세가 답하지 않는다. 통로를 먼저 연다(docs/live-server.md)."
+  case "$state" in *'"source":"live"'*) ;; *) fail "$MARKET_SERVER_URL은 진짜 시세가 아니다. LIVE_MARKET_URL을 본다." ;; esac
+  printf '0\n' > "$RUN/clock_offset"
+  say "저장소를 켠다."
+  compose up -d --wait postgres > "$RUN/compose.log" 2>&1 || { tail -n 20 "$RUN/compose.log" >&2; fail "저장소를 켜지 못했다. Docker가 켜져 있는지 본다."; }
+  database="$(from_env APP_DATABASE_URL)"
+  export APP_DATABASE_URL="${database}_live"
+  compose exec -T postgres sh -c 'createdb -U "$POSTGRES_USER" "$1" 2>/dev/null || psql -qtA -U "$POSTGRES_USER" -d "$1" -c "SELECT 1" >/dev/null' - "${APP_DATABASE_URL##*/}" \
+    || fail "진짜 시세용 DB를 만들지 못했다."
+
+  say "프로그램을 켠다."
+  python_program graph_server KG "$KG_PYTHON" knowledge_graph.graph_server
+  python_program app_server Backend "$BACKEND_PYTHON" app.server
+  wait_for graph_server http://127.0.0.1:18300/health
+  wait_for app_server http://127.0.0.1:18200/api/me
+  queue="$(from_env LIVE_REDIS_URL)"
+  if [ -n "$queue" ]; then
+    (export REDIS_URL="$queue"; python_program trader Backend "$BACKEND_PYTHON" app.trader)
+  else
+    say ".env에 LIVE_REDIS_URL이 없어 전략 실행과 모의 체결은 켜지 않는다."
+  fi
+  python_program backtest_worker Backend "$BACKEND_PYTHON" app.backtest_worker
+  start frontend Frontend vite.js node node_modules/vite/bin/vite.js
+  wait_for frontend http://localhost:5273/
+  status
+  say ""
+  say "화면: http://localhost:5273   (서버의 진짜 시세다)"
+}
+
 down() {
   local name pid count
   # 켠 차례의 거꾸로 끈다. 감시부터 꺼야 끄는 것을 멈춘 것으로 알리지 않는다. 먼저 알리고, 15초가 지나도 남아 있으면 멈춘다.
@@ -237,9 +281,11 @@ status() {
 # 켜 둔 서버와 시계가 다르면 가입한 때가 미래가 되어 오늘 손익이 어긋난다. 마지막으로 켤 때 정한 시계를 쓴다.
 make_user() {
   need_setup
-  [ -f "$RUN/clock_offset" ] || fail "먼저 ./dev.sh up으로 켠다."
+  [ -f "$RUN/clock_offset" ] || fail "먼저 ./dev.sh up이나 live로 켠다."
   CLOCK_OFFSET_SECONDS="$(cat "$RUN/clock_offset")"
   export CLOCK_OFFSET_SECONDS
+  # live로 켰으면 회원도 그쪽 DB에 만든다
+  [ "$CLOCK_OFFSET_SECONDS" != 0 ] || export APP_DATABASE_URL="$(from_env APP_DATABASE_URL)_live"
   cd "$ROOT/Backend" && "$BACKEND_PYTHON" -m app.create_user "$1" --nickname "$2"
 }
 
@@ -262,11 +308,12 @@ run_tests() {
 case "${1:-}" in
   setup) setup ;;
   up) up ;;
+  live) live ;;
   down) down "${2:-}" ;;
   status) status ;;
   log) [ -f "$RUN/${2:-}.log" ] || fail "이름을 적는다: $PROGRAMS"; tail -n 50 -f "$RUN/$2.log" ;;
   user) [ $# -eq 3 ] || fail "./dev.sh user 메일 별명"; make_user "$2" "$3" ;;
   mail) last="$(ls -t "$ROOT"/Backend/var/outbox/* 2>/dev/null | head -n 1)"; [ -n "$last" ] || fail "보낸 메일이 없다."; cat "$last" ;;
   test) run_tests ;;
-  *) sed -n '2,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
+  *) sed -n '2,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
 esac

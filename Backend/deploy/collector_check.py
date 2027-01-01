@@ -32,20 +32,22 @@ def main() -> None:
           AND endsWith(key_id, '_LS') AND symbol IN (SELECT DISTINCT symbol FROM ticks_trade WHERE ts >= toDateTime64(toDate({day:String}), 3, 'Asia/Seoul') ORDER BY cityHash64(symbol) LIMIT 50)
         LIMIT 400 BY symbol SETTINGS max_threads = 1"""
     rows = client.query(sql, parameters={"day": newest}).result_rows
-    wrong, uncounted, read, example = 0, 0, 0, None
+    wrong, uncounted, read, filled, example = 0, 0, 0, 0, None
     for received, raw, *stored in rows:
-        if not raw or "header" not in json.loads(raw):  # 저녁에 조회로 채운 체결은 실시간 메시지가 아니다
+        kind = json.loads(raw).get("header", {}).get("tr_cd") if raw else None
+        if kind != ls.TRADE:  # 저녁에 조회로 채운 체결은 원본에 조회 이름(t8454)이 적혀 있다. 실시간 메시지가 아니다
+            filled += 1
             continue
         tick = ls.read_message(raw, received / 1e6, "check")
         if not isinstance(tick, Tick):
-            raise SystemExit("원본을 체결로 읽지 못했어요")
+            raise SystemExit(f"원본을 체결로 읽지 못했어요: {raw[:300]}")
         read += 1
         found = [tick.symbol, tick.ts, tick.venue, tick.price, tick.volume, tick.side, tick.cum_volume]
         uncounted += not (tick.sell_n or tick.buy_n)
         if found != stored:
             wrong += 1
             example = example or (found, stored)
-    print(f"원본 읽기: {newest}의 체결 {read:,}건 가운데 다른 것 {wrong}건 (체결 수가 빈 것 {uncounted}건)")
+    print(f"원본 읽기: {newest}의 체결 {read:,}건 가운데 다른 것 {wrong}건 (체결 수가 빈 것 {uncounted}건, 조회로 채운 것이라 건너뜀 {filled}건)")
     if example:
         print("  새 코드:", example[0], "\n  저장된 값:", example[1])
     if wrong or not read:

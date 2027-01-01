@@ -30,7 +30,7 @@ Docker, Python 3.14 이상, Node.js 22 이상이 필요하다. Alchemy를 처음
 
 | 폴더 | 하는 일 | 명세 |
 |---|---|---|
-| `Alchemy/` | 언어의 검사기와 VM(Rust). 서버용 프로그램과 브라우저용 WebAssembly | `Alchemy/Alchemy-Compiler-VM-Spec-수정본.md` |
+| `Alchemy/` | 언어의 검사기와 VM(Rust). 서버용 프로그램과 브라우저용 WebAssembly | [Alchemy 명세](Alchemy/Alchemy-Spec.md) |
 | `Frontend/` | 화면(React) | `Frontend/requirements.md` |
 | `KG/` | 회사 관계와 사건을 모아 그래프로 만들고, 메모리에서 답하는 서버 | `knowledge-graph-spec.md` |
 | `Backend/market_data/` | 체결을 받아 큐와 DB에 넣고, 1분봉을 만들고, 화면에 실시간으로 보낸다 | `인프라 명세/` |

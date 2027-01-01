@@ -121,4 +121,4 @@
 
 실제 하루 치 샘플은 공개 저장소에 올리지 않고 따로 나눈다. 받는 방법과 설명은 `Backend` 브랜치의 `samples/README.md`에 있다.
 
-회사 관계 모양은 시세·그래프팀과 언어 팀이 정하는 중이다. Alchemy 문법은 기획서의 예시가 아니라 `Alchemy` 브랜치의 `alchemy/spec/language.md`를 따른다.
+회사 관계 모양은 시세·그래프팀과 언어 팀이 정하는 중이다. Alchemy 문법은 [Alchemy 명세](../Alchemy/Alchemy-Spec.md)를 따른다.

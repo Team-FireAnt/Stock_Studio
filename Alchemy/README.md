@@ -1,12 +1,14 @@
 # Alchemy
 
-투자 조건을 적는 언어 Alchemy의 컴파일러와 VM이다. 언어와 실행 규칙은 `Alchemy-Compiler-VM-Spec-수정본.md`(아래에서 "명세"), 서버·화면과 주고받는 모양은 `docs/interfaces.md` 5장을 따른다. 명세에 없어 스스로 정한 것은 `결정-기록.md`에 있다.
+투자 조건을 적는 언어 Alchemy의 컴파일러와 VM이다. 언어와 실행 규칙은 [Alchemy 명세](Alchemy-Spec.md)(아래에서 "명세"), 서버·화면과 주고받는 모양은 `docs/interfaces.md` 5장을 따른다. 명세에 없어 스스로 정한 것은 `결정-기록.md`에 있다.
 
 | 만들어지는 것 | 쓰는 곳 |
 |---|---|
 | `target/release/alchemy-compiler` | 서비스 서버가 코드를 검사한다 |
 | `target/release/alchemy-vm` | 백테스트와 켜 둔 매매 전략 |
 | `browser/alchemy.js`, `browser/alchemy.wasm` | 화면의 편집기, 차트, 디버거. 위의 둘과 같은 Rust 코드다 |
+
+[실행 가능한 문법](guide/ai-guide.md)과 [구현 예정인 v0.3 변경 사항](Alchemy-Spec.md#versions)을 구분해 읽는다.
 
 ## 만들기
 

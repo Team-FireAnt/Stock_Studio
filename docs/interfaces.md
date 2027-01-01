@@ -2,7 +2,7 @@
 
 폴더를 나눠 맡아도 서로 맞물리게 하려고, 폴더끼리 주고받는 것만 적는다. 폴더 안에서만 쓰는 것은 그 폴더의 `README.md`에 있다.
 
-- 명세에 모양이 있으면 **명세가 먼저다.** 화면이 받는 모양은 `Frontend/requirements.md` 8장, 언어와 VM은 `Alchemy/Alchemy-Compiler-VM-Spec-수정본.md`, 관계 자료는 `knowledge-graph-spec.md`, 큐와 저장은 `인프라 명세/틱큐-명세.md`를 따른다.
+- 명세에 모양이 있으면 **명세가 먼저다.** 화면이 받는 모양은 `Frontend/requirements.md` 8장, 언어와 VM은 [Alchemy 명세](../Alchemy/Alchemy-Spec.md), 관계 자료는 `knowledge-graph-spec.md`, 큐와 저장은 `인프라 명세/틱큐-명세.md`를 따른다.
 - **지식 그래프의 JSON은 화면이 받는 것도 `knowledge-graph-spec.md` 10절을 따른다**(2026-12-31에 정함). 화면 명세 8.2의 "지식 그래프"는 10절에 없는 계약, 공시의 말, 함께 움직인 날을 더 읽는 데에만 쓴다. 6절의 `/relations`다.
 - 이 문서는 명세가 "모양을 적지 않았다"고 한 것과, 명세끼리 다른 곳을 어떻게 이었는지를 적는다. **팀이 확인하기 전의 약속이다.** 바꾸려면 쓰는 쪽과 주는 쪽을 함께 고친다.
 - 바깥 모양으로 바꾸는 코드는 폴더마다 한 파일에 모은다. 시세 `Backend/market_data/shapes.py`, 서비스 `Backend/app/shapes.py`, 관계 `KG/knowledge_graph/api/shapes.py`, VM `Alchemy/vm/src/browser.rs`.

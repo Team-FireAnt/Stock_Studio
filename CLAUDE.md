@@ -11,7 +11,7 @@
 | 기획, 팀, 이번 범위, 1분 가격 모양 | `docs/project.md` |
 | 결정을 이슈로 남기기 | `docs/decisions.md` |
 | 할 일 확인하기, 투두를 이슈로 남기기, 상태 바꾸기 | `docs/todos.md` |
-| Alchemy 문법 | `Alchemy` 브랜치의 `alchemy/spec/language.md`. 500줄이 넘으니 `git show origin/Alchemy:alchemy/spec/language.md \| grep -n '^#'`로 제목을 보고 필요한 절만 읽는다 |
+| Alchemy 문법 | [Alchemy 명세](Alchemy/Alchemy-Spec.md)에서 목차와 구현 상태를 먼저 확인한다. |
 
 작업할 폴더에 `CLAUDE.md`가 있으면, 계획만 세울 때도 그것을 먼저 읽는다.
 

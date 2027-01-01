@@ -80,7 +80,8 @@
 .source-card p b { font-weight: 700; }
 .source-card p svg { display: inline; vertical-align: -2px; color: var(--muted); }
 .source-card small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
-a.source-card:hover { background: var(--control); }
+.source-card[role="link"] { width: 100%; }
+.source-card[role="link"]:hover { background: var(--control); }
 .movement { display: flex; align-items: baseline; gap: 14px; }
 .movement strong { font-size: 38px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.2; }
 .movement strong small { font-size: 18px; color: var(--muted); margin-left: 2px; }

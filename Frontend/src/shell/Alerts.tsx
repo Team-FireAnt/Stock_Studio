@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Link } from "react-router";
+import { Link } from "@/components/link";
 import { Icon } from "@/components/Icon";
 import { classes, PopoverButton, Problem, Skeleton } from "@/components/ui";
 import { api, reasonOf } from "@/lib/api";

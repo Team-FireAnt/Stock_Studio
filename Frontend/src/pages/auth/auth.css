@@ -8,5 +8,5 @@
 .auth-card .label small { font-size: 12px; color: var(--faint); }
 .auth-card .notice { display: grid; gap: 6px; justify-items: start; line-height: 1.55; }
 .auth-extra { display: flex; justify-content: center; gap: 18px; font-size: 14px; }
-.auth-extra a { color: var(--text-soft); font-weight: 600; }
-.auth-extra a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.auth-extra [role="link"] { color: var(--text-soft); font-weight: 600; }
+.auth-extra [role="link"]:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }

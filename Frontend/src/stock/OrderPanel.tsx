@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Link } from "react-router";
+import { Link } from "@/components/link";
 import { Icon } from "@/components/Icon";
 import { classes, InfoTip, NumberField, Problem, Segmented, Skeleton } from "@/components/ui";
 import { api, ApiError, reasonOf } from "@/lib/api";

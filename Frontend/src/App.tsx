@@ -7,6 +7,7 @@ import { PageBoundary, Shell } from "./shell/Shell";
 // 화면의 파일은 그 화면을 열 때 받는다(FE-UI-05).
 const Home = lazy(() => import("./pages/home/HomePage"));
 const Stock = lazy(() => import("./pages/stock/StockPage"));
+const Index = lazy(() => import("./pages/index/IndexPage"));
 const Strategies = lazy(() => import("./pages/strategies/StrategiesPage"));
 const Backtests = lazy(() => import("./pages/backtests/BacktestsPage"));
 const Debugger = lazy(() => import("./pages/debugger/DebuggerPage"));
@@ -35,6 +36,7 @@ export function App() {
             <Routes>
               <Route path="/" element={<Home />} />
               <Route path="/stock/:symbol/:tab?" element={<Stock />} />
+              <Route path="/index/:name" element={<Index />} />
               <Route path="/strategies/:id?/:view?/:run?" element={<Private><Strategies /></Private>} />
               <Route path="/backtests/:id?" element={<Private><Backtests /></Private>} />
               <Route path="/backtests/:id/debug/:no" element={<Private><Debugger /></Private>} />

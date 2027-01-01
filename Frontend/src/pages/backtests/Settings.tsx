@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link } from "@/components/link";
 import { Calendar, useMarketDays } from "@/components/Calendar";
 import { Icon } from "@/components/Icon";
 import { classes, NumberField, Popover } from "@/components/ui";

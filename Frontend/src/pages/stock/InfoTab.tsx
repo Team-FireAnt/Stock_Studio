@@ -1,5 +1,5 @@
-import { Link } from "react-router";
 import { InfoTip, Problem, Skeleton } from "@/components/ui";
+import { Link, OutLink } from "@/components/link";
 import { number, percent, shares, short, shortWon, toneOf, won } from "@/lib/format";
 import { useQuery } from "@/lib/query";
 import { api } from "@/lib/api";
@@ -50,7 +50,7 @@ export function InfoTab({ code }: { code: string }) {
                 <dt>업종</dt><dd>{company?.sector ?? "–"}</dd>
                 <dt>대표</dt><dd>{company?.ceo ?? "–"}</dd>
                 <dt>세운 날</dt><dd>{company?.founded ?? "–"}</dd>
-                <dt>홈페이지</dt><dd>{company?.homepage ? <a className="link" href={company.homepage} target="_blank" rel="noreferrer">{company.homepage.replace(/^https?:\/\//, "")}</a> : "–"}</dd>
+                <dt>홈페이지</dt><dd>{company?.homepage ? <OutLink className="link" href={company.homepage}>{company.homepage.replace(/^https?:\/\//, "")}</OutLink> : "–"}</dd>
               </dl>
               {company === null && <p className="muted small-text">회사 정보를 주는 곳이 아직 없어요.</p>}
             </>

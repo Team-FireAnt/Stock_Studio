@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { OutLink } from "@/components/link";
 import { Icon } from "@/components/Icon";
 import { Problem, Segmented, Skeleton } from "@/components/ui";
 import { agoLabel, momentLabel } from "@/lib/clock";
@@ -16,7 +17,7 @@ function useItems(kind: Kind, code: string, limit: number) {
 
 function Item({ item }: { item: NewsItem }) {
   const inside = <><span className="news-title">{item.title}</span><small className="muted">{item.press && `${item.press} · `}<time title={momentLabel(item.t)}>{agoLabel(item.t)}</time></small></>;
-  return <li>{item.link ? <a href={item.link} target="_blank" rel="noreferrer">{inside}<Icon name="external" size={14} /></a> : <div>{inside}</div>}</li>;
+  return <li>{item.link ? <OutLink href={item.link}>{inside}<Icon name="external" size={14} /></OutLink> : <div>{inside}</div>}</li>;
 }
 
 export function NewsList({ kind, code, limit = 20, all }: { kind: Kind; code: string; limit?: number; all?: boolean }) {

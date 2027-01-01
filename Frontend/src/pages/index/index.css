@@ -1,0 +1,12 @@
+.index-page { max-width: 1920px; margin: 0 auto; padding: 16px 8px 8px; display: grid; gap: 8px; }
+.index-page-head { padding: 14px 20px 0; }
+.index-page-top { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 24px; min-width: 0; padding-bottom: 6px; }
+.index-page-top h1 { font-size: 18px; }
+.index-page-value { display: grid; line-height: 1.25; white-space: nowrap; }
+.index-page-value strong { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
+.index-page-value > span { font-size: 13px; font-weight: 600; }
+.index-page-value.flat { color: var(--text); }
+.index-page-amounts { display: flex; gap: 22px; white-space: nowrap; }
+.index-page-amounts dt { color: var(--muted); font-size: 13px; }
+.index-page-amounts dd { font-weight: 600; font-size: 15px; }
+.index-page-chart { height: max(460px, calc(100vh - 260px)); overflow: hidden; }

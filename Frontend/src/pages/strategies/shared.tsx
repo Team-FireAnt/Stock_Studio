@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
+import { Link } from "@/components/link";
 import { CodeView } from "@/alchemy/CodePane";
 import { EMPTY_STRATEGY } from "@/alchemy/words";
 import { Icon } from "@/components/Icon";

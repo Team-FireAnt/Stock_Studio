@@ -76,7 +76,7 @@
 .news-then { display: grid; gap: 2px; }
 .news-then li { display: flex; align-items: baseline; gap: 10px; padding: 6px 0; line-height: 1.5; }
 .news-then li > .muted, .news-then li > .soft { flex: none; font-size: 13px; }
-.news-then a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.news-then [role="link"]:hover { text-decoration: underline; text-underline-offset: 3px; }
 .code-then { display: grid; gap: 8px; }
 .code-then .notice { align-items: center; margin: 0 8px; }
 

@@ -60,8 +60,8 @@
 .strategy-rows > li { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 12px; background: var(--surface); }
 .strategy-rows > li:hover { background: var(--hover); }
 .strategy-rows > li.dragging { background: var(--control); box-shadow: var(--shadow); position: relative; z-index: 1; }
-.strategy-rows a { display: grid; min-width: 0; line-height: 1.5; }
-.strategy-rows a strong { font-weight: 600; }
+.strategy-rows [role="link"] { display: grid; min-width: 0; line-height: 1.5; }
+.strategy-rows [role="link"] strong { font-weight: 600; }
 .drag-handle { cursor: grab; touch-action: none; }
 .dragging .drag-handle { cursor: grabbing; }
 

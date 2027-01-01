@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { useNavigate, useParams, useSearchParams } from "react-router";
+import { Link } from "@/components/link";
 import { ChartToolbar } from "@/chart/ChartToolbar";
 import { MarketChart } from "@/chart/MarketChart";
 import { useChartLayer } from "@/chart/useLayer";
@@ -78,6 +79,7 @@ export default function StockPage() {
           <span className="grow" />
           <Link to={`/strategies/new?code=${code}`} className="button"><Icon name="plus" size={18} /> 전략 만들기</Link>
         </div>
+        <StockThemes code={code} />
         <div className="stock-head-tabs">
           <Tabs label="종목 화면" value={tab} options={[...TABS]} onChange={go} />
           <span className="grow" />
@@ -90,6 +92,21 @@ export default function StockPage() {
       {tab === "flow" && <FlowTab key={code} code={code} />}
       {tab === "analysis" && <AnalysisTab key={code} code={code} />}
       {tab === "community" && <CommunityTab key={code} code={code} />}
+    </div>
+  );
+}
+
+const THEMES_SHOWN = 3;
+
+/** 머리에 작게 보이는 테마(FE-STOCK-01). 모르거나 없으면 자리를 두지 않는다. */
+function StockThemes({ code }: { code: string }) {
+  const themes = useStockDetail(code).data?.themes;
+  if (!themes?.length) return null;
+  const more = themes.length - THEMES_SHOWN;
+  return (
+    <div className="stock-themes" aria-label="이 종목이 든 테마">
+      {themes.slice(0, THEMES_SHOWN).map((theme) => <Link key={theme.id} to={`/?theme=${theme.id}`} className="badge">{theme.name}</Link>)}
+      {more > 0 && <Link to={`/stock/${code}/info`} className="badge" aria-label={`테마 ${more}개 더 보기`}>+{more}</Link>}
     </div>
   );
 }

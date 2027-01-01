@@ -1,5 +1,6 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
+import { Link } from "@/components/link";
 import { Icon } from "@/components/Icon";
 import { classes, Empty, Loaded } from "@/components/ui";
 import { api, reasonOf } from "@/lib/api";

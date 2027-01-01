@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { OutLink } from "@/components/link";
 import { Icon } from "@/components/Icon";
 import { Avatar, InfoTip } from "@/components/ui";
 import { dayLabel, momentLabel, secondsOf, shortDay } from "@/lib/clock";
@@ -16,7 +17,7 @@ const UNKNOWN_TEXT = "모름";
 
 /** 원문이 있으면 카드 전체가 링크다(FE-GRAPH-07). */
 function SourceCard({ link, children }: { link: string | null; children: ReactNode }) {
-  return link ? <a className="source-card" href={link} target="_blank" rel="noreferrer" title="원문을 새 창에서 열어요">{children}</a> : <div className="source-card">{children}</div>;
+  return link ? <OutLink className="source-card" href={link} title="원문을 새 창에서 열어요">{children}</OutLink> : <div className="source-card">{children}</div>;
 }
 
 export function hitRate(pair: MovementPair | null): { hits: number; days: number; rate: number | null } {

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
+import { Link } from "@/components/link";
 import { Icon } from "@/components/Icon";
 import { classes, PopoverButton, Problem } from "@/components/ui";
 import { momentLabel, timeLabel } from "@/lib/clock";

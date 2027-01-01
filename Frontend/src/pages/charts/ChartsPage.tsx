@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router";
+import { Link } from "@/components/link";
 import { IndicatorButton, IntervalPicker, OverlayEditor } from "@/chart/ChartToolbar";
 import { MarketChart } from "@/chart/MarketChart";
 import { chartSettings, patchChart, type ChartSettings } from "@/chart/settings";

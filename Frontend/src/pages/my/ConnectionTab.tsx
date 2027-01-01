@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link } from "@/components/link";
 import { classes, confirmAction, Dialog, Loaded } from "@/components/ui";
 import { api, reasonOf } from "@/lib/api";
 import { momentLabel } from "@/lib/clock";

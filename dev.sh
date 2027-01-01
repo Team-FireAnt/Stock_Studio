@@ -235,7 +235,9 @@ live() {
   say "프로그램을 켠다."
   python_program graph_server KG "$KG_PYTHON" knowledge_graph.graph_server
   python_program app_server Backend "$BACKEND_PYTHON" app.server
-  wait_for graph_server http://127.0.0.1:18300/health
+  # 관계는 up이 만든 시험 자료를 읽는다. up을 한 적이 없으면 관계만 빼고 켠다.
+  (wait_for graph_server http://127.0.0.1:18300/health) 2>/dev/null \
+    || say "관계 서버는 켜지지 않았다. 회사 관계만 안 나오고 나머지는 된다. 관계와 백테스트까지 보려면 ./dev.sh up을 한 번 한 뒤 다시 한다."
   wait_for app_server http://127.0.0.1:18200/api/me
   queue="$(from_env LIVE_REDIS_URL)"
   if [ -n "$queue" ]; then

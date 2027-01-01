@@ -144,6 +144,7 @@ curl -X POST localhost:18090/control -d '{"drop_next": {"code": "990010", "count
 | `tick.py`, `tick_queue.py` | 체결의 모양, Redis Streams. 다른 큐로 바꾸면 `tick_queue.py`만 고친다 |
 | `ls.py` | LS에만 있는 이름, 모양, 한도 전부. 다른 증권사로 바꾸면 이 파일만 고친다 |
 | `collector.py`, `queue_sender.py`, `tables.py` | 받은 것을 나누기, 큐에 넣기, 호가·VI·지수를 DB에 넣기 |
+| `halts.py` | 거래 정지 목록을 5분마다 받아 달라진 종목을 저장하기 |
 | `gaps.py`, `gap_match.py`, `coverage.py` | 빠진 체결 찾기와 묻기, KRX와 NXT의 순서 맞추기, 채운 구간 기억하기 |
 | `db_writer.py`, `trade_store.py` | 큐의 체결을 두 번 넣지 않고 저장하기 |
 | `minute_bars.py`, `intervals.py` | 1분봉의 규칙, 긴 봉으로 묶기 |
@@ -170,5 +171,5 @@ curl -X POST localhost:18090/control -d '{"drop_next": {"code": "990010", "count
 6. 운영에서는 `CLOCK_OFFSET_SECONDS=0`, `MARKET_SOURCE=live`다. 키는 `{이름}_LS_app_key`, `{이름}_LS_app_secret`에 두고 `LS_KEYS`에는 이름만 적는다.
 7. 명세의 "옮기는 순서"대로 처음에는 `MARKET_TRADE_STORE=collector`, `MARKET_FILL=off`로 켜고 지금 수집기의 결과와 견준다.
 8. 알림을 메일로 받으려면 AWS SNS에 주제를 만들어 받을 사람을 넣고, `pip install -e '.[aws]'` 뒤에 `ALERT_MODE=sns`, `ALERT_TOPIC_ARN`을 채운다. 키는 적지 않고 서버에 그 주제로 보낼 권한만 준다. **진짜 SNS로는 보내 보지 않았다.**
-9. 프로그램이 꺼지면 다시 켜 주는 일은 서버의 설정에 맡긴다.
+9. 프로그램이 꺼지면 다시 켜 주는 일은 서버의 설정에 맡긴다. 서버에서는 `Backend/Dockerfile`로 이미지를 만들어 컨테이너로 돌린다. `Backend/deploy/up.sh`가 시세 서버와 1분봉 저장을 켜고, 꺼지면 도커가 다시 켠다. 수집기와 db_writer는 아직 넣지 않았다. `Backend/deploy/compare.py`는 큐로 만든 봉이 DB의 체결과 같은지 본다.
 10. LS증권의 시세를 남에게 보여 줘도 되는지 약관을 확인한다.

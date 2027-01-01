@@ -25,6 +25,7 @@ from market_data import db, ls, tick_queue, trade_store
 from market_data.config import Config
 from market_data.db_writer import GROUP
 from market_data.gaps import Filler, Gap, GapFinder
+from market_data.halts import HaltWatcher
 from market_data.metrics import REPORT_SECONDS, Usage
 from market_data.queue_sender import QueueSender
 from market_data.tables import TABLES, TableWriter
@@ -78,6 +79,7 @@ class Collector:
         self.finder = GapFinder(config.gap_wait_seconds)
         self.apis = [ls.Api(config, key) for key in ls.read_keys(config)]
         self.filler = Filler(config, self.apis, self._publish, lambda: self.delay > config.fill_pause_lag_seconds)
+        self.halts = HaltWatcher(config, self.apis[0], self.take)
         self.sessions: list[ls.Session] = []
         self.received = 0
         self._delays: deque[float] = deque(maxlen=DELAY_TICKS)
@@ -122,7 +124,7 @@ class Collector:
             for i, wanted in enumerate(plan[api.key.name]):
                 self.sessions.append(ls.Session(self.config, api, f"{api.key.name}#{i + 1}", wanted, pace, self.take))
         works = [session.run() for session in self.sessions]
-        works += [self.sender.run(), self._find_gaps(), self._report()]
+        works += [self.sender.run(), self._find_gaps(), self._report(), self.halts.run()]
         works += [table.run() for table in self.tables.values()]
         if self.direct:
             works.append(self.direct.run())

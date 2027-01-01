@@ -42,6 +42,8 @@ TOKEN_REST_SECONDS = 600.0  # 만료 전에 버린 토큰을 다시 받기까지
 NOTHING_ACCEPTED = 50  # 새 연결에서 처음부터 이만큼 모두 거절당하면 종목이 아니라 토큰이 문제라고 본다
 
 PAGE = 20  # 조회 한 번에 오는 체결 수
+HALTED = "2"  # t1405의 jongchk. 1은 투자경고, 2는 매매정지, 3은 정리매매
+MAX_HALT_PAGES = 30  # 한 쪽에 100종목이다
 MAX_SKIP = 9_999  # 한 시각에서 거꾸로 건너뛸 수 있는 체결 수
 
 
@@ -76,8 +78,8 @@ class Answer(NamedTuple):
     message: str
 
 
-def read_message(text: str | bytes, received: float, key_id: str) -> Tick | Row | Answer | None:
-    """LS가 보낸 것 하나를 우리 모양으로 바꾼다. 모르는 종류면 None."""
+def read_message(text: str | bytes, received: float, key_id: str) -> Tick | Row | list[Row] | Answer | None:
+    """LS가 보낸 것 하나를 우리 모양으로 바꾼다. 모르는 종류면 None. VI 하나에는 KRX와 NXT의 것이 함께 와서 여러 줄이 된다."""
     message = json.loads(text)
     header, body = message["header"], message.get("body")
     if header.get("rsp_cd") is not None:
@@ -118,18 +120,27 @@ def _read_book(body: dict[str, str], received: float, key_id: str, tr_key: str) 
     return Row("ticks_orderbook", (symbol, _moment(body["hotime"], received) * 1_000, int(received * 1_000_000), SOURCE, key_id, "UN", *(list(side) for side in zip(*steps, strict=True)), *totals, ""))
 
 
-_HALT_STATES = {"0": "off", "1": "static", "2": "dynamic", "3": "both"}  # 확인 필요
+_HALT_STATES = {"0": "off", "1": "static", "2": "dynamic", "3": "both"}
 
 
-def _read_halt(body: dict[str, str], received: float, key_id: str, _: str) -> Row:
-    """VI의 발동과 해제. 칸 이름(vi_gubun, vi_trgprice, time)은 확인 필요."""
-    state = _HALT_STATES.get(body.get("vi_gubun") or "", "off")
-    symbol = body.get("ref_shcode") or body.get("shcode") or ""
-    moment = _moment(body["time"], received) if body.get("time") else int(received)
-    return Row("market_events", (symbol, moment * 1_000, int(received * 1_000_000), SOURCE, key_id, body.get("exchname") or "KRX", "vi", state, _number(body.get("vi_trgprice")), json.dumps(body, ensure_ascii=False)))
+def _read_halt(body: dict[str, str], received: float, key_id: str, _: str) -> list[Row]:
+    """VI의 발동과 해제. 거래소마다 한 줄이다. 구분이 비어 있으면 그 거래소에는 해당하지 않는 메시지다."""
+    symbol = str(body.get("ref_shcode") or "").strip() or str(body.get("ex_shcode") or "").strip().removeprefix("U")  # shcode는 000000000으로 온다
+    raw = json.dumps(body, ensure_ascii=False)
+    rows = []
+    for venue, prefix in (("KRX", "krx"), ("NXT", "nxt")):
+        kind = str(body.get(f"{prefix}_vi_gubun") or "").strip()
+        if not kind:
+            continue
+        time_text = str(body.get(f"{prefix}_time") or "").strip()
+        moment = _moment(time_text, received) if time_text else int(received)
+        rows.append(Row("market_events", (symbol, moment * 1_000, int(received * 1_000_000), SOURCE, key_id, venue, "vi", _HALT_STATES.get(kind, kind), _number(body.get(f"{prefix}_vi_trgprice")), raw)))
+    if not rows:  # 칸 이름이 바뀌면 조용히 잃지 않게 알린다
+        log.warning("a VI message has no state for KRX or NXT: %.300s", raw)
+    return rows
 
 
-_MARKETS = {"1": "KOSPI", "2": "KOSDAQ"}  # 확인 필요
+_MARKETS = {"1": "KOSPI", "2": "KOSDAQ", "6": "NXT"}
 
 
 def _read_market(body: dict[str, str], received: float, key_id: str, _: str) -> Row:
@@ -152,7 +163,7 @@ def _read_index(body: dict[str, str], received: float, key_id: str, tr_key: str)
     return Row("market_index", (code, _moment(body["time"], received) * 1_000, int(received * 1_000_000), SOURCE, key_id, "kr_index", INDEX_NAMES[code], INDEX, price, change, rate, *others, *amounts, json.dumps(body, ensure_ascii=False)))
 
 
-_READERS: dict[str, Callable[[dict[str, str], float, str, str], Tick | Row | None]] = {TRADE: _read_trade, BOOK: _read_book, HALT: _read_halt, MARKET: _read_market, INDEX: _read_index}
+_READERS: dict[str, Callable[[dict[str, str], float, str, str], Tick | Row | list[Row] | None]] = {TRADE: _read_trade, BOOK: _read_book, HALT: _read_halt, MARKET: _read_market, INDEX: _read_index}
 
 
 def _number(text: str | None) -> int:
@@ -270,12 +281,12 @@ class Api:
     def seconds_to_next_query(self) -> float:
         return max(0.0, self._next_query - time.monotonic())
 
-    async def _post(self, path: str, tr_code: str, block: dict[str, Any]) -> dict[str, Any]:
+    async def _post(self, path: str, tr_code: str, block: dict[str, Any], following: bool = False) -> dict[str, Any]:
         """키 하나는 1초에 한 번만 물을 수 있어서 조금 더 벌려 부른다."""
         self._next_query = time.monotonic() + self.seconds_to_next_query + self.config.query_seconds
         await asyncio.sleep(self._next_query - self.config.query_seconds - time.monotonic())
         token = await self.token()
-        headers = {"authorization": f"Bearer {token}", "tr_cd": tr_code, "tr_cont": "N", "tr_cont_key": "", "mac_address": ""}
+        headers = {"authorization": f"Bearer {token}", "tr_cd": tr_code, "tr_cont": "Y" if following else "N", "tr_cont_key": "0" if following else "", "mac_address": ""}
         answer = await self.client.post(path, headers=headers, json={f"{tr_code}InBlock": block})
         if answer.status_code == 401:  # HTTP에서 "누구인지 모르겠다"는 뜻이다. LS가 이 상태로 답하는지는 확인 필요
             self.drop_token(token)
@@ -291,6 +302,24 @@ class Api:
             raise Rejected(f"t8454 was refused with {body.get('rsp_cd')}")
         rows = body.get("t8454OutBlock1") or []
         return [_read_execution(row, end) for row in rows], (body["t8454OutBlock"].get("cts_time") or "").strip()
+
+    async def halted(self) -> dict[str, dict[str, Any]]:
+        """지금 거래가 정지된 종목 전부와 LS가 준 줄. 끝까지 받지 못하면 예외다. 일부만 돌려주면 나머지가 풀린 것으로 보인다."""
+        found: dict[str, dict[str, Any]] = {}
+        position, seen = "", set[str]()
+        for _ in range(MAX_HALT_PAGES):
+            block = {"gubun": "0", "jongchk": HALTED, "cts_shcode": position or " "}
+            body = await self._post("/stock/market-data", "t1405", block, following=bool(position))
+            if "t1405OutBlock" not in body:
+                raise Rejected(f"t1405 was refused with {body.get('rsp_cd')}")
+            found |= {code: row for row in body.get("t1405OutBlock1") or [] if (code := str(row.get("shcode") or "").strip())}
+            position = str(body["t1405OutBlock"].get("cts_shcode") or "").strip("\x00 ")
+            if not position:
+                return found
+            if position in seen:
+                raise LsError(f"t1405 gave the same page again: {position}")
+            seen.add(position)
+        raise LsError(f"t1405 did not end after {MAX_HALT_PAGES} pages")
 
     async def stocks(self) -> list[Stock]:
         """전 종목의 목록. 주소와 칸 이름(t8436)은 확인 필요. 운영에서는 배정 파일을 쓴다."""
@@ -452,7 +481,8 @@ class Session:
             self._read_answer(found, socket, token)
         elif found is not None:
             self.received += 1
-            self.take(found)
+            for each in found if isinstance(found, list) else (found,):
+                self.take(each)
 
     def _read_answer(self, answer: Answer, socket: Any, token: str) -> None:
         if answer.code == ACCEPTED:

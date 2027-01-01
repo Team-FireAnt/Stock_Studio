@@ -40,6 +40,7 @@ log = logging.getLogger(__name__)
 
 INDEX_CODES = {"001": "KOSPI", "301": "KOSDAQ"}
 PAGE = 20  # t8454가 한 번에 주는 건수
+HALT_PAGE = 100  # t1405가 한 번에 주는 종목 수
 VISIBLE_IN_MINUTE = 4_000  # 조회를 시작한 분에서 보이는 건수
 MAX_SKIP = 9_999
 BOOK_BLOCK = 10.0  # 호가를 이만큼(초)씩 미리 만든다
@@ -71,6 +72,7 @@ class Control:
     refuse_until: float = 0.0  # 이때까지 연결을 받지 않는다
     reject_queries: int = 0  # t8454를 몇 번 거절할지
     query_seconds: float = 0.0  # t8454의 답을 이만큼 늦춘다
+    halted: list[str] = field(default_factory=list)  # t1405로 물으면 나오는 거래 정지 종목
 
 
 class Session:
@@ -166,7 +168,7 @@ class FakeLS:
         log.info("%s: %d trades to send", day, sum(len(tape.ticks) - tape.sent for tape in self.tapes.values()))
 
     def _day_events(self, day: date) -> list[tuple[float, str, str, dict[str, str]]]:
-        """장 상태(JIF)와 VI(UVI). 칸 이름과 코드는 확인 필요."""
+        """장 상태(JIF)와 VI(UVI). VI는 진짜처럼 KRX와 NXT의 칸이 함께 있고, 여기서는 KRX만 걸린다."""
         events = []
         for hour, minute, status in ((9, 0, "21"), (15, 20, "31"), (15, 30, "41")):
             for market in ("1", "2"):
@@ -174,7 +176,7 @@ class FakeLS:
         for code, minute, price in self.market.halts(day):
             for state, at in (("1", minute), ("0", minute + 2)):
                 moment = float(clock.at(day, 8) + at * 60)
-                events.append((moment, "UVI", "0000000000", {"vi_gubun": state, "svi_recprice": "0", "dvi_recprice": "0", "vi_trgprice": str(price), "shcode": code, "ref_shcode": code, "time": _hms(moment), "exchname": "KRX"}))
+                events.append((moment, "UVI", "0000000000", _halt_body(code, state, price, _hms(moment))))
         return sorted(events, key=lambda event: event[0])
 
     def add_burst(self, code: str, second: int, count: int) -> None:
@@ -394,6 +396,8 @@ class FakeLS:
     async def query(self, request: Request) -> Response:
         """t8454: 당일 체결을 최신부터 20건씩. 키마다 1초에 1건이다."""
         key = self._key_of(request)
+        if key is not None and request.headers.get("tr_cd") == "t1405":
+            return self._halted((await request.json())["t1405InBlock"])
         if key is None or request.headers.get("tr_cd") != "t8454":
             return JSONResponse({"rsp_cd": "IGW00121", "rsp_msg": "유효하지 않은 토큰이나 TR"}, 401)
         now = time.monotonic()
@@ -409,6 +413,13 @@ class FakeLS:
         block = (await request.json())["t8454InBlock"]
         rows, following = self._page(block)
         return JSONResponse({"rsp_cd": "00000", "rsp_msg": "조회 완료", "t8454OutBlock": {"cts_time": following}, "t8454OutBlock1": rows})
+
+    def _halted(self, block: dict[str, Any]) -> Response:
+        """t1405: 거래 정지 종목을 100개씩. cts_shcode는 앞쪽의 마지막 종목이고, 끝이면 빈다."""
+        codes = [code for code in sorted(self.control.halted) if code > block["cts_shcode"].strip()]
+        following = codes[HALT_PAGE - 1] if len(codes) > HALT_PAGE else ""
+        rows = [{"shcode": code, "hname": code} for code in codes[:HALT_PAGE]]
+        return JSONResponse({"rsp_cd": "00000", "rsp_msg": "조회 완료", "t1405OutBlock": {"cts_shcode": following}, "t1405OutBlock1": rows})
 
     def _page(self, block: dict[str, Any]) -> tuple[list[dict[str, str]], str]:
         """cts_time은 거꾸로 읽기 시작하는 시각 6자리와 건너뛸 수 4자리다. 비우면 endtime의 마지막 초에서 시작한다."""
@@ -469,6 +480,7 @@ class FakeLS:
             "refuse": lambda value: setattr(self.control, "refuse_until", clock.now() + float(value)),
             "reject_queries": lambda value: setattr(self.control, "reject_queries", int(value)),
             "query_seconds": lambda value: setattr(self.control, "query_seconds", float(value)),
+            "halted": lambda value: setattr(self.control, "halted", list(value)),
             "cut": lambda value: self._cut(int(value)),
         }
         unknown = asked.keys() - actions.keys()
@@ -489,6 +501,12 @@ class FakeLS:
 
 def _message(tr_code: str, tr_key: str, body: dict[str, str]) -> str:
     return json.dumps({"header": {"tr_cd": tr_code, "tr_key": tr_key}, "body": body}, ensure_ascii=False)
+
+
+def _halt_body(code: str, state: str, price: int, at: str) -> dict[str, str]:
+    krx = {"krx_vi_gubun": state, "krx_time": at, "krx_vi_trgprice": str(price), "krx_svi_recprice": "0", "krx_dvi_recprice": "0"}
+    nxt = {"nxt_vi_gubun": "", "nxt_time": "", "nxt_vi_trgprice": "0", "nxt_svi_recprice": "0", "nxt_dvi_recprice": "0"}
+    return {"shcode": "000000000", "ref_shcode": code, "ex_shcode": f"U{code}", "exchname": "1X", **krx, **nxt}
 
 
 def _book_body(code: str, book: np.void) -> dict[str, str]:

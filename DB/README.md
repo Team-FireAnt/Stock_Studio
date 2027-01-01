@@ -30,6 +30,8 @@ docker compose --env-file ../.env stop
 | `postgres/kg/` | `KG` | `python -m knowledge_graph.load_sample`을 돌릴 때 |
 | `postgres/create-databases.sql` | 함께 | PostgreSQL을 처음 켤 때 한 번 |
 
+무엇을 얼마나 자주 받아 어느 표에 넣는지는 [collected-data.md](../Backend/market_data/collected-data.md)에 있다.
+
 파일은 이름 순서대로 돌고, 여러 번 돌려도 같은 결과가 나온다. 표를 바꿀 때는 있던 칸을 지우거나 고치지 않고 더하기만 한다.
 
 ### ClickHouse

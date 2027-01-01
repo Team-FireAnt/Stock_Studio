@@ -171,5 +171,5 @@ curl -X POST localhost:18090/control -d '{"drop_next": {"code": "990010", "count
 6. 운영에서는 `CLOCK_OFFSET_SECONDS=0`, `MARKET_SOURCE=live`다. 키는 `{이름}_LS_app_key`, `{이름}_LS_app_secret`에 두고 `LS_KEYS`에는 이름만 적는다.
 7. 명세의 "옮기는 순서"대로 처음에는 `MARKET_TRADE_STORE=collector`, `MARKET_FILL=off`로 켜고 지금 수집기의 결과와 견준다.
 8. 알림을 메일로 받으려면 AWS SNS에 주제를 만들어 받을 사람을 넣고, `pip install -e '.[aws]'` 뒤에 `ALERT_MODE=sns`, `ALERT_TOPIC_ARN`을 채운다. 키는 적지 않고 서버에 그 주제로 보낼 권한만 준다. **진짜 SNS로는 보내 보지 않았다.**
-9. 프로그램이 꺼지면 다시 켜 주는 일은 서버의 설정에 맡긴다. 서버에서는 `Backend/Dockerfile`로 이미지를 만들어 컨테이너로 돌린다.
+9. 프로그램이 꺼지면 다시 켜 주는 일은 서버의 설정에 맡긴다. 서버에서는 `Backend/Dockerfile`로 이미지를 만들어 컨테이너로 돌린다. `Backend/deploy/up.sh`가 시세 서버와 1분봉 저장을 켜고, 꺼지면 도커가 다시 켠다. 수집기와 db_writer는 아직 넣지 않았다. `Backend/deploy/compare.py`는 큐로 만든 봉이 DB의 체결과 같은지 본다.
 10. LS증권의 시세를 남에게 보여 줘도 되는지 약관을 확인한다.

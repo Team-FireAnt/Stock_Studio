@@ -1,4 +1,5 @@
-import { Link, NavLink, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
+import { Link, NavLink } from "@/components/link";
 import { Icon, Logo } from "@/components/Icon";
 import { classes, InfoTip, PopoverButton } from "@/components/ui";
 import { reasonOf } from "@/lib/api";

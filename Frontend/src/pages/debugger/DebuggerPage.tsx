@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { useNavigate, useParams, useSearchParams } from "react-router";
+import { Link } from "@/components/link";
 import type { ChartEngine } from "@/chart/engine";
 import { MarketChart } from "@/chart/MarketChart";
 import type { TradeDot } from "@/chart/model";

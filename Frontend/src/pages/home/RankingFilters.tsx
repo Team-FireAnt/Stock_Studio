@@ -56,7 +56,7 @@ export function RankingFilters({ filters, onChange, themes }: { filters: Filters
           </div>
         )}
       </Filter>
-      {isFiltered(filters) && <button type="button" className="text-button" onClick={() => onChange({ by: filters.by, ...NO_FILTERS })}>조건 지우기</button>}
+      {isFiltered(filters) && <button type="button" className="text-button" onClick={() => onChange({ sort: filters.sort, ...NO_FILTERS })}>조건 지우기</button>}
       <SavedFilters filters={filters} onChange={onChange} />
     </div>
   );

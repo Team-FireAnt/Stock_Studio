@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { OutLink } from "@/components/link";
 import { CodeView } from "@/alchemy/CodePane";
 import { Icon } from "@/components/Icon";
 import { classes, Empty, InfoTip, Tabs } from "@/components/ui";
@@ -195,7 +196,7 @@ function EventsThen({ codes, t, market }: { codes: string[]; t: number; market: 
                   <span className="badge">{EVENT_LABEL[item.kind]}</span>
                   <span className="muted">{momentLabel(item.t)}</span>
                   {codes.length > 1 && <span className="soft">{nameOf(item.code)}</span>}
-                  {item.link ? <a href={item.link} target="_blank" rel="noreferrer">{item.title}</a> : <span>{item.title}</span>}
+                  {item.link ? <OutLink href={item.link}>{item.title}</OutLink> : <span>{item.title}</span>}
                 </li>
               ))}
             </ul>

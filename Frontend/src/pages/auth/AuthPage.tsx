@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type HTMLInputAutoCompleteAttribute, type ReactNode } from "react";
-import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
+import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
+import { Link } from "@/components/link";
 import { api, ApiError, reasonOf } from "@/lib/api";
 import { createSavedStore } from "@/lib/store";
 import { showToast } from "@/lib/toast";

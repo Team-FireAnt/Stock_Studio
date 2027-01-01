@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
-import { NavLink, useParams } from "react-router";
+import { useParams } from "react-router";
+import { NavLink } from "@/components/link";
 import { Empty } from "@/components/ui";
 import { AccountBadge } from "@/strategy/account";
 import { LivePanel } from "@/strategy/LivePanel";

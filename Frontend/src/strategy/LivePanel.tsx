@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from "react";
-import { Link } from "react-router";
+import { Link } from "@/components/link";
 import { TimeLines } from "@/chart/TimeLines";
 import { StockName } from "@/components/stock";
 import { classes, Empty, InfoTip, Loaded } from "@/components/ui";

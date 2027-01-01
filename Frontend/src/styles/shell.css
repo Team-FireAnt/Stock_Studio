@@ -49,7 +49,7 @@ mark { background: none; color: inherit; font-weight: 800; text-decoration: unde
 .side-pad { padding: 0 20px; }
 .side-list { padding: 0 8px 12px; }
 .side-list > li { position: relative; }
-.side-row { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 6px 12px; border-radius: 10px; }
+.side-row { display: flex; width: 100%; align-items: center; gap: 8px; min-height: 52px; padding: 6px 12px; border-radius: 10px; }
 .side-row:hover, .side-row.active { background: var(--control); }
 .side-remove { position: absolute; right: 4px; top: 4px; width: 20px; height: 20px; border-radius: 6px; display: none; place-items: center; background: var(--control-hover); color: var(--muted); }
 .side-list > li:hover .side-remove, .side-remove:focus-visible { display: grid; }
@@ -64,10 +64,12 @@ mark { background: none; color: inherit; font-weight: 800; text-decoration: unde
 
 /* 아랫줄 */
 .bottombar { height: var(--bottom-height); flex: none; display: flex; align-items: center; gap: 14px; padding: 0 20px; border-top: 1px solid var(--border); background: var(--surface); font-size: 13px; color: var(--text-soft); white-space: nowrap; overflow: hidden; }
+.bottom-index { height: 26px; padding: 0 8px; margin: 0 -4px; border-radius: 6px; font-size: inherit; color: inherit; }
+.bottom-index:hover { background: var(--control); color: var(--text); }
 .bottom-index b { font-weight: 600; color: var(--text); }
-.bottom-index:first-of-type { margin-left: 14px; }
+.bottom-index:first-of-type { margin-left: 6px; }
 .bottombar .up, .bottombar .down { font-weight: 600; }
-.bottombar a:hover { color: var(--text); }
+.bottombar [role="link"]:hover { color: var(--text); }
 
 /* 알림 말 */
 .toasts { position: fixed; right: 76px; bottom: 50px; z-index: 120; display: grid; gap: 8px; width: min(380px, calc(100vw - 100px)); }
@@ -100,8 +102,8 @@ mark { background: none; color: inherit; font-weight: 800; text-decoration: unde
 .strategy-list { max-height: 360px; overflow: auto; padding: 0 8px 8px; }
 .strategy-list > li:not(.empty) { display: flex; align-items: center; gap: 12px; padding: 10px 6px 10px 12px; border-radius: 12px; }
 .strategy-list > li:not(.empty):hover { background: var(--control); }
-.strategy-list a { display: grid; gap: 2px; }
-.strategy-list a strong { font-weight: 600; }
+.strategy-list [role="link"] { display: grid; gap: 2px; }
+.strategy-list [role="link"] strong { font-weight: 600; }
 .onoff { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 28px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 14px; font-size: 13px; font-weight: 600; white-space: nowrap; }
 .onoff:hover:not(:disabled) { background: var(--control-hover); }
 .onoff:disabled { opacity: 0.45; }
@@ -118,7 +120,7 @@ mark { background: none; color: inherit; font-weight: 800; text-decoration: unde
 .alert-row .soft { font-size: 13px; line-height: 1.5; }
 .alert-dot { width: 7px; height: 7px; margin-top: 7px; border-radius: 50%; flex: none; }
 .alert-dot.new { background: var(--up); }
-.menu-foot { display: block; text-align: center; padding: 12px; border-top: 1px solid var(--border); color: var(--muted); font-weight: 600; font-size: 13px; }
+.menu-foot { display: block; width: 100%; text-align: center; padding: 12px; border-top: 1px solid var(--border); color: var(--muted); font-weight: 600; font-size: 13px; }
 .menu-foot:hover { color: var(--text); }
 .run-dialog { display: grid; gap: 16px; }
 .run-codes { display: grid; gap: 4px; }

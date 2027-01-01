@@ -24,6 +24,8 @@ a { color: inherit; text-decoration: none; }
 button, input, textarea, select { font: inherit; letter-spacing: inherit; color: inherit; }
 button { background: none; border: 0; padding: 0; cursor: pointer; }
 button:disabled { cursor: default; }
+/* 링크 구실을 하는 단추(components/link.tsx). 글 속에 놓여도 글처럼 보인다. */
+button[role="link"] { text-align: inherit; }
 input, textarea { outline: none; }
 table { border-collapse: collapse; width: 100%; }
 th { font-weight: 400; text-align: left; }

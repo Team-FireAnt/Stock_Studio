@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router";
+import { Link, OutLink } from "@/components/link";
 import { IntervalPicker } from "@/chart/ChartToolbar";
 import { MarketChart } from "@/chart/MarketChart";
 import { DEFAULT_CHART } from "@/chart/settings";
@@ -67,7 +67,7 @@ function Together({ code }: { code: string }) {
               {items.slice(0, SHOWN).map((item) => (
                 <li key={item.kind + item.t + item.title}>
                   <span className="badge">{EVENT_LABEL[item.kind]}</span>
-                  {item.link ? <a className="grow ellipsis" href={item.link} target="_blank" rel="noreferrer" title={item.title}>{item.title}</a> : <span className="grow ellipsis">{item.title}</span>}
+                  {item.link ? <OutLink className="grow ellipsis" href={item.link} title={item.title}>{item.title}</OutLink> : <span className="grow ellipsis">{item.title}</span>}
                   <time className="muted">{timeLabel(item.t)}</time>
                 </li>
               ))}

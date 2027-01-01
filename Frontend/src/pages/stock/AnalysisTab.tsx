@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, OutLink } from "@/components/link";
 import { Icon } from "@/components/Icon";
 import { classes, InfoTip, Skeleton } from "@/components/ui";
 import { useGraph } from "@/graph/data";
@@ -59,7 +59,7 @@ function Today({ code }: { code: string }) {
               {items.map((item) => (
                 <li key={`${item.kind}${item.t}${item.title}`}>
                   <time className="muted">{timeLabel(item.t)}</time><span className="badge">{EVENT_LABEL[item.kind]}</span>
-                  {item.link ? <a className="grow" href={item.link} target="_blank" rel="noreferrer">{item.title}</a> : <span className="grow">{item.title}</span>}
+                  {item.link ? <OutLink className="grow" href={item.link}>{item.title}</OutLink> : <span className="grow">{item.title}</span>}
                 </li>
               ))}
             </ul>

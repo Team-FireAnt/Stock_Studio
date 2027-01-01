@@ -1,5 +1,5 @@
-import { Link } from "react-router";
 import { StockName } from "@/components/stock";
+import { Link } from "@/components/link";
 import { confirmAction, Empty, InfoTip, Loaded } from "@/components/ui";
 import { api, reasonOf } from "@/lib/api";
 import { number, percent, plainPercent, signedWon, toneOf, won } from "@/lib/format";

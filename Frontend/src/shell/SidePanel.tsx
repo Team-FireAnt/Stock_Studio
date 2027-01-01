@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Link, NavLink } from "react-router";
+import { Link, NavLink } from "@/components/link";
 import { Icon, type IconName } from "@/components/Icon";
 import { StockName } from "@/components/stock";
 import { classes, Problem, Skeleton } from "@/components/ui";

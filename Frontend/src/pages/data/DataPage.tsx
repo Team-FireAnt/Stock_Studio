@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
+import { Link } from "@/components/link";
 import { TimeLines } from "@/chart/TimeLines";
 import { DayPicker, useMarketDays } from "@/components/Calendar";
 import { StockName } from "@/components/stock";

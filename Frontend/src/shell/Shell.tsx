@@ -1,5 +1,6 @@
 import { Component, useEffect, useState, type ReactNode } from "react";
-import { Link, useLocation } from "react-router";
+import { useLocation, useNavigate } from "react-router";
+import { Link } from "@/components/link";
 import { Icon } from "@/components/Icon";
 import { classes, ConfirmHost } from "@/components/ui";
 import { marketState, serverNow, timeLabel } from "@/lib/clock";
@@ -82,15 +83,16 @@ function BottomBar() {
   const state = useStore(marketState);
   const link = useStore(marketSocket.link);
   const lamp = link !== "open" ? "warn" : state && state.session !== "closed" ? "on" : "";
+  const navigate = useNavigate();
   return (
     <footer className="bottombar">
       <span className={classes("lamp", lamp)} title={link === "open" ? "실시간으로 받고 있어요" : "연결이 끊겼어요"} />
       {[["KOSPI", "코스피"], ["KOSDAQ", "코스닥"]].map(([name, label]) => {
         const index = indices.find((item) => item.name === name);
         return (
-          <span key={name} className="bottom-index">
+          <button key={name} type="button" className="bottom-index" onClick={() => void navigate(`/index/${name.toLowerCase()}`)}>
             {label} <b>{number(index?.value, 2)}</b> <span className={toneOf(index?.change_pct)}>{percent(index?.change_pct)}</span>
-          </span>
+          </button>
         );
       })}
       <span className="grow" />

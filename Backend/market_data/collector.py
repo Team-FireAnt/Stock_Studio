@@ -1,6 +1,6 @@
 """수집기: LS증권의 실시간 시세를 받아 큐와 ClickHouse에 넣는다. `python -m market_data.collector`
 
-체결은 큐로, 호가와 VI와 지수는 지금처럼 바로 ClickHouse로 간다. 빠진 체결을 찾아 채우는 일도 여기서 한다.
+체결은 큐로, 호가와 VI와 지수와 LS 뉴스 제목은 지금처럼 바로 ClickHouse로 간다. 빠진 체결을 찾아 채우는 일도 여기서 한다.
 LS의 토큰을 함께 써야 해서다. 받는 일이 늘 먼저이고, 나머지가 막혀도 받는 일은 멈추지 않는다.
 """
 
@@ -165,7 +165,7 @@ class Collector:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(json.dumps({name: stocks[i :: len(names)] for i, name in enumerate(names)}), encoding="utf-8")
         if not ls.add_others(plan, self.config):
-            log.warning("no session has room for VI, market state and indices")
+            log.warning("no session has room for VI, market state, indices or news")
         count = sum(each.tr_code == ls.TRADE for sessions in plan.values() for session in sessions for each in session)
         log.info("%d stocks over %d keys and %d sessions", count, len(names), sum(map(len, plan.values())))
         return plan

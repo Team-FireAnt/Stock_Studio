@@ -90,6 +90,26 @@ ENGINE = MergeTree
 PARTITION BY toYYYYMM(ts)
 ORDER BY (code, ts, recv_ts);
 
+-- LS증권 실시간 뉴스 제목. 본문은 t3102로 realkey를 물어 받는다. 20일이 지나면 지워진다.
+CREATE TABLE IF NOT EXISTS {db}.ls_news
+(
+    realkey      String,                                          -- LS 뉴스 키값
+    ts           DateTime64(3, 'Asia/Seoul') CODEC(Delta, ZSTD(1)), -- LS가 준 날짜와 시각
+    recv_ts      DateTime64(6, 'Asia/Seoul') CODEC(Delta, ZSTD(1)), -- 수집기가 받은 시각
+    source       LowCardinality(String),
+    key_id       LowCardinality(String),
+    kind         LowCardinality(String),                          -- 뉴스구분자(id)
+    title        String CODEC(ZSTD(3)),
+    codes        String CODEC(ZSTD(3)),                           -- 종목마다 12자리(앞의 0 여섯, 종목코드 6자리)를 이어 붙인 것
+    category_id  String CODEC(ZSTD(3)),                           -- LS 문서에 없는 칸(categoryid)
+    code_accu    String CODEC(ZSTD(3)),                           -- LS 문서에 없는 칸(codeaccu)
+    raw          String CODEC(ZSTD(3))
+)
+ENGINE = MergeTree
+PARTITION BY toYYYYMMDD(recv_ts)
+ORDER BY (recv_ts, realkey)
+TTL toDateTime(recv_ts) + INTERVAL 20 DAY;
+
 -- 뉴스 기사 (python -m news_collector)
 -- 발행 시각 순으로 정렬해 저장한다. 시간 순으로 읽으려면 ORDER BY pub_ts, link.
 -- 같은 기사가 다시 들어오면 병합될 때 한 행만 남는다. 병합 전 중복까지 없애려면 FROM news_articles FINAL.

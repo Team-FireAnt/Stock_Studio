@@ -10,7 +10,7 @@ import pytest
 
 from market_data import ls
 from market_data.config import Config
-from market_data.ls import BOOK, INDEX, TRADE, Answer, Registration, Row
+from market_data.ls import BOOK, INDEX, NEWS, TRADE, Answer, Registration, Row
 from market_data.tick import Tick
 from shared import clock
 from tests.market_data.conftest import DAY
@@ -100,6 +100,29 @@ def test_registration_result_is_not_a_price() -> None:
     assert ls.read_message(message("XYZ", "", {"a": "1"}), NOW, "k") is None
 
 
+NEWS_BODY = {"date": "20261230", "time": "093000", "id": "17", "realkey": "k1", "title": "[시험] A&amp;B 수주", "code": "000000990010", "bodysize": "10", "categoryid": "01", "codeaccu": "C"}
+
+
+def test_reads_a_news_title() -> None:
+    row = ls.read_message(message(NEWS, "NWS001", NEWS_BODY), NOW, "key_1")
+    assert isinstance(row, Row) and row.table == "ls_news"
+    assert row.values[:-1] == ("k1", clock.at(DAY, 9, 30) * 1_000, int(NOW * 1_000_000), "LS", "key_1", "17", "[시험] A&B 수주", "000000990010", "01", "C")
+    assert json.loads(row.values[-1]) == NEWS_BODY
+    assert ls.read_message(message(NEWS, "NWS001", {**NEWS_BODY, "title": " "}), NOW, "k") is None
+
+
+@pytest.mark.parametrize("day", ["", "20200101", "20261399"])
+def test_news_with_a_strange_date_uses_the_received_time(day: str) -> None:
+    row = ls.read_message(message(NEWS, "NWS001", {**NEWS_BODY, "date": day}), NOW, "k")
+    assert isinstance(row, Row) and row.values[1] == int(NOW * 1_000)
+
+
+def test_broken_letters_in_a_title_do_not_lose_the_news() -> None:
+    text = message(NEWS, "NWS001", {**NEWS_BODY, "title": "가나@다"}).encode().replace(b"@", b"\xb0\n")
+    row = ls.read_message(text, NOW, "k")
+    assert isinstance(row, Row) and row.values[6].endswith("\n" + json.loads('"\\ub2e4"'))
+
+
 # --- 등록 나누기 ---
 
 
@@ -119,6 +142,15 @@ def test_trades_are_registered_before_orderbooks(config: Config) -> None:
     with_others = [session for sessions in plan.values() for session in sessions if any(each.tr_code == INDEX for each in session)]
     assert len(with_others) == 1
     assert [each.tr_code for each in with_others[0][-4:]] == ["UVI", "JIF", INDEX, INDEX]  # 지수가 맨 뒤다
+    with_news = [session for sessions in plan.values() for session in sessions if any(each.tr_code == NEWS for each in session)]
+    assert len(with_news) == 1 and with_news[0] is not with_others[0] and with_news[0][-1] == Registration(NEWS, "NWS001")
+
+
+def test_news_shares_a_session_when_there_is_only_one(config: Config) -> None:
+    plan = ls.allocate(["990010"], ["a"], config)
+    assert ls.add_others(plan, config) and plan["a"][0][-1].tr_code == NEWS
+    full = ls.allocate([f"{i:06d}" for i in range(300)], ["a"], config)
+    assert not ls.add_others(full, config)  # 자리가 없으면 종목만 받는다
 
 
 def test_too_many_stocks_for_a_key_is_refused(config: Config) -> None:

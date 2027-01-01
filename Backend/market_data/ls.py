@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import contextlib
+import html
 import json
 import logging
 import os
@@ -14,6 +16,7 @@ import random
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any, NamedTuple
 from urllib.parse import urlsplit
 
@@ -28,13 +31,15 @@ from shared import clock
 log = logging.getLogger(__name__)
 
 SOURCE = "LS"
-TRADE, BOOK, HALT, MARKET, INDEX = "US3", "UH1", "UVI", "JIF", "IJ_"
+TRADE, BOOK, HALT, MARKET, INDEX, NEWS = "US3", "UH1", "UVI", "JIF", "IJ_", "NWS"
 INDEX_NAMES = {"001": "KOSPI", "301": "KOSDAQ"}
 OTHERS = ((HALT, "0000000000"), (MARKET, "0"), (INDEX, "001"), (INDEX, "301"))  # 지수를 맨 뒤에 둔다. 이것 때문에 끊긴 적이 있다
+NEWS_KEY = "NWS001"
+RISKY = (INDEX, NEWS)  # 등록하자마자 거듭 끊기면 빼고 종목만 받는 것
 
 ACCEPTED = "00000"
 TOO_MANY = "10011"  # 연결 수 초과
-INDEX_DROP_SECONDS = 5.0  # 지수를 등록하고 이 안에 끊기면 지수 때문으로 본다
+RISKY_DROP_SECONDS = 5.0  # 지수나 뉴스를 등록하고 이 안에 끊기면 그것 때문으로 본다
 RETRY_SECONDS = 20.0  # 거절된 등록을 다시 보내기까지
 RETRY_LIMIT = 3
 TOKEN_SPARE_SECONDS = 5.0  # 만료 조금 뒤에 새 토큰을 받는다. 앞서 받으면 지금 것과 같은 때에 끝난다
@@ -80,7 +85,10 @@ class Answer(NamedTuple):
 
 def read_message(text: str | bytes, received: float, key_id: str) -> Tick | Row | list[Row] | Answer | None:
     """LS가 보낸 것 하나를 우리 모양으로 바꾼다. 모르는 종류면 None. VI 하나에는 KRX와 NXT의 것이 함께 와서 여러 줄이 된다."""
-    message = json.loads(text)
+    try:
+        message = json.loads(text)
+    except ValueError:  # 뉴스 제목에는 깨진 글자나 줄바꿈이 그대로 올 수 있다
+        message = json.loads(text.decode("utf-8", "replace") if isinstance(text, bytes) else text, strict=False)
     header, body = message["header"], message.get("body")
     if header.get("rsp_cd") is not None:
         return Answer(header.get("tr_cd") or "", header.get("tr_key") or "", header["rsp_cd"], header.get("rsp_msg") or "")
@@ -163,7 +171,21 @@ def _read_index(body: dict[str, str], received: float, key_id: str, tr_key: str)
     return Row("market_index", (code, _moment(body["time"], received) * 1_000, int(received * 1_000_000), SOURCE, key_id, "kr_index", INDEX_NAMES[code], INDEX, price, change, rate, *others, *amounts, json.dumps(body, ensure_ascii=False)))
 
 
-_READERS: dict[str, Callable[[dict[str, str], float, str, str], Tick | Row | list[Row] | None]] = {TRADE: _read_trade, BOOK: _read_book, HALT: _read_halt, MARKET: _read_market, INDEX: _read_index}
+def _read_news(body: dict[str, str], received: float, key_id: str, _: str) -> Row | None:
+    """뉴스 제목. 본문은 오지 않는다. categoryid와 codeaccu는 LS 문서에 없는데 실제로 오는 칸이라 뜻을 모른 채 그대로 둔다."""
+    texts = {name: str(value or "").replace("\x00", " ").strip() for name, value in body.items()}
+    title = html.unescape(texts.get("title", ""))
+    if not title:
+        return None
+    moment = received
+    with contextlib.suppress(ValueError):
+        given = datetime.strptime(texts.get("date", "") + texts.get("time", "")[:6], "%Y%m%d%H%M%S").replace(tzinfo=clock.KST).timestamp()
+        moment = given if abs(given - received) < 30 * 86_400 else received  # 터무니없는 날짜는 쓰지 않는다
+    others = [texts.get(name, "") for name in ("code", "categoryid", "codeaccu")]
+    return Row("ls_news", (texts.get("realkey", ""), int(moment * 1_000), int(received * 1_000_000), SOURCE, key_id, texts.get("id", ""), title, *others, json.dumps(body, ensure_ascii=False)))
+
+
+_READERS: dict[str, Callable[[dict[str, str], float, str, str], Tick | Row | list[Row] | None]] = {TRADE: _read_trade, BOOK: _read_book, HALT: _read_halt, MARKET: _read_market, INDEX: _read_index, NEWS: _read_news}
 
 
 def _number(text: str | None) -> int:
@@ -380,13 +402,15 @@ def _split(name: str, codes: list[str], config: Config) -> list[list[Registratio
 
 
 def add_others(plan: dict[str, list[list[Registration]]], config: Config) -> bool:
-    """VI, 장 상태, 지수를 자리가 남은 연결 하나의 맨 뒤에 넣는다. 자리가 없으면 거짓."""
-    for sessions in plan.values():
-        for session in sessions:
-            if len(session) + len(OTHERS) <= config.registrations_per_session:
-                session += [Registration(*other) for other in OTHERS]
-                return True
-    return False
+    """VI, 장 상태, 지수를 자리가 남은 연결 하나의 맨 뒤에 넣고, 뉴스는 되도록 다른 연결에 넣는다. 자리가 없으면 거짓."""
+    sessions = [session for each in plan.values() for session in each]
+    chosen = next((session for session in sessions if len(session) + len(OTHERS) <= config.registrations_per_session), None)
+    if chosen is not None:
+        chosen += [Registration(*other) for other in OTHERS]
+    roomy = [session for session in sessions if len(session) < config.registrations_per_session]
+    if roomy:
+        next((session for session in roomy if session is not chosen), roomy[0]).append(Registration(NEWS, NEWS_KEY))
+    return chosen is not None and bool(roomy)
 
 
 # --- 실시간 연결 ---
@@ -419,8 +443,8 @@ class Session:
         self.accepted = 0
         self.refused = 0
         self.received = 0
-        self._index_drops = 0
-        self._index_at: float | None = None  # 이번 연결에서 지수를 등록한 때
+        self._risky_drops = 0
+        self._risky_at: float | None = None  # 이번 연결에서 지수나 뉴스를 등록한 때
         self._retries: dict[Registration, int] = {}  # 이번 연결에서 거절당한 횟수
 
     async def run(self) -> None:
@@ -436,7 +460,7 @@ class Session:
                 reason = f"{type(error).__name__}: {error}"
             finally:
                 self.connected = False
-            self._leave_index_out_if_it_drops()
+            self._leave_risky_out_if_it_drops()
             failures = 0 if time.monotonic() - started > self.config.reconnect_stable_seconds else failures
             delay = min(2.0**failures, self.config.reconnect_max_seconds) + random.random()
             failures = min(failures + 1, 30)
@@ -445,7 +469,7 @@ class Session:
 
     async def _stay(self) -> None:
         token = await self.api.token()
-        self.accepted, self.refused, self._index_at = 0, 0, None
+        self.accepted, self.refused, self._risky_at = 0, 0, None
         self._retries.clear()
         async with connect(self.config.ls_ws_url, ping_interval=self.config.ping_seconds, ping_timeout=self.config.ping_seconds, compression=None, max_size=2**20, open_timeout=10, close_timeout=1) as socket:
             self.connected = True
@@ -467,8 +491,8 @@ class Session:
         await asyncio.sleep(delay)
         for each in wanted:
             await self.pace.wait()
-            if each.tr_code == INDEX:
-                self._index_at = time.monotonic()
+            if each.tr_code in RISKY:
+                self._risky_at = time.monotonic()
             await socket.send(json.dumps({"header": {"token": token, "tr_type": "3"}, "body": {"tr_cd": each.tr_code, "tr_key": each.tr_key}}))
 
     def _read(self, text: str | bytes, socket: Any, token: str) -> None:
@@ -504,11 +528,11 @@ class Session:
             task = asyncio.create_task(self._register(socket, token, [each], RETRY_SECONDS))
             task.add_done_callback(lambda done: done.cancelled() or done.exception())  # 그사이 끊겼으면 다시 붙을 때 모두 등록한다
 
-    def _leave_index_out_if_it_drops(self) -> None:
-        """지수를 등록하자마자 두 번 끊기면 지수를 빼고 종목만 받는다."""
-        if self._index_at is None:
+    def _leave_risky_out_if_it_drops(self) -> None:
+        """지수나 뉴스를 등록하자마자 두 번 끊기면 그것을 빼고 나머지만 받는다."""
+        if self._risky_at is None:
             return
-        self._index_drops = self._index_drops + 1 if time.monotonic() - self._index_at < INDEX_DROP_SECONDS else 0
-        if self._index_drops >= 2:
-            self.wanted = [each for each in self.wanted if each.tr_code != INDEX]
-            log.error("%s: dropped twice right after registering the index. leaving the index out", self.name)
+        self._risky_drops = self._risky_drops + 1 if time.monotonic() - self._risky_at < RISKY_DROP_SECONDS else 0
+        if self._risky_drops >= 2:
+            self.wanted = [each for each in self.wanted if each.tr_code not in RISKY]
+            log.error("%s: dropped twice right after registering the index or news. leaving them out", self.name)

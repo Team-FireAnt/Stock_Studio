@@ -7,7 +7,7 @@
 ```text
 fake_ls ──체결──> collector ──> Redis ticks:trade ──┬──> db_writer ──> ClickHouse ──> minute_store ──> var/bars
    ^                  │                             └──> server ──> 화면(/api, /ws/market)
-   └──빠진 체결 조회──┘──호가, VI, 지수────────────────────> ClickHouse ──> server
+   └──빠진 체결 조회──┘──호가, VI, 지수, 뉴스 제목──────────> ClickHouse ──> server
 ```
 
 체결은 큐를 거친다. 그래서 DB 저장이 멈춰도 화면은 계속 나오고, 화면 서버를 다시 켜도 저장은 이어진다.
@@ -143,7 +143,7 @@ curl -X POST localhost:18090/control -d '{"drop_next": {"code": "990010", "count
 | `config.py`, `db.py`, `schema.py` | 설정, ClickHouse 연결, 시험용 표 만들기 |
 | `tick.py`, `tick_queue.py` | 체결의 모양, Redis Streams. 다른 큐로 바꾸면 `tick_queue.py`만 고친다 |
 | `ls.py` | LS에만 있는 이름, 모양, 한도 전부. 다른 증권사로 바꾸면 이 파일만 고친다 |
-| `collector.py`, `queue_sender.py`, `tables.py` | 받은 것을 나누기, 큐에 넣기, 호가·VI·지수를 DB에 넣기 |
+| `collector.py`, `queue_sender.py`, `tables.py` | 받은 것을 나누기, 큐에 넣기, 호가·VI·지수·LS 뉴스 제목을 DB에 넣기 |
 | `halts.py` | 거래 정지 목록을 5분마다 받아 달라진 종목을 저장하기 |
 | `gaps.py`, `gap_match.py`, `coverage.py` | 빠진 체결 찾기와 묻기, KRX와 NXT의 순서 맞추기, 채운 구간 기억하기 |
 | `db_writer.py`, `trade_store.py` | 큐의 체결을 두 번 넣지 않고 저장하기 |

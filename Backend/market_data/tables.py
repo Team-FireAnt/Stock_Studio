@@ -1,4 +1,4 @@
-"""큐를 거치지 않는 것(호가, VI, 장 상태, 지수)을 모아 ClickHouse에 넣는다(지금-규칙 2번).
+"""큐를 거치지 않는 것(호가, VI, 장 상태, 지수, 뉴스 제목)을 모아 ClickHouse에 넣는다(지금-규칙 2번).
 
 표마다 따로 돈다. 하나가 막혀도 나머지와 체결은 기다리지 않는다.
 """
@@ -28,6 +28,7 @@ TABLES: dict[str, tuple[tuple[str, str], ...]] = {
     "market_events": (("symbol", "LowCardinality(String)"), *_WHEN, *_WHO, ("venue", "LowCardinality(String)"), ("kind", "LowCardinality(String)"), ("state", "LowCardinality(String)"), ("price", "UInt32"), ("raw", "String")),
     "market_index": (("code", "LowCardinality(String)"), *_WHEN, *_WHO, *((name, "LowCardinality(String)") for name in ("kind", "name", "tr")),
                      *((name, "Float64") for name in ("price", "change", "change_rate", "open", "high", "low")), ("volume", "UInt64"), ("value", "UInt64"), ("raw", "String")),
+    "ls_news": (("realkey", "String"), *_WHEN, *_WHO, ("kind", "LowCardinality(String)"), *((name, "String") for name in ("title", "codes", "category_id", "code_accu", "raw"))),
 }  # fmt: skip
 
 BATCH = 50_000

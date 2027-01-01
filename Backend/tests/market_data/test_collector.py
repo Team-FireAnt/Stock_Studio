@@ -142,10 +142,19 @@ async def test_every_trade_is_stored_once(config: Config, client: db.Client, mar
     assert client.query("SELECT uniqExact(name) FROM market_index").result_rows == [(2,)]
 
 
+async def test_news_titles_are_stored(config: Config, client: db.Client, market: SampleMarket, set_clock: Callable[..., None]) -> None:
+    set_clock(9, 0, 8)
+    async with faking(market) as (fake, address), collecting(config, fake, address) as rig:
+        await until(lambda: ("NWS", "NWS001") in rig.registered)
+        fake._deliver("NWS", "NWS001", {"date": f"{DAY:%Y%m%d}", "time": "090008", "id": "17", "realkey": "k1", "title": "지어낸 기사", "code": "000000990010"})
+        await until(lambda: rig.collector.tables["ls_news"].stored == 1, 10, "the news")
+    assert client.query("SELECT realkey, toUnixTimestamp(ts), title, codes, category_id FROM ls_news").result_rows == [("k1", clock.at(DAY, 9, 0, 8), "지어낸 기사", "000000990010", "")]
+
+
 async def test_trades_are_registered_first_and_slowly(config: Config, market: SampleMarket, set_clock: Callable[..., None]) -> None:
     set_clock(9, 0, 8)
     async with faking(market) as (fake, address), collecting(config, fake, address, registrations_per_second=20.0) as rig:
-        await until(lambda: len(rig.registered) == 10)
+        await until(lambda: len(rig.registered) == 11)
         times = list(fake.registered_at)
     per_code = [kind for kind, _ in rig.registered]
     for code in CODES:

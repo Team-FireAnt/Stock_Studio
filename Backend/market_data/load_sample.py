@@ -36,7 +36,7 @@ from shared import clock, market_calendar, settings
 
 VERSION = 1  # 넣는 내용을 바꾸면 올린다. 그러면 다음에 돌릴 때 다시 넣는다
 
-HISTORY_TABLES = ("ticks_trade", "ticks_orderbook", "market_events", "market_index", "news_articles", "news_mentions", "news_press", "dart_disclosures",
+HISTORY_TABLES = ("ticks_trade", "ticks_orderbook", "market_events", "market_index", "ls_news", "news_articles", "news_mentions", "news_press", "dart_disclosures",
                   "dart_corps", "dart_supply_contracts", "candles_minute", "candles_minute_days", "candles_day", "share_changes", "stock_info", "tick_gaps", "market_state")  # fmt: skip
 
 EVENT_COLUMNS = ("symbol", "ts", "recv_ts", "source", "key_id", "venue", "kind", "state", "price", "raw")

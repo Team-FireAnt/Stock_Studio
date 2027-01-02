@@ -11,6 +11,9 @@
 #   on_a.sh keep-news         LS 뉴스 제목이 20일 뒤 지워지지 않게 하기
 #   on_a.sh graph 서버B주소   공시, 뉴스, 테마를 그래프 DB에도 따로 넣기. on_b.sh를 먼저 돌려 둔다
 #   on_a.sh graph off         그래프 DB에 넣기 그만두기
+#   on_a.sh evening           저녁 6시 넘어 낸 공시(접수일이 다음 영업일)를 그날 저녁에 받게 고치기
+#   on_a.sh evening look      저녁 공시가 그날 들어왔는지 보기
+#   on_a.sh evening undo      되돌리기
 #   on_a.sh look              모두 잘 도는지 보기
 # 시세를 받는 stock-tick-collector는 건드리지 않는다.
 set -uo pipefail
@@ -107,6 +110,23 @@ case ${1:-} in
     sleep 30
     for name in $DART $NEWS $WRITER; do echo "-- $name | $(docker ps -a --filter "name=^$name$" --format '{{.Status}}')"; docker logs --since 1m --tail 4 $name 2>&1 | cut -c1-200; done
     echo "지난 것은 뒤에서 넣고 있어요. 'on_a.sh look'으로 볼 수 있어요." ;;
+  evening)
+    case ${2:-} in
+      undo) python3 "$HERE/patch_evening.py" "$CODE" undo && docker restart $DART >/dev/null && echo "저녁 공시를 예전처럼 접수일에 받아요."; exit ;;
+      look)
+        docker logs --since 24h $DART 2>&1 | grep '접수일이' | tail -5 | cut -c1-200
+        echo "접수일보다 먼저 받은 공시 (접수일, 건수, 처음 받은 때, 마지막 받은 때)"
+        sql "SELECT rcept_dt, count(), min(recv_ts), max(recv_ts) FROM dart_disclosures FINAL WHERE rcept_dt >= today() - 7 AND toDate(recv_ts) < rcept_dt GROUP BY rcept_dt ORDER BY rcept_dt"
+        sql "SELECT recv_ts, rcept_no, corp_name, report_nm FROM dart_disclosures FINAL WHERE rcept_dt >= today() - 7 AND toDate(recv_ts) < rcept_dt AND report_nm LIKE '%주요사항보고서%' ORDER BY recv_ts DESC LIMIT 5"
+        exit ;;
+    esac
+    options=(--rm)
+    old stock-dart-evening-check evening_check.py || { echo "바꾼 것은 없어요."; exit 1; }
+    python3 "$HERE/patch_evening.py" "$CODE" || exit 1
+    docker restart $DART >/dev/null || exit 1
+    sleep 20
+    docker ps -a --filter "name=^$DART$" --format '{{.Names}} | {{.Status}}'
+    docker logs --since 1m --tail 5 $DART 2>&1 | cut -c1-200 ;;
   look)
     docker ps -a --format '{{.Names}} | {{.Status}}' | grep -E 'stock-(dart|news|ls-night|graph-writer)'
     for name in stock-dart-accounts stock-dart-events stock-dart-rest stock-news-past stock-news-words stock-ls-night $WRITER; do docker container inspect $name >/dev/null 2>&1 && { echo "-- $name"; docker logs --tail 4 $name 2>&1 | cut -c1-200; }; done
@@ -117,5 +137,5 @@ case ${1:-} in
     docker container inspect stock-ls-night >/dev/null 2>&1 && sql "SELECT 'ClickHouse의 테마', day, uniqExact(theme_code), count() FROM ls_themes FINAL GROUP BY day ORDER BY day DESC LIMIT 3" && sql "SELECT 'ClickHouse의 LS 본문', count() FROM ls_news_bodies FINAL"
     docker container inspect stock-dart-rest >/dev/null 2>&1 && [ "$(sql "EXISTS TABLE dart_documents")" = 1 ] && sql "SELECT 'ClickHouse의 공시 원문 ' || status, count() FROM dart_documents FINAL GROUP BY status"
     true ;;
-  *) sed -n '2,15p' "$0"; exit 1 ;;
+  *) sed -n '2,18p' "$0"; exit 1 ;;
 esac

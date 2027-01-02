@@ -25,7 +25,7 @@ CHANGES = {
          '        try:\n'
          '            rows = await self.query(f"SELECT rcept_no FROM {DISCLOSURES} WHERE rcept_dt = toDate(%(d)s)", {"d": day.isoformat()})\n'
          '        except Exception as e:  # noqa: BLE001 - ClickHouse 가 멈춰도 새날의 공시는 그래프 DB 에 계속 넣는다\n'
-         '            if day != today():\n'
+         '            if day < today():\n'
          '                raise\n'
          '            log.warning("저장한 공시를 확인하지 못함. 오늘 것이 아직 없다고 보고 받는다: %s", type(e).__name__)\n'
          '            return set()\n'),

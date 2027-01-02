@@ -10,6 +10,8 @@ pub const MAX_STOP_LOSS: i64 = 300_000;
 pub const MAX_DEPTH: usize = 256;
 /// `stdev`의 가장 작은 창.
 pub const MIN_STDEV_WINDOW: u16 = 2;
+/// 지표 하나의 기간과 이력 첨자의 최댓값(봉 수). 분 단위 인자에는 적용하지 않는다(R12).
+pub const MAX_LOOKBACK_BARS: u16 = 10_000;
 /// 준비 봉 수의 상한(결정 R22).
 pub const MAX_WARMUP_BARS: u32 = 5_000;
 /// 한 종목을 전량 청산할 때까지 허용하는 매수 주문 수. 적지 않으면 1이다(R14).

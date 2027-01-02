@@ -110,6 +110,29 @@ fn units_that_do_not_fit_are_refused() {
 }
 
 #[test]
+fn every_window_checks_its_own_bar_limit() {
+    // X10. 한도는 각 창에 적용한다. 중첩된 식의 준비 봉 수는 따로 계산한다.
+    for name in ["sma", "ema", "rsi", "highest", "lowest", "stdev"] {
+        let source = |n: &str| in_block(&format!("x = {name}(close, {n})"));
+        compiled(&source("10000"));
+        compiled(&source("9999 + 1"));
+        for n in ["10001", "65535", "10000 + 1"] {
+            let issue = error(&source(n));
+            assert_eq!(issue.code, "E_WINDOW", "{name} {n}");
+            assert!(issue.message.contains(name) && issue.message.contains("10000"));
+        }
+        assert_eq!(error_code(&source("10001m")), "E_UNIT");
+    }
+    compiled(&in_block("x = sma(ema(close, 10000), 10000)"));
+    compiled(&in_block("x = stdev(close, 2)"));
+    assert_eq!(error_code(&in_block("x = stdev(close, 1)")), "E_WINDOW");
+    assert_eq!(
+        error_code(&in_block("n = 10001\nx = sma(close, n)")),
+        "E_WINDOW"
+    );
+}
+
+#[test]
 fn history_reaches_back_but_never_forward() {
     // L04
     for index in ["-1", "65536", "volume", "1.5", "1m"] {

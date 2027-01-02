@@ -5,7 +5,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use alchemy_module::fixed::{self, SCALE};
-use alchemy_module::limits::{MAX_DEPTH, MAX_INDICATORS, MIN_STDEV_WINDOW};
+use alchemy_module::limits::{MAX_DEPTH, MAX_INDICATORS, MAX_LOOKBACK_BARS, MIN_STDEV_WINDOW};
 use alchemy_module::{BinaryOp, Field, Kind, Module, Node, StrategyKind, WindowOp};
 
 use crate::diagnostic::{Diagnostic, Result};
@@ -426,10 +426,10 @@ impl<'p, 'a> Checker<'p, 'a> {
         } else {
             1
         };
-        let size = read_count(bars).filter(|size| *size >= minimum).ok_or_else(|| {
+        let size = read_count(bars).filter(|size| (minimum..=MAX_LOOKBACK_BARS).contains(size)).ok_or_else(|| {
             if bars.kind == Kind::Number {
                 let message = format!(
-                    "{name}의 봉 수는 {minimum}~65535 사이의 정수로 적으세요. 계산한 값이나 변하는 값은 쓸 수 없습니다."
+                    "{name}의 봉 수는 {minimum}부터 {MAX_LOOKBACK_BARS}까지의 고정된 정수여야 합니다. {name}(close, 20)처럼 적으세요."
                 );
                 return self.error_from(id, "E_WINDOW", message);
             }

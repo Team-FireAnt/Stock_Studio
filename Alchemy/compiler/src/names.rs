@@ -19,45 +19,48 @@ pub fn find_window(name: &str) -> Option<WindowOp> {
 /// 값을 돌려주는 함수.
 pub fn is_function(name: &str) -> bool {
     find_window(name).is_some()
-        || matches!(
-            name,
-            "crosses_above" | "crosses_below" | "within" | "contains_stock" | "stock_count"
-        )
+        || matches!(name, "cross_up" | "cross_down" | "within" | "has" | "count")
 }
 
 /// 문장으로만 쓰는 출력과 주문.
 pub fn is_statement(name: &str) -> bool {
-    matches!(name, "plot" | "marker" | "hline" | "panel" | "buy" | "sell")
+    matches!(name, "draw" | "mark" | "line" | "panel" | "buy" | "sell")
 }
 
 pub fn is_reserved(name: &str) -> bool {
     find_keyword(name).is_some()
-        || Field::find(name).is_some()
+        || crate::source_fields::find(name).is_some()
         || is_function(name)
         || is_statement(name)
         || matches!(
             name,
             "leader"
                 | "market"
-                | "position"
                 | "fill"
                 | "bar_close"
                 | "candle"
                 | "stop_loss"
+                | "half"
+                | "all"
+                | "vs"
+                | "my"
+                | "last"
+                | "day"
+                | "bar"
                 | "max_buys"
         )
 }
 
 pub fn find_color(name: &str) -> Option<String> {
     let color = match name {
-        "빨강" | "red" => "#E53935",
-        "주황" | "orange" => "#FB8C00",
-        "노랑" | "yellow" => "#FDD835",
-        "초록" | "green" => "#43A047",
-        "파랑" | "blue" => "#1E88E5",
-        "보라" | "purple" => "#8E24AA",
-        "회색" | "gray" => "#757575",
-        "검정" | "black" => "#212121",
+        "red" => "#E53935",
+        "orange" => "#FB8C00",
+        "yellow" => "#FDD835",
+        "green" => "#43A047",
+        "blue" => "#1E88E5",
+        "purple" => "#8E24AA",
+        "gray" => "#757575",
+        "black" => "#212121",
         _ => {
             let digits = name.strip_prefix('#')?;
             let is_hex = digits.len() == 6 && digits.bytes().all(|byte| byte.is_ascii_hexdigit());
@@ -69,10 +72,10 @@ pub fn find_color(name: &str) -> Option<String> {
 
 pub fn find_shape(name: &str) -> Option<&'static str> {
     Some(match name {
-        "원" | "circle" => "circle",
-        "별" | "star" => "star",
-        "위" | "up" => "up",
-        "아래" | "down" => "down",
+        "circle" => "circle",
+        "star" => "star",
+        "up" => "up",
+        "down" => "down",
         _ => return None,
     })
 }
@@ -88,11 +91,12 @@ pub fn suggest_name(name: &str) -> String {
     let prefix = format!("{group}.");
     let names = Field::ALL
         .iter()
-        .map(|field| field.name())
+        .filter_map(|field| crate::source_fields::source_name(*field))
+        .chain(["leader.last.close"])
         .filter(|name| name.starts_with(&prefix))
         .collect::<Vec<_>>();
     if names.is_empty() {
-        return "점으로 이은 이름은 position.shares처럼 정해진 것만 쓸 수 있습니다.".into();
+        return "점으로 이은 이름은 my.shares처럼 정해진 것만 쓸 수 있습니다.".into();
     }
     format!("쓸 수 있는 이름: {}", names.join(", "))
 }
@@ -114,11 +118,11 @@ pub fn suggest_function(name: &str) -> &'static str {
             "볼린저밴드는 sma(close, 20) + 2 * stdev(close, 20)처럼 직접 적으세요."
         }
         "macd" => "MACD는 ema(close, 12) - ema(close, 26)처럼 직접 적으세요.",
-        "vwap" => "VWAP은 day_traded_value / day_volume으로 적으세요.",
+        "vwap" => "VWAP은 day.value / day.volume으로 적으세요.",
         "std" | "stddev" => "표준편차는 stdev(close, 20)으로 적으세요.",
         "max" | "min" => "최고가와 최저가는 highest(high, 20), lowest(low, 20)으로 적으세요.",
         _ => {
-            "쓸 수 있는 함수: sma, ema, rsi, stdev, highest, lowest, crosses_above, crosses_below, within, contains_stock, stock_count"
+            "쓸 수 있는 함수: sma, ema, rsi, stdev, highest, lowest, cross_up, cross_down, within, has, count"
         }
     }
 }
@@ -137,11 +141,11 @@ mod tests {
             "sma",
             "stdev",
             "within",
-            "plot",
+            "draw",
             "buy",
             "leader",
             "market",
-            "position",
+            "my",
             "fill",
             "bar_close",
             "candle",
@@ -158,9 +162,11 @@ mod tests {
 
     #[test]
     fn colors_become_hex() {
-        assert_eq!(find_color("빨강").as_deref(), Some("#E53935"));
+        assert_eq!(find_color("red").as_deref(), Some("#E53935"));
         assert_eq!(find_color("#aabbcc").as_deref(), Some("#AABBCC"));
-        for name in ["", "분홍", "#12345", "#1234567", "#12345g", "aabbcc"] {
+        for name in [
+            "", "빨강", "pink", "#12345", "#1234567", "#12345g", "aabbcc",
+        ] {
             assert_eq!(find_color(name), None, "{name}");
         }
     }

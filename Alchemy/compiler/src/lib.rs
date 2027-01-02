@@ -10,6 +10,7 @@ mod literal;
 mod names;
 mod parser;
 mod report;
+mod source_fields;
 mod source_text;
 mod statements;
 mod types;
@@ -18,12 +19,12 @@ mod warmup;
 use std::borrow::Cow;
 
 use alchemy_module::fixed::SCALE;
-use alchemy_module::{Field, Kind, Module, StrategyKind};
+use alchemy_module::{Kind, Module, StrategyKind};
 
 pub use cards::{Card, CardKind, CardValue};
 pub use diagnostic::{Diagnostic, Position, Span};
 pub use parser::Leader;
-pub use report::{check, write_check, write_errors};
+pub use report::{check, write_check, write_errors, write_source_check};
 pub use warmup::Warmup;
 
 use checker::Checker;
@@ -42,8 +43,29 @@ pub struct Compiled {
     pub cards: Vec<Card>,
 }
 
-/// 소스를 실행 계획으로 바꾼다.
-pub fn compile(source: &str) -> std::result::Result<Compiled, Diagnostic> {
+/// 모듈 형식에 없는 입력도 원문의 타입과 위치는 검사한다.
+/// 검사 전용 노드가 실행이나 직렬화로 넘어가지 않게 이 구조체는 공개하지 않는다.
+struct Analysis {
+    draft: Compiled,
+    unavailable: Option<Diagnostic>,
+    leader_previous: bool,
+}
+
+/// 현재 모듈에 담을 수 있는 실행 계획만 반환한다.
+pub fn compile(source: &str) -> Result<Compiled> {
+    let analysis = analyze(source)?;
+    match analysis.unavailable {
+        Some(error) => Err(error),
+        None => Ok(analysis.draft),
+    }
+}
+
+/// 실행 환경과 관계없이 소스의 문법과 단위를 검사한다.
+pub fn validate(source: &str) -> Result<()> {
+    analyze(source).map(|_| ())
+}
+
+fn analyze(source: &str) -> Result<Analysis> {
     let source = normalize(source);
     let program = parser::parse(&source)?;
     let kind = decide_kind(&program)?;
@@ -60,11 +82,15 @@ pub fn compile(source: &str) -> std::result::Result<Compiled, Diagnostic> {
     if program.kind.is_some() || module.needs_version_2() {
         module.version = 2;
     }
-    Ok(Compiled {
-        warmup: warmup::count_warmup(&module),
-        module,
-        leader: program.leader,
-        cards,
+    Ok(Analysis {
+        unavailable: checker.unavailable,
+        leader_previous: checker.leader_previous,
+        draft: Compiled {
+            warmup: warmup::count_warmup(&module),
+            module,
+            leader: program.leader,
+            cards,
+        },
     })
 }
 
@@ -97,7 +123,7 @@ fn decide_kind(program: &Program<'_>) -> Result<StrategyKind> {
             let ExprKind::Name(name) = &expression.kind else {
                 return None;
             };
-            Some((Field::find(name)?, &expression.token))
+            Some((source_fields::find(name)?, &expression.token))
         })
     };
     let orders = program.expressions.iter().filter_map(|expression| {
@@ -126,7 +152,7 @@ fn decide_kind(program: &Program<'_>) -> Result<StrategyKind> {
         )),
         (StrategyKind::Trade, _, Some(token)) => Err(token.error(
             "E_KIND",
-            "매매 기록(fill)은 차트 전략에서만 읽을 수 있습니다. 이 전략의 보유는 position.shares로 읽거나, 그리는 코드를 따로 chart 전략으로 나누세요.",
+            "매매 기록(fill)은 차트 전략에서만 읽을 수 있습니다. 이 전략의 보유는 my.shares로 읽거나, 그리는 코드를 따로 chart 전략으로 나누세요.",
         )),
         _ => Ok(kind),
     }

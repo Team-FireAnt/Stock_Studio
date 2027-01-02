@@ -3,7 +3,7 @@
 use alchemy_module::json::JsonWriter;
 use alchemy_module::{Field, Module};
 
-use crate::{compile, Compiled, Diagnostic, Span};
+use crate::{analyze, Compiled, Diagnostic, Span};
 
 /// 장중 실행이 받는 봉 길이(명세 10.8).
 const LIVE_MINUTES: [u16; 1] = [1];
@@ -13,12 +13,40 @@ const BACKTEST_MINUTES: [u16; 5] = [1, 5, 15, 30, 60];
 /// 소스를 검사한 결과를 JSON 한 줄로 준다.
 pub fn check(source: &str) -> String {
     let mut writer = JsonWriter::new();
-    write_check(&mut writer, &compile(source));
+    write_source_check(&mut writer, source);
     writer.into_string()
 }
 
 pub fn write_check(writer: &mut JsonWriter<'_>, result: &Result<Compiled, Diagnostic>) {
-    let compiled = result.as_ref().ok();
+    write_result(writer, result.as_ref(), false, false);
+}
+
+/// CLI에서 검사 성공 여부와 실행 가능 여부를 구분한다.
+pub fn write_source_check(writer: &mut JsonWriter<'_>, source: &str) -> bool {
+    match analyze(source) {
+        Ok(analysis) => {
+            write_result(
+                writer,
+                Ok(&analysis.draft),
+                analysis.unavailable.is_some(),
+                analysis.leader_previous,
+            );
+            true
+        }
+        Err(error) => {
+            write_result(writer, Err(&error), false, false);
+            false
+        }
+    }
+}
+
+fn write_result(
+    writer: &mut JsonWriter<'_>,
+    result: Result<&Compiled, &Diagnostic>,
+    unavailable: bool,
+    leader_previous: bool,
+) {
+    let compiled = result.ok();
     let module = compiled.map(|compiled| &compiled.module);
     let fields = module.map(Module::fields).unwrap_or_default();
     writer.begin_object();
@@ -31,12 +59,16 @@ pub fn write_check(writer: &mut JsonWriter<'_>, result: &Result<Compiled, Diagno
             .as_deref(),
     );
     writer.key("errors");
-    write_errors(writer, result.as_ref().err());
+    write_errors(writer, result.err());
     writer.key("kind");
     writer.optional_string(module.map(|module| module.kind.name()));
     writer.key("required_fields");
     writer.begin_array();
-    for column in module.into_iter().flat_map(Module::required_columns) {
+    let mut columns = module.map(Module::required_columns).unwrap_or_default();
+    if leader_previous {
+        columns.insert("leader.prev_day_close");
+    }
+    for column in columns {
         writer.string(column);
     }
     writer.end_array();
@@ -46,7 +78,10 @@ pub fn write_check(writer: &mut JsonWriter<'_>, result: &Result<Compiled, Diagno
         writer.key(name);
         writer.bool(is_required);
     };
-    require("leader", fields.iter().any(|field| field.is_leader()));
+    require(
+        "leader",
+        leader_previous || fields.iter().any(|field| field.is_leader()),
+    );
     require("relations", fields.iter().any(|field| field.is_relation()));
     // 체결마다 계산하는 문법(on tick)은 없다. 체결가 손절은 코드가 아니라 실행 설정이 정한다.
     require("ticks", false);
@@ -95,7 +130,10 @@ pub fn write_check(writer: &mut JsonWriter<'_>, result: &Result<Compiled, Diagno
     writer.end_array();
     writer.key("unsupported_modes");
     writer.begin_array();
-    for (mode, reason) in module.map(find_unsupported_modes).unwrap_or_default() {
+    for (mode, reason) in module
+        .map(|module| find_unsupported_modes(module, unavailable))
+        .unwrap_or_default()
+    {
         writer.begin_object();
         writer.key("mode");
         writer.string(mode);
@@ -134,10 +172,10 @@ fn write_span(writer: &mut JsonWriter<'_>, span: Span) {
 }
 
 /// 이 코드를 돌릴 수 없는 실행 방법과 까닭.
-fn find_unsupported_modes(module: &Module) -> Vec<(&'static str, &'static str)> {
+fn find_unsupported_modes(module: &Module, unavailable: bool) -> Vec<(&'static str, &'static str)> {
     let mut modes = Vec::new();
     // 우리 시세 표에 없는 값은 어느 경로에서도 넣어 줄 수 없다(명세 10.1). 명령줄에 넣는 TSV에는 직접 적을 수 있다.
-    if module.fields().into_iter().any(is_missing_in_our_data) {
+    if unavailable || module.fields().into_iter().any(is_missing_in_our_data) {
         modes.extend([
             ("browser", "field_unavailable"),
             ("backtest", "field_unavailable"),

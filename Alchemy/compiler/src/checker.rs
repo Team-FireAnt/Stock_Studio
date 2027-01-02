@@ -5,14 +5,14 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use alchemy_module::fixed::{self, SCALE};
-use alchemy_module::limits::{MAX_DEPTH, MAX_INDICATORS, MIN_STDEV_WINDOW};
+use alchemy_module::limits::{MAX_DEPTH, MAX_INDICATORS, MAX_LOOKBACK_BARS, MIN_STDEV_WINDOW};
 use alchemy_module::{BinaryOp, Field, Kind, Module, Node, StrategyKind, WindowOp};
 
 use crate::diagnostic::{Diagnostic, Result};
 use crate::lexer::{Token, TokenKind};
 use crate::literal::{read_number, read_text};
 use crate::names::{find_window, is_function, is_statement, suggest_function, suggest_name};
-use crate::parser::{Expr, ExprId, ExprKind, Program};
+use crate::parser::{Expr, ExprId, ExprKind, Infix, Program};
 use crate::types::{combine, explain_mismatch};
 
 /// 식 하나를 확인한 결과.
@@ -29,6 +29,8 @@ pub struct Value {
 pub struct Checker<'p, 'a> {
     pub expressions: &'p [Expr<'a>],
     pub module: Module,
+    pub unavailable: Option<Diagnostic>,
+    pub leader_previous: bool,
     /// 노드마다의 종류. `module.nodes`와 순서가 같다.
     pub kinds: Vec<Kind>,
     /// 노드를 처음 만든 식. 변수에 담은 조건도 원래 식으로 보여 주려고 둔다.
@@ -41,6 +43,8 @@ impl<'p, 'a> Checker<'p, 'a> {
     pub fn new(program: &'p Program<'a>, kind: StrategyKind, minutes: u16) -> Self {
         Self {
             expressions: &program.expressions,
+            unavailable: None,
+            leader_previous: false,
             module: Module {
                 version: 1,
                 kind,
@@ -80,7 +84,13 @@ impl<'p, 'a> Checker<'p, 'a> {
         Diagnostic::new(code, expression.token.span.to(expression.span), message)
     }
 
-    fn push(&mut self, node: Node, kind: Kind, is_series: bool, fixed: Option<i64>) -> Value {
+    pub(super) fn push(
+        &mut self,
+        node: Node,
+        kind: Kind,
+        is_series: bool,
+        fixed: Option<i64>,
+    ) -> Value {
         self.module.nodes.push(node);
         self.kinds.push(kind);
         Value {
@@ -141,7 +151,10 @@ impl<'p, 'a> Checker<'p, 'a> {
                 }
                 Ok(self.push(Node::Not(value.node), Kind::Bool, value.is_series, None))
             }
-            ExprKind::Binary(op, left, right) => {
+            ExprKind::Binary(Infix::Relative, left, right) => {
+                self.relative(token, *left, *right, depth)
+            }
+            ExprKind::Binary(Infix::Binary(op), left, right) => {
                 let left = self.check_nested(*left, depth)?;
                 let right = self.check_nested(*right, depth)?;
                 self.binary(token, *op, left, right)
@@ -173,7 +186,24 @@ impl<'p, 'a> Checker<'p, 'a> {
                 format!("신호는 다른 식에서 읽을 수 없습니다: {name}. 조건을 변수에 먼저 담고 그 변수를 쓰세요."),
             ));
         }
-        let Some(field) = Field::find(name) else {
+        if name == "leader.last.close" {
+            if self.module.leader.is_none() {
+                return Err(token.error(
+                    "E_LEADER",
+                    "leader.last.close를 읽으려면 먼저 기준 종목을 선언하세요.",
+                ));
+            }
+            self.leader_previous = true;
+            self.unavailable.get_or_insert_with(|| {
+                token.error(
+                    "E_UNSUPPORTED",
+                    "현재 모듈에서 leader.last.close를 단독으로 읽을 수 없습니다.",
+                )
+            });
+            // 타입 검사와 이력 계산에만 필요한 자리다. 상수로 접지 않으며 compile에서 내보내지 않는다.
+            return Ok(self.push(Node::Number(0), Kind::Price, true, None));
+        }
+        let Some(field) = crate::source_fields::find(name) else {
             let message = if is_function(name) || is_statement(name) {
                 format!("함수 이름 뒤에는 괄호가 필요합니다: {name}")
             } else {
@@ -195,17 +225,17 @@ impl<'p, 'a> Checker<'p, 'a> {
     fn history(&mut self, id: ExprId, input: ExprId, bars: ExprId, depth: usize) -> Result<Value> {
         let value = self.check_nested(input, depth)?;
         let bars = self.check_nested(bars, depth)?;
-        let count = read_count(bars).ok_or_else(|| {
+        let count = read_count(bars, 0).ok_or_else(|| {
             self.error_from(
                 id,
                 "E_HISTORY",
-                "[ ] 안에는 몇 봉 전인지를 0~65535 사이의 정수로 적으세요. 직전 봉은 [1]입니다.",
+                format!("[ ] 안에는 0부터 {MAX_LOOKBACK_BARS}까지의 고정된 정수를 적으세요. 현재 봉은 [0], 직전 봉은 [1]입니다."),
             )
         })?;
         if !value.is_series || value.kind == Kind::Event {
             let advice = match value.kind {
                 Kind::Event => "지난 사건은 within(stock.vi.started, 10m)으로 확인하세요.",
-                Kind::Stock | Kind::StockSet => "contains_stock(…)[1]처럼 판정한 결과에 적으세요.",
+                Kind::Stock | Kind::StockSet => "has(…)[1]처럼 판정한 결과에 적으세요.",
                 _ => "고정된 값은 봉마다 같습니다. [ ]를 지우세요.",
             };
             return Err(self.error_from(
@@ -220,6 +250,62 @@ impl<'p, 'a> Checker<'p, 'a> {
         Ok(self.push(Node::Lag(value.node, count), value.kind, true, None))
     }
 
+    fn relative(
+        &mut self,
+        token: &Token<'_>,
+        left: ExprId,
+        right: ExprId,
+        depth: usize,
+    ) -> Result<Value> {
+        // 전일 대비는 기존 모듈의 전용 계산을 사용한다. 반올림과 결측 처리를 그대로 유지한다.
+        let expression = |id: ExprId| &self.expressions[id].kind;
+        if let (ExprKind::Name(a), ExprKind::Name(b)) = (expression(left), expression(right)) {
+            let field = match (a.as_ref(), b.as_ref()) {
+                ("close", "last.close") => Some(Field::ChangePct),
+                ("leader.close", "leader.last.close") => Some(Field::LeaderChangePct),
+                _ => None,
+            };
+            if let Some(field) = field {
+                if field.is_leader() && self.module.leader.is_none() {
+                    return Err(self.error_at(left, "E_LEADER", "기준 종목을 먼저 선언하세요."));
+                }
+                return Ok(self.push(Node::Field(field), Kind::Ratio, true, None));
+            }
+        }
+        let a = self.check_nested(left, depth)?;
+        let b = self.check_nested(right, depth)?;
+        let Some(unit @ (Kind::Price | Kind::Money | Kind::Quantity | Kind::Krw)) =
+            combine(BinaryOp::Sub, a.kind, b.kind)
+        else {
+            return Err(token.error("E_UNIT", format!(
+                "vs의 왼쪽은 {}, 오른쪽은 {}입니다. close vs open처럼 같은 종류의 가격, 수량 또는 거래대금을 비교하세요.",
+                a.kind.name(), b.kind.name()
+            )));
+        };
+        // 일반 나눗셈은 0을 만나면 오류다. 양수로 증명되는 기준값만 기존 뺄셈과 나눗셈으로 내보낸다.
+        if !b.fixed.is_some_and(|value| value > 0) {
+            self.unavailable.get_or_insert_with(|| {
+                token.error(
+                    "E_UNSUPPORTED",
+                    "이 vs 식은 0 이하의 기준값을 모름으로 처리하는 모듈이 필요합니다.",
+                )
+            });
+        }
+        let series = a.is_series || b.is_series;
+        let difference = self.push(
+            Node::Binary(BinaryOp::Sub, a.node, b.node),
+            unit,
+            series,
+            None,
+        );
+        Ok(self.push(
+            Node::Binary(BinaryOp::Div, difference.node, b.node),
+            Kind::Ratio,
+            series,
+            None,
+        ))
+    }
+
     fn binary(
         &mut self,
         token: &Token<'_>,
@@ -227,7 +313,24 @@ impl<'p, 'a> Checker<'p, 'a> {
         left: Value,
         right: Value,
     ) -> Result<Value> {
-        let kind = combine(op, left.kind, right.kind).ok_or_else(|| {
+        // 비율 비교에서만 컴파일 시 확인한 무단위 0을 0%와 같이 본다.
+        let comparison_kind = |value: Value, other: Kind| {
+            if op.is_comparison()
+                && other == Kind::Ratio
+                && value.kind == Kind::Number
+                && value.fixed == Some(0)
+            {
+                Kind::Ratio
+            } else {
+                value.kind
+            }
+        };
+        let kind = combine(
+            op,
+            comparison_kind(left, right.kind),
+            comparison_kind(right, left.kind),
+        )
+        .ok_or_else(|| {
             token.error(
                 "E_UNIT",
                 explain_mismatch(&token.text, op, left.kind, right.kind),
@@ -254,10 +357,10 @@ impl<'p, 'a> Checker<'p, 'a> {
             return self.window(id, op, arguments, depth);
         }
         match name {
-            "crosses_above" | "crosses_below" => self.cross(id, arguments, depth),
+            "cross_up" | "cross_down" => self.cross(id, arguments, depth),
             "within" => self.within(id, arguments, depth),
-            "contains_stock" => self.contains_stock(id, arguments, depth),
-            "stock_count" => self.stock_count(id, arguments, depth),
+            "has" => self.has(id, arguments, depth),
+            "count" => self.count(id, arguments, depth),
             _ if is_statement(name) => Err(self.error_from(
                 id,
                 "E_NAME",
@@ -323,10 +426,10 @@ impl<'p, 'a> Checker<'p, 'a> {
         } else {
             1
         };
-        let size = read_count(bars).filter(|size| *size >= minimum).ok_or_else(|| {
+        let size = read_count(bars, minimum).ok_or_else(|| {
             if bars.kind == Kind::Number {
                 let message = format!(
-                    "{name}의 봉 수는 {minimum}~65535 사이의 정수로 적으세요. 계산한 값이나 변하는 값은 쓸 수 없습니다."
+                    "{name}의 봉 수는 {minimum}부터 {MAX_LOOKBACK_BARS}까지의 고정된 정수여야 합니다. {name}(close, 20)처럼 적으세요."
                 );
                 return self.error_from(id, "E_WINDOW", message);
             }
@@ -377,7 +480,7 @@ impl<'p, 'a> Checker<'p, 'a> {
                 format!("{name}에는 봉마다 변하고 단위가 같은 값 두 개가 필요합니다. {advice}"),
             ));
         }
-        let node = Node::Cross(name == "crosses_above", left.node, right.node);
+        let node = Node::Cross(name == "cross_up", left.node, right.node);
         self.push_indicator(id, node, Kind::Bool)
     }
 
@@ -416,9 +519,9 @@ impl<'p, 'a> Checker<'p, 'a> {
         Ok(value)
     }
 
-    fn contains_stock(&mut self, id: ExprId, arguments: &[ExprId], depth: usize) -> Result<Value> {
+    fn has(&mut self, id: ExprId, arguments: &[ExprId], depth: usize) -> Result<Value> {
         let [set, member] = arguments else {
-            return Err(self.arity_error(id, 2, "contains_stock(leader.suppliers, stock)"));
+            return Err(self.arity_error(id, 2, "has(leader.suppliers, stock)"));
         };
         let set = self.stock_set(id, *set, depth)?;
         let stock = self.check_nested(*member, depth)?;
@@ -426,16 +529,16 @@ impl<'p, 'a> Checker<'p, 'a> {
             return Err(self.error_at(
                 *member,
                 "E_TYPE",
-                "contains_stock의 두 번째 인자에는 stock을 적으세요. 지금 계산하는 종목이라는 뜻입니다.",
+                "has의 두 번째 인자에는 stock을 적으세요. 지금 계산하는 종목이라는 뜻입니다.",
             ));
         }
         let node = Node::ContainsStock(set.node, stock.node);
         Ok(self.push(node, Kind::Bool, true, None))
     }
 
-    fn stock_count(&mut self, id: ExprId, arguments: &[ExprId], depth: usize) -> Result<Value> {
+    fn count(&mut self, id: ExprId, arguments: &[ExprId], depth: usize) -> Result<Value> {
         let [set] = arguments else {
-            return Err(self.arity_error(id, 1, "stock_count(leader.suppliers)"));
+            return Err(self.arity_error(id, 1, "count(leader.suppliers)"));
         };
         let set = self.stock_set(id, *set, depth)?;
         Ok(self.push(Node::StockCount(set.node), Kind::Number, true, None))
@@ -450,8 +553,8 @@ fn range_error(token: &Token<'_>) -> Diagnostic {
 }
 
 /// 단위 없는 정수 상수로 적은 봉 수.
-fn read_count(value: Value) -> Option<u16> {
-    read_whole(value, Kind::Number)
+fn read_count(value: Value, minimum: u16) -> Option<u16> {
+    read_whole(value, Kind::Number).filter(|bars| (minimum..=MAX_LOOKBACK_BARS).contains(bars))
 }
 
 /// `5m`처럼 적은 1분 이상의 시간.

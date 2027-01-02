@@ -29,7 +29,7 @@ fn slice<'s>(source: &'s str, value: &CardValue) -> &'s str {
 fn the_result_has_the_shape_of_the_spec() {
     // 명세 4.10의 예.
     assert_eq!(
-        check("chart\non candle(5m) { plot(close) }"),
+        check("chart\non candle(5m) { draw(close) }"),
         concat!(
             r#"{"ok":true,"interval":"5m","errors":[],"kind":"chart","#,
             r#""required_fields":["bar_close_time","close"],"#,
@@ -38,12 +38,12 @@ fn the_result_has_the_shape_of_the_spec() {
             r#""cards":[],"unsupported_modes":[{"mode":"live","reason":"interval_unavailable"}]}"#
         )
     );
-    let broken = check("on candle(1m) {\n    x = 가격\n}\n");
+    let broken = check("on candle(1m) {\n    x = px\n}\n");
     assert_eq!(
         broken,
         concat!(
             r#"{"ok":false,"interval":null,"errors":[{"line":2,"column":9,"end_line":2,"end_column":11,"#,
-            r#""type":"E_NAME","message":"정의되지 않은 이름입니다: 가격. 쓰기 전에 가격 = … 줄로 먼저 정의하세요."}],"#,
+            r#""type":"E_NAME","message":"정의되지 않은 이름입니다: px. 쓰기 전에 px = … 줄로 먼저 정의하세요."}],"#,
             r#""kind":null,"required_fields":[],"#,
             r#""requirements":{"leader":false,"relations":false,"ticks":false,"fills":false},"#,
             r#""leader":null,"warmup_bars":0,"warmup_capped":false,"warmup_from_day_start":false,"#,
@@ -57,8 +57,8 @@ fn what_the_code_reads_is_listed() {
     let source = "leader = \"990010\"
 guard { stop_loss = 3% }
 on candle(1m) {
-    if contains_stock(leader.suppliers, stock) and leader.close > leader.close[1] { buy(1주) }
-    if close < prev_day_close { sell(position.shares) }
+    if has(leader.suppliers, stock) and leader.close > leader.close[1] { buy(1주) }
+    if close < last.close { sell(my.shares) }
 }
 ";
     let text = check(source);
@@ -93,7 +93,7 @@ on candle(1m) {
         result.get("warmup_from_day_start").and_then(Json::as_bool),
         Some(true)
     );
-    let fills = check("on candle(1m) { plot(fill.buy_price) }");
+    let fills = check("on candle(1m) { draw(fill.buy_price) }");
     assert!(fills.contains(r#""fills":true"#), "{fills}");
 }
 
@@ -105,16 +105,24 @@ fn warm_up_bars_follow_the_table() {
         ("rsi(close, 14)", 112, false),
         ("sma(close[1], 3)", 3, false),
         ("ema(ema(close, 12) - ema(close, 26), 9)", 140, false),
-        ("ema(close, 2000)", 5_000, true),
+        ("ema(close, 2000)", 8_000, false),
+        ("ema(close, 2500)", 10_000, false),
+        ("ema(close, 2501)", 10_000, true),
+        ("rsi(close, 1250)", 10_000, false),
+        ("rsi(close, 1251)", 10_000, true),
+        ("close[10000]", 10_000, false),
+        ("sma(close, 10000)", 9_999, false),
+        ("sma(close[1], 10000)", 10_000, false),
+        ("sma(close[2], 10000)", 10_000, true),
         ("close", 0, false),
         ("close[7]", 7, false),
         ("highest(high[1], 20)", 20, false),
         ("lowest(low, 20)", 19, false),
         ("stdev(close, 20)", 19, false),
         ("sma(close, 5001)", 5_000, false),
-        ("sma(close, 5002)", 5_000, true),
+        ("sma(close, 5002)", 5_001, false),
     ] {
-        let source = format!("on candle(1m) {{\n    plot({expression})\n}}\n");
+        let source = format!("on candle(1m) {{\n    draw({expression})\n}}\n");
         let warmup = compile(&source).unwrap().warmup;
         assert_eq!(
             (warmup.bars, warmup.is_capped),
@@ -122,18 +130,30 @@ fn warm_up_bars_follow_the_table() {
             "{expression}"
         );
         assert!(!warmup.from_day_start);
+        let text = check(&source);
+        let result = Json::parse(&text).unwrap();
+        assert_eq!(
+            result.get("warmup_bars").and_then(Json::as_integer),
+            Some(i64::from(bars)),
+            "{expression}"
+        );
+        assert_eq!(
+            result.get("warmup_capped").and_then(Json::as_bool),
+            Some(is_capped),
+            "{expression}"
+        );
     }
     // 교차는 앞 봉이 하나 더 필요하고, 사건은 분을 봉으로 바꿔 센다.
     for (minutes, test, bars) in [
-        (1, "crosses_above(sma(close, 5), sma(close, 20))", 20),
+        (1, "cross_up(sma(close, 5), sma(close, 20))", 20),
         (1, "within(stock.vi.started, 10m)", 10),
         (3, "within(stock.vi.started, 10m)", 4),
     ] {
         let source = format!("on candle({minutes}m) {{\n    signal x = {test}\n}}\n");
         assert_eq!(compile(&source).unwrap().warmup.bars, bars, "{test}");
     }
-    for expression in ["prev_day_close", "day_traded_value / day_volume"] {
-        let source = format!("on candle(1m) {{\n    plot({expression})\n}}\n");
+    for expression in ["last.close", "day.value / day.volume"] {
+        let source = format!("on candle(1m) {{\n    draw({expression})\n}}\n");
         assert!(
             compile(&source).unwrap().warmup.from_day_start,
             "{expression}"
@@ -145,10 +165,10 @@ fn warm_up_bars_follow_the_table() {
 fn cards_unfold_variables_and_point_at_their_numbers() {
     let source = "guard { stop_loss = 3% }
 on candle(1m) {
-    평균 = sma(close[1], 20)
-    많음 = volume > sma(volume, 5) * 1.5
-    if close > 평균 and 많음 { buy(10주) }
-    if rsi(close, 14) > 70 or close < 80000KRW { sell(position.shares) }
+    ma = sma(close[1], 20)
+    busy = volume > sma(volume, 5) * 1.5
+    if close > ma and busy { buy(10주) }
+    if rsi(close, 14) > 70 or close < 80000KRW { sell(my.shares) }
     if within(stock.vi.started, 5m) and volume > 100shares { sell(1주) }
 }
 ";
@@ -191,7 +211,7 @@ on candle(1m) {
 
 #[test]
 fn replacing_a_number_in_place_changes_only_that_number() {
-    let source = "guard { stop_loss = 3% }\non candle(1m) {\n    기준 = 1.5만원\n    if close > 기준 { buy(10주) }\n}\n";
+    let source = "guard { stop_loss = 3% }\non candle(1m) {\n    threshold = 1.5만원\n    if close > threshold { buy(10주) }\n}\n";
     let card = cards(source).remove(0);
     let value = &card.values[0];
     assert_eq!((slice(source, value), value.unit.as_str()), ("1.5", "만원"));
@@ -212,12 +232,12 @@ fn the_ways_to_run_depend_on_the_bars_and_the_data() {
         });
         modes.collect::<Vec<_>>()
     };
-    assert!(modes(1, "plot(close)").is_empty());
+    assert!(modes(1, "draw(close)").is_empty());
     for minutes in [5, 15, 30, 60] {
-        assert_eq!(modes(minutes, "plot(close)"), ["live interval_unavailable"]);
+        assert_eq!(modes(minutes, "draw(close)"), ["live interval_unavailable"]);
     }
     assert_eq!(
-        modes(7, "plot(close)"),
+        modes(7, "draw(close)"),
         ["backtest interval_unavailable", "live interval_unavailable"]
     );
     assert_eq!(
@@ -248,14 +268,10 @@ fn every_example_passes_and_matches_the_list() {
         let source = fs::read_to_string(examples().join(file)).unwrap();
         let compiled = compile(&source).unwrap_or_else(|error| panic!("{file}: {error:?}"));
         assert_eq!(compiled.module.kind.name(), read("kind"), "{file}");
-        // 서버는 주석 두 줄에서 이름과 설명을 읽는다. 목록과 같아야 어느 쪽을 써도 같은 화면이 나온다.
-        let mut comments = source.lines().map(|line| line.strip_prefix("// "));
-        assert_eq!(comments.next().flatten(), Some(read("name")), "{file}");
-        assert_eq!(
-            comments.next().flatten(),
-            Some(read("description")),
-            "{file}"
-        );
+        // 이름과 설명은 소스 바깥의 목록에 둔다. 소스의 첫 줄은 실행 종류다.
+        assert_eq!(source.lines().next(), Some(read("kind")), "{file}");
+        assert!(!read("name").is_empty());
+        assert!(!read("description").is_empty());
         listed.push(file.to_owned());
     }
     let mut files = fs::read_dir(examples())
@@ -304,8 +320,8 @@ fn the_command_answers_with_its_exit_code() {
         path.into_os_string().into_string().unwrap()
     };
     let (source, broken) = (
-        "on candle(1m) {\n    plot(close)\n}\n",
-        "on candle(1m) {\n    plot(x)\n}\n",
+        "on candle(1m) {\n    draw(close)\n}\n",
+        "on candle(1m) {\n    draw(x)\n}\n",
     );
     let (good, bad) = (write("good.alc", source), write("bad.alc", broken));
     let output = write("out.albc", "앞에 있던 것");
@@ -323,6 +339,27 @@ fn the_command_answers_with_its_exit_code() {
         let expected = (Some(code), check(content) + "\n", String::new());
         assert_eq!(run(&["check", "--json", path], None), expected);
         assert_eq!(run(&["check", "--json", "-"], Some(content)), expected);
+    }
+
+    // 검사 가능한 소스라도 모듈에 없는 동작을 내보내거나 기존 출력 파일을 덮어쓰면 안 된다.
+    for text in [
+        "on candle(1m) { draw(volume vs volume[1]) }",
+        "leader = \"990010\"\non candle(1m) { draw(leader.last.close) }",
+    ] {
+        let json = check(text);
+        assert!(json.contains(r#""ok":true"#), "{json}");
+        assert!(json.contains("field_unavailable"), "{json}");
+        assert_eq!(
+            run(&["check", "--json", "-"], Some(text)),
+            (Some(0), json + "\n", String::new())
+        );
+        assert_eq!(run(&["check", "-"], Some(text)).0, Some(0));
+        for args in [&["disasm", "-"][..], &["compile", "-", "-o", &output]] {
+            let (code, stdout, stderr) = run(args, Some(text));
+            assert_eq!((code, stdout.as_str()), (Some(1), ""));
+            assert!(stderr.contains("E_UNSUPPORTED"), "{stderr}");
+            assert_eq!(fs::read_to_string(&output).unwrap(), "앞에 있던 것");
+        }
     }
 
     // 컴파일에 실패하면 앞에 저장한 모듈을 지우지 않는다.

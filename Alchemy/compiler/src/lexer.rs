@@ -4,9 +4,6 @@
 
 use std::borrow::Cow;
 
-use unicode_ident::{is_xid_continue, is_xid_start};
-use unicode_normalization::{is_nfc, UnicodeNormalization};
-
 use crate::diagnostic::{Diagnostic, Position, Result, Span};
 use crate::literal::measure_number;
 
@@ -156,7 +153,7 @@ impl<'a> Lexer<'a> {
     }
 
     pub fn next(&mut self) -> Result<Token<'a>> {
-        self.skip_blanks();
+        self.skip_blanks()?;
         let source = self.remaining;
         let Some(first) = source.chars().next() else {
             return self.end();
@@ -172,7 +169,7 @@ impl<'a> Lexer<'a> {
             }
             '"' => self.text(),
             '0'..='9' => self.number(),
-            _ if first == '_' || is_xid_start(first) => Ok(self.name()),
+            _ if first == '_' || first.is_ascii_alphabetic() => Ok(self.name()),
             _ => {
                 let Some((kind, width)) = find_symbol(source) else {
                     let token = self.take(TokenKind::End, first.len_utf8());
@@ -185,7 +182,7 @@ impl<'a> Lexer<'a> {
         }
     }
 
-    fn skip_blanks(&mut self) {
+    fn skip_blanks(&mut self) -> Result<()> {
         loop {
             let source = self.remaining;
             if source.starts_with([' ', '\t']) {
@@ -193,16 +190,37 @@ impl<'a> Lexer<'a> {
                 self.position.column += 1;
             } else if source.starts_with("//") {
                 let width = source.find('\n').unwrap_or(source.len());
-                self.position.column += source[..width].chars().count();
+                self.check_ascii(&source[..width])?;
+                self.position.column += width;
                 self.remaining = &source[width..];
             } else if self.wrapped > 0 && source.starts_with('\n') {
                 self.remaining = &source[1..];
                 self.position.line += 1;
                 self.position.column = 1;
             } else {
-                return;
+                return Ok(());
             }
         }
+    }
+
+    // 숫자 뒤의 단위는 number에서만 읽는다. 나머지는 위반한 한 글자를 가리킨다.
+    fn check_ascii(&self, text: &str) -> Result<()> {
+        if let Some(index) = text.find(|ch: char| !ch.is_ascii_graphic() && ch != ' ') {
+            let start = Position {
+                line: self.position.line,
+                column: self.position.column + index,
+            };
+            let end = Position {
+                column: start.column + 1,
+                ..start
+            };
+            return Err(Diagnostic::new(
+                "E_LEX",
+                Span { start, end },
+                "문구와 주석에는 영문, 숫자, 공백과 ASCII 기호만 쓰세요.",
+            ));
+        }
+        Ok(())
     }
 
     fn end(&mut self) -> Result<Token<'a>> {
@@ -232,7 +250,10 @@ impl<'a> Lexer<'a> {
                     ));
                 }
                 '\\' => is_escaped = true,
-                '"' => return Ok(self.take(TokenKind::Text, index + 1)),
+                '"' => {
+                    self.check_ascii(&source[..index])?;
+                    return Ok(self.take(TokenKind::Text, index + 1));
+                }
                 _ => {}
             }
         }
@@ -247,7 +268,7 @@ impl<'a> Lexer<'a> {
     fn number(&mut self) -> Result<Token<'a>> {
         let source = self.remaining;
         let width = measure_number(source);
-        let is_broken = |next: char| is_xid_continue(next) || matches!(next, '.' | '%');
+        let is_broken = |next: char| next.is_alphanumeric() || matches!(next, '_' | '.' | '%');
         if !source[width..].starts_with(is_broken) {
             return Ok(self.take(TokenKind::Number, width));
         }
@@ -261,12 +282,9 @@ impl<'a> Lexer<'a> {
         let source = self.remaining;
         let first = source.chars().next().map_or(0, char::len_utf8);
         let width = source[first..]
-            .find(|next| !is_xid_continue(next))
+            .find(|next: char| !(next.is_ascii_alphanumeric() || next == '_'))
             .map_or(source.len(), |rest| first + rest);
         let mut token = self.take(TokenKind::Name, width);
-        if !is_nfc(&token.text) {
-            token.text = Cow::Owned(token.text.nfc().collect());
-        }
         token.kind = find_keyword(&token.text).unwrap_or(TokenKind::Name);
         token
     }
@@ -351,6 +369,9 @@ fn explain_unknown(character: char) -> String {
         '×' => "곱하기는 *로 적으세요.",
         '÷' => "나누기는 /로 적으세요.",
         '₩' | '￦' => "금액은 10000원처럼 뒤에 원을 붙이세요.",
+        _ if character.is_alphabetic() => {
+            "이름은 영문, 숫자, 밑줄로 쓰세요. 한글은 숫자 뒤의 단위와 배수에만 쓸 수 있습니다."
+        }
         _ => "지우거나 쓸 수 있는 기호로 바꾸세요.",
     };
     // 보이지 않는 글자는 번호로 적어야 무엇을 지울지 알 수 있다.

@@ -1,9 +1,8 @@
-// 기준 종목의 고객사
-// 기준 종목이 3% 이상 올랐고 고객사면 2주를 사요
+trade
 leader = "990010"
 guard { stop_loss = 3% }
 
 on candle(1m) {
-    is_customer = contains_stock(leader.customers, stock)
-    if is_customer and leader.change_from_prev_close_pct >= 3% { buy(2주) }
+    is_customer = has(leader.customers, stock)
+    if is_customer and leader.close vs leader.last.close >= 3% { buy(2주) }
 }

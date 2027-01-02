@@ -18,7 +18,7 @@ fn place(error: &Diagnostic) -> String {
 #[test]
 fn every_mistake_is_reported_at_its_own_place() {
     let cases = CASES.split("=== ").skip(1).collect::<Vec<_>>();
-    assert_eq!(cases.len(), 42);
+    assert_eq!(cases.len(), 44);
     for case in cases {
         let (number, rest) = case.split_once('\n').unwrap();
         let (expected, source) = rest.split_once('\n').unwrap();
@@ -37,17 +37,17 @@ fn a_message_tells_how_to_fix_the_problem() {
         ("x = volume > 1000", "주를 붙여"),
         ("x = bollinger(close, 20)", "stdev(close, 20)"),
         ("x = macd(close)", "ema(close, 12)"),
-        ("x = 평균", "평균 = …"),
-        ("x = position.profit", "position.return_pct"),
+        ("x = avg", "avg = …"),
+        ("x = my.profit", "my.ratio"),
         ("x = 3 %", "3%"),
         ("x = low < close < high", "and"),
         ("x = close > open && close > low", "and"),
         ("if close > open { buy(10) }", "buy(10주)"),
-        ("if close > open { alert(\"삼\") }", "buy(10주)"),
+        ("if close > open { alert(\"B\") }", "buy(10주)"),
         ("alert(close > open)", "signal"),
-        ("plot(close, \"분홍\")", "빨강"),
-        ("marker(close > open, \"가\", \"빨강\", \"네모\")", "별"),
-        ("hline(70)", "80000원"),
+        ("draw(close, \"pink\")", "red"),
+        ("mark(close > open, \"A\", \"red\", \"square\")", "star"),
+        ("line(70)", "80000원"),
         ("signal x = close > open or", "값이나 식"),
     ] {
         let error = compile(&block(line)).expect_err(line);

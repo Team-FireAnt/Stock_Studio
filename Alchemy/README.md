@@ -8,7 +8,7 @@
 | `target/release/alchemy-vm` | 백테스트와 켜 둔 매매 전략 |
 | `browser/alchemy.js`, `browser/alchemy.wasm` | 화면의 편집기, 차트, 디버거. 위의 둘과 같은 Rust 코드다 |
 
-[실행 가능한 문법](guide/ai-guide.md)과 [구현 예정인 v0.3 변경 사항](Alchemy-Spec.md#versions)을 구분해 읽는다.
+[컴파일러 읽기](guide/compiler.md)에서 v0.6 소스 검사와 모듈 생성 범위를 확인한다. 전략을 작성할 때는 [예제와 작성 가이드](guide/ai-guide.md)를 참고한다.
 
 ## 만들기
 
@@ -102,8 +102,8 @@ cargo fmt --all --check
 
 | 명세의 사례 | 시험 |
 |---|---|
-| 4.2의 모듈, L01~L06, V05, X01의 앞부분, X11, X20, S-01, S-05 | `compiler/tests/spec_cases.rs` |
-| 진단 42개의 코드와 줄, 칸 | `compiler/tests/diagnostics.rs` |
+| 4.2의 모듈, L01~L06, V05, X01의 앞부분, X03의 `max_buys` 설정, X10, X11, X20, S-01, S-05 | `compiler/tests/spec_cases.rs` |
+| 진단 44개의 코드와 줄, 칸 | `compiler/tests/diagnostics.rs` |
 | 4.10의 검사 결과, 카드의 자리, X22, 예제 11개 | `compiler/tests/check.rs` |
 | S-06(임의의 글자, 깊은 입력) | `compiler/tests/hostile.rs`, `module/src/text.rs` |
 | AI 설명서의 코드가 모두 맞는지 | `compiler/tests/guide.rs` |
@@ -115,6 +115,7 @@ cargo fmt --all --check
 | 차트 전략과 매매 기록: X19, X21, I02 | `vm/tests/chart.rs` |
 | 회사 관계: G01, G03, X05의 관계 부분, S-02 | `vm/tests/relations.rs` |
 | G02 | `vm/src/assemble.rs` |
+| X10의 실행 전 검사 | `vm/src/plan.rs` |
 | 거래정지: 5.6의 `halted` | `vm/tests/halts.rs` |
 | 명령줄: V02, I01, I03, A-02, 메모리 상한(X07의 자원 초과) | `vm/tests/command.rs` |
 | 네이티브와 wasm의 답이 같은지(A-03, I04), 요청의 `leader`(X20), 실행끼리의 격리(X07의 VM 부분), 1만 번 `peek` | `browser/alchemy.test.js` |
@@ -128,7 +129,6 @@ cargo fmt --all --check
 | X02, X13의 `buy_max` | 금액이나 남은 현금으로 사는 것(R15)은 제안이다. 쓰면 `E_UNIT`, `E_NAME`으로 알린다 |
 | X05의 계약 부분, X18 | 계약 체결·해지(R07)는 문법과 데이터 모양이 협의 전이다. 쓰면 `E_NAME`으로 알린다 |
 | X09 | 장중에 기록을 켜고 끄는 것(R05)은 제안이다 |
-| X10의 컴파일러 진단 | 컴파일러는 아직 65,535봉까지 통과시킨다. VM이 10,000봉을 넘는 전략을 실행하지 않는 것은 `vm/src/plan.rs`에서 시험한다 |
 | X23의 호가 모형 | 체결은 계좌가 가린다. VM은 `--external-fills`일 때 `fill_model`을 `null`로 적는다 |
 | X07의 조회·중지, S-03 | 누구의 실행인지는 서비스 서버가 가린다 |
 | X08, X16, X17, T-01, T-04~T-07 | 되살리기, 늦은 봉과 장 시간, 주문 중복, 전체 중지는 서비스 서버와 계좌가 맡는다 |

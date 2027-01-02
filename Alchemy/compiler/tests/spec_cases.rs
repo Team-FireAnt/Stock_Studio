@@ -38,7 +38,7 @@ fn the_disassembly_of_the_first_signal_matches_the_spec() {
     let source = "on bar_close(1m) {
     prior_avg_close = sma(close[1], 3)
     signal above_avg_close = close > prior_avg_close
-    plot(prior_avg_close)
+    draw(prior_avg_close)
 }";
     let expected = "ALCHEMY 1 1 0
 FIELD close
@@ -77,17 +77,18 @@ fn units_that_do_not_fit_are_refused() {
     assert_eq!(error_code(&in_block("x = sma(close, 5m)")), "E_UNIT");
     assert_eq!(error_code(&in_block("x = sma(close, 0)")), "E_WINDOW");
     for (line, code) in [
+        ("x = close / open > 1.02", "E_UNIT"),
         ("x = close > volume", "E_UNIT"),
         ("x = close * close", "E_UNIT"),
         ("x = close > 100", "E_UNIT"),
-        ("x = close + open > traded_value", "E_UNIT"),
+        ("x = close + open > value", "E_UNIT"),
         ("x = close and open", "E_UNIT"),
         ("x = true + 1", "E_UNIT"),
-        ("x = stock.ticker > \"990010\"", "E_UNIT"),
+        ("x = stock.code > \"990010\"", "E_UNIT"),
         ("x = not close", "E_TYPE"),
         ("x = -true", "E_TYPE"),
         ("signal x = stock.vi.started", "E_TYPE"),
-        ("x = contains_stock(leader.suppliers, stock)", "E_LEADER"),
+        ("x = has(leader.suppliers, stock)", "E_LEADER"),
     ] {
         let source = in_block(line);
         assert_eq!(error_code(&source), code, "{line}");
@@ -95,28 +96,72 @@ fn units_that_do_not_fit_are_refused() {
     for line in [
         "x = close * 1.01",
         "x = close - open > 100원",
-        "x = close / open > 1.02",
+        "x = close / open > 102%",
         "x = (close - open) / open > 3%",
-        "x = traded_value / volume > close",
+        "x = value / volume > close",
         "x = close > 1억원 / 10000",
         "x = volume > sma(volume, 20) * 1.5",
-        "x = change_from_prev_close_pct >= 3%",
-        "x = bar_open_time < bar_close_time",
-        "x = stock.ticker == \"990010\"",
+        "x = close vs last.close >= 3%",
+        "x = bar.start < bar.end",
+        "x = stock.code == \"990010\"",
     ] {
         compiled(&in_block(line));
     }
 }
 
 #[test]
+fn every_window_checks_its_own_bar_limit() {
+    // X10. 한도는 각 창에 적용한다. 중첩된 식의 준비 봉 수는 따로 계산한다.
+    for name in ["sma", "ema", "rsi", "highest", "lowest", "stdev"] {
+        let source = |n: &str| in_block(&format!("x = {name}(close, {n})"));
+        compiled(&source("10000"));
+        compiled(&source("9999 + 1"));
+        for n in ["10001", "65535", "10000 + 1"] {
+            let issue = error(&source(n));
+            assert_eq!(issue.code, "E_WINDOW", "{name} {n}");
+            assert!(issue.message.contains(name) && issue.message.contains("10000"));
+        }
+        assert_eq!(error_code(&source("10001m")), "E_UNIT");
+    }
+    compiled(&in_block("x = sma(ema(close, 10000), 10000)"));
+    compiled(&in_block("x = stdev(close, 2)"));
+    assert_eq!(error_code(&in_block("x = stdev(close, 1)")), "E_WINDOW");
+    assert_eq!(
+        error_code(&in_block("n = 10001\nx = sma(close, n)")),
+        "E_WINDOW"
+    );
+}
+
+#[test]
 fn history_reaches_back_but_never_forward() {
     // L04
-    for index in ["-1", "65536", "volume", "1.5", "1m"] {
+    for index in [
+        "-1", "10001", "65535", "65536", "9999 + 2", "volume", "1.5", "1m",
+    ] {
         let source = in_block(&format!("x = close[{index}]"));
         assert_eq!(error_code(&source), "E_HISTORY", "{index}");
     }
     compiled(&in_block("x = close[0]"));
-    compiled(&in_block("x = close[65535]"));
+    compiled(&in_block("x = close[10000]"));
+    compiled(&in_block("n = 10000\nx = close[n]"));
+    compiled(&in_block("x = sma(close, 10000)[10000]"));
+    let issue = error(&in_block("n = 10001\nx = close[n]"));
+    assert_eq!(issue.code, "E_HISTORY");
+    assert_eq!(issue.span.start.line, 3);
+    assert!(issue.message.contains("10000"));
+}
+
+#[test]
+fn minute_arguments_are_independent_of_the_bar_limit() {
+    for duration in ["10001m", "65535m"] {
+        compiled(&format!("on candle({duration}) {{ draw(close) }}"));
+        compiled(&in_block(&format!(
+            "signal vi = within(stock.vi.started, {duration})"
+        )));
+        compiled(&in_trade(&format!(
+            "if close > open {{ buy(1주, close, {duration}) }}"
+        )));
+    }
 }
 
 #[test]
@@ -136,34 +181,28 @@ fn buying_needs_a_stop_loss_within_the_limit() {
         compiled(&with_stop_loss(stop_loss));
     }
     // 팔기만 하는 전략에는 없어도 된다.
-    compiled(&in_block("if close < open { sell(position.shares) }"));
+    compiled(&in_block("if close < open { sell(my.shares) }"));
 }
 
 #[test]
-fn names_are_compared_after_normalization_and_places_follow_the_source() {
-    // L06. 분해형 `평균`으로 정하고 조합형으로 읽는다.
+fn non_ascii_names_fail_at_the_source_character() {
     let decomposed = "\u{1111}\u{1167}\u{11bc}\u{1100}\u{1172}\u{11ab}";
-    let source = |name: &str| {
-        in_block(&format!(
-            "{name} = sma(close, 3)\n    signal 넘음 = close > 평균\n    plot({name})"
-        ))
-    };
-    assert_eq!(
-        module_text(&source(decomposed)),
-        module_text(&source("평균"))
-    );
-
-    // BOM과 CRLF는 줄과 칸을 바꾸지 않는다.
-    let plain = in_block("평균 = sma(close, 3)\n    x = 평균 + 1주");
+    for name in [decomposed, "평균", "avg가격"] {
+        let plain = in_block(&format!("{name} = sma(close, 3)"));
+        let windows = format!("\u{feff}{}", plain.replace('\n', "\r\n"));
+        assert_eq!(error(&plain), error(&windows));
+        let at = error(&plain);
+        assert_eq!(at.code, "E_LEX");
+        assert_eq!(
+            at.span.start.column,
+            if name.starts_with("avg") { 8 } else { 5 }
+        );
+    }
+    let plain = in_block("ma = sma(close, 3)\n    x = ma + 1주");
     let windows = format!("\u{feff}{}", plain.replace('\n', "\r\n"));
     assert_eq!(error(&plain), error(&windows));
     let start = error(&windows).span.start;
     assert_eq!((start.line, start.column), (3, 12));
-
-    // 분해형 이름 뒤의 칸은 화면에 보이는 글자가 아니라 소스에 있는 글자 수로 센다.
-    let line = format!("{decomposed} = close + 1주");
-    let place = line.chars().position(|letter| letter == '+').unwrap() + 1;
-    assert_eq!(error(&in_block(&line)).span.start.column, place + 4);
 }
 
 #[test]
@@ -229,36 +268,33 @@ fn a_standard_deviation_needs_two_bars() {
 fn the_kind_follows_the_code_and_not_the_comments() {
     // X11, R08
     let kind = |source: &str| compiled(source).module.kind;
-    let comment = in_block("plot(close) // buy(10주), sell, guard, position");
+    let comment = in_block("draw(close) // buy(10shares), sell, guard, my");
     assert_eq!(kind(&comment), StrategyKind::Chart);
-    let text = in_block("marker(close > open, \"buy(1주)\")");
+    let text = in_block("mark(close > open, \"buy(1shares)\")");
     assert_eq!(kind(&text), StrategyKind::Chart);
-    let mixed = in_block("plot(close)\n    if close < open { sell(1주) }");
+    let mixed = in_block("draw(close)\n    if close < open { sell(1주) }");
     assert_eq!(kind(&mixed), StrategyKind::Trade);
     assert_eq!(
-        kind("guard { stop_loss = 3% }\non candle(1m) {\n    plot(close)\n}\n"),
+        kind("guard { stop_loss = 3% }\non candle(1m) {\n    draw(close)\n}\n"),
         StrategyKind::Trade
     );
-    assert_eq!(
-        kind(&in_block("plot(position.shares)")),
-        StrategyKind::Trade
-    );
+    assert_eq!(kind(&in_block("draw(my.shares)")), StrategyKind::Trade);
     // 첫 줄에 적으면 그대로 따른다.
     let named = |name: &str, source: &str| format!("{name}\n{source}");
     assert_eq!(kind(&named("chart", &comment)), StrategyKind::Chart);
     assert_eq!(kind(&named("trade", &comment)), StrategyKind::Trade);
     assert_eq!(
-        kind(&named("\n// 설명\ntrade", &mixed)),
+        kind(&named("\n// description\ntrade", &mixed)),
         StrategyKind::Trade
     );
 
     for source in [
         named("chart", &mixed),
         named("chart", &in_block("if false { sell(1주) }")),
-        named("chart", &in_block("plot(position.shares)")),
+        named("chart", &in_block("draw(my.shares)")),
         named(
             "chart",
-            "guard { stop_loss = 3% }\non candle(1m) {\n    plot(close)\n}\n",
+            "guard { stop_loss = 3% }\non candle(1m) {\n    draw(close)\n}\n",
         ),
     ] {
         assert_eq!(error_code(&source), "E_KIND", "{source}");
@@ -282,7 +318,7 @@ fn a_leader_is_declared_once_with_a_stock_code() {
     assert_eq!(error_code(&body), "E_LEADER");
     let twice = format!("leader = \"990010\"\nleader = \"990020\"\n{body}");
     assert_eq!(error_code(&twice), "E_LEADER");
-    let named = error(&format!("leader = \"가상전자\"\n{body}"));
+    let named = error(&format!("leader = \"FAKE\"\n{body}"));
     assert_eq!(named.code, "E_LEADER");
     assert_eq!((named.span.start.column, named.span.end.column), (10, 16));
 
@@ -298,13 +334,12 @@ fn a_leader_is_declared_once_with_a_stock_code() {
 #[test]
 fn fills_are_read_only_by_a_chart() {
     // R21
-    let body =
-        in_block("marker(fill.buy_shares > 0주, \"매수\", \"빨강\", \"위\", fill.buy_price)");
+    let body = in_block("mark(fill.buy_qty > 0주, \"Buy\", \"red\", \"up\", fill.buy_price)");
     let chart = compiled(&body);
     assert_eq!(chart.module.kind, StrategyKind::Chart);
     assert_eq!(chart.module.version, 2);
     assert_eq!(error_code(&format!("trade\n{body}")), "E_KIND");
-    let mixed = in_trade("if fill.sell_shares > 0주 { buy(1주) }");
+    let mixed = in_trade("if fill.sell_qty > 0주 { buy(1주) }");
     assert_eq!(error_code(&mixed), "E_KIND");
 }
 
@@ -315,7 +350,7 @@ fn a_limit_order_takes_a_price_and_minutes() {
         "if close > open { buy(10주, close) }",
         "if close > open { buy(10주, close - 100원, 5m) }",
         "if close > open { buy(10주, 70000원, 5m) }",
-        "if close < open { sell(position.shares / 2, high, 30m) }",
+        "if close < open { sell(my.shares / 2, high, 30m) }",
     ] {
         assert_eq!(compiled(&in_trade(line)).module.version, 2, "{line}");
     }
@@ -328,6 +363,28 @@ fn a_limit_order_takes_a_price_and_minutes() {
         ("if close > open { buy() }", "E_CALL"),
     ] {
         assert_eq!(error_code(&in_trade(line)), code, "{line}");
+    }
+}
+
+#[test]
+fn max_buys_does_not_replace_stop_loss() {
+    // 닫는 중괄호 앞에 줄바꿈이 없어도 guard 전체를 무시하지 않는다.
+    for settings in [" max_buys = 3 ", "\n    max_buys = 3\n"] {
+        let source = format!("guard {{{settings}}}\n{}", in_block("draw(close)"));
+        let problem = error(&source);
+        assert_eq!(problem.code, "E_SYNTAX");
+        assert!(problem.message.contains("stop_loss"));
+    }
+    for name in ["max_buys", "signal max_buys"] {
+        assert_eq!(error_code(&in_block(&format!("{name} = true"))), "E_NAME");
+    }
+    for limit in [1, 10] {
+        let source = format!(
+            "trade\nguard {{ max_buys = {limit}\n stop_loss = 3% }}\non candle(1m) {{\n    if close > open {{ buy(1주) }}\n    if my.ratio >= 3% {{ sell(half) }}\n}}"
+        );
+        let module = compiled(&source).module;
+        assert_eq!(module.max_buys, limit);
+        assert_eq!(Module::load(&module.to_text()).unwrap(), module);
     }
 }
 
@@ -384,7 +441,7 @@ fn features_that_are_only_proposed_say_so() {
             "아직 지원하지 않습니다",
         ),
         (
-            "on tick {\n    plot(close)\n}\n".into(),
+            "on tick {\n    draw(close)\n}\n".into(),
             "E_SYNTAX",
             "체결마다",
         ),

@@ -72,7 +72,7 @@ on candle(1m) {
 === 12
 2:23-2:34 E_CALL
 on candle(1m) {
-    if close > open { plot(close) }
+    if close > open { draw(close) }
 }
 
 === 13
@@ -84,7 +84,7 @@ on candle(1m) {
 === 14
 2:5-2:12 E_TYPE
 on candle(1m) {
-    plot(2)
+    draw(2)
 }
 
 === 15
@@ -174,8 +174,8 @@ on candle(1m) {
 === 29
 3:5-3:6 E_NAME
 on candle(1m) {
-    가 = close
-    가 = open
+    a = close
+    a = open
 }
 
 === 30
@@ -239,7 +239,7 @@ on candle(0m) {
 === 40
 2:16-2:17 E_LEX
 on candle(1m) {
-    가격 = close @ 2
+    px = close @ 2
 }
 
 === 41
@@ -252,4 +252,16 @@ on candle(1m) {
 2:25-2:26 E_RANGE
 on candle(1m) {
     bad = 9223372036854 + 10
+}
+
+=== 43
+2:11-2:28 E_WINDOW
+on candle(1m) {
+    bad = sma(close, 10001)
+}
+
+=== 44
+2:16-2:23 E_HISTORY
+on candle(1m) {
+    bad = close[10001]
 }

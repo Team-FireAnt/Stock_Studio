@@ -8,18 +8,18 @@ const SOURCE: &str = "trade
 leader = \"990010\"
 guard { stop_loss = 3% }
 on candle(1m) {
-    평균 = sma(close[1], 20) // 직전 봉까지
-    많음 = volume > sma(volume, 5) * 1.5
-    돌파 = crosses_above(close, 평균) and not (많음 or false)
-    signal 알림 = 돌파
-    plot(평균, \"#AABBCC\")
-    marker(돌파, \"매\\\"수\", \"빨강\", \"별\", low - 10원)
+    avg = sma(close[1], 20) // previous bars
+    busy = volume > sma(volume, 5) * 1.5
+    crossed = cross_up(close, avg) and not (busy or false)
+    signal notice = crossed
+    draw(avg, \"#AABBCC\")
+    mark(crossed, \"B\\\"uy\", \"red\", \"star\", low - 10원)
     panel(\"RSI\") {
-        plot(rsi(close, 14))
-        hline(-70)
+        draw(rsi(close, 14))
+        line(-70)
     }
-    if 돌파 and contains_stock(leader.suppliers, stock) { buy(10주, close, 5m) }
-    if within(stock.vi.started, 10m) { sell(position.shares / 2) }
+    if crossed and has(leader.suppliers, stock) { buy(10주, close, 5m) }
+    if within(stock.vi.started, 10m) { sell(my.shares / 2) }
 }
 ";
 

@@ -100,7 +100,8 @@ impl<'w, 'a> Writer<'w, 'a> {
             ExprKind::Binary(_, left, right) => {
                 let own = find_priority(expression);
                 // `(a > b) == true`에서 괄호를 빼면 비교를 잇달아 쓴 것이 되어 문법에 어긋난다.
-                let left_minimum = own + u8::from(own == priority::COMPARE);
+                let left_minimum =
+                    own + u8::from(matches!(own, priority::COMPARE | priority::RELATIVE));
                 self.operand(*left, left_minimum);
                 self.text.push(' ');
                 self.text.push_str(&token.text);
@@ -138,7 +139,7 @@ fn find_priority(expression: &Expr<'_>) -> u8 {
         ExprKind::Not(_) => priority::NOT,
         ExprKind::Negate(_) => priority::NEGATE,
         ExprKind::Binary(..) => {
-            find_operator(expression.token.kind).map_or(priority::HIGHEST, |(priority, _)| priority)
+            find_operator(&expression.token).map_or(priority::HIGHEST, |(priority, _)| priority)
         }
         _ => priority::HIGHEST,
     }

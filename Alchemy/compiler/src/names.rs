@@ -37,7 +37,20 @@ pub fn is_reserved(name: &str) -> bool {
         || is_statement(name)
         || matches!(
             name,
-            "leader" | "market" | "position" | "fill" | "bar_close" | "candle" | "stop_loss"
+            "leader"
+                | "market"
+                | "position"
+                | "fill"
+                | "bar_close"
+                | "candle"
+                | "stop_loss"
+                | "half"
+                | "all"
+                | "vs"
+                | "my"
+                | "last"
+                | "day"
+                | "bar"
         )
 }
 

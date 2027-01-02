@@ -5,6 +5,7 @@
 #   on_a.sh rest              실적에 이어 지난 주요사항보고서, 공시 원문을 차례로 받기. 하루 몫을 다 쓰면 다음 날 이어서 받는다
 #   on_a.sh naver             정해 둔 30개 회사의 지난 네이버 기사 받기
 #   on_a.sh naver-words       같은 회사를 "수주", "소송" 같은 낱말과 함께 찾아 더 받기
+#   on_a.sh refill            ClickHouse에 못 넣고 파일로 남은 네이버 기사를 다시 넣기
 #   on_a.sh file              받은 실적을 파일로 내보내기
 #   on_a.sh night             테마와 LS 뉴스 본문을 지금 한 번 받고, 날마다 23:40에 받게 켜기
 #   on_a.sh keep-news         LS 뉴스 제목이 20일 뒤 지워지지 않게 하기
@@ -54,6 +55,10 @@ case ${1:-} in
     past stock-dart-rest dart_past.py accounts events documents ;;
   naver) past stock-news-past news_past.py ;;
   naver-words) past stock-news-words news_past.py 수주 공급계약 투자 인수 실적 소송 ;;
+  refill)
+    options=(--rm)
+    old stock-news-refill news_past.py --refill
+    sql "SELECT 'ClickHouse의 네이버 기사', uniqExact(link) FROM news_articles" ;;
   file)
     out=/opt/stock-team/accounts.jsonl.gz
     sql "SELECT corp_code, bsns_year, reprt_code, data FROM dart_details FINAL WHERE api = 'fnlttMultiAcnt' ORDER BY corp_code, bsns_year, reprt_code FORMAT JSONEachRow" | gzip > "$out" || exit 1
@@ -112,5 +117,5 @@ case ${1:-} in
     docker container inspect stock-ls-night >/dev/null 2>&1 && sql "SELECT 'ClickHouse의 테마', day, uniqExact(theme_code), count() FROM ls_themes FINAL GROUP BY day ORDER BY day DESC LIMIT 3" && sql "SELECT 'ClickHouse의 LS 본문', count() FROM ls_news_bodies FINAL"
     docker container inspect stock-dart-rest >/dev/null 2>&1 && [ "$(sql "EXISTS TABLE dart_documents")" = 1 ] && sql "SELECT 'ClickHouse의 공시 원문 ' || status, count() FROM dart_documents FINAL GROUP BY status"
     true ;;
-  *) sed -n '2,14p' "$0"; exit 1 ;;
+  *) sed -n '2,15p' "$0"; exit 1 ;;
 esac

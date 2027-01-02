@@ -107,7 +107,7 @@ cargo fmt --all --check
 | 4.10의 검사 결과, 카드의 자리, X22, 예제 11개 | `compiler/tests/check.rs` |
 | S-06(임의의 글자, 깊은 입력) | `compiler/tests/hostile.rs`, `module/src/text.rs` |
 | AI 설명서의 코드가 모두 맞는지 | `compiler/tests/guide.rs` |
-| 5.1, 5.7, 6.2, 13.9의 표, V01·V03·V04·V06, E01~E07, X01, X13의 정량 주문, A-01, A-04~A-07 | `vm/tests/execution.rs` |
+| 5.1, 5.7, 6.2, 13.9의 표, V01·V03·V04·V06, E01\~E07, X01, X13의 정량 주문, A-01, A-04\~A-07 | `vm/tests/execution.rs` |
 | 지정가: X04, X14, X23, T-08 | `vm/tests/limits.rs` |
 | 손절과 장중 실행: 8.3의 표, X06, X12, X15, X19의 마지막, S-04, T-02, T-03 | `vm/tests/stops.rs` |
 | 나눠 사기: 7.3의 표, X03 | `vm/tests/buys.rs` |

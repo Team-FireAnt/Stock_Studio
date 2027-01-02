@@ -55,6 +55,8 @@ class AddedRows:
 
 
 class Graph:
+    table_type: type[VersionedTable] = VersionedTable
+
     def __init__(self) -> None:
         self.last_change = 0
         self.companies: NodeList[Company] = NodeList()
@@ -67,7 +69,7 @@ class Graph:
         self.trading_gaps = TradingGaps()
         self.scores = ColumnTable(_SCORE_COLUMNS)
         self.tables = {
-            name: VersionedTable(shape.columns, shape.key, shape.groups)
+            name: self.table_type(shape.columns, shape.key, shape.groups)
             for name, shape in _SHAPES.items()
         }
 

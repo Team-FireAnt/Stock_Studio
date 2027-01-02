@@ -34,20 +34,34 @@ class MethodComparison:
     different_count: int
 
 
+def create_starts(
+    graph: Graph, at: int, random: np.random.Generator
+) -> dict[str, list[EventStart]]:
+    """셈할 뉴스마다 주인공."""
+    companies = random.integers(0, len(graph.companies), _COUNT).tolist()
+    busiest = find_busiest_company(graph, at)
+    themes = range(len(graph.themes))
+    return {
+        "아무 회사의 뉴스": [EventStart((place,)) for place in companies],
+        "선이 가장 많은 회사의 뉴스": [EventStart((busiest,))] * _COUNT,
+        "주인공이 테마인 뉴스": [EventStart((), (), (i,)) for i in themes],
+    }
+
+
+def create_traded_values(
+    graph: Graph, random: np.random.Generator
+) -> dict[int, float]:
+    """점수가 같을 때 순위를 가르는 전날 거래대금."""
+    return dict(enumerate(random.lognormal(20, 2, len(graph.companies))))
+
+
 def measure_scores(
     loaded: LoadedGraph, random: np.random.Generator, pace: Pace
 ) -> list[Timing]:
     """지금 쓰는 방식. 테마에서 출발하는 것은 표가 없어 그때 찾는다."""
     graph, view = loaded.graph, loaded.view
-    companies = random.integers(0, len(graph.companies), _COUNT).tolist()
-    busiest = find_busiest_company(graph, view.at)
-    themes = range(len(graph.themes))
-    choices = {
-        "아무 회사의 뉴스": [EventStart((place,)) for place in companies],
-        "선이 가장 많은 회사의 뉴스": [EventStart((busiest,))] * _COUNT,
-        "주인공이 테마인 뉴스": [EventStart((), (), (i,)) for i in themes],
-    }
-    values = _create_traded_values(graph, random)
+    choices = create_starts(graph, view.at, random)
+    values = create_traded_values(graph, random)
 
     def calculate(start: EventStart) -> list[RelatedCompany]:
         return calculate_related(graph, view, start, values)
@@ -64,7 +78,7 @@ def compare_scores(
     """모든 회사를 한 번씩 주인공으로 놓고 두 방식으로 셈한다."""
     graph, count = loaded.graph, len(loaded.graph.companies)
     searching = create_searching_view(graph, loaded.view.at)
-    values = _create_traded_values(graph, random)
+    values = create_traded_values(graph, random)
     prepared, searched, different_count = [], [], 0
     for company in random.permutation(count).tolist():
         start = EventStart((company,), ((company + 1) % count,))
@@ -95,10 +109,3 @@ def create_searching_view(graph: Graph, at: int) -> LiveView:
 # ---------------------------------------------------------------------------
 
 _COUNT = 2_000
-
-
-def _create_traded_values(
-    graph: Graph, random: np.random.Generator
-) -> dict[int, float]:
-    """점수가 같을 때 순위를 가르는 전날 거래대금."""
-    return dict(enumerate(random.lognormal(20, 2, len(graph.companies))))

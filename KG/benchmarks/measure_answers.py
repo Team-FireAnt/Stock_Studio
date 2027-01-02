@@ -7,7 +7,8 @@ HTTP는 서버의 앱을 통째로 불러서, 주소를 읽고 답을 글자(JSO
 """
 
 import asyncio
-from collections.abc import Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date
 from functools import partial
@@ -16,7 +17,7 @@ from urllib.parse import urlencode
 
 import numpy as np
 from fastapi import FastAPI
-from timing import BUSY, LOOKUP, OTHER, PAST_GRAPH, Pace, Timing
+from timing import BUSY, LOOKUP, OTHER, PAST_GRAPH, Pace, Target, Timing
 
 from knowledge_graph.api.http_app import create_app
 from knowledge_graph.api.line_protocol import answer_line
@@ -37,6 +38,18 @@ from knowledge_graph.moments import DAY, count_seconds
 # ---------------------------------------------------------------------------
 
 
+@dataclass(frozen=True)
+class HttpQuestion:
+    path: str
+    values: Mapping[str, str | int] = field(default_factory=dict)
+
+    def __str__(self) -> str:
+        return f"{self.path}?{urlencode(self.values)}"
+
+
+type HttpAsker = Callable[[HttpQuestion], bytes]
+
+
 def find_busiest_company(graph: Graph, at: int) -> int:
     """지금 살아 있는 관계의 줄이 가장 많은 회사."""
     relations = graph.relations
@@ -46,35 +59,56 @@ def find_busiest_company(graph: Graph, at: int) -> int:
     return int(np.bincount(companies[companies >= 0]).argmax())
 
 
-def measure_lookups(
-    graph: Graph, now: int, random: np.random.Generator, pace: Pace
-) -> list[Timing]:
+@contextmanager
+def open_askers(graphs: Sequence[Graph]) -> Iterator[list[HttpAsker]]:
+    """그래프마다 서버의 앱을 하나씩 띄운다. 답은 압축된 채로 온다."""
+    apps = [
+        create_app(_MemoryService(graph))  # type: ignore[arg-type]
+        for graph in graphs
+    ]
+    with asyncio.Runner() as runner:
+
+        def ask(app: FastAPI, question: HttpQuestion) -> bytes:
+            return runner.run(_ask(app, question))
+
+        yield [partial(ask, app) for app in apps]
+
+
+def create_lookup_lines(
+    graph: Graph, now: int, random: np.random.Generator
+) -> dict[str, list[str]]:
     """전략이 묻는 납품사와 고객사. 시각은 지금과 지난 3년의 아무 날이다."""
     companies = random.integers(0, len(graph.companies), _LOOKUP_COUNT)
     busiest = np.full(_LOOKUP_COUNT, find_busiest_company(graph, now))
     today = np.full(_LOOKUP_COUNT, now)
     past = now - random.integers(1, 3 * 365, _LOOKUP_COUNT) * DAY
-    return [
-        Timing(
-            LOOKUP,
-            name,
-            pace.time_each(
-                partial(answer_line, graph),
-                _create_lines(graph, centers, moments),
-            ),
-        )
+    return {
+        name: create_supply_lines(graph, centers, moments)
         for name, centers, moments in (
             ("지금, 아무 회사", companies, today),
             ("지금, 선이 가장 많은 회사", busiest, today),
             ("과거, 아무 회사", companies, past),
             ("과거, 선이 가장 많은 회사", busiest, past),
         )
+    }
+
+
+def create_supply_lines(
+    graph: Graph, companies: np.ndarray, moments: np.ndarray
+) -> list[str]:
+    """TCP로 묻는 한 줄. 납품사와 고객사를 번갈아 묻는다."""
+    commands = ("SUPPLIERS", "CUSTOMERS")
+    return [
+        f"{commands[i % 2]} {graph.companies[place].code} {count_seconds(at)}"
+        for i, (place, at) in enumerate(
+            zip(companies.tolist(), moments.tolist(), strict=True)
+        )
     ]
 
 
-def measure_past_graphs(
-    graph: Graph, now: int, random: np.random.Generator, pace: Pace
-) -> list[Timing]:
+def create_past_questions(
+    graph: Graph, now: int, random: np.random.Generator
+) -> dict[str, list[HttpQuestion]]:
     """디버거가 여는 `/graph`. 시각은 지난 2년의 아무 날이다."""
     companies = random.integers(0, len(graph.companies), _GRAPH_COUNT)
     busiest = Node(COMPANY, find_busiest_company(graph, now))
@@ -83,29 +117,31 @@ def measure_past_graphs(
         "선이 가장 많은 회사": [busiest] * _GRAPH_COUNT,
         "아무 테마, 사건, 이슈": _choose_others(graph, random),
     }
-    timings = []
+    questions = {}
     for name, centers in choices.items():
         days = random.integers(1, 2 * 365, len(centers)).tolist()
-        questions = [
-            {
-                "id": format_node_id(graph, center),
-                "at": count_seconds(now - day * DAY),
-            }
+        questions[name] = [
+            create_graph_question(graph, center, now - day * DAY)
             for center, day in zip(centers, days, strict=True)
         ]
-        values = _time_questions(graph, "/graph", questions, pace)
-        timings.append(Timing(PAST_GRAPH, name, values))
-    return timings
+    return questions
 
 
-def measure_long_answers(
+def create_graph_question(
+    graph: Graph, center: Node, at: int
+) -> HttpQuestion:
+    values = {"id": format_node_id(graph, center), "at": count_seconds(at)}
+    return HttpQuestion("/graph", values)
+
+
+def create_long_questions(
     graph: Graph, now: int, random: np.random.Generator
-) -> list[Timing]:
+) -> dict[str, list[HttpQuestion]]:
     """기간을 묻는 것. 답하는 동안 서버는 다른 답을 하지 못한다."""
     companies = random.integers(0, len(graph.companies), _LONG_COUNT)
     busiest = find_busiest_company(graph, now)
     days = graph.parameters.find(now).debugger_days_before
-    timings = []
+    questions = {}
     for path, title, period, create in (
         ("/graph/changes", f"디버거의 {days}일 치", days, _create_node),
         ("/relations/history", "납품사와 고객사의 1년 치", 365, _create_code),
@@ -118,10 +154,58 @@ def measure_long_answers(
             ("아무 회사", companies.tolist()),
             ("선이 가장 많은 회사", [busiest] * 3),
         ):
-            questions = [{**create(graph, place), **ends} for place in places]
-            values = _time_questions(graph, path, questions, BUSY)
-            timings.append(Timing(OTHER, f"{title}, {owner}", values))
-    return timings
+            questions[f"{title}, {owner}"] = [
+                HttpQuestion(path, {**create(graph, place), **ends})
+                for place in places
+            ]
+    return questions
+
+
+def create_relation_questions(
+    graph: Graph, now: int, random: np.random.Generator
+) -> dict[str, list[HttpQuestion]]:
+    """지금 화면이 묻는 것. 시각은 지난 2년의 아무 날이다."""
+    places = random.integers(0, len(graph.companies), _RELATION_COUNT)
+    days = random.integers(1, 2 * 365, _RELATION_COUNT)
+    codes = [str(graph.companies[place].code) for place in places.tolist()]
+    moments = [count_seconds(at) for at in (now - days * DAY).tolist()]
+    return {
+        "계약의 상대, 아무 회사": [
+            HttpQuestion("/relations", {"code": code, "t": at})
+            for code, at in zip(codes, moments, strict=True)
+        ],
+        "회사가 속한 테마, 아무 회사": [
+            HttpQuestion(f"/companies/{code}/themes", {"t": at})
+            for code, at in zip(codes, moments, strict=True)
+        ],
+        "테마마다 속한 회사 전부": [
+            HttpQuestion("/themes/members", {"t": at}) for at in moments
+        ],
+    }
+
+
+def measure_lookups(
+    graph: Graph, now: int, random: np.random.Generator, pace: Pace
+) -> list[Timing]:
+    answer = partial(answer_line, graph)
+    return [
+        Timing(LOOKUP, name, pace.time_each(answer, lines))
+        for name, lines in create_lookup_lines(graph, now, random).items()
+    ]
+
+
+def measure_past_graphs(
+    graph: Graph, now: int, random: np.random.Generator, pace: Pace
+) -> list[Timing]:
+    questions = create_past_questions(graph, now, random)
+    return _time_questions(graph, PAST_GRAPH, questions, pace)
+
+
+def measure_long_answers(
+    graph: Graph, now: int, random: np.random.Generator
+) -> list[Timing]:
+    questions = create_long_questions(graph, now, random)
+    return _time_questions(graph, OTHER, questions, BUSY)
 
 
 # ---------------------------------------------------------------------------
@@ -131,20 +215,7 @@ def measure_long_answers(
 _LOOKUP_COUNT = 2_000
 _GRAPH_COUNT = 300
 _LONG_COUNT = 200
-type _Question = dict[str, str | int]
-
-
-def _create_lines(
-    graph: Graph, companies: np.ndarray, moments: np.ndarray
-) -> list[str]:
-    """납품사와 고객사를 번갈아 묻는다."""
-    commands = ("SUPPLIERS", "CUSTOMERS")
-    return [
-        f"{commands[i % 2]} {graph.companies[place].code} {count_seconds(at)}"
-        for i, (place, at) in enumerate(
-            zip(companies.tolist(), moments.tolist(), strict=True)
-        )
-    ]
+_RELATION_COUNT = 300
 
 
 def _choose_others(graph: Graph, random: np.random.Generator) -> list[Node]:
@@ -162,11 +233,11 @@ def _choose_others(graph: Graph, random: np.random.Generator) -> list[Node]:
     return [nodes[i] for i in random.permutation(len(nodes)).tolist()]
 
 
-def _create_node(graph: Graph, company: int) -> _Question:
+def _create_node(graph: Graph, company: int) -> dict[str, str]:
     return {"id": format_node_id(graph, Node(COMPANY, company))}
 
 
-def _create_code(graph: Graph, company: int) -> _Question:
+def _create_code(graph: Graph, company: int) -> dict[str, str]:
     return {"code": str(graph.companies[company].code)}
 
 
@@ -196,6 +267,8 @@ class _NoPrices:
     async def read_moves(self, *arguments: object) -> None:
         return None
 
+    read_window = read_moves
+
 
 @dataclass(frozen=True)
 class _MemoryService:
@@ -208,28 +281,29 @@ class _MemoryService:
 
 
 def _time_questions(
-    graph: Graph, path: str, questions: Sequence[_Question], pace: Pace
-) -> list[float]:
-    app = create_app(_MemoryService(graph))  # type: ignore[arg-type]
-    with asyncio.Runner() as runner:
+    graph: Graph,
+    target: Target,
+    questions: Mapping[str, Sequence[HttpQuestion]],
+    pace: Pace,
+) -> list[Timing]:
+    timings = []
+    with open_askers([graph]) as (ask,):
+        for name, items in questions.items():
+            # 처음 한 번은 FastAPI가 준비하느라 느리다. 서버도 켤 때 한 번뿐이다.
+            ask(items[0])
+            timings.append(Timing(target, name, pace.time_each(ask, items)))
+    return timings
 
-        def ask(question: _Question) -> bytes:
-            return runner.run(_ask(app, path, urlencode(question)))
 
-        # 처음 한 번은 FastAPI가 준비하느라 느리다. 서버도 켤 때 한 번뿐이다.
-        ask(questions[0])
-        return pace.time_each(ask, questions)
-
-
-async def _ask(app: FastAPI, path: str, query: str) -> bytes:
+async def _ask(app: FastAPI, question: HttpQuestion) -> bytes:
     """소켓 없이 앱에 바로 묻는다. 브라우저처럼 압축된 답을 받는다."""
     messages: list[dict[str, Any]] = []
     scope = {
         "type": "http",
         "http_version": "1.1",
         "method": "GET",
-        "path": path,
-        "query_string": query.encode(),
+        "path": question.path,
+        "query_string": urlencode(question.values).encode(),
         "headers": [(b"accept-encoding", b"gzip")],
     }
 
@@ -241,5 +315,5 @@ async def _ask(app: FastAPI, path: str, query: str) -> bytes:
 
     await app(scope, receive, send)
     if messages[0]["status"] != 200:
-        raise RuntimeError(f"{path}?{query}: {messages[0]['status']}")
+        raise RuntimeError(f"{question}: {messages[0]['status']}")
     return b"".join(message.get("body", b"") for message in messages)

@@ -11,7 +11,7 @@ cargo run --locked -p alchemy-compiler -- check --json examples/10-supplier-of-l
 cargo run --locked -p alchemy-compiler -- disasm examples/10-supplier-of-leader.alc
 ```
 
-1. [lexer.rs](../compiler/src/lexer.rs)가 글자를 나누고 위치를 기록한다. 예를 들어 `10주`의 단위와 한글 식별자를 구분한다. `_price`는 첫 글자에 `E_LEX`를 표시하고, `avg_price`는 하나의 이름으로 읽는다. 문자열 밖의 `// 전일 대비 change`는 줄 끝까지 문자만 검사하고 건너뛴다. 주석 안의 `vs`나 `buy`는 파서에 전달되지 않는다.
+1. [lexer.rs](../compiler/src/lexer.rs)가 글자를 나누고 위치를 기록한다. 예를 들어 `10주`의 단위와 한글 식별자를 구분한다. `_price`는 첫 글자에 `E_LEX`를 표시하고, `avg_price`는 하나의 이름으로 읽는다. 문자열 밖의 `//`부터 줄 끝까지는 문자 검사 없이 건너뛴다. 주석 안의 `vs`나 `buy`는 파서에 전달되지 않는다.
 2. [parser.rs](../compiler/src/parser.rs)가 선언과 블록을 읽는다. `rise = leader.close vs leader.last.close`에서 `vs`는 사칙연산 뒤, 비교 앞에 묶인다.
 3. [checker.rs](../compiler/src/checker.rs)에서 `rise`의 단위는 비율로 정해진다. [statements.rs](../compiler/src/statements.rs)가 주문과 출력 위치를 검사한다. `rise >= 3%`는 통과하고 `rise >= 3`은 단위 오류다.
 4. [source_fields.rs](../compiler/src/source_fields.rs)는 소스 이름과 기존 모듈 필드를 연결한다. 예제의 기준 종목 변화율은 기존 전일 대비 계산으로 변환한다. JSON의 `required_fields`에는 `leader.close`와 `leader.prev_day_close`가 들어간다.

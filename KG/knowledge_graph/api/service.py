@@ -70,7 +70,12 @@ class GraphService:
                 await self._reconnect()
 
     async def compare(self) -> list[str]:
-        """메모리를 DB 전체와 맞춰 본다. 다르면 DB의 것으로 바꿔 끼운다."""
+        """메모리를 DB 전체와 맞춰 보고, DB에서 새로 올린 것으로 바꿔 끼운다.
+
+        같아도 바꾼다. 켜 둔 동안 더한 줄의 번호는 파이썬 목록에 쌓여 자리를
+        많이 쓰는데, 새로 올린 것은 모두 배열에 들어 있다. 답이 그대로라
+        화면에는 다를 때만 알린다.
+        """
         at = now()
         compared = await asyncio.to_thread(
             self._follower.read_compare_rows, self.loaded, at
@@ -84,6 +89,8 @@ class GraphService:
                 ", ".join(differences),
             )
             self._replace(compared.fresh)
+        else:
+            self.loaded = compared.fresh
         return differences
 
     async def _follow_once(self) -> None:
@@ -101,7 +108,7 @@ class GraphService:
 
     def _find_next_compare(self, at: int) -> int:
         """하루에 한 번, 장이 모두 끝난 뒤."""
-        hour = self.graph.parameters.find(at).daily_work_hour
+        hour = self.graph.parameters.find(at).graph_swap_hour
         today = find_day_start(find_day(at)) + hour * HOUR
         return today if at < today else today + DAY
 

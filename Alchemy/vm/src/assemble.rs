@@ -383,7 +383,7 @@ mod tests {
             "chart\nleader = \"990010\"\non candle(1m) {{\n{}}}\n",
             lines.collect::<String>()
         );
-        let plan = Plan::new(alchemy_compiler::compile(&source).unwrap().module);
+        let plan = Plan::new(alchemy_compiler::compile(&source).unwrap().module).unwrap();
         Assembler::new(&plan, 0, Interval::parse(interval).unwrap())
     }
 

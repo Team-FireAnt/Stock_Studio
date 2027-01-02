@@ -60,7 +60,7 @@ pub fn main(inputs: impl IntoIterator<Item = OsString>) -> ExitCode {
 }
 
 fn run(arguments: &Arguments) -> Result<(), Failure> {
-    let plan = Plan::new(load_strategy(&arguments.strategy)?);
+    let plan = Plan::new(load_strategy(&arguments.strategy)?)?;
     match &arguments.mode {
         Mode::File { bars, halts, json } => files::run(
             arguments,

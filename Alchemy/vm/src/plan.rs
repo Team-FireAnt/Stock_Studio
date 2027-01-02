@@ -8,6 +8,9 @@ use alchemy_module::{BinaryOp, Field, Module, Node, Output, WindowOp};
 
 use crate::bar::{Column, Texts};
 
+/// 지표와 `[n]`이 돌아볼 수 있는 봉 수(결정 #181). 켜 둔 전략은 이만큼을 끌 때까지 메모리에 둔다.
+const MAX_LOOKBACK_BARS: u16 = 10_000;
+
 /// 계산 한 가지. `usize`는 앞선 계산의 자리이거나 이력, 이동창의 번호다.
 #[derive(Debug, Clone, Copy)]
 pub enum Step {
@@ -85,7 +88,8 @@ pub struct Plan {
 }
 
 impl Plan {
-    pub fn new(module: Module) -> Self {
+    pub fn new(module: Module) -> Result<Self, String> {
+        refuse_long_lookback(&module)?;
         let mut builder = Builder::default();
         let mut step_of = Vec::with_capacity(module.nodes.len());
         let mut known: HashMap<Node, usize> = HashMap::new();
@@ -113,7 +117,7 @@ impl Plan {
                 Output::Order(_) => None,
             });
         }
-        Self {
+        Ok(Self {
             conditions: module.find_conditions(),
             module,
             steps: builder.steps,
@@ -123,7 +127,7 @@ impl Plan {
             always: always.into_iter().collect(),
             texts: builder.texts,
             step_of,
-        }
+        })
     }
 
     /// 노드의 값이 놓이는 자리.
@@ -286,12 +290,26 @@ impl Builder {
     }
 }
 
+fn refuse_long_lookback(module: &Module) -> Result<(), String> {
+    for node in &module.nodes {
+        let (Node::Window(_, _, bars) | Node::Lag(_, bars)) = node else {
+            continue;
+        };
+        if *bars > MAX_LOOKBACK_BARS {
+            return Err(format!(
+                "지표와 [ ]는 {MAX_LOOKBACK_BARS}봉까지만 돌아볼 수 있습니다. {bars}을 줄이거나 더 큰 봉을 쓰세요."
+            ));
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn plan(source: &str) -> Plan {
-        Plan::new(alchemy_compiler::compile(source).unwrap().module)
+        Plan::new(alchemy_compiler::compile(source).unwrap().module).unwrap()
     }
 
     #[test]
@@ -302,6 +320,21 @@ mod tests {
         assert_eq!(plan.windows.len(), 1);
         assert_eq!(plan.histories.len(), 1);
         assert_eq!(plan.histories[0].depth, 19);
+    }
+
+    #[test]
+    fn looking_back_stops_at_the_limit() {
+        let load = |expression: &str| {
+            let source = format!("on candle(1m) {{\nplot({expression})\n}}");
+            Plan::new(alchemy_compiler::compile(&source).unwrap().module)
+        };
+        for fits in ["sma(close, 10000)", "close[10000]"] {
+            assert!(load(fits).is_ok(), "{fits}");
+        }
+        for too_long in ["sma(close, 10001)", "close[10001]"] {
+            let error = load(too_long).err().unwrap();
+            assert!(error.contains("10000봉까지만"), "{error}");
+        }
     }
 
     #[test]

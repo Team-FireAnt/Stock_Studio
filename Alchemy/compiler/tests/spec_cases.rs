@@ -69,6 +69,35 @@ fn both_spellings_of_a_bar_and_of_shares_mean_the_same() {
 }
 
 #[test]
+fn korean_multipliers_require_an_explicit_unit() {
+    for literal in ["5천", "1만", "2만", "3만", "100만", "5천만", "1.5억"] {
+        let issue = error(&in_block(&format!("x = {literal}")));
+        assert_eq!(issue.code, "E_LITERAL", "{literal}");
+        assert_eq!((issue.span.start.line, issue.span.start.column), (2, 9));
+        assert_eq!(issue.span.end.column, 9 + literal.chars().count());
+        for unit in ["원", "주"] {
+            let corrected = format!("{literal}{unit}");
+            assert!(issue.message.contains(&corrected), "{}", issue.message);
+            compiled(&in_block(&format!("x = {corrected}")));
+        }
+    }
+    for line in [
+        "signal a = close > 3만",
+        "signal a = volume > 3만",
+        "if close > open { buy(1만) }",
+        "x = 3만 원",
+        "x = 3만KRW",
+        "x = 3만shares",
+    ] {
+        assert_eq!(error_code(&in_trade(line)), "E_LITERAL", "{line}");
+    }
+    compiled(&in_block(
+        "signal a = close > 3만원 and volume > 3만주 // 3만",
+    ));
+    compiled(&in_trade("if close > open { buy(1만주) }"));
+}
+
+#[test]
 fn units_that_do_not_fit_are_refused() {
     // L02
     assert_eq!(error_code(&in_block("x = close + 1주")), "E_UNIT");

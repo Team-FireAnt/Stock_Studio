@@ -44,12 +44,12 @@ fn measure_unit(text: &str) -> usize {
         .iter()
         .find(|(name, _)| text.starts_with(name))
         .map_or(0, |(name, _)| name.len());
-    let unit = text[multiplier..]
+    // 배수만 남으면 렉서가 숫자와 배수 전체를 잘못된 표기로 진단한다.
+    text[multiplier..]
         .chars()
         .next()
         .filter(|next| matches!(next, '원' | '주'))
-        .map_or(0, char::len_utf8);
-    multiplier + unit
+        .map_or(0, |unit| multiplier + unit.len_utf8())
 }
 
 /// 소스의 숫자를 수와 단위로 나눈 것.
@@ -66,15 +66,14 @@ pub fn split_number(text: &str) -> NumberParts<'_> {
     NumberParts { digits, unit }
 }
 
-impl NumberParts<'_> {
-    fn multiplier(&self) -> i64 {
-        let name = self.unit.trim_end_matches(['원', '주']);
-        MULTIPLIERS
-            .iter()
-            .find(|(candidate, _)| *candidate == name)
-            .map_or(1, |(_, multiplier)| *multiplier)
-    }
+pub fn multiplier(name: &str) -> Option<i64> {
+    MULTIPLIERS
+        .iter()
+        .find(|(candidate, _)| *candidate == name)
+        .map(|(_, multiplier)| *multiplier)
+}
 
+impl NumberParts<'_> {
     fn kind(&self) -> Kind {
         match self.unit {
             "" => Kind::Number,
@@ -98,7 +97,7 @@ pub fn read_number(token: &Token<'_>) -> Result<(Kind, i64)> {
     }
     let scale = match kind {
         Kind::Ratio => SCALE / 100,
-        _ => parts.multiplier() * SCALE,
+        _ => multiplier(parts.unit.trim_end_matches(['원', '주'])).unwrap_or(1) * SCALE,
     };
     if kind == Kind::Quantity && !fits_scale(digits, scale / SCALE) {
         return Err(token.error(
@@ -185,15 +184,17 @@ mod tests {
             ("70000원", won(70_000)),
             ("70000KRW", won(70_000)),
             ("5천원", won(5_000)),
-            ("3만", won(30_000)),
+            ("3만원", won(30_000)),
             ("5천만원", won(50_000_000)),
-            ("5천만", won(50_000_000)),
-            ("1.5억", won(150_000_000)),
+            ("1.5억원", won(150_000_000)),
             ("10만원", won(100_000)),
             ("10주", Ok((Kind::Quantity, 10 * SCALE))),
             ("10.0주", Ok((Kind::Quantity, 10 * SCALE))),
             ("10shares", Ok((Kind::Quantity, 10 * SCALE))),
+            ("2천주", Ok((Kind::Quantity, 2_000 * SCALE))),
             ("1.5만주", Ok((Kind::Quantity, 15_000 * SCALE))),
+            ("5천만주", Ok((Kind::Quantity, 50_000_000 * SCALE))),
+            ("1억주", Ok((Kind::Quantity, 100_000_000 * SCALE))),
             ("5m", Ok((Kind::Duration, 5 * SCALE))),
             ("9223372036854.775807원", Ok((Kind::Krw, i64::MAX))),
             ("9223372036854.775808원", Err("E_LITERAL")),

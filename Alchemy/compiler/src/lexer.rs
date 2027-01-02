@@ -5,7 +5,7 @@
 use std::borrow::Cow;
 
 use crate::diagnostic::{Diagnostic, Position, Result, Span};
-use crate::literal::measure_number;
+use crate::literal::{measure_number, multiplier, split_number};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TokenKind {
@@ -410,10 +410,12 @@ fn explain_broken_number(text: &str) -> String {
         "지수 표기 대신 1000처럼 모두 적으세요."
     } else if text.ends_with('.') {
         "소수점 뒤에 숫자를 적으세요."
+    } else if multiplier(split_number(text).unit).is_some() {
+        return format!("배수 뒤에 단위가 없습니다. 금액은 {text}원, 수량은 {text}주로 적으세요.");
     } else if text.ends_with(['h', 'd', 's', '분', '시']) {
         "시간은 5m이나 60m처럼 분으로 적으세요."
     } else {
-        "숫자에 붙일 수 있는 것은 %, 원, 주, m과 천, 만, 천만, 억입니다. 10만원, 1.5억원, 3%처럼 적으세요."
+        "숫자에 %, 원, KRW, 주, shares, m을 붙일 수 있습니다. 천, 만, 천만, 억 뒤에는 원이나 주를 붙이세요."
     };
     format!("숫자나 단위의 모양이 올바르지 않습니다: {text}. {advice}")
 }

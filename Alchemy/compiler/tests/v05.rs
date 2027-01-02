@@ -42,3 +42,23 @@ fn ratio_compares_only_with_a_ratio_or_proven_zero() {
         }
     }
 }
+
+#[test]
+fn sell_shortcuts_only_replace_the_quantity() {
+    for (short, expanded) in [("all", "position.shares"), ("half", "position.shares / 2")] {
+        for limit in ["", ", close", ", close, 5m"] {
+            let plan = |qty: &str| {
+                compile(&format!(
+                    "on candle(1m) {{ if close > open {{ sell({qty}{limit}) }} }}"
+                ))
+                .unwrap()
+                .module
+                .to_text()
+            };
+            assert_eq!(plan(short), plan(expanded));
+        }
+        let buy =
+            format!("guard {{ stop_loss = 3% }}\non candle(1m) {{ if true {{ buy({short}) }} }}");
+        assert_eq!(compile(&buy).unwrap_err().code, "E_UNIT");
+    }
+}

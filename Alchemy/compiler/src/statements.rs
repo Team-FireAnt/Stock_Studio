@@ -2,7 +2,9 @@
 
 use alchemy_module::fixed::SCALE;
 use alchemy_module::limits::{MAX_ORDER_SHARES, MAX_STOP_LOSS};
-use alchemy_module::{Kind, Label, Limit, Order, Output, Quantity, Side, Unit};
+use alchemy_module::{
+    BinaryOp, Field, Kind, Label, Limit, Node, Order, Output, Quantity, Side, Unit,
+};
 
 use crate::checker::{read_minutes, Checker, Value};
 use crate::diagnostic::{Diagnostic, Result};
@@ -221,6 +223,42 @@ impl<'p, 'a> Checker<'p, 'a> {
     }
 
     fn quantity(&mut self, id: ExprId, side: Side, shares: ExprId) -> Result<Quantity> {
+        // 수량 약어는 매도 첫 인자에서만 기존 보유 수량 계산으로 내린다.
+        if let ExprKind::Name(name) = &self.expressions[shares].kind {
+            if matches!(name.as_ref(), "all" | "half") {
+                if side != Side::Sell {
+                    return Err(self.error_at(
+                        shares,
+                        "E_UNIT",
+                        "all과 half는 매도 수량입니다. 매수는 buy(10주)처럼 적으세요.",
+                    ));
+                }
+                let held = self.push(
+                    Node::Field(Field::PositionShares),
+                    Kind::Quantity,
+                    true,
+                    None,
+                );
+                let node = if name == "half" {
+                    let two = self.push(
+                        Node::Number(2 * SCALE),
+                        Kind::Number,
+                        false,
+                        Some(2 * SCALE),
+                    );
+                    self.push(
+                        Node::Binary(BinaryOp::Div, held.node, two.node),
+                        Kind::Quantity,
+                        true,
+                        None,
+                    )
+                    .node
+                } else {
+                    held.node
+                };
+                return Ok(Quantity::Node(node));
+            }
+        }
         let value = self.check(shares)?;
         // 상수끼리 나눈 식은 값을 따라가지 않으므로, 봉마다 변하는 식인지로 구분한다.
         if side == Side::Sell && value.is_series {

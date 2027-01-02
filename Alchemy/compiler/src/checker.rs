@@ -79,7 +79,13 @@ impl<'p, 'a> Checker<'p, 'a> {
         Diagnostic::new(code, expression.token.span.to(expression.span), message)
     }
 
-    fn push(&mut self, node: Node, kind: Kind, is_series: bool, fixed: Option<i64>) -> Value {
+    pub(super) fn push(
+        &mut self,
+        node: Node,
+        kind: Kind,
+        is_series: bool,
+        fixed: Option<i64>,
+    ) -> Value {
         self.module.nodes.push(node);
         self.kinds.push(kind);
         Value {

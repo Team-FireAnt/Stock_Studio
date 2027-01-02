@@ -276,3 +276,14 @@ CREATE TABLE IF NOT EXISTS {db}.dart_state
 )
 ENGINE = ReplacingMergeTree(updated)
 ORDER BY name;
+
+-- DART 공시 원문. 소송, 시설투자, 최대주주변경, 배당 같은 공시를 받는다(Backend/deploy/graph/dart_past.py).
+CREATE TABLE IF NOT EXISTS {db}.dart_documents
+(
+    rcept_no  String,
+    status    LowCardinality(String),                 -- ok, missing(DART에 원문이 없음), broken(압축을 풀지 못함)
+    names     Array(String),                          -- 압축 안의 파일 이름
+    texts     Array(String) CODEC(ZSTD(3)),           -- 파일마다 받은 그대로의 글. 태그가 섞여 있다
+    fields    String CODEC(ZSTD(3)),                  -- 모든 표의 [항목, 값] (JSON). 줄의 마지막 칸이 값, 그 앞 칸이 항목이다
+    recv_ts   DateTime64(6, 'Asia/Seoul')
+) ENGINE = ReplacingMergeTree(recv_ts) ORDER BY rcept_no;

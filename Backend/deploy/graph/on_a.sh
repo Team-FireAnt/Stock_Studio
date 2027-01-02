@@ -2,6 +2,8 @@
 # 서버 A에서 돌린다. 그래프에 쓸 자료를 받고, 서버 B의 그래프 DB에 넣는다.
 #   on_a.sh accounts          실적(다중회사 주요계정)을 2015년부터 받기. 뒤에서 돈다
 #   on_a.sh events            지난 주요사항보고서 내용 받기. 뒤에서 돈다
+#   on_a.sh rest              실적에 이어 지난 주요사항보고서, 공시 원문을 차례로 받기. 하루 몫을 다 쓰면 다음 날 이어서 받는다
+#   on_a.sh naver             정해 둔 30개 회사의 지난 네이버 기사 받기
 #   on_a.sh file              받은 실적을 파일로 내보내기
 #   on_a.sh night             테마와 LS 뉴스 본문을 지금 한 번 받고, 날마다 23:40에 받게 켜기
 #   on_a.sh keep-news         LS 뉴스 제목이 20일 뒤 지워지지 않게 하기
@@ -30,19 +32,26 @@ old() { # 이름 실행할파일 인자... : 예전 수집기의 이미지와 �
     -e CLICKHOUSE_HOST="$(docker exec $DART printenv CLICKHOUSE_HOST)" -v "$HERE:/work:ro" -v "$BACKEND/shared/holidays.json:/holidays.json:ro" \
     "$image" python "/work/$file" "$@"
 }
-past() {
-  if [ "$(field "stock-dart-$1" '{{.State.Running}}')" = true ]; then echo "이미 받고 있어요."; docker logs --tail 3 "stock-dart-$1" 2>&1; return; fi
-  docker rm "stock-dart-$1" >/dev/null 2>&1
-  options=(-d)
-  old "stock-dart-$1" dart_past.py "$1" >/dev/null || { echo "멈춤: 켜지 못함"; exit 1; }
+past() { # 이름 실행할파일 인자...
+  local name=$1; shift
+  if [ "$(field "$name" '{{.State.Running}}')" = true ]; then echo "이미 받고 있어요."; docker logs --tail 3 "$name" 2>&1; return; fi
+  docker rm "$name" >/dev/null 2>&1
+  options=(-d --restart on-failure:5)
+  old "$name" "$@" >/dev/null || { echo "멈춤: 켜지 못함"; exit 1; }
   sleep 20
-  docker logs --tail 5 "stock-dart-$1" 2>&1
+  docker logs --tail 5 "$name" 2>&1 | cut -c1-200
   echo "뒤에서 받고 있어요. 이 창을 닫아도 돼요."
 }
 give_module() { cp "$BACKEND/market_data/graph_outbox.py" "$CODE/tick_collector/graph_outbox.py"; }
 
 case ${1:-} in
-  accounts | events) past "$1" ;;
+  accounts | events) past "stock-dart-$1" dart_past.py "$1" ;;
+  rest)
+    for name in stock-dart-accounts stock-dart-events; do
+      [ "$(field $name '{{.State.Running}}')" = true ] && { echo "멈춤: 아직 $name 이 받고 있어요. 끝난 뒤에 다시 돌려 주세요."; docker logs --tail 2 $name 2>&1; exit 1; }
+    done
+    past stock-dart-rest dart_past.py accounts events documents ;;
+  naver) past stock-news-past news_past.py ;;
   file)
     out=/opt/stock-team/accounts.jsonl.gz
     sql "SELECT corp_code, bsns_year, reprt_code, data FROM dart_details FINAL WHERE api = 'fnlttMultiAcnt' ORDER BY corp_code, bsns_year, reprt_code FORMAT JSONEachRow" | gzip > "$out" || exit 1
@@ -93,10 +102,12 @@ case ${1:-} in
     echo "지난 것은 뒤에서 넣고 있어요. 'on_a.sh look'으로 볼 수 있어요." ;;
   look)
     docker ps -a --format '{{.Names}} | {{.Status}}' | grep -E 'stock-(dart|news|ls-night|graph-writer)'
-    for name in stock-dart-accounts stock-dart-events stock-ls-night $WRITER; do docker container inspect $name >/dev/null 2>&1 && { echo "-- $name"; docker logs --tail 4 $name 2>&1 | cut -c1-200; }; done
+    for name in stock-dart-accounts stock-dart-events stock-dart-rest stock-news-past stock-ls-night $WRITER; do docker container inspect $name >/dev/null 2>&1 && { echo "-- $name"; docker logs --tail 4 $name 2>&1 | cut -c1-200; }; done
     echo "그래프 DB에 아직 못 넣은 파일 $(find "$CODE/graph_outbox" -name '*.jsonl' 2>/dev/null | wc -l)개, 읽지 못한 파일 $(find "$CODE/graph_outbox" -name '*.bad' 2>/dev/null | wc -l)개"
     [ "$(field $WRITER '{{.State.Running}}')" = true ] && docker exec $WRITER python /work/graph_writer.py --counts
     sql "SELECT 'ClickHouse의 ' || api, count(), uniqExact(corp_code) FROM dart_details FINAL WHERE api = 'fnlttMultiAcnt' GROUP BY api"
-    docker container inspect stock-ls-night >/dev/null 2>&1 && sql "SELECT 'ClickHouse의 테마', day, uniqExact(theme_code), count() FROM ls_themes FINAL GROUP BY day ORDER BY day DESC LIMIT 3" && sql "SELECT 'ClickHouse의 LS 본문', count() FROM ls_news_bodies FINAL" ;;
-  *) sed -n '2,11p' "$0"; exit 1 ;;
+    docker container inspect stock-ls-night >/dev/null 2>&1 && sql "SELECT 'ClickHouse의 테마', day, uniqExact(theme_code), count() FROM ls_themes FINAL GROUP BY day ORDER BY day DESC LIMIT 3" && sql "SELECT 'ClickHouse의 LS 본문', count() FROM ls_news_bodies FINAL"
+    docker container inspect stock-dart-rest >/dev/null 2>&1 && [ "$(sql "EXISTS TABLE dart_documents")" = 1 ] && sql "SELECT 'ClickHouse의 공시 원문 ' || status, count() FROM dart_documents FINAL GROUP BY status"
+    true ;;
+  *) sed -n '2,13p' "$0"; exit 1 ;;
 esac

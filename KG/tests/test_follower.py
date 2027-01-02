@@ -11,10 +11,17 @@ from kit import CONTRACT_TITLE, BuildKit, create_contract_fields
 from known_answers import collect_answers
 
 from knowledge_graph.api.service import GraphService
+from knowledge_graph.api.signals import Signal
 from knowledge_graph.building.rebuild import BuildPlan, rebuild_graph
 from knowledge_graph.clock import now
 from knowledge_graph.errors import GraphError, ResetNeededError
 from knowledge_graph.graph.follower import GraphFollower, LoadedGraph
+from knowledge_graph.moments import (
+    HOUR,
+    SECOND,
+    find_day,
+    find_day_start,
+)
 from knowledge_graph.parameters import Parameters
 from knowledge_graph.prices.daily_prices import (
     FixedPrices,
@@ -112,6 +119,49 @@ def test_v10_service_swaps_in_database_when_different(
     assert service.loaded is not broken
     assert asyncio.run(service.compare()) == []
     asyncio.run(service.close())
+
+
+def test_v10_service_swaps_in_database_when_same(kit: BuildKit) -> None:
+    """같아도 새것으로 바꾸고, 답이 그대로라 화면에는 알리지 않는다."""
+    service = GraphService(kit.url, FixedPrices(()))
+    follower = GraphFollower(kit.url)
+    for _ in run_busy_day(kit):
+        service.loaded.apply(follower.read_rows(service.loaded), now())
+    follower.close()
+    before, at = service.loaded, now()
+    # 신호는 합쳐지므로, 앞서 온 것이 있으면 이것과 달라진다
+    nothing = Signal(frozenset(), 0)
+    with service.signals.listen() as listener:
+        assert asyncio.run(service.compare()) == []
+        service.signals.send(nothing)
+        assert asyncio.run(listener.wait()) == nothing
+    assert service.loaded is not before
+    answers = collect_answers(service.graph, at)
+    assert answers == collect_answers(before.graph, at)
+    asyncio.run(service.close())
+
+
+def test_v10_service_swaps_at_nine_in_the_evening(kit: BuildKit) -> None:
+    """20시에는 그대로이고 21시가 되면 바꾼다."""
+    evening = find_day_start(find_day(now())) + 20 * HOUR
+    kit.clock.set(evening - 60 * SECOND)
+    service = GraphService(kit.url, FixedPrices(()))
+    before = service.loaded
+
+    async def follow() -> None:
+        following = asyncio.create_task(service.follow())
+        kit.clock.set(evening + 60 * SECOND)
+        await asyncio.sleep(2)
+        assert service.loaded is before
+        kit.clock.set(evening + HOUR)
+        async with asyncio.timeout(10):
+            while service.loaded is before:
+                await asyncio.sleep(0.1)
+        service.stop()
+        await following
+        await service.close()
+
+    asyncio.run(follow())
 
 
 def test_v10_new_row_wakes_follower(

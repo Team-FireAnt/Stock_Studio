@@ -289,8 +289,15 @@ class Parameters:
     daily_work_hour: int = field(
         default=20,
         metadata={
-            "meaning": "더함. 하루 봉을 쓸 수 있고, DB와 맞춰 보는 시각. "
-            "넥스트레이드 장이 끝나는 때다"
+            "meaning": "더함. 하루 봉을 쓸 수 있는 시각. 넥스트레이드 장이 "
+            "끝나는 때다"
+        },
+    )
+    graph_swap_hour: int = field(
+        default=21,
+        metadata={
+            "meaning": "더함. 그래프 서버가 DB와 맞춰 보고 새로 올린 것으로 "
+            "바꿔 끼우는 시각"
         },
     )
     change_poll_seconds: float = field(

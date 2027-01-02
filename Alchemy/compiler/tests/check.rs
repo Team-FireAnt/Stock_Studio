@@ -105,14 +105,22 @@ fn warm_up_bars_follow_the_table() {
         ("rsi(close, 14)", 112, false),
         ("sma(close[1], 3)", 3, false),
         ("ema(ema(close, 12) - ema(close, 26), 9)", 140, false),
-        ("ema(close, 2000)", 5_000, true),
+        ("ema(close, 2000)", 8_000, false),
+        ("ema(close, 2500)", 10_000, false),
+        ("ema(close, 2501)", 10_000, true),
+        ("rsi(close, 1250)", 10_000, false),
+        ("rsi(close, 1251)", 10_000, true),
+        ("close[10000]", 10_000, false),
+        ("sma(close, 10000)", 9_999, false),
+        ("sma(close[1], 10000)", 10_000, false),
+        ("sma(close[2], 10000)", 10_000, true),
         ("close", 0, false),
         ("close[7]", 7, false),
         ("highest(high[1], 20)", 20, false),
         ("lowest(low, 20)", 19, false),
         ("stdev(close, 20)", 19, false),
         ("sma(close, 5001)", 5_000, false),
-        ("sma(close, 5002)", 5_000, true),
+        ("sma(close, 5002)", 5_001, false),
     ] {
         let source = format!("on candle(1m) {{\n    draw({expression})\n}}\n");
         let warmup = compile(&source).unwrap().warmup;
@@ -122,6 +130,18 @@ fn warm_up_bars_follow_the_table() {
             "{expression}"
         );
         assert!(!warmup.from_day_start);
+        let text = check(&source);
+        let result = Json::parse(&text).unwrap();
+        assert_eq!(
+            result.get("warmup_bars").and_then(Json::as_integer),
+            Some(i64::from(bars)),
+            "{expression}"
+        );
+        assert_eq!(
+            result.get("warmup_capped").and_then(Json::as_bool),
+            Some(is_capped),
+            "{expression}"
+        );
     }
     // 교차는 앞 봉이 하나 더 필요하고, 사건은 분을 봉으로 바꿔 센다.
     for (minutes, test, bars) in [

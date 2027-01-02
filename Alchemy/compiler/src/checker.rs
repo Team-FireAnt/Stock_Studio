@@ -50,6 +50,7 @@ impl<'p, 'a> Checker<'p, 'a> {
                 kind,
                 minutes,
                 stop_loss: None,
+                max_buys: 1,
                 leader: program.leader.as_ref().map(|leader| leader.code.clone()),
                 nodes: Vec::new(),
                 outputs: Vec::new(),

@@ -65,9 +65,9 @@ pub fn run(arguments: &Arguments, plan: Plan) -> Result<(), Failure> {
                 // 봉을 받기 전에 전략과 열 이름이 맞았다고 알린다.
                 stream.answer(Extras::default())?;
             }
-            Some(_) if line.starts_with(b"{") => {
+            Some(table) if line.starts_with(b"{") => {
                 let (stock, handled) = stream
-                    .take_message(line)
+                    .take_message(table, line)
                     .map_err(|error| format!("입력 {row}행: {error}"))?;
                 stream.answer(Extras {
                     pending_of: stock,
@@ -146,7 +146,11 @@ impl Stream<'_> {
     }
 
     /// 봉 사이에 온 소식. 어느 종목의 것이고 받았는지를 돌려준다.
-    fn take_message(&mut self, line: &[u8]) -> Result<(Option<usize>, Handled), String> {
+    fn take_message(
+        &mut self,
+        table: &mut Table,
+        line: &[u8],
+    ) -> Result<(Option<usize>, Handled), String> {
         let text = std::str::from_utf8(line).map_err(|_| "UTF-8이 아닙니다.")?;
         let message = Json::parse(text)?;
         let kind = message.get("type").and_then(Json::as_str);
@@ -162,6 +166,7 @@ impl Stream<'_> {
                 let handled = self.runner.push_trade(stock, &trade, &mut self.view);
                 (stock, trade.time, handled)
             }
+            Some("forming") if self.is_external => return self.take_forming(table, &message),
             Some("order") if self.is_external => {
                 let time = read_time(&message)?;
                 let order_id = message
@@ -207,11 +212,45 @@ impl Stream<'_> {
                     .set_holding(stock, Holding::given(shares, entry_price));
                 return Ok((Some(stock), Handled::Done));
             }
-            Some("order" | "position") => {
-                return Err("체결과 보유는 --external-fills로 켰을 때만 넣을 수 있습니다.".into())
+            Some("order" | "position" | "forming") => {
+                return Err(
+                    "체결, 보유, 만들어지는 봉은 --external-fills로 켰을 때만 넣을 수 있습니다."
+                        .into(),
+                )
             }
-            _ => return Err("type은 order, tick, position 가운데 하나여야 합니다.".into()),
+            _ => {
+                return Err("type은 order, tick, position, forming 가운데 하나여야 합니다.".into())
+            }
         };
+        self.report.add_bar(stock, time, &mut self.view.events);
+        Ok((Some(stock), handled))
+    }
+
+    /// 만들어지는 봉으로 사고팔지 판단한다. `row`는 첫 줄의 열 이름에 맞춘 봉 한 줄이다.
+    fn take_forming(
+        &mut self,
+        table: &mut Table,
+        message: &Json<'_>,
+    ) -> Result<(Option<usize>, Handled), String> {
+        if self.relations.asks_graph() {
+            let reason = "--graph로는 만들어지는 봉을 판단할 수 없습니다. 관계를 열로 넣으세요.";
+            return Ok((None, Handled::Rejected(reason)));
+        }
+        let time = read_time(message)?;
+        let row = message
+            .get("row")
+            .and_then(Json::as_str)
+            .ok_or("row에는 만들어지는 봉 한 줄이 필요합니다.")?;
+        let read = table
+            .read_forming(row.as_bytes(), &mut self.runner)
+            .map_err(RowError::into_message)?;
+        let Some((stock, bar)) = read else {
+            let reason = "끝난 봉을 아직 하나도 받지 않은 종목입니다.";
+            return Ok((None, Handled::Rejected(reason)));
+        };
+        let handled = self
+            .runner
+            .push_forming(stock, &bar, time, &mut self.view)?;
         self.report.add_bar(stock, time, &mut self.view.events);
         Ok((Some(stock), handled))
     }

@@ -47,6 +47,7 @@ pub fn is_reserved(name: &str) -> bool {
                 | "last"
                 | "day"
                 | "bar"
+                | "max_buys"
         )
 }
 
@@ -149,6 +150,7 @@ mod tests {
             "bar_close",
             "candle",
             "stop_loss",
+            "max_buys",
         ] {
             assert!(is_reserved(name), "{name}");
         }

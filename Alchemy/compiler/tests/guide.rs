@@ -36,7 +36,7 @@ fn every_program_runs_everywhere_and_says_its_kind() {
     let programs = programs
         .map(|rest| rest.split("```").next().unwrap())
         .collect::<Vec<_>>();
-    assert_eq!(programs.len(), 11);
+    assert_eq!(programs.len(), 12);
     for program in programs {
         let kind = match compile(program) {
             Ok(compiled) => compiled.module.kind,

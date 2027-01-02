@@ -1,7 +1,7 @@
 //! 문장을 확인하고 출력 명령을 만든다(명세 3.7, 3.10, 4.5).
 
 use alchemy_module::fixed::SCALE;
-use alchemy_module::limits::{MAX_ORDER_SHARES, MAX_STOP_LOSS};
+use alchemy_module::limits::{MAX_BUYS, MAX_ORDER_SHARES, MAX_STOP_LOSS};
 use alchemy_module::{
     BinaryOp, Field, Kind, Label, Limit, Node, Order, Output, Quantity, Side, Unit,
 };
@@ -31,7 +31,25 @@ impl<'p, 'a> Checker<'p, 'a> {
             ));
         }
         self.module.stop_loss = stop_loss;
+        if let Some(max_buys) = guard.max_buys {
+            self.module.max_buys = self.max_buys(max_buys)?;
+        }
         Ok(())
+    }
+
+    fn max_buys(&mut self, id: ExprId) -> Result<u32> {
+        let value = self.check(id)?;
+        value
+            .fixed
+            .filter(|fixed| value.kind == Kind::Number && fixed % SCALE == 0)
+            .and_then(|fixed| u32::try_from(fixed / SCALE).ok())
+            .filter(|count| (1..=MAX_BUYS).contains(count))
+            .ok_or_else(|| {
+                let reason = format!(
+                    "나눠 사는 횟수는 1부터 {MAX_BUYS}까지의 정수여야 합니다. max_buys = 3처럼 단위 없이 적으세요."
+                );
+                self.error_at(id, "E_GUARD", reason)
+            })
     }
 
     pub fn statement(&mut self, statement: &'p Statement<'a>) -> Result<()> {

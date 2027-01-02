@@ -418,18 +418,14 @@ fn a_failure_is_told_where_the_result_would_be() {
     assert!(replay_error(wrong, "", &[]).starts_with("2:10 E_NAME "));
 
     // 돌다가 멈추면 어느 종목의 어느 봉인지 적는다. 글자 출력에는 그 앞까지가 남는다.
-    let divides = "on candle(1m) {\n    plot(close / (close - 100원))\n}\n";
-    let divides = divides.replace(
-        "plot(close / (close - 100원))",
-        "비율 = close / (close - 100원)\n    plot(비율)",
-    );
-    let bars = closes(&[102, 101, 100, 99]);
-    let output = try_replay(&divides, &bars, &[]);
+    let too_big = "on candle(1m) {\n    큰값 = close * 900000000\n    plot(큰값)\n}\n";
+    let bars = closes(&[102, 101, 100_000, 99]);
+    let output = try_replay(too_big, &bars, &[]);
     assert_eq!(output.code, Some(1));
     assert_eq!(output.stdout.lines().count(), 2);
     let place = "990010의 2026-12-28 09:03에 끝난 봉(입력 4행)에서 멈췄습니다.";
     assert!(output.stderr.starts_with(place), "{}", output.stderr);
-    let output = try_replay(&divides, &bars, &["--json"]);
+    let output = try_replay(too_big, &bars, &["--json"]);
     assert_eq!(output.code, Some(1));
     assert_eq!(at(&output.stdout, "plots"), "[]");
     assert!(at(&output.stdout, "errors.0.message").starts_with(place));
@@ -438,11 +434,14 @@ fn a_failure_is_told_where_the_result_would_be() {
 /// 한 실행이 메모리를 다 써서 다른 실행까지 멈추게 하지 않는다(명세 11.1, 13.4의 X07).
 #[test]
 fn a_run_that_grows_too_big_stops_by_itself() {
-    let long = "guard { stop_loss = 3% }
-on candle(1m) {
-    if sma(close, 60000) > sma(open, 60000) { buy(1주) }
-}
-";
+    // 긴 지표 하나는 1MB에 들어가서 여러 개를 쓴다.
+    let averages = (1..=10)
+        .map(|step| format!("sma(close + {step}원, 10000) < 1원"))
+        .collect::<Vec<_>>()
+        .join(" or ");
+    let long = &format!(
+        "guard {{ stop_loss = 3% }}\non candle(1m) {{\n    if {averages} {{ buy(1주) }}\n}}\n"
+    );
     let rows = 1 << 16;
     let bars = closes(&vec![10_000; rows]);
     let fits = ["--json", "--memory-limit", "64"];

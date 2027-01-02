@@ -174,7 +174,14 @@ export function dotsOf(fills: Fill[], trades: Trade[], picked: number | null, on
     }];
   });
 }
+/**
+ * 종가를 이은 선 차트에 찍을 때 쓴다. 체결은 1분봉의 시가에 되고 그 값은 바로 앞 봉의 종가와 거의 같으므로,
+ * 점을 한 봉 앞에 두어야 선 위에 온다. 봉 차트에서는 쓰지 않는다.
+ */
+export const atFillOpen = (dots: TradeDot[]): TradeDot[] => dots.map((dot) => ({ ...dot, t: dot.t - FILL_BAR_SECONDS }));
 export const tradeOfDot = (id: string): number => Number(id.split(":")[0]);
+/** 점이 가리키는 체결이 `dotsOf`에 넘긴 `fills`의 몇 번째인지. */
+export const fillOfDot = (id: string): number => Number(id.split(":")[2]);
 
 /** 처음에 고를 거래. 가장 크게 잃은 거래이고, 없으면 첫 거래다. */
 export function worstTrade(trades: Trade[]): Trade | null {

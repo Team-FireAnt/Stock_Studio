@@ -9,7 +9,7 @@ import { createStore, useStore } from "@/lib/store";
 import type { ChartInterval, StrategyOrder } from "@/lib/types";
 import { composeIndicators, type Indicator } from "@/vm/indicators";
 import type { RunOutput } from "@/vm/run";
-import { ChartView, LatestButton } from "./ChartView";
+import { ChartView, LatestButton, type ChartScene } from "./ChartView";
 import { DrawingHistory, newDrawingId, TEXT_LIMIT } from "./drawings";
 import { EMPTY_DATA, type ChartEngine } from "./engine";
 import { Legend, type LegendSignal } from "./Legend";
@@ -55,7 +55,8 @@ export interface MarketChartProps {
   onBarClick?: (t: number, price: number) => void;
   onDotClick?: (dots: TradeDot[], x: number, y: number) => void;
   onRun?: (output: RunOutput | null, problem: string | null) => void;
-  legendExtra?: ReactNode;
+  /** 범례 옆에 더 그릴 것. 마우스가 있는 곳을 알아야 하면 함수로 준다. */
+  legendExtra?: ReactNode | ((scene: ChartScene) => ReactNode);
 }
 
 const NO_DOTS: TradeDot[] = [];
@@ -175,7 +176,7 @@ export function MarketChart(props: MarketChartProps) {
               {bars.length > 0 && (settings.legend || strategy) && (
                 <Legend scene={scene} data={data} name={props.untitled ? null : name} signals={signals} notes={program.skipped} narrow={compact} onRemoveOverlay={props.overlays ? undefined : (removed) => setOwnOverlays((now) => now.filter((item) => item.code !== removed))} />
               )}
-              {props.legendExtra}
+              {typeof props.legendExtra === "function" ? props.legendExtra(scene) : props.legendExtra}
               {feed.loadingOlder && <span className="chart-loading"><span className="spinner" /> 옛 봉을 불러오는 중</span>}
               {feed.status === "loading" && bars.length === 0 && <div className="chart-cover"><span className="spinner" /><span className="visually-hidden">차트를 불러오는 중</span></div>}
               {feed.status === "error" && bars.length === 0 && <div className="chart-cover"><Problem error={feed.error} onRetry={() => void feed.reload()} title="차트를 읽지 못했어요" /></div>}

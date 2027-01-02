@@ -247,10 +247,16 @@ test("빈 봉도 계산한다", () => {
   assert.deepEqual([result.ok, valuesOf(result), result.conditions], [true, [], []]);
 });
 
+test("0으로 나눈 봉만 비우고 같이 켠 선은 모두 그린다", () => {
+  const source = chart("plot(1원 * (100원 / (close - 100원)))\nplot(close)");
+  const result = evaluate(source, barsOf([101, 100, 102]));
+  assert.deepEqual([valuesOf(result), valuesOf(result, 1)], [[100, NaN, 50], [101, 100, 102]]);
+});
+
 test("실행하다 난 오류와 코드의 오류는 던지지 않고 알려 준다", () => {
-  const zero = onlyError(evaluate(chart("plot(100원 / (close - 100원) * 1원)"), barsOf([101, 100])));
-  assert.deepEqual([zero.type, zero.line, zero.column], ["E_RUN", null, null]);
-  assert.match(zero.message, /2번째 봉.*0/);
+  const huge = onlyError(evaluate(chart("plot(close * 9000000000)"), barsOf([1, 2000])));
+  assert.deepEqual([huge.type, huge.line, huge.column], ["E_RUN", null, null]);
+  assert.match(huge.message, /2번째 봉.*범위/);
   const wrong = onlyError(evaluate("on candle(1m) { plot(그런것) }", barsOf([1])));
   assert.deepEqual([wrong.type, wrong.line, wrong.column], ["E_NAME", 1, 22]);
   assert.match(onlyError(evaluate(chart(`signal a = market.name == "가"`), barsOf([1]))).message, /market\.name/);
@@ -348,15 +354,15 @@ test("이어받던 계산이 없으면 던지고, 시작하지 못한 계산은 
 });
 
 test("멈춘 계산은 이어 가지 않지만 다른 계산은 이어 간다", () => {
-  const source = chart("plot(100원 / (close - 100원) * 1원)");
+  const source = chart("plot(close * 900000000)"); // 100,000원이면 범위를 넘는다
   const { session: broken } = vm.open({ source, code: CODE, bars: [barsOf([101])] });
   const { session: healthy } = vm.open({ source, code: CODE, bars: [barsOf([101])] });
   const next = (close) => [barsOf([close], { from: OPENING + 60 })];
-  assert.equal(vm.peek(broken, next(100)).ok, false);
+  assert.equal(vm.peek(broken, next(100000)).ok, false);
   assert.equal(vm.peek(broken, next(102)).ok, true, "만들어지는 봉의 오류는 남지 않는다");
-  assert.equal(vm.push(broken, next(100)).ok, false);
+  assert.equal(vm.push(broken, next(100000)).ok, false);
   assert.equal(vm.push(broken, next(102)).ok, false);
-  assert.deepEqual(valuesOf(vm.push(healthy, next(102))), [50]);
+  assert.deepEqual(valuesOf(vm.push(healthy, next(102))), [91800000000]);
   vm.close(broken);
   vm.close(healthy);
 });

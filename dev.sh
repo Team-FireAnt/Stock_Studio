@@ -3,7 +3,7 @@
 #
 #   ./dev.sh setup        처음 한 번. .env, 꾸러미, Alchemy, 저장소를 준비한다
 #   ./dev.sh up           모두 켠다. 시계를 시험 날 09:30으로 맞추고 그날의 시세를 처음부터 다시 시작한다
-#   ./dev.sh live         진짜 시세로 켠다. 먼저 서버와의 통로를 열어 둔다(docs/live-server.md)
+#   ./dev.sh live         화면만 이 컴퓨터에서 켜고 나머지는 모두 서버 것을 쓴다. setup도 Docker도 필요 없다(docs/live-server.md)
 #   ./dev.sh down         켠 프로그램을 끈다. 저장소(DB, 큐)까지 끄려면 ./dev.sh down --all
 #   ./dev.sh status       무엇이 켜져 있는지
 #   ./dev.sh log 이름     그 프로그램의 기록을 이어서 본다. 이름은 status에 나온다
@@ -17,6 +17,7 @@ RUN="$ROOT/Backend/var/run"
 BACKEND_PYTHON="$ROOT/Backend/.venv/bin/python"
 KG_PYTHON="$ROOT/KG/.venv/bin/python"
 PROGRAMS="fake_ls db_writer collector minute_store market_server graph_server app_server trader backtest_worker frontend watcher"
+REGION=ap-northeast-2
 
 say() { printf '%s\n' "$*"; }
 fail() { printf '%s\n' "$*" >&2; exit 1; }
@@ -81,7 +82,7 @@ setup() {
   local python
   python="${PYTHON:-$(command -v python3.14 || command -v python3 || true)}"
   [ -n "$python" ] && "$python" -c 'import sys; sys.exit(sys.version_info < (3, 14))' || fail "파이썬 3.14 이상이 필요하다."
-  command -v docker >/dev/null || fail "Docker가 필요하다."
+  docker info >/dev/null 2>&1 || fail "Docker를 켠다. WSL이면 Docker Desktop의 Settings > Resources > WSL integration에서 쓰는 배포판도 켠다."
   command -v npm >/dev/null || fail "Node.js 22 이상이 필요하다."
   write_env "$python"
 
@@ -210,59 +211,104 @@ up() {
   say "화면: http://localhost:5273   (지어낸 시험 시세다)"
 }
 
-# 시세는 서버의 것을 통로로 읽기만 하고, 회원·전략·주문은 이 컴퓨터의 DB에 둔다. 시험 날의 기록과 섞이지 않게 DB를 따로 쓴다.
-# 백테스트는 봉 파일을 읽어서 여기서도 시험 시세로 돈다. 관계도 지어낸 것이라 진짜 종목에는 나오지 않는다.
+# ---------------------------------------------------------------- 서버에 붙기
+
+is_open() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+
+kill_tree() { # aws가 켠 플러그인은 aws만 끄면 남아서 포트를 쥐고 있다
+  local child
+  for child in $(pgrep -P "$1" 2>/dev/null); do kill_tree "$child"; done
+  kill "$1" 2>/dev/null || true
+}
+
+# 통로는 20분쯤 쓰지 않으면 AWS가 닫는다. 닫히면 다시 연다.
+tunnel() {
+  local pid="" began
+  trap '[ -z "$pid" ] || kill_tree "$pid"; exit 0' TERM INT
+  while :; do
+    began=$SECONDS
+    aws ssm start-session --region "$REGION" --target "$LIVE_SERVER_ID" --document-name AWS-StartPortForwardingSession \
+      --parameters "portNumber=8080,localPortNumber=28080" &
+    pid=$!
+    wait "$pid" || true
+    # 열자마자 닫혔으면 권한이나 로그인 문제다. 쉬었다가 다시 연다
+    if [ $((SECONDS - began)) -gt 60 ]; then sleep 1 & else sleep 10 & fi
+    pid=$!
+    wait "$pid" || true
+  done
+}
+
+open_tunnel() {
+  local saved="$ROOT/.env.live" count
+  command -v aws >/dev/null || fail "AWS CLI(2.32.0 이상)를 먼저 깐다(docs/live-server.md)."
+  command -v session-manager-plugin >/dev/null || fail "Session Manager 플러그인을 먼저 깐다(docs/live-server.md)."
+  LIVE_SERVER_ID="$(sed -n 's/^LIVE_SERVER_ID=//p' "$saved" 2>/dev/null || true)"
+  if [ -z "$LIVE_SERVER_ID" ]; then
+    [ -t 0 ] || fail ".env.live에 LIVE_SERVER_ID=서버ID를 적는다."
+    read -r -p "stock-app의 서버ID(i-로 시작, 지현에게 받는다): " LIVE_SERVER_ID
+    LIVE_SERVER_ID="$(printf '%s' "$LIVE_SERVER_ID" | tr -d '[:space:]')"
+  fi
+  case "$LIVE_SERVER_ID" in i-*) ;; *) fail "서버ID는 i-로 시작한다. .env.live를 본다." ;; esac
+  export LIVE_SERVER_ID
+  if ! aws sts get-caller-identity --region "$REGION" >/dev/null 2>&1; then
+    say "AWS에 로그인한다. 브라우저가 열리지 않으면 아래에 나오는 주소를 직접 연다."
+    aws login --region "$REGION" || fail "AWS에 로그인하지 못했다. 400 오류면 예나에게 SignInLocalDevelopmentAccess 권한을 부탁한다."
+  fi
+  say "서버와 통로를 연다."
+  start tunnel . "dev.sh tunnel" bash "$ROOT/dev.sh" tunnel
+  for count in $(seq 1 60); do
+    if is_open 28080; then
+      printf 'LIVE_SERVER_ID=%s\n' "$LIVE_SERVER_ID" > "$saved"
+      return 0
+    fi
+    if grep -qi 'error' "$RUN/tunnel.log"; then break; fi
+    sleep 0.5
+  done
+  tail -n 5 "$RUN/tunnel.log" >&2
+  stop_one tunnel
+  fail "통로를 열지 못했다. AccessDenied면 예나에게 통로 권한을 부탁하고, TargetNotConnected면 서버ID를 본다."
+}
+
+# 이 컴퓨터에서는 화면 코드만 돈다. 시세, 회원, 전략, 백테스트, 모의 주문은 모두 서버가 하고 서버에 남는다.
 live() {
-  need_setup
+  local name state
+  command -v npm >/dev/null || fail "Node.js 22 이상이 필요하다."
   mkdir -p "$RUN"
-  local name queue state database
   for name in $PROGRAMS; do
     if is_running "$name"; then fail "이미 켜져 있다. ./dev.sh down을 먼저 한다."; fi
   done
-  need_free_ports
-  MARKET_SERVER_URL="$(from_env LIVE_MARKET_URL)"
-  export MARKET_SERVER_URL="${MARKET_SERVER_URL:-http://127.0.0.1:28100}" CLOCK_OFFSET_SECONDS=0
-  state="$(curl -fsS --max-time 5 "$MARKET_SERVER_URL/api/market/state" 2>/dev/null)" || fail "서버의 시세가 답하지 않는다. 통로를 먼저 연다(docs/live-server.md)."
-  case "$state" in *'"source":"live"'*) ;; *) fail "$MARKET_SERVER_URL은 진짜 시세가 아니다. LIVE_MARKET_URL을 본다." ;; esac
-  printf '0\n' > "$RUN/clock_offset"
-  say "저장소를 켠다."
-  compose up -d --wait postgres > "$RUN/compose.log" 2>&1 || { tail -n 20 "$RUN/compose.log" >&2; fail "저장소를 켜지 못했다. Docker가 켜져 있는지 본다."; }
-  database="$(from_env APP_DATABASE_URL)"
-  export APP_DATABASE_URL="${database}_live"
-  compose exec -T postgres sh -c 'createdb -U "$POSTGRES_USER" "$1" 2>/dev/null || psql -qtA -U "$POSTGRES_USER" -d "$1" -c "SELECT 1" >/dev/null' - "${APP_DATABASE_URL##*/}" \
-    || fail "진짜 시세용 DB를 만들지 못했다."
-
-  say "프로그램을 켠다."
-  python_program graph_server KG "$KG_PYTHON" knowledge_graph.graph_server
-  python_program app_server Backend "$BACKEND_PYTHON" app.server
-  # 관계는 up이 만든 시험 자료를 읽는다. up을 한 적이 없으면 관계만 빼고 켠다.
-  (wait_for graph_server http://127.0.0.1:18300/health) 2>/dev/null \
-    || say "관계 서버는 켜지지 않았다. 회사 관계만 안 나오고 나머지는 된다. 관계와 백테스트까지 보려면 ./dev.sh up을 한 번 한 뒤 다시 한다."
-  wait_for app_server http://127.0.0.1:18200/api/me
-  queue="$(from_env LIVE_REDIS_URL)"
-  if [ -n "$queue" ]; then
-    (export REDIS_URL="$queue"; python_program trader Backend "$BACKEND_PYTHON" app.trader)
-  else
-    say ".env에 LIVE_REDIS_URL이 없어 전략 실행과 모의 체결은 켜지 않는다."
+  if is_open 5273; then fail "5273 포트를 쓰는 다른 프로그램을 끄고 다시 한다."; fi
+  if [ ! -d "$ROOT/Frontend/node_modules" ]; then
+    say "화면의 꾸러미를 준비한다."
+    (cd "$ROOT/Frontend" && npm ci --no-fund --no-audit --loglevel=error)
   fi
-  python_program backtest_worker Backend "$BACKEND_PYTHON" app.backtest_worker
+  # 이미 열어 둔 통로가 있으면 그대로 쓴다
+  if ! is_open 28080; then stop_one tunnel; open_tunnel; fi
+  export MARKET_SERVER_URL=http://127.0.0.1:28080 APP_SERVER_URL=http://127.0.0.1:28080
+  state="$(curl -fsS --max-time 10 "$MARKET_SERVER_URL/api/market/state" 2>/dev/null)" || fail "서버가 답하지 않는다. 기록: ./dev.sh log tunnel"
+  case "$state" in *'"source":"live"'*) ;; *) fail "28080 포트에 있는 것이 우리 서버가 아니다. 그 프로그램을 끈다." ;; esac
   start frontend Frontend vite.js node node_modules/vite/bin/vite.js
   wait_for frontend http://localhost:5273/
-  status
   say ""
-  say "화면: http://localhost:5273   (서버의 진짜 시세다)"
+  say "화면: http://localhost:5273   (이 컴퓨터의 화면 코드 + 서버의 시세, 회원, 전략, 백테스트)"
+  say "여기서 만든 전략과 주문은 서버에 남는다. 끄는 것은 ./dev.sh down이다."
+}
+
+stop_one() {
+  local pid count
+  is_running "$1" || { rm -f "$RUN/$1.pid"; return 0; }
+  read -r pid < "$RUN/$1.pid"
+  kill "$pid"
+  for count in $(seq 1 75); do is_running "$1" || break; sleep 0.2; done
+  if is_running "$1"; then kill -9 "$pid"; say "${1}은 스스로 꺼지지 않아 멈췄다."; fi
+  rm -f "$RUN/$1.pid"
 }
 
 down() {
-  local name pid count
+  local name
   # 켠 차례의 거꾸로 끈다. 감시부터 꺼야 끄는 것을 멈춘 것으로 알리지 않는다. 먼저 알리고, 15초가 지나도 남아 있으면 멈춘다.
-  for name in watcher frontend backtest_worker trader app_server market_server graph_server collector minute_store db_writer fake_ls; do
-    is_running "$name" || { rm -f "$RUN/$name.pid"; continue; }
-    read -r pid < "$RUN/$name.pid"
-    kill "$pid"
-    for count in $(seq 1 75); do is_running "$name" || break; sleep 0.2; done
-    if is_running "$name"; then kill -9 "$pid"; say "${name}은 스스로 꺼지지 않아 멈췄다."; fi
-    rm -f "$RUN/$name.pid"
+  for name in watcher frontend backtest_worker trader app_server market_server graph_server collector minute_store db_writer fake_ls tunnel; do
+    stop_one "$name"
   done
   say "프로그램을 모두 껐다."
   if [ "${1:-}" = "--all" ]; then
@@ -273,7 +319,7 @@ down() {
 
 status() {
   local name
-  for name in $PROGRAMS; do
+  for name in $PROGRAMS tunnel; do
     if is_running "$name"; then printf '  켜짐  %s\n' "$name"; else printf '  꺼짐  %s\n' "$name"; fi
   done
 }
@@ -283,11 +329,9 @@ status() {
 # 켜 둔 서버와 시계가 다르면 가입한 때가 미래가 되어 오늘 손익이 어긋난다. 마지막으로 켤 때 정한 시계를 쓴다.
 make_user() {
   need_setup
-  [ -f "$RUN/clock_offset" ] || fail "먼저 ./dev.sh up이나 live로 켠다."
+  [ -f "$RUN/clock_offset" ] || fail "먼저 ./dev.sh up으로 켠다. live의 회원은 서버에서 만든다."
   CLOCK_OFFSET_SECONDS="$(cat "$RUN/clock_offset")"
   export CLOCK_OFFSET_SECONDS
-  # live로 켰으면 회원도 그쪽 DB에 만든다
-  [ "$CLOCK_OFFSET_SECONDS" != 0 ] || export APP_DATABASE_URL="$(from_env APP_DATABASE_URL)_live"
   cd "$ROOT/Backend" && "$BACKEND_PYTHON" -m app.create_user "$1" --nickname "$2"
 }
 
@@ -313,9 +357,10 @@ case "${1:-}" in
   live) live ;;
   down) down "${2:-}" ;;
   status) status ;;
-  log) [ -f "$RUN/${2:-}.log" ] || fail "이름을 적는다: $PROGRAMS"; tail -n 50 -f "$RUN/$2.log" ;;
+  log) [ -f "$RUN/${2:-}.log" ] || fail "이름을 적는다: $PROGRAMS tunnel"; tail -n 50 -f "$RUN/$2.log" ;;
   user) [ $# -eq 3 ] || fail "./dev.sh user 메일 별명"; make_user "$2" "$3" ;;
   mail) last="$(ls -t "$ROOT"/Backend/var/outbox/* 2>/dev/null | head -n 1)"; [ -n "$last" ] || fail "보낸 메일이 없다."; cat "$last" ;;
   test) run_tests ;;
+  tunnel) tunnel ;; # live가 부른다
   *) sed -n '2,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
 esac

@@ -46,6 +46,31 @@ impl StockCatalog {
         Ok(catalog)
     }
 
+    /// 검사한 소스에서 기준 종목 선언만 코드로 고정한다. 주석과 원래 줄바꿈은 유지한다.
+    pub fn resolve_source(&self, source: &str) -> Result<String, crate::Diagnostic> {
+        let Some(leader) = crate::analyze(source, self)?.draft.leader else {
+            return Ok(source.to_owned());
+        };
+        // 위치는 BOM을 뺀 원문의 글자 기준이다. CRLF는 줄 하나로 센다.
+        let span = leader.span;
+        let mut line = source.strip_prefix('\u{feff}').unwrap_or(source);
+        for _ in 1..span.start.line {
+            let at = line.find(['\r', '\n']).expect("검사한 leader 선언의 줄");
+            let ending = &line[at..];
+            line = ending.strip_prefix("\r\n").unwrap_or(&ending[1..]);
+        }
+        let byte = |column: usize| {
+            let n: usize = line.chars().take(column - 1).map(char::len_utf8).sum();
+            source.len() - line.len() + n
+        };
+        let mut saved = source.to_owned();
+        saved.replace_range(
+            byte(span.start.column + 1)..byte(span.end.column - 1),
+            &leader.code,
+        );
+        Ok(saved)
+    }
+
     pub(crate) fn resolve(&self, name: &str) -> Result<String, String> {
         let name = key(name)?;
         match self.codes.get(&name) {

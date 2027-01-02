@@ -86,3 +86,27 @@ fn malformed_catalog_rows_do_not_hide_an_ambiguous_match() {
         assert!(StockCatalog::from_json(bad).is_err(), "{bad}");
     }
 }
+
+#[test]
+fn saving_pins_only_the_declared_name_for_replay() {
+    let stocks = StockCatalog::from_json(STOCKS).unwrap();
+    for newline in ["\n", "\r\n", "\r"] {
+        let original = "\u{feff}// leader = \"삼성전자\" 📈\nchart\n\n\tleader  =  \"삼성전자\" // 삼성전자\non candle(1m) { draw(leader.close) }".replace('\n', newline);
+        let saved = stocks.resolve_source(&original).unwrap();
+        assert_eq!(
+            saved,
+            original.replace("  \"삼성전자\" //", "  \"005930\" //")
+        );
+        assert_eq!(stocks.resolve_source(&saved).unwrap(), saved);
+        assert_eq!(
+            compile(&saved).unwrap().module.to_text(),
+            stocks.compile(&original).unwrap().module.to_text()
+        );
+    }
+    let comment = "on candle(1m) { draw(close) } // leader = \"삼성전자\"";
+    assert_eq!(stocks.resolve_source(comment).unwrap(), comment);
+    assert_eq!(
+        stocks.resolve_source(&source("삼성")).unwrap_err().code,
+        "E_LEADER"
+    );
+}

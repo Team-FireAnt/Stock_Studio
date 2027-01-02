@@ -340,16 +340,19 @@ def test_titles_are_written_for_a_person_to_ask(
     assert f"제목 {len(written['titles'])}개" in shown
 
 
-def test_old_tables_get_the_new_columns(kit: BuildKit) -> None:
-    """앞서 만든 DB에서도 새 칸을 쓸 수 있다. 있던 줄은 그대로다."""
+def test_old_database_gets_the_new_table(kit: BuildKit) -> None:
+    """앞서 만든 DB에도 나중에 더한 표가 생긴다. 있던 줄은 그대로다."""
     connection = kit.connection
-    last_file = sorted(SQL_FOLDER.glob("*.sql"))[-1].read_text()
+    last_file = sorted(SQL_FOLDER.glob("*.sql"))[-1].read_text("utf-8")
     schema, table, column = LAST_COLUMN
-    assert f"{schema}.{table} ADD COLUMN IF NOT EXISTS {column}" in last_file
-    query = f"SELECT count(*), count({column}) FROM {schema}.{table}"
+    assert f"CREATE TABLE IF NOT EXISTS {schema}.{table} (" in last_file
+    assert column in last_file
+    query = "SELECT count(*), count(approved_by) FROM 지식.relation_kinds"
     before = connection.execute(query).fetchone()
-    connection.execute(f"ALTER TABLE {schema}.{table} DROP COLUMN {column}")
+    connection.execute(f"DROP TABLE {schema}.{table}")
     update_tables(connection)
+    added = f"SELECT count({column}) FROM {schema}.{table}"
+    assert connection.execute(added).fetchone() == (0,)
     assert connection.execute(query).fetchone() == before
 
 

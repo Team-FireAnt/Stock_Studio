@@ -42,20 +42,27 @@ WHAT_OUTSIDE = "GPT와 겨루기"
 WHAT_PROPOSAL = "제안"
 
 NOT_DONE = "하지 않음. 답 파일이 없거나, 배운 뒤에 나온 사건의 답이 없음"
+# 누구를 세고 하루를 어디서 가르는지(명세 7.7). 코드에서 바꾸면 올린다.
+COUNTING_RULE_NO = 2
 METHOD = (
     "사건(공시를 내고 크게 움직인 회사와 그날)마다 이어진 회사들의 평균에서 "
     "비슷한 회사들의 비율을 뺀 값 하나를 낸다. 낮게, 높게 잡은 값은 그 값들의 "
     "평균에서 표준오차의 confidence_width배를 빼고 더한 것이다. 표준오차는 "
-    "사건마다 따로 잰 것과 같은 날 사건끼리 묶어 잰 것 가운데 큰 쪽이다"
+    "사건마다 따로 잰 것과 같은 날 사건끼리 묶어 잰 것 가운데 큰 쪽이다. "
+    "그날 자기 소식이 있던 회사는 이어진 쪽과 비슷한 쪽에서 모두 빼고, 같은 "
+    "사건의 상대방은 same_event로 따로 센다. 정정은 새 사건이 아니다. 하루는 "
+    "15:30에서 가른다. 하루 봉의 종가에 저녁 거래가 든 종목은 20:00에서 "
+    "가른다. 2025-03-04부터는 일부이고 2026-09-14부터는 모두다. 회사마다 그 공시가 종가에 처음 들어가는 날을 "
+    "재고, 같은 날에 잰 회사끼리 견준다. old는 예전 기준이다. 늘 15:30에서 가르고, 정정도 사건으로 세고, 자기 소식이 있던 "
+    "회사를 이어진 쪽에서만 뺀다"
 )
 LIMITS = (
     "시가총액은 지금의 상장 주식 수에 전날 종가를 곱했다. 그날의 주식 수가 "
     "아니다",
     "주식 수를 모르는 회사는 짐작하지 않고 뺐다",
     "지금 목록에 있는 회사만 들어 있다. 그 사이에 상장이 없어진 회사는 없다",
-    "견줄 무리에는 그날 자기 소식이 있던 회사도 들어 있어, 관계 점수가 조금 "
-    "낮게 나온다",
-    "상대의 자기 소식은 받아 둔 공시와 기사에 있는 것만 뺐다",
+    "자기 소식은 받아 둔 공시와 기사에 있는 것만 안다",
+    "2016년 7월까지는 정규장이 15:00에 끝났는데 15:30에서 갈랐다",
 )
 
 
@@ -71,7 +78,8 @@ def describe_conditions(materials: Materials) -> dict[str, Any]:
 
 def find_criteria(parameters: Parameters) -> dict[str, float]:
     """재는 기준(명세 13.3). 바뀌었으면 앞의 결과를 쓰지 않는다."""
-    return {name: getattr(parameters, name) for name in MEASURING_NAMES}
+    values = {name: getattr(parameters, name) for name in MEASURING_NAMES}
+    return {**values, "counting_rule_no": COUNTING_RULE_NO}
 
 
 def create_study_experiments(
@@ -123,6 +131,14 @@ def create_kind_experiments(
                 "next_day": _describe_summary(part.next_day),
                 "same_day_only": _describe_summary(part.same_day_only),
                 "next_day_only": _describe_summary(part.next_day_only),
+                "same_day_same_event": _describe_summary(
+                    part.same_day_same_event
+                ),
+                "next_day_same_event": _describe_summary(
+                    part.next_day_same_event
+                ),
+                "old_same_day": _describe_summary(part.old_same_day),
+                "old_next_day": _describe_summary(part.old_next_day),
             },
             count=part.same_day.count,
         )

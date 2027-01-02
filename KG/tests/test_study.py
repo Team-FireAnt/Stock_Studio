@@ -314,7 +314,7 @@ def _create_result(kind: str, gap: float, status: str) -> KindResult:
     """연습의 점수로 값을 정한다. 모의고사의 점수는 쓰지 않는다."""
     nothing = GapSummary(0)
     practice, mock = (
-        PeriodResult(period, summary, nothing, nothing, nothing)
+        PeriodResult(period, summary, *[nothing] * 7)
         for period, summary in (
             (PRACTICE_PERIOD, GapSummary(300, gap=gap)),
             (MOCK_PERIOD, GapSummary(300, gap=99.0)),

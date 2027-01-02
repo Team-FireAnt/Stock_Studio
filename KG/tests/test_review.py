@@ -57,11 +57,7 @@ CHOICE = ("--by", "가상 팀원", "--why", "시험")
 @pytest.fixture
 def review(kit: BuildKit, tmp_path: Path) -> Review:
     """builder를 끄고 부르는 것과 같게 한다. 보여 준 글을 돌려준다."""
-    codes = [company.code for company in COMPANIES]
-    days = create_days(date(2025, 1, 2), date(2026, 6, 1))
-    prices = FixedPrices(
-        create_random_rows(codes, days), dict.fromkeys(codes, 1_000)
-    )
+    prices = _create_prices(frozenset({"990010", "990020"}))
 
     def run(*arguments: str) -> str:
         kit.workspace.close()
@@ -188,6 +184,10 @@ def test_every_result_is_saved_with_its_conditions(
             "next_day",
             "same_day_only",
             "next_day_only",
+            "same_day_same_event",
+            "next_day_same_event",
+            "old_same_day",
+            "old_next_day",
         }
 
 
@@ -305,6 +305,23 @@ def test_wrong_value_is_refused(
         review("set", name, value, *CHOICE)
 
 
+def test_real_exam_needs_to_know_the_evening_stocks(
+    kit: BuildKit, review: Review, tmp_path: Path
+) -> None:
+    """1분봉이 없으면 거절한다. 거절되면 본 것이 아니라서 다시 볼 수 있다."""
+    _receive_contracts(kit)
+    _mark_as_real(kit)
+    review("measure")
+    prices = _create_prices(evening_codes=frozenset())
+    with pytest.raises(GraphError, match="before 09:00"):
+        run_review(
+            kit.connection, prices, tmp_path, ["measure", "--real-exam"]
+        )
+    found = read_experiments(kit.connection, WHAT_KIND)
+    assert {item.period for item in found} == {"연습", "모의고사"}
+    assert "진짜 시험이다" in review("measure", "--real-exam")
+
+
 def test_real_exam_is_seen_only_once(kit: BuildKit, review: Review) -> None:
     """이미 봤던 숫자가 있다는 것과, 2027년에 다시 본다는 것도 적는다."""
     _receive_contracts(kit)
@@ -313,7 +330,7 @@ def test_real_exam_is_seen_only_once(kit: BuildKit, review: Review) -> None:
     shown = review("measure", "--real-exam")
     assert "진짜 시험이다" in shown
     assert "2027년 자료가 쌓이면" in shown
-    assert "그날 저녁에 움직인 것은 세지 못했다" in shown
+    assert "고객사의 움직임" in shown
     rows = [
         item
         for item in read_experiments(kit.connection, WHAT_KIND)
@@ -325,7 +342,9 @@ def test_real_exam_is_seen_only_once(kit: BuildKit, review: Review) -> None:
         "same_customer",
     }
     limits = "\n".join(rows[0].values["limits"])
-    assert "이미 봤다" in limits and "그날 저녁에" in limits
+    assert "이미 봤다" in limits
+    assert "2025-03-31까지의 날이 걸린 사건은 세지 않았다" in limits
+    assert "더 늦게 들어간" in limits
     with pytest.raises(GraphError, match="taken on 2026-06-20"):
         review("measure", "--real-exam")
 
@@ -359,6 +378,16 @@ def test_old_database_gets_the_new_table(kit: BuildKit) -> None:
 # ---------------------------------------------------------------------------
 # 도우미: 이 파일 안에서만 쓴다. 이름 앞에 _를 붙인다.
 # ---------------------------------------------------------------------------
+
+
+def _create_prices(evening_codes: frozenset[str]) -> FixedPrices:
+    codes = [company.code for company in COMPANIES]
+    days = create_days(date(2025, 1, 2), date(2026, 6, 1))
+    return FixedPrices(
+        create_random_rows(codes, days),
+        dict.fromkeys(codes, 1_000),
+        evening_codes,
+    )
 
 
 def _receive_new_kind(kit: BuildKit, name: str) -> None:

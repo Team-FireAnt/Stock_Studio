@@ -228,7 +228,11 @@ def test_real_exam_uses_all_five_values() -> None:
     assert REAL_PERIOD.first_day <= first_day
     made = _create_made(moves, first_day=first_day, hop_decay=0.6)
     proposal = create_study_experiments(made, _study(made))[-1]
-    exam = take_real_exam(replace(made, is_made_up=False), proposal)
+    # 저녁에 거래된 종목을 모르면 마지막 시험을 보지 못한다
+    real = replace(
+        made, is_made_up=False, evening_codes=frozenset({"990000"})
+    )
+    exam = take_real_exam(real, proposal)
     assert exam.learned == {
         KIND_VALUE: Parameters().relation_kind_value,
         HOP_DECAY: 0.6,

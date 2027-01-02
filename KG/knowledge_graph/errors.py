@@ -16,6 +16,10 @@ class QuestionError(GraphError):
         self.name = name
 
 
+class GraphBehindError(GraphError):
+    """물은 쪽이 이미 본 번호까지 제때 따라가지 못했다."""
+
+
 class DisclosureError(GraphError):
     """공시 하나의 표를 읽지 못했다. 그 공시만 건너뛴다."""
 

@@ -6,7 +6,7 @@
 
 import logging
 
-from fastapi import FastAPI, Request, WebSocket
+from fastapi import APIRouter, FastAPI, Request, WebSocket
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
@@ -17,9 +17,10 @@ from knowledge_graph.api.graph_answers import (
     answer_live,
     create_graph_answers,
 )
+from knowledge_graph.api.numbered_route import create_numbered_route
 from knowledge_graph.api.relation_answers import create_relation_answers
 from knowledge_graph.api.service import GraphService
-from knowledge_graph.errors import QuestionError
+from knowledge_graph.errors import GraphBehindError, QuestionError
 
 # ---------------------------------------------------------------------------
 # 공개: 다른 모듈이 가져다 쓴다. 모양을 바꾸려면 팀과 먼저 정한다.
@@ -35,8 +36,10 @@ def create_app(service: GraphService) -> FastAPI:
         **create_relation_answers(service),
         **create_graph_answers(service),
     }
+    router = APIRouter(route_class=create_numbered_route(service))
     for path, answer in answers.items():
-        app.get(path)(answer)
+        router.get(path)(answer)
+    app.include_router(router)
     _add_live(app, service)
     return app
 
@@ -56,6 +59,16 @@ def _add_error_handlers(app: FastAPI) -> None:
     ) -> JSONResponse:
         _LOGGER.info("http %s: %s", request.url.path, error)
         return _create_bad_request([error.name])
+
+    @app.exception_handler(GraphBehindError)
+    async def answer_behind(
+        request: Request, error: GraphBehindError
+    ) -> JSONResponse:
+        _LOGGER.warning("http %s: %s", request.url.path, error)
+        message = (
+            "새로 바뀐 관계를 아직 받고 있습니다. 잠시 뒤에 다시 해 주세요."
+        )
+        return _create_error(503, "graph_behind", message)
 
     @app.exception_handler(RequestValidationError)
     async def answer_bad_request(

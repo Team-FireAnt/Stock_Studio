@@ -14,7 +14,7 @@ from knowledge_graph.api.price_book import PriceBook
 from knowledge_graph.api.signals import Signal, SignalBoard, create_signal
 from knowledge_graph.api.texts import TextReader
 from knowledge_graph.clock import now
-from knowledge_graph.errors import ResetNeededError
+from knowledge_graph.errors import GraphBehindError, ResetNeededError
 from knowledge_graph.graph.follower import GraphFollower, LoadedGraph
 from knowledge_graph.graph.graph import Graph
 from knowledge_graph.moments import DAY, HOUR, find_day, find_day_start
@@ -38,6 +38,8 @@ class GraphService:
         self.signals = SignalBoard()
         self.is_connected = True
         self._is_stopping = False
+        self._has_missed_signals = False
+        self._moved = asyncio.Event()
         self._compare_at = self._find_next_compare(now())
 
     @property
@@ -69,6 +71,19 @@ class GraphService:
                 self.is_connected = False
                 await self._reconnect()
 
+    async def wait_number(self, number: int) -> None:
+        """그 번호까지 따라간 뒤에 돌아온다. 제때 못 가면 GraphBehindError."""
+        seconds = self.graph.parameters.find(now()).catch_up_seconds
+        try:
+            async with asyncio.timeout(seconds):
+                while self.graph.last_change < number:
+                    await self._moved.wait()
+        except TimeoutError as error:
+            raise GraphBehindError(
+                f"graph: expected change {number} within {seconds} seconds "
+                f"but got {self.graph.last_change}"
+            ) from error
+
     async def compare(self) -> list[str]:
         """메모리를 DB 전체와 맞춰 본다. 다르면 DB의 것으로 바꿔 끼운다."""
         at = now()
@@ -92,11 +107,14 @@ class GraphService:
             await self.compare()
             self._compare_at = self._find_next_compare(at)
         parameters = self.graph.parameters.find(at)
-        rows = await asyncio.to_thread(
-            self._follower.wait_rows,
-            self.loaded,
-            parameters.change_poll_seconds,
+        # 끊긴 사이의 신호는 다시 오지 않으므로 기다리지 않고 읽는다
+        seconds = (
+            0 if self._has_missed_signals else parameters.change_poll_seconds
         )
+        rows = await asyncio.to_thread(
+            self._follower.wait_rows, self.loaded, seconds
+        )
+        self._has_missed_signals = False
         self._apply(rows, now())
 
     def _find_next_compare(self, at: int) -> int:
@@ -107,6 +125,7 @@ class GraphService:
 
     def _apply(self, rows: GraphRows, at: int) -> None:
         applied = self.loaded.apply(rows, at)
+        self._wake_waiting()
         signal = create_signal(self.graph, applied, at)
         if signal is not None:
             self.signals.send(signal)
@@ -117,9 +136,16 @@ class GraphService:
 
     def _replace(self, loaded: LoadedGraph) -> None:
         self.loaded = loaded
+        self._wake_waiting()
         self.signals.send(Signal(None, loaded.graph.last_change))
 
+    def _wake_waiting(self) -> None:
+        """기다리던 쪽은 저마다 자기 번호까지 왔는지 다시 본다."""
+        self._moved.set()
+        self._moved = asyncio.Event()
+
     async def _reconnect(self) -> None:
+        self._has_missed_signals = True
         self._follower.close()
         with suppress(psycopg.OperationalError):
             await asyncio.sleep(_RETRY_SECONDS)

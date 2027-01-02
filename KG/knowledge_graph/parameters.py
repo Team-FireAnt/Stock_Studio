@@ -304,6 +304,13 @@ class Parameters:
         default=60,
         metadata={"meaning": "더함. 읽어 둔 하루 봉을 몇 초 뒤에 다시 볼까"},
     )
+    catch_up_seconds: float = field(
+        default=3.0,
+        metadata={
+            "meaning": "더함. 물은 쪽이 본 번호까지 따라가려고 몇 초까지 "
+            "기다릴까. 넘으면 옛 답을 주지 않고 503으로 답한다"
+        },
+    )
     same_event_question_count: int = field(
         default=5,
         metadata={

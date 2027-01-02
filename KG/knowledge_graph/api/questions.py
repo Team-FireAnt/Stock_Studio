@@ -18,6 +18,10 @@ from knowledge_graph.graph.graph import Graph
 from knowledge_graph.kinds import RELATION_KINDS
 from knowledge_graph.moments import parse_moment
 
+# 답에 적어 주는 머리말의 이름. 화면은 받은 그대로 다음 물음에 적는다
+GRAPH_NUMBER = "Graph-Number"
+# DB의 번호는 bigint라 열아홉 자리를 넘지 않는다
+MAX_NUMBER_LENGTH = 19
 EDGE_KINDS = (
     *(kind.name for kind in RELATION_KINDS),
     SUBJECT_EDGE,
@@ -71,4 +75,13 @@ def read_limit(values: Mapping[str, str]) -> int | None:
         return None
     if not text.isascii() or not text.isdigit() or int(text) < 1:
         raise QuestionError("limit", f"expected 1 or more but got {text!r}")
+    return int(text)
+
+
+def read_graph_number(values: Mapping[str, str]) -> int:
+    """머리말에 적힌, 물은 쪽이 이미 본 번호. 적지 않았으면 0이다."""
+    text = values.get(GRAPH_NUMBER, "0")
+    is_number = text.isascii() and text.isdigit()
+    if not is_number or len(text) > MAX_NUMBER_LENGTH:
+        raise QuestionError(GRAPH_NUMBER, "expected the number we gave")
     return int(text)

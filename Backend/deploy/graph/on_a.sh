@@ -50,13 +50,10 @@ case ${1:-} in
   night)
     give_module
     docker rm -f stock-ls-night >/dev/null 2>&1
-    options=(--rm)
-    old stock-ls-night ls_night.py --now; now=$?
     options=(-d --restart unless-stopped)
-    old stock-ls-night ls_night.py >/dev/null || exit 1
-    sleep 3; docker logs --tail 1 stock-ls-night 2>&1
-    [ $now = 0 ] || echo "지금 받기는 다 되지 않았어요. 위의 글을 보내 주세요. 23:40에 다시 받아요."
-    sql "SELECT day, uniqExact(theme_code) AS themes, count() AS rows FROM ls_themes FINAL GROUP BY day ORDER BY day DESC LIMIT 5" ;;
+    old stock-ls-night ls_night.py --now >/dev/null || { echo "멈춤: 켜지 못함"; exit 1; }
+    sleep 30; docker logs --tail 5 stock-ls-night 2>&1 | cut -c1-200
+    echo "뒤에서 받고 있어요. 테마는 5분쯤, 본문은 1초에 한 건씩 받아요. 이 창을 닫아도 되고, 'on_a.sh look'으로 볼 수 있어요." ;;
   keep-news)
     sql "ALTER TABLE ls_news REMOVE TTL" || exit 1
     if sql "SHOW CREATE TABLE ls_news" | grep -q TTL; then echo "멈춤: 아직 지우게 되어 있어요."; exit 1; fi
@@ -99,6 +96,7 @@ case ${1:-} in
     for name in stock-dart-accounts stock-dart-events stock-ls-night $WRITER; do docker container inspect $name >/dev/null 2>&1 && { echo "-- $name"; docker logs --tail 4 $name 2>&1 | cut -c1-200; }; done
     echo "그래프 DB에 아직 못 넣은 파일 $(find "$CODE/graph_outbox" -name '*.jsonl' 2>/dev/null | wc -l)개, 읽지 못한 파일 $(find "$CODE/graph_outbox" -name '*.bad' 2>/dev/null | wc -l)개"
     [ "$(field $WRITER '{{.State.Running}}')" = true ] && docker exec $WRITER python /work/graph_writer.py --counts
-    sql "SELECT 'ClickHouse의 ' || api, count(), uniqExact(corp_code) FROM dart_details FINAL WHERE api = 'fnlttMultiAcnt' GROUP BY api" ;;
+    sql "SELECT 'ClickHouse의 ' || api, count(), uniqExact(corp_code) FROM dart_details FINAL WHERE api = 'fnlttMultiAcnt' GROUP BY api"
+    docker container inspect stock-ls-night >/dev/null 2>&1 && sql "SELECT 'ClickHouse의 테마', day, uniqExact(theme_code), count() FROM ls_themes FINAL GROUP BY day ORDER BY day DESC LIMIT 3" && sql "SELECT 'ClickHouse의 LS 본문', count() FROM ls_news_bodies FINAL" ;;
   *) sed -n '2,11p' "$0"; exit 1 ;;
 esac

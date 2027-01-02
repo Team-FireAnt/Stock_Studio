@@ -1,7 +1,7 @@
 """밤마다 LS증권의 테마와 뉴스 본문을 받아 ClickHouse에 넣는다. 서버 A의 예전 수집기 이미지에서 돌린다(on_a.sh가 켠다).
 
     python ls_night.py          날마다 23:40에
-    python ls_night.py --now    지금 한 번
+    python ls_night.py --now    켜자마자 한 번 받고, 그 뒤로 날마다 23:40에
 
 새 토큰을 받으면 같은 키의 실시간 연결이 끊길 수 있어서, 빠진 체결 채우기가 끝난 밤에만 돈다.
 받은 것은 그래프 DB에 넣을 파일로 먼저 내놓고, ClickHouse에는 따로 넣는다. 못 넣은 것은 파일로 두었다가 다음에 넣는다.
@@ -37,6 +37,7 @@ COLUMNS = {
     "ls_themes": ("day", "theme_code", "theme_name", "symbol", "recv_ts"),
     "ls_news_bodies": ("realkey", "body", "codes", "recv_ts"),
 }
+STARTED = Path("/tmp/started")  # 컨테이너가 다시 켜져도 --now는 한 번만 한다
 FEWEST_THEMES = 50  # 이보다 적으면 목록이 잘린 것으로 본다
 MAX_FAILURES = 20  # 이만큼 이어서 실패하면 오늘은 그만둔다
 
@@ -223,20 +224,28 @@ def next_stop(now: datetime) -> datetime:
     return stop if now < stop else stop + timedelta(days=1)
 
 
+async def tonight() -> None:
+    try:
+        is_done = await once(next_stop(now_kst()))
+    except Exception as error:  # noqa: BLE001 - 하루가 안 돼도 내일은 받는다
+        log.error("받지 못함: %s: %s", type(error).__name__, str(error)[:300])
+        return
+    log.info("=== 모두 받았어요" if is_done else "=== 다 받지 못했어요. 23:40에 다시 받아요")
+
+
 async def main() -> None:
-    if "--now" in sys.argv:
-        if not is_allowed(now_kst()):
-            raise SystemExit("멈춤: 장이 열리는 날 07:00~20:15에는 받지 않아요.")
-        raise SystemExit(0 if await once(next_stop(now_kst())) else 1)
+    if "--now" in sys.argv and not STARTED.exists():
+        if is_allowed(now_kst()):
+            STARTED.touch()
+            await tonight()
+        else:
+            log.warning("장이 열리는 날 07:00~20:15에는 받지 않아요. 23:40에 받아요")
     while True:
         start = next_start(now_kst())
         log.info("다음은 %s", start.strftime("%m-%d %H:%M"))
         while (left := (start - now_kst()).total_seconds()) > 0:
             await asyncio.sleep(min(left, 600))  # 컴퓨터의 시각이 바뀌어도 늦지 않게 나눠 잔다
-        try:
-            await once(next_stop(now_kst()))
-        except Exception as error:  # noqa: BLE001 - 하루가 안 돼도 내일은 받는다
-            log.error("오늘은 받지 못함: %s: %s", type(error).__name__, str(error)[:300])
+        await tonight()
 
 
 if __name__ == "__main__":

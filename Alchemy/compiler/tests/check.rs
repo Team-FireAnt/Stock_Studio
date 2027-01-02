@@ -379,3 +379,46 @@ fn the_command_answers_with_its_exit_code() {
     assert!(stderr.contains("소스를 읽지 못했습니다"), "{stderr}");
     fs::remove_dir_all(&folder).unwrap();
 }
+
+#[test]
+fn stock_list_works_for_every_command_without_guessing() {
+    let folder = std::env::temp_dir().join(format!("alchemy-leader-{}", std::process::id()));
+    fs::create_dir_all(&folder).unwrap();
+    let file = folder.join("stocks.json");
+    let output = folder.join("leader.albc");
+    let path = file.to_str().unwrap();
+    let target = output.to_str().unwrap();
+    fs::write(&file, r#"{"stocks":[{"code":"005930","name":"삼성전자"}]}"#).unwrap();
+    let input = "leader = \"삼성전자\" // 주석을 유지한다\non candle(1m) { draw(leader.close) }\n";
+    let saved = input.replace("삼성전자", "005930");
+    let expected = compile(&saved).unwrap().module.to_text();
+    assert_eq!(
+        run(&["--stocks", path, "resolve", "-"], Some(input)),
+        (Some(0), saved, String::new())
+    );
+    assert_eq!(
+        run(&["check", "--stocks", path, "-"], Some(input)),
+        (Some(0), "OK\n".into(), String::new())
+    );
+    let (code, json, err) = run(&["check", "--json", "-", "--stocks", path], Some(input));
+    assert_eq!(code, Some(0), "{err}");
+    assert!(json.contains(r#""leader":{"code":"005930""#), "{json}");
+    assert_eq!(
+        run(&["disasm", "--stocks", path, "-"], Some(input)),
+        (Some(0), expected.clone(), String::new())
+    );
+    let args = ["compile", "--stocks", path, "-", "-o", target];
+    assert_eq!(run(&args, Some(input)).0, Some(0));
+    assert_eq!(fs::read_to_string(&output).unwrap(), expected);
+    let partial = input.replace("삼성전자", "삼성");
+    let (exit, _, err) = run(&args, Some(&partial));
+    assert_eq!(exit, Some(1));
+    assert!(err.contains("E_LEADER"), "{err}");
+    assert_eq!(fs::read_to_string(&output).unwrap(), expected);
+    fs::write(&file, "{}").unwrap();
+    assert_eq!(run(&args, Some(input)).0, Some(1));
+    assert_eq!(fs::read_to_string(&output).unwrap(), expected);
+    fs::remove_file(file).unwrap();
+    fs::remove_file(output).unwrap();
+    fs::remove_dir(folder).unwrap();
+}

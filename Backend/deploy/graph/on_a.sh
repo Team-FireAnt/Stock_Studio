@@ -66,8 +66,8 @@ case ${1:-} in
     fi
     if [ -n "${2:-}" ]; then
       [[ $2 =~ ^(10\.|172\.(1[6-9]|2[0-9]|3[01])\.|192\.168\.)[0-9.]+$ ]] || { echo "멈춤: 서버 B의 내부 주소를 적어 주세요."; exit 1; }
-      [ -n "${PGPASSWORD:-}" ] || read -rsp "서버 B의 graph-writer.env에서 PGPASSWORD= 뒤의 글자: " PGPASSWORD
-      echo
+      # 붙여 넣을 때 딸려 온 빈 줄은 건너뛴다
+      while [ -z "${PGPASSWORD:-}" ]; do read -rsp "서버 B의 graph-writer.env에서 PGPASSWORD= 뒤의 글자: " PGPASSWORD || { echo "멈춤: 비밀번호를 받지 못함"; exit 1; }; echo; done
       (umask 077 && printf 'PGHOST=%s\nPGPORT=%s\nPGUSER=graph_writer\nPGPASSWORD=%s\nPGDATABASE=%s\n' "$2" "${PGPORT:-5432}" "$PGPASSWORD" "${PGDATABASE:-stockstudio_kg}" > "$FILE")
     fi
     [ -s "$FILE" ] || { echo "멈춤: 처음에는 서버 B의 내부 주소를 함께 적어 주세요."; exit 1; }

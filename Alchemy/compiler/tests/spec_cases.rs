@@ -135,12 +135,33 @@ fn every_window_checks_its_own_bar_limit() {
 #[test]
 fn history_reaches_back_but_never_forward() {
     // L04
-    for index in ["-1", "65536", "volume", "1.5", "1m"] {
+    for index in [
+        "-1", "10001", "65535", "65536", "9999 + 2", "volume", "1.5", "1m",
+    ] {
         let source = in_block(&format!("x = close[{index}]"));
         assert_eq!(error_code(&source), "E_HISTORY", "{index}");
     }
     compiled(&in_block("x = close[0]"));
-    compiled(&in_block("x = close[65535]"));
+    compiled(&in_block("x = close[10000]"));
+    compiled(&in_block("n = 10000\nx = close[n]"));
+    compiled(&in_block("x = sma(close, 10000)[10000]"));
+    let issue = error(&in_block("n = 10001\nx = close[n]"));
+    assert_eq!(issue.code, "E_HISTORY");
+    assert_eq!(issue.span.start.line, 3);
+    assert!(issue.message.contains("10000"));
+}
+
+#[test]
+fn minute_arguments_are_independent_of_the_bar_limit() {
+    for duration in ["10001m", "65535m"] {
+        compiled(&format!("on candle({duration}) {{ draw(close) }}"));
+        compiled(&in_block(&format!(
+            "signal vi = within(stock.vi.started, {duration})"
+        )));
+        compiled(&in_trade(&format!(
+            "if close > open {{ buy(1주, close, {duration}) }}"
+        )));
+    }
 }
 
 #[test]

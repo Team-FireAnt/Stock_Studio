@@ -225,11 +225,11 @@ impl<'p, 'a> Checker<'p, 'a> {
     fn history(&mut self, id: ExprId, input: ExprId, bars: ExprId, depth: usize) -> Result<Value> {
         let value = self.check_nested(input, depth)?;
         let bars = self.check_nested(bars, depth)?;
-        let count = read_count(bars).ok_or_else(|| {
+        let count = read_count(bars, 0).ok_or_else(|| {
             self.error_from(
                 id,
                 "E_HISTORY",
-                "[ ] 안에는 몇 봉 전인지를 0~65535 사이의 정수로 적으세요. 직전 봉은 [1]입니다.",
+                format!("[ ] 안에는 0부터 {MAX_LOOKBACK_BARS}까지의 고정된 정수를 적으세요. 현재 봉은 [0], 직전 봉은 [1]입니다."),
             )
         })?;
         if !value.is_series || value.kind == Kind::Event {
@@ -426,7 +426,7 @@ impl<'p, 'a> Checker<'p, 'a> {
         } else {
             1
         };
-        let size = read_count(bars).filter(|size| (minimum..=MAX_LOOKBACK_BARS).contains(size)).ok_or_else(|| {
+        let size = read_count(bars, minimum).ok_or_else(|| {
             if bars.kind == Kind::Number {
                 let message = format!(
                     "{name}의 봉 수는 {minimum}부터 {MAX_LOOKBACK_BARS}까지의 고정된 정수여야 합니다. {name}(close, 20)처럼 적으세요."
@@ -553,8 +553,8 @@ fn range_error(token: &Token<'_>) -> Diagnostic {
 }
 
 /// 단위 없는 정수 상수로 적은 봉 수.
-fn read_count(value: Value) -> Option<u16> {
-    read_whole(value, Kind::Number)
+fn read_count(value: Value, minimum: u16) -> Option<u16> {
+    read_whole(value, Kind::Number).filter(|bars| (minimum..=MAX_LOOKBACK_BARS).contains(bars))
 }
 
 /// `5m`처럼 적은 1분 이상의 시간.

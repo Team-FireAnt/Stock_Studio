@@ -193,19 +193,40 @@ const SEVEN = barsOf([100, 102, 101, 103, 102, 99, 98]);
 
 test("매매 전략은 현금 제한 없이 미리 돌려 본다", () => {
   const result = evaluate(TRADE, SEVEN);
-  assert.deepEqual(result.fills, [
-    { t: OPENING + 300, side: "buy", shares: 10, price: 103 },
-    { t: OPENING + 420, side: "sell", shares: 10, price: 98 },
+  const market = { code: CODE, shares: 10, order_type: "market", limit_price: null, expires_t: null, fee: 0, tax: 0, unfilled: null, trade_no: null };
+  assert.deepEqual(result.orders, [
+    {
+      ...market, side: "buy", reason: "strategy", ordered_t: OPENING + 240, signal_price: 103, filled_t: OPENING + 300, price: 103,
+      conditions: [{ text: "close > sma(close[1], 3)", left: 103, right: 101, unit: "원", passed: true }],
+    },
+    {
+      ...market, side: "sell", reason: "stop_loss", ordered_t: OPENING + 360, signal_price: 99, filled_t: OPENING + 420, price: 98,
+      conditions: [{ text: "position.return_pct <= -3%", left: -3.8835, right: -3, unit: "%", passed: true }],
+    },
   ]);
   assert.deepEqual(result.position, { shares: 0, avg_entry_price: null, return_pct: null });
   const holding = evaluate(TRADE, slice(SEVEN, 0, 5)).position;
   assert.deepEqual(holding, { shares: 10, avg_entry_price: 103, return_pct: -0.9709 });
 });
 
+test("체결되지 않은 주문은 까닭과 함께 준다", () => {
+  const buyAt = (terms) => `stop_loss = 3%\non candle(1m) {\n    if close == 10000원 { buy(10주, ${terms}) }\n}`;
+  const bars = barsOf([10_100, 10_000, 10_100, 10_100, 10_100, 10_100]);
+  const [refused] = evaluate(buyAt("9995원"), bars).orders;
+  assert.deepEqual([refused.unfilled, refused.near_prices, refused.filled_t, refused.price], ["invalid_price", [9_990, 10_000], null, null]);
+  const expired = evaluate(buyAt("9900원, 2m"), bars).orders;
+  assert.deepEqual(
+    expired.map(({ unfilled, order_type, limit_price, ordered_t, expires_t, fee }) => [unfilled, order_type, limit_price, ordered_t, expires_t, fee]),
+    [["expired", "limit", 9_900, OPENING + 120, OPENING + 240, 0]],
+  );
+  // 아직 기다리는 주문은 적지 않는다.
+  assert.deepEqual(evaluate(buyAt("9900원, 2m"), slice(bars, 0, 3)).orders, []);
+});
+
 test("보유를 넣으면 그 보유로 조건만 보고 체결을 흉내 내지 않는다", () => {
   const source = "stop_loss = 3%\non candle(1m) {\n    if close > sma(close[1], 3) { buy(10주) }\n    if my.ratio >= 5% { sell(all) }\n}";
   const result = evaluate(source, SEVEN, { position: { shares: 4, avg_entry_price: 90 } });
-  assert.deepEqual(result.fills, []);
+  assert.deepEqual(result.orders, []);
   assert.deepEqual(result.position, { shares: 4, avg_entry_price: 90, return_pct: 8.8889 });
   assert.deepEqual(result.conditions.find(({ text }) => text.startsWith("my.")), { text: "my.ratio >= 5%", left: 8.8889, right: 5, unit: "%", passed: true });
 });
@@ -305,7 +326,7 @@ test("나누어 넣어도 한 번에 넣은 것과 같다", () => {
   const leader = madeUpBars(700, 11, { code: LEADER, from: OPENING - 6_000 });
   const whole = evaluate(TEN, [stock, leader]);
   assert.deepEqual(whole.errors, []);
-  assert.ok(whole.fills.length > 10 && whole.markers.length > 5);
+  assert.ok(whole.orders.length > 10 && whole.markers.length > 5);
 
   // 기준 종목의 첫 200봉이 종목의 100번째 봉과 같은 때 끝난다. 그 뒤로는 앞으로 올 봉까지 미리 넣어 본다.
   const { session, result } = vm.open({ source: TEN, code: CODE, bars: [slice(stock, 0, 100), slice(leader, 0, 200)] });
@@ -324,7 +345,7 @@ test("나누어 넣어도 한 번에 넣은 것과 같다", () => {
   assert.equal(sent, 600);
   vm.close(session);
   const joined = parts.reduce((a, b) => ({
-    ...b, hlines: a.hlines, markers: [...a.markers, ...b.markers], fills: [...a.fills, ...b.fills],
+    ...b, hlines: a.hlines, markers: [...a.markers, ...b.markers], orders: [...a.orders, ...b.orders],
     plots: a.plots.map((plot, index) => ({ ...plot, values: [...plot.values, ...b.plots[index].values] })),
   }));
   assert.deepEqual(joined, plain(whole));

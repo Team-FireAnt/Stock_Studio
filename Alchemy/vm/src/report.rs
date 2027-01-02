@@ -452,7 +452,19 @@ pub fn write_holding(writer: &mut JsonWriter<'_>, holding: &Holding, close: Opti
     );
 }
 
-fn order_type(order: &Order) -> &'static str {
+/// 원. 정수 칸을 넘는 금액은 원 아래를 반올림한다.
+pub fn write_money(writer: &mut JsonWriter<'_>, value: Option<i128>) {
+    match value.map(|value| (i64::try_from(value), value)) {
+        None => writer.null(),
+        Some((Ok(value), _)) => writer.scaled(value),
+        Some((Err(_), value)) => {
+            let won = round_div(value, i128::from(SCALE)).ok();
+            writer.optional_integer(won);
+        }
+    }
+}
+
+pub fn order_type(order: &Order) -> &'static str {
     match order.limit {
         Some(_) => "limit",
         None => "market",
@@ -541,14 +553,7 @@ impl Pen<'_, '_> {
     /// 여러 종목의 돈을 더한 값은 한 값의 범위를 넘을 수 있다. 넘으면 원 단위까지만 적는다.
     fn money(&mut self, name: &str, value: Option<i128>) {
         self.writer.key(name);
-        match value.map(|value| (i64::try_from(value), value)) {
-            None => self.writer.null(),
-            Some((Ok(value), _)) => self.writer.scaled(value),
-            Some((Err(_), value)) => {
-                let won = round_div(value, i128::from(SCALE)).ok();
-                self.writer.optional_integer(won);
-            }
-        }
+        write_money(self.writer, value);
     }
 
     fn time(&mut self, name: &str, seconds: i64) {

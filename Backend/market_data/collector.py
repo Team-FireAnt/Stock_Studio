@@ -21,7 +21,7 @@ from clickhouse_connect.driver.exceptions import ClickHouseError
 from redis.exceptions import ResponseError
 
 from market_data import config as configuration
-from market_data import db, ls, tick_queue, trade_store
+from market_data import db, graph_outbox, ls, tick_queue, trade_store
 from market_data.config import Config
 from market_data.db_writer import GROUP
 from market_data.gaps import Filler, Gap, GapFinder
@@ -87,10 +87,19 @@ class Collector:
 
     # --- 받은 것 나누기 ---
 
+    def _hand_to_graph(self, found: ls.Row) -> None:
+        """뉴스 제목은 그래프 DB에도 따로 간다. 하루 수천 건뿐이라 여기서 바로 적는다."""
+        names = [name for name, _ in TABLES[found.table]]
+        row = dict(zip(names, found.values, strict=True)) | {"raw": ""}
+        row["ts"], row["recv_ts"] = row["ts"] / 1e3, row["recv_ts"] / 1e6
+        graph_outbox.drop(self.config.var / "graph-outbox", found.table, names, [list(row.values())])
+
     def take(self, found: Tick | ls.Row) -> None:
         """받은 것마다 바로 불린다. 여기서 기다리는 일은 하지 않는다."""
         if isinstance(found, ls.Row):
             self.tables[found.table].put(found.values)
+            if found.table == "ls_news":
+                self._hand_to_graph(found)
             return
         self.sender.put(found)
         if self.direct:

@@ -144,11 +144,16 @@ async def test_every_trade_is_stored_once(config: Config, client: db.Client, mar
 
 async def test_news_titles_are_stored(config: Config, client: db.Client, market: SampleMarket, set_clock: Callable[..., None]) -> None:
     set_clock(9, 0, 8)
+    outbox = config.var / "graph-outbox"
+    outbox.mkdir(parents=True)
     async with faking(market) as (fake, address), collecting(config, fake, address) as rig:
         await until(lambda: ("NWS", "NWS001") in rig.registered)
         fake._deliver("NWS", "NWS001", {"date": f"{DAY:%Y%m%d}", "time": "090008", "id": "17", "realkey": "k1", "title": "지어낸 기사", "code": "000000990010"})
         await until(lambda: rig.collector.tables["ls_news"].stored == 1, 10, "the news")
     assert client.query("SELECT realkey, toUnixTimestamp(ts), title, codes, category_id FROM ls_news").result_rows == [("k1", clock.at(DAY, 9, 0, 8), "지어낸 기사", "000000990010", "")]
+    handed = [json.loads(line) for path in outbox.glob("*-ls_news.jsonl") for line in path.read_text(encoding="utf-8").splitlines()]
+    assert [(row["realkey"], row["ts"], row["title"], row["codes"]) for row in handed] == [("k1", clock.at(DAY, 9, 0, 8), "지어낸 기사", "000000990010")]
+    assert clock.at(DAY, 9, 0, 8) <= handed[0]["recv_ts"] < clock.at(DAY, 9, 5)
 
 
 async def test_trades_are_registered_first_and_slowly(config: Config, market: SampleMarket, set_clock: Callable[..., None]) -> None:

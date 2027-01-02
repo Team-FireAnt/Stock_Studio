@@ -457,6 +457,94 @@ fn a_bar_that_closed_before_the_refusal_does_not_retry_the_stop() {
 }
 
 #[test]
+fn a_refusal_at_the_moment_the_bar_closed_waits_for_the_next_bar() {
+    // 09:02에 끝난 봉에는 09:02:00의 일이 들지 않는다. 같은 시각의 거절은 그 봉보다 뒤다.
+    let lines = [
+        bar(1, 10_000),
+        position(8, 10_000),
+        tick(119, 9_700, 1),
+        closed(2, 120, "rejected"),
+        bar(2, 9_600),
+        bar(3, 9_900),
+    ];
+    assert_eq!(
+        external(&always_buy(5), &lines)[2..],
+        ["2 sell 8 stop_loss", "", "", "3 sell 8 stop_loss"]
+    );
+}
+
+/// 줄마다 낸 주문의 번호와 주문 시각. 시각은 09:00부터 센 초다.
+fn order_seconds(lines: &[String]) -> Vec<String> {
+    let answers = stream(&always_buy(10), &EXTERNAL, HEADER, lines);
+    let orders = answers.iter().flat_map(|answer| {
+        let intents = answer.split("\"intents\":[").nth(1).unwrap_or_default();
+        intents
+            .split("\"order_id\":\"")
+            .skip(1)
+            .filter_map(|intent| {
+                let id = intent.split('"').next()?;
+                let time = intent.split("\"ordered_at\":").nth(1)?;
+                let time: i64 = time.split(',').next()?.parse().ok()?;
+                Some(format!("{id} {}", time - OPEN))
+            })
+            .collect::<Vec<_>>()
+    });
+    orders.collect()
+}
+
+#[test]
+fn a_late_fill_notice_does_not_move_the_stop_order_back_in_time() {
+    // 4주만 산 줄 알고 09:03:01에 손절했는데, 나머지 6주가 09:02:59에 이미 체결됐다고 뒤늦게 온다.
+    let started = [
+        bar(1, 9_900),
+        bar(2, 10_000),
+        filled(2, 121, 4, 10_000),
+        tick(181, 9_700, 42),
+    ];
+    let lines = [&started[..], &[filled(2, 179, 6, 10_000)]].concat();
+    assert_eq!(order_seconds(&lines), ["2 120", "3 181"]);
+    // 체결 기록에는 실제로 체결된 시각이 그대로 남는다.
+    let answers = stream(&always_buy(10), &EXTERNAL, HEADER, &lines);
+    assert!(
+        answers[5].contains(r#""at":"2026-12-28T09:02:59+09:00""#),
+        "{}",
+        answers[5]
+    );
+
+    // 통지를 기다리는 사이에 본 시장 체결보다도 앞서지 않는다.
+    let later = [tick(184, 9_690, 43), filled(2, 179, 6, 10_000)];
+    let lines = [&started[..], &later].concat();
+    assert_eq!(order_seconds(&lines), ["2 120", "3 184"]);
+
+    // 앞선 손절 매도가 끝난 뒤에 늦은 통지가 와도 그 매도보다 앞서지 않는다.
+    let later = [
+        tick(241, 9_690, 43),
+        filled(3, 243, 4, 9_690),
+        filled(2, 179, 6, 10_000),
+    ];
+    let lines = [&started[..], &later].concat();
+    assert_eq!(order_seconds(&lines), ["2 120", "3 241", "4 243"]);
+}
+
+#[test]
+fn a_late_bar_does_not_shorten_the_wait_for_the_cancel() {
+    // 09:03에 끝난 봉이 09:04:05의 체결보다 늦게 왔다. 거둬 달라고 한 지금부터 한 봉을 기다린다.
+    let lines = [
+        bar(1, 9_900),
+        bar(2, 10_000),
+        filled(2, 121, 4, 10_000),
+        tick(245, 9_900, 42),
+        bar(3, 9_700),
+        tick(246, 9_900, 43),
+        tick(305, 9_900, 44),
+    ];
+    assert_eq!(
+        external(&always_buy(10), &lines)[3..],
+        ["", "cancel 2 stop_loss", "", "3 sell 4 stop_loss"]
+    );
+}
+
+#[test]
 fn a_stop_never_sells_shares_that_another_sale_may_still_sell() {
     // 지정가 매도를 거둬 달라고 했는데 답이 없다. 그 매도는 아직 체결될 수 있다.
     let selling = |shares: i64| {

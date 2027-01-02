@@ -90,7 +90,7 @@ alchemy.evaluate({ source, code, bars: [bars] });   // 선, 표식, 마지막 �
 ## 시험
 
 ```bash
-cargo test --locked                       # Rust 시험 215개
+cargo test --locked                       # Rust 시험 218개
 node --test browser/alchemy.test.js       # 브라우저 시험 27개. ./build.sh 다음에 돌린다
 cargo clippy --workspace --all-targets    # 경고가 없어야 한다
 cargo fmt --all --check

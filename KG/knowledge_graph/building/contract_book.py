@@ -6,12 +6,14 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
+from datetime import date
 
 from psycopg import Connection
 
+from knowledge_graph.company_names import CompanyDirectory
 from knowledge_graph.disclosures.contract_links import (
+    ContractLinker,
     KnownContract,
-    find_terminated_contract,
 )
 from knowledge_graph.disclosures.supply_contract import (
     ContractTerms,
@@ -54,13 +56,43 @@ class ContractBook:
         ]
 
 
+def renew_contract(
+    known: KnownContract | None,
+    event: int,
+    terms: ContractTerms,
+    relations: Mapping[int, int],
+) -> KnownContract:
+    """계약 공시 하나를 더한 모습. 정정하기 전의 모습도 남겨 둔다."""
+    if known is None:
+        return KnownContract(event, terms, (terms.disclosed_on,), relations)
+    return replace(
+        known,
+        terms=terms,
+        disclosed_days=(*known.disclosed_days, terms.disclosed_on),
+        relations=relations,
+        past_terms=known.all_terms,
+    )
+
+
 def mark_terminated(contract: KnownContract) -> KnownContract:
     """해지된 계약은 정정이 나와도 되살리지 않는다."""
     return replace(contract, relations={}, is_terminated=True)
 
 
-def read_contract_book(connection: Connection) -> ContractBook:
+def read_first_day(connection: Connection) -> date:
+    """우리 자료의 첫 공시 날짜. 공시가 없으면 가장 이른 날이다."""
+    row = connection.execute(
+        "SELECT min(published_at AT TIME ZONE 'Asia/Seoul')::date "
+        "FROM 원본.disclosures"
+    ).fetchone()
+    return date.min if row is None or row[0] is None else row[0]
+
+
+def read_contract_book(
+    connection: Connection, directory: CompanyDirectory
+) -> ContractBook:
     """DB에 있는 사건과 관계의 번호로 장부를 다시 만든다."""
+    linker = ContractLinker(directory, read_first_day(connection))
     book = ContractBook()
     events = _read_event_numbers(connection)
     relations = _read_live_relations(connection)
@@ -79,7 +111,7 @@ def read_contract_book(connection: Connection) -> ContractBook:
         if title.stage != STAGE_CANCELLED:
             _save_terms(book, event, terms, relations)
         elif not title.is_correction:
-            _save_termination(book, terms)
+            _save_termination(book, linker, terms)
     return book
 
 
@@ -131,20 +163,14 @@ def _save_terms(
     terms: ContractTerms,
     relations: Mapping[str, Mapping[int, int]],
 ) -> None:
-    known = book.find_by_event(event)
-    days = () if known is None else known.disclosed_days
-    contract = KnownContract(
-        event=event,
-        terms=terms,
-        disclosed_days=(*days, terms.disclosed_on),
-        relations=relations.get(terms.disclosure_id, {}),
-        is_terminated=known is not None and known.is_terminated,
-    )
-    book.save(contract)
+    live = relations.get(terms.disclosure_id, {})
+    book.save(renew_contract(book.find_by_event(event), event, terms, live))
 
 
-def _save_termination(book: ContractBook, terms: ContractTerms) -> None:
+def _save_termination(
+    book: ContractBook, linker: ContractLinker, terms: ContractTerms
+) -> None:
     contracts = book.find_by_seller(terms.seller_code)
-    contract = find_terminated_contract(terms, contracts).contract
+    contract = linker.find_terminated(terms, contracts).contract
     if contract is not None:
         book.save(mark_terminated(contract))

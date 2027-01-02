@@ -32,14 +32,19 @@ class DisclosureTable:
         text = values[order].strip()
         return None if text in _EMPTY_MARKS else text
 
+    def choose_name(self, names: Sequence[str]) -> str:
+        """서식마다 다른 이름 가운데 값이 적힌 첫 이름. 없으면 맨 앞이다."""
+        written = (name for name in names if self.find_text(name) is not None)
+        return next(written, names[0])
+
     def find_number(self, name: str, order: int = 0) -> int | None:
         text = self.find_text(name, order)
         if text is None:
             return None
         digits = text.replace(",", "").removesuffix("원").strip()
-        if not digits.isdigit():
+        if _NUMBER.fullmatch(digits) is None:
             raise self._create_error(name, "a number", text)
-        return int(digits)
+        return int(digits.partition(".")[0])
 
     def find_day(self, name: str) -> date | None:
         text = self.find_text(name)
@@ -79,8 +84,9 @@ def find_days(text: str) -> tuple[date, ...]:
 # ---------------------------------------------------------------------------
 
 _EMPTY_MARKS = frozenset({"", "-", "해당사항없음", "해당사항 없음"})
+_NUMBER = re.compile(r"\d+(\.\d+)?")
 _DAY = re.compile(r"(\d{4})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})")
-_NAME_START = re.compile(r"^[\s\-ㆍ·]*(\d+\s*[.)])?[\s\-ㆍ·]*")
+_NAME_START = re.compile(r"^[\s\-ㆍ·※*]*(\d+\s*[.)])?[\s\-ㆍ·※*]*")
 _NAME_CHARACTERS = re.compile(r"[\s·ㆍ・‧･]")
 
 

@@ -2,20 +2,22 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 
 from knowledge_graph.building.contract_book import (
     ContractBook,
     mark_terminated,
+    read_first_day,
+    renew_contract,
 )
 from knowledge_graph.building.correction_finder import find_corrected_event
 from knowledge_graph.building.workspace import Workspace
+from knowledge_graph.company_names import NameMatch
 from knowledge_graph.disclosures.contract_links import (
     ContractLink,
+    ContractLinker,
     KnownContract,
-    find_corrected_contract,
-    find_terminated_contract,
 )
 from knowledge_graph.disclosures.supply_contract import (
     ContractTerms,
@@ -82,6 +84,7 @@ class ContractBuilder:
     def __init__(self, workspace: Workspace, book: ContractBook) -> None:
         self._workspace = workspace
         self._book = book
+        self._first_day: date | None = None
 
     def create_plan(
         self, disclosure: Disclosure, title: DisclosureTitle, seller: int
@@ -110,18 +113,11 @@ class ContractBuilder:
             if known is not None and not title.is_correction:
                 self._end_contract(batch, plan.item, known, known_at)
             return
-        if known is not None and known.is_terminated:
-            self._book.save(replace(known, terms=plan.item.terms))
-            return
-        relations = self._save_supply(batch, plan.item, known, known_at)
-        days = () if known is None else known.disclosed_days
-        contract = KnownContract(
-            event=event,
-            terms=plan.item.terms,
-            disclosed_days=(*days, plan.item.terms.disclosed_on),
-            relations=relations,
-        )
-        self._book.save(contract)
+        relations: Mapping[int, int] = {}
+        if known is None or not known.is_terminated:
+            relations = self._save_supply(batch, plan.item, known, known_at)
+        terms = plan.item.terms
+        self._book.save(renew_contract(known, event, terms, relations))
 
     def _create_reading(self, item: ContractDisclosure) -> Reading:
         """표에 있는 것만 적는다. 계약 상대는 우리 목록에 있을 때만 잇는다."""
@@ -133,7 +129,7 @@ class ContractBuilder:
             summary=_format_summary(item),
             evidence=terms.content or title,
             subjects=(FoundName(item.seller, title),),
-            partners=self._find_partners(item),
+            partners=self._find_partners(item).companies,
             happened_on=terms.contracted_on or terms.disclosed_on,
             amount=amount,
             amount_unit=None if amount is None else Decimal(1),
@@ -142,11 +138,22 @@ class ContractBuilder:
             subject_name=terms.content,
         )
 
-    def _find_partners(self, item: ContractDisclosure) -> tuple[int, ...]:
+    def _find_partners(self, item: ContractDisclosure) -> NameMatch:
+        """파는 회사 자신은 뺀다."""
         match = self._workspace.directory.find_all(item.terms.buyer_text or "")
-        return tuple(
+        if item.seller not in match.companies:
+            return match
+        buyers = tuple(
             buyer for buyer in match.companies if buyer != item.seller
         )
+        reason = None if buyers else "파는 회사와 사는 회사가 같음"
+        return NameMatch(buyers, reason, has_others=True)
+
+    def _create_linker(self) -> ContractLinker:
+        """자료의 첫날은 공시가 많으면 찾는 데 오래 걸려 한 번만 읽는다."""
+        if self._first_day is None:
+            self._first_day = read_first_day(self._workspace.connection)
+        return ContractLinker(self._workspace.directory, self._first_day)
 
     def _plan_contract(
         self, item: ContractDisclosure, reading: Reading
@@ -154,7 +161,9 @@ class ContractBuilder:
         if not item.title.is_correction:
             return ContractPlan(item, reading)
         contracts = self._book.find_by_seller(item.terms.seller_code)
-        link = find_corrected_contract(item.terms, contracts)
+        link = self._create_linker().find_corrected(item.terms, contracts)
+        if link.contract is None and link.reason is None:
+            return ContractPlan(item, reading)
         if link.contract is None:
             problem = _create_problem(item, UNRESOLVED_CORRECTION, link)
             return ContractPlan(item, reading, problem=problem)
@@ -178,7 +187,7 @@ class ContractBuilder:
     ) -> ContractPlan:
         """해지는 새 사건이다. 해지된 계약의 사건과 이슈로 이어진다."""
         contracts = self._book.find_by_seller(item.terms.seller_code)
-        link = find_terminated_contract(item.terms, contracts)
+        link = self._create_linker().find_terminated(item.terms, contracts)
         if link.contract is None:
             problem = _create_problem(item, UNRESOLVED_TERMINATION, link)
             return ContractPlan(item, reading, problem=problem)
@@ -224,30 +233,28 @@ class ContractBuilder:
         buyers = self._find_buyers(batch, item, known_at)
         existing = {} if known is None else known.relations
         for buyer, relation in existing.items():
-            if buyer not in buyers:
+            if buyer not in buyers.companies:
                 self._end_relation(batch, item, relation, known_at)
         return {
             buyer: self._save_buyer(
                 batch, item, buyers, buyer, existing, known_at
             )
-            for buyer in buyers
+            for buyer in buyers.companies
         }
 
     def _find_buyers(
         self, batch: ChangeBatch, item: ContractDisclosure, known_at: int
-    ) -> tuple[int, ...]:
-        """이을 수 없으면 까닭을 남기고 빈 목록을 돌려준다."""
+    ) -> NameMatch:
+        """이을 수 없으면 까닭을 남기고 `companies`가 비어 있다."""
         if item.terms.ends_on is None:
             text = item.terms.content or item.disclosure.title
             reason = "계약 종료일이 적혀 있지 않음"
             unresolved = Unresolved(UNRESOLVED_END, text, reason)
             save_unresolved(batch, known_at, item.source, unresolved)
-            return ()
+            return NameMatch((), reason)
         buyers = self._find_partners(item)
-        if not buyers:
-            text = item.terms.buyer_text or ""
-            match = self._workspace.directory.find_all(text)
-            reason = match.reason or "파는 회사와 사는 회사가 같음"
+        if not buyers.companies:
+            text, reason = item.terms.buyer_text or "", buyers.reason or ""
             unresolved = Unresolved(UNRESOLVED_NAME, text, reason)
             save_unresolved(batch, known_at, item.source, unresolved)
         return buyers
@@ -256,12 +263,12 @@ class ContractBuilder:
         self,
         batch: ChangeBatch,
         item: ContractDisclosure,
-        buyers: tuple[int, ...],
+        buyers: NameMatch,
         buyer: int,
         existing: Mapping[int, int],
         known_at: int,
     ) -> int:
-        is_only = len(buyers) == 1
+        is_only = len(buyers.companies) == 1 and not buyers.has_others
         values = self._create_relation_values(item, buyer, is_only, known_at)
         relation = existing.get(buyer)
         if relation is None:

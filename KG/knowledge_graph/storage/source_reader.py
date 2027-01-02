@@ -50,12 +50,17 @@ def read_filed_times(connection: Connection, first: int) -> list[FiledTimes]:
 def read_disclosures(
     connection: Connection, ids: Sequence[str] | None = None
 ) -> list[Disclosure]:
-    """나온 순서대로. `ids`를 빼면 전부다."""
+    """나온 순서대로. `ids`를 빼면 전부다.
+
+    날짜만 아는 공시는 그날의 순서를 모른다. 새 것, 정정, 해지의 차례로
+    두어야 정정과 해지가 앞의 공시를 찾는다.
+    """
     rows = _read_rows(
         connection,
         "SELECT * FROM 원본.disclosures "
         "WHERE %(ids)s::text[] IS NULL OR id = ANY(%(ids)s) "
-        "ORDER BY published_at, received_at, id",
+        "ORDER BY published_at, strpos(title, '해지') > 0, "
+        "starts_with(title, '['), received_at, id",
         ids,
     )
     return [create_disclosure(row) for row in rows]

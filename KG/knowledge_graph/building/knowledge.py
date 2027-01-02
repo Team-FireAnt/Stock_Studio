@@ -11,6 +11,7 @@ from knowledge_graph.company_names import (
     CompanyDirectory,
     NamedCompany,
     read_aliases,
+    read_unlisted_keys,
 )
 from knowledge_graph.graph.graph import Graph
 from knowledge_graph.graph.live_view import LiveView
@@ -36,6 +37,7 @@ class Knowledge:
             for company in read_overseas_companies(overseas_file)
         }
         self._aliases = read_aliases()
+        self._unlisted_keys = read_unlisted_keys()
         self.reload(at)
 
     def reload(self, at: int) -> None:
@@ -43,7 +45,7 @@ class Knowledge:
         self.graph = Graph()
         self.graph.load(read_own_rows(self.connection, 0))
         self.view = LiveView(self.graph, at)
-        self.directory = CompanyDirectory()
+        self.directory = CompanyDirectory((), self._unlisted_keys)
         self._named_count = 0
         self.add_new_names()
 
@@ -52,9 +54,9 @@ class Knowledge:
         companies = self.graph.companies.nodes[self._named_count :]
         for company in companies:
             names = (company.name, company.name_en or company.name)
-            other_names = self._overseas_names.get(company.name, ())
-            aliases = self._aliases.get(company.code or "", ())
-            self.directory.add(
-                NamedCompany(company.number, (*names, *other_names, *aliases))
+            aliases = (
+                *self._overseas_names.get(company.name, ()),
+                *self._aliases.get(company.code or "", ()),
             )
+            self.directory.add(NamedCompany(company.number, names, aliases))
         self._named_count += len(companies)

@@ -97,11 +97,11 @@ fn every_order_and_drawing_is_accepted() {
         assert!(compile(&trade(&format!("a = {call}"))).is_ok(), "{call}");
     }
     for name in [
-        "빨강", "주황", "노랑", "초록", "파랑", "보라", "회색", "검정", "#2563EB",
+        "red", "orange", "yellow", "green", "blue", "purple", "gray", "black", "#2563EB",
     ] {
         assert!(section("차트와 알림").contains(name));
-        for shape in ["원", "별", "위", "아래"] {
-            let marker = format!("mark(close > open, \"글자\", \"{name}\", \"{shape}\", low)");
+        for shape in ["circle", "star", "up", "down"] {
+            let marker = format!("mark(close > open, \"Label\", \"{name}\", \"{shape}\", low)");
             assert!(compile(&trade(&marker)).is_ok(), "{marker}");
         }
     }
@@ -159,7 +159,12 @@ fn every_mistake_reports_the_code_in_the_table() {
 fn what_is_said_about_kinds_holds() {
     let order = "on candle(1m) {\n    if close > open { sell(1주) }\n}\n";
     assert_eq!(compile(order).unwrap().module.kind, StrategyKind::Trade);
-    // 비율에 %를 빼면 막지 않고 300%로 읽는다. 그래서 글에 굵게 적어 두었다.
-    assert!(compile(&trade("signal a = change_from_prev_close_pct >= 3")).is_ok());
-    assert!(compile(&trade("signal a = position.return_pct <= -2%")).is_ok());
+    // 비율과 비교할 때 0 이외의 무단위 수는 거절한다.
+    assert_eq!(
+        compile(&trade("signal a = close vs last.close >= 3"))
+            .unwrap_err()
+            .code,
+        "E_UNIT"
+    );
+    assert!(compile(&trade("signal a = my.ratio <= -2%")).is_ok());
 }

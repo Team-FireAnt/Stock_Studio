@@ -38,7 +38,7 @@ fn the_disassembly_of_the_first_signal_matches_the_spec() {
     let source = "on bar_close(1m) {
     prior_avg_close = sma(close[1], 3)
     signal above_avg_close = close > prior_avg_close
-    plot(prior_avg_close)
+    draw(prior_avg_close)
 }";
     let expected = "ALCHEMY 1 1 0
 FIELD close
@@ -77,6 +77,7 @@ fn units_that_do_not_fit_are_refused() {
     assert_eq!(error_code(&in_block("x = sma(close, 5m)")), "E_UNIT");
     assert_eq!(error_code(&in_block("x = sma(close, 0)")), "E_WINDOW");
     for (line, code) in [
+        ("x = close / open > 1.02", "E_UNIT"),
         ("x = close > volume", "E_UNIT"),
         ("x = close * close", "E_UNIT"),
         ("x = close > 100", "E_UNIT"),
@@ -87,7 +88,7 @@ fn units_that_do_not_fit_are_refused() {
         ("x = not close", "E_TYPE"),
         ("x = -true", "E_TYPE"),
         ("signal x = stock.vi.started", "E_TYPE"),
-        ("x = contains_stock(leader.suppliers, stock)", "E_LEADER"),
+        ("x = has(leader.suppliers, stock)", "E_LEADER"),
     ] {
         let source = in_block(line);
         assert_eq!(error_code(&source), code, "{line}");
@@ -95,7 +96,7 @@ fn units_that_do_not_fit_are_refused() {
     for line in [
         "x = close * 1.01",
         "x = close - open > 100원",
-        "x = close / open > 1.02",
+        "x = close / open > 102%",
         "x = (close - open) / open > 3%",
         "x = value / volume > close",
         "x = close > 1억원 / 10000",
@@ -145,7 +146,7 @@ fn names_are_compared_after_normalization_and_places_follow_the_source() {
     let decomposed = "\u{1111}\u{1167}\u{11bc}\u{1100}\u{1172}\u{11ab}";
     let source = |name: &str| {
         in_block(&format!(
-            "{name} = sma(close, 3)\n    signal 넘음 = close > 평균\n    plot({name})"
+            "{name} = sma(close, 3)\n    signal 넘음 = close > 평균\n    draw({name})"
         ))
     };
     assert_eq!(
@@ -229,17 +230,17 @@ fn a_standard_deviation_needs_two_bars() {
 fn the_kind_follows_the_code_and_not_the_comments() {
     // X11, R08
     let kind = |source: &str| compiled(source).module.kind;
-    let comment = in_block("plot(close) // buy(10주), sell, guard, position");
+    let comment = in_block("draw(close) // buy(10주), sell, guard, position");
     assert_eq!(kind(&comment), StrategyKind::Chart);
-    let text = in_block("marker(close > open, \"buy(1주)\")");
+    let text = in_block("mark(close > open, \"buy(1주)\")");
     assert_eq!(kind(&text), StrategyKind::Chart);
-    let mixed = in_block("plot(close)\n    if close < open { sell(1주) }");
+    let mixed = in_block("draw(close)\n    if close < open { sell(1주) }");
     assert_eq!(kind(&mixed), StrategyKind::Trade);
     assert_eq!(
-        kind("guard { stop_loss = 3% }\non candle(1m) {\n    plot(close)\n}\n"),
+        kind("guard { stop_loss = 3% }\non candle(1m) {\n    draw(close)\n}\n"),
         StrategyKind::Trade
     );
-    assert_eq!(kind(&in_block("plot(my.shares)")), StrategyKind::Trade);
+    assert_eq!(kind(&in_block("draw(my.shares)")), StrategyKind::Trade);
     // 첫 줄에 적으면 그대로 따른다.
     let named = |name: &str, source: &str| format!("{name}\n{source}");
     assert_eq!(kind(&named("chart", &comment)), StrategyKind::Chart);
@@ -252,10 +253,10 @@ fn the_kind_follows_the_code_and_not_the_comments() {
     for source in [
         named("chart", &mixed),
         named("chart", &in_block("if false { sell(1주) }")),
-        named("chart", &in_block("plot(my.shares)")),
+        named("chart", &in_block("draw(my.shares)")),
         named(
             "chart",
-            "guard { stop_loss = 3% }\non candle(1m) {\n    plot(close)\n}\n",
+            "guard { stop_loss = 3% }\non candle(1m) {\n    draw(close)\n}\n",
         ),
     ] {
         assert_eq!(error_code(&source), "E_KIND", "{source}");
@@ -295,7 +296,7 @@ fn a_leader_is_declared_once_with_a_stock_code() {
 #[test]
 fn fills_are_read_only_by_a_chart() {
     // R21
-    let body = in_block("marker(fill.buy_qty > 0주, \"매수\", \"빨강\", \"위\", fill.buy_price)");
+    let body = in_block("mark(fill.buy_qty > 0주, \"매수\", \"빨강\", \"위\", fill.buy_price)");
     let chart = compiled(&body);
     assert_eq!(chart.module.kind, StrategyKind::Chart);
     assert_eq!(chart.module.version, 2);
@@ -359,7 +360,7 @@ fn features_that_are_only_proposed_say_so() {
             "아직 지원하지 않습니다",
         ),
         (
-            "on tick {\n    plot(close)\n}\n".into(),
+            "on tick {\n    draw(close)\n}\n".into(),
             "E_SYNTAX",
             "체결마다",
         ),

@@ -11,7 +11,7 @@ use crate::lexer::{Lexer, Token, TokenKind};
 use crate::literal::read_text;
 
 pub const STATEMENT_STARTS: &str =
-    "문장은 이름 = 식, signal, plot, marker, hline, panel, if 가운데 하나로 시작합니다.";
+    "문장은 이름 = 식, signal, draw, mark, line, panel, if 가운데 하나로 시작합니다.";
 
 pub type ExprId = usize;
 

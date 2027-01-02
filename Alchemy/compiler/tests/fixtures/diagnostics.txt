@@ -72,7 +72,7 @@ on candle(1m) {
 === 12
 2:23-2:34 E_CALL
 on candle(1m) {
-    if close > open { plot(close) }
+    if close > open { draw(close) }
 }
 
 === 13
@@ -84,7 +84,7 @@ on candle(1m) {
 === 14
 2:5-2:12 E_TYPE
 on candle(1m) {
-    plot(2)
+    draw(2)
 }
 
 === 15

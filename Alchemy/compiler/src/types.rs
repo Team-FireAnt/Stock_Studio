@@ -62,7 +62,7 @@ fn advise(op: BinaryOp, left: Kind, right: Kind) -> &'static str {
         return "사건은 within(stock.vi.started, 10m)처럼 within으로 확인하세요.";
     }
     if has(Kind::Stock) || has(Kind::StockSet) {
-        return "종목 목록에 있는지는 contains_stock(leader.suppliers, stock)으로 확인하세요.";
+        return "종목 목록에 있는지는 has(leader.suppliers, stock)으로 확인하세요.";
     }
     if has(Kind::Bool) {
         return "조건끼리는 and나 or로 이으세요.";

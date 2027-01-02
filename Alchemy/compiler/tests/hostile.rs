@@ -10,15 +10,15 @@ guard { stop_loss = 3% }
 on candle(1m) {
     평균 = sma(close[1], 20) // 직전 봉까지
     많음 = volume > sma(volume, 5) * 1.5
-    돌파 = crosses_above(close, 평균) and not (많음 or false)
+    돌파 = cross_up(close, 평균) and not (많음 or false)
     signal 알림 = 돌파
-    plot(평균, \"#AABBCC\")
-    marker(돌파, \"매\\\"수\", \"빨강\", \"별\", low - 10원)
+    draw(평균, \"#AABBCC\")
+    mark(돌파, \"매\\\"수\", \"빨강\", \"별\", low - 10원)
     panel(\"RSI\") {
-        plot(rsi(close, 14))
-        hline(-70)
+        draw(rsi(close, 14))
+        line(-70)
     }
-    if 돌파 and contains_stock(leader.suppliers, stock) { buy(10주, close, 5m) }
+    if 돌파 and has(leader.suppliers, stock) { buy(10주, close, 5m) }
     if within(stock.vi.started, 10m) { sell(my.shares / 2) }
 }
 ";

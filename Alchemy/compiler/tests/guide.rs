@@ -101,7 +101,7 @@ fn every_order_and_drawing_is_accepted() {
     ] {
         assert!(section("차트와 알림").contains(name));
         for shape in ["원", "별", "위", "아래"] {
-            let marker = format!("marker(close > open, \"글자\", \"{name}\", \"{shape}\", low)");
+            let marker = format!("mark(close > open, \"글자\", \"{name}\", \"{shape}\", low)");
             assert!(compile(&trade(&marker)).is_ok(), "{marker}");
         }
     }
@@ -150,7 +150,7 @@ fn every_mistake_reports_the_code_in_the_table() {
     assert_eq!(code_of(body), "E_GUARD");
     assert_eq!(code_of(&format!("chart\n{body}")), "E_KIND");
     assert_eq!(
-        code_of("on candle(1m) {\n    plot(leader.close)\n}\n"),
+        code_of("on candle(1m) {\n    draw(leader.close)\n}\n"),
         "E_LEADER"
     );
 }

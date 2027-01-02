@@ -29,7 +29,7 @@ fn slice<'s>(source: &'s str, value: &CardValue) -> &'s str {
 fn the_result_has_the_shape_of_the_spec() {
     // 명세 4.10의 예.
     assert_eq!(
-        check("chart\non candle(5m) { plot(close) }"),
+        check("chart\non candle(5m) { draw(close) }"),
         concat!(
             r#"{"ok":true,"interval":"5m","errors":[],"kind":"chart","#,
             r#""required_fields":["bar_close_time","close"],"#,
@@ -57,7 +57,7 @@ fn what_the_code_reads_is_listed() {
     let source = "leader = \"990010\"
 guard { stop_loss = 3% }
 on candle(1m) {
-    if contains_stock(leader.suppliers, stock) and leader.close > leader.close[1] { buy(1주) }
+    if has(leader.suppliers, stock) and leader.close > leader.close[1] { buy(1주) }
     if close < last.close { sell(my.shares) }
 }
 ";
@@ -93,7 +93,7 @@ on candle(1m) {
         result.get("warmup_from_day_start").and_then(Json::as_bool),
         Some(true)
     );
-    let fills = check("on candle(1m) { plot(fill.buy_price) }");
+    let fills = check("on candle(1m) { draw(fill.buy_price) }");
     assert!(fills.contains(r#""fills":true"#), "{fills}");
 }
 
@@ -114,7 +114,7 @@ fn warm_up_bars_follow_the_table() {
         ("sma(close, 5001)", 5_000, false),
         ("sma(close, 5002)", 5_000, true),
     ] {
-        let source = format!("on candle(1m) {{\n    plot({expression})\n}}\n");
+        let source = format!("on candle(1m) {{\n    draw({expression})\n}}\n");
         let warmup = compile(&source).unwrap().warmup;
         assert_eq!(
             (warmup.bars, warmup.is_capped),
@@ -125,7 +125,7 @@ fn warm_up_bars_follow_the_table() {
     }
     // 교차는 앞 봉이 하나 더 필요하고, 사건은 분을 봉으로 바꿔 센다.
     for (minutes, test, bars) in [
-        (1, "crosses_above(sma(close, 5), sma(close, 20))", 20),
+        (1, "cross_up(sma(close, 5), sma(close, 20))", 20),
         (1, "within(stock.vi.started, 10m)", 10),
         (3, "within(stock.vi.started, 10m)", 4),
     ] {
@@ -133,7 +133,7 @@ fn warm_up_bars_follow_the_table() {
         assert_eq!(compile(&source).unwrap().warmup.bars, bars, "{test}");
     }
     for expression in ["last.close", "day.value / day.volume"] {
-        let source = format!("on candle(1m) {{\n    plot({expression})\n}}\n");
+        let source = format!("on candle(1m) {{\n    draw({expression})\n}}\n");
         assert!(
             compile(&source).unwrap().warmup.from_day_start,
             "{expression}"
@@ -212,12 +212,12 @@ fn the_ways_to_run_depend_on_the_bars_and_the_data() {
         });
         modes.collect::<Vec<_>>()
     };
-    assert!(modes(1, "plot(close)").is_empty());
+    assert!(modes(1, "draw(close)").is_empty());
     for minutes in [5, 15, 30, 60] {
-        assert_eq!(modes(minutes, "plot(close)"), ["live interval_unavailable"]);
+        assert_eq!(modes(minutes, "draw(close)"), ["live interval_unavailable"]);
     }
     assert_eq!(
-        modes(7, "plot(close)"),
+        modes(7, "draw(close)"),
         ["backtest interval_unavailable", "live interval_unavailable"]
     );
     assert_eq!(
@@ -304,8 +304,8 @@ fn the_command_answers_with_its_exit_code() {
         path.into_os_string().into_string().unwrap()
     };
     let (source, broken) = (
-        "on candle(1m) {\n    plot(close)\n}\n",
-        "on candle(1m) {\n    plot(x)\n}\n",
+        "on candle(1m) {\n    draw(close)\n}\n",
+        "on candle(1m) {\n    draw(x)\n}\n",
     );
     let (good, bad) = (write("good.alc", source), write("bad.alc", broken));
     let output = write("out.albc", "앞에 있던 것");

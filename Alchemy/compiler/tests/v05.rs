@@ -89,3 +89,23 @@ fn source_fields_are_distinct_from_wire_names() {
         "E_NAME"
     );
 }
+
+#[test]
+fn only_current_calls_are_supported() {
+    for old in [
+        "plot(close)",
+        "hline(100원)",
+        "marker(true, \"A\")",
+        "x = crosses_above(close, open)",
+        "x = stock_count(leader.suppliers)",
+    ] {
+        assert!(
+            compile(&format!("on candle(1m) {{ {old} }}")).is_err(),
+            "{old}"
+        );
+    }
+    compile(
+        "on candle(1m) { draw(close) // plot\nmark(cross_up(close, open), \"plot\")\nline(100원) }",
+    )
+    .unwrap();
+}

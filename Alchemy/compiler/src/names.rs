@@ -19,15 +19,12 @@ pub fn find_window(name: &str) -> Option<WindowOp> {
 /// 값을 돌려주는 함수.
 pub fn is_function(name: &str) -> bool {
     find_window(name).is_some()
-        || matches!(
-            name,
-            "crosses_above" | "crosses_below" | "within" | "contains_stock" | "stock_count"
-        )
+        || matches!(name, "cross_up" | "cross_down" | "within" | "has" | "count")
 }
 
 /// 문장으로만 쓰는 출력과 주문.
 pub fn is_statement(name: &str) -> bool {
-    matches!(name, "plot" | "marker" | "hline" | "panel" | "buy" | "sell")
+    matches!(name, "draw" | "mark" | "line" | "panel" | "buy" | "sell")
 }
 
 pub fn is_reserved(name: &str) -> bool {
@@ -123,7 +120,7 @@ pub fn suggest_function(name: &str) -> &'static str {
         "std" | "stddev" => "표준편차는 stdev(close, 20)으로 적으세요.",
         "max" | "min" => "최고가와 최저가는 highest(high, 20), lowest(low, 20)으로 적으세요.",
         _ => {
-            "쓸 수 있는 함수: sma, ema, rsi, stdev, highest, lowest, crosses_above, crosses_below, within, contains_stock, stock_count"
+            "쓸 수 있는 함수: sma, ema, rsi, stdev, highest, lowest, cross_up, cross_down, within, has, count"
         }
     }
 }
@@ -142,7 +139,7 @@ mod tests {
             "sma",
             "stdev",
             "within",
-            "plot",
+            "draw",
             "buy",
             "leader",
             "market",

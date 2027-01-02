@@ -45,9 +45,9 @@ fn a_message_tells_how_to_fix_the_problem() {
         ("if close > open { buy(10) }", "buy(10주)"),
         ("if close > open { alert(\"삼\") }", "buy(10주)"),
         ("alert(close > open)", "signal"),
-        ("plot(close, \"분홍\")", "빨강"),
-        ("marker(close > open, \"가\", \"빨강\", \"네모\")", "별"),
-        ("hline(70)", "80000원"),
+        ("draw(close, \"분홍\")", "빨강"),
+        ("mark(close > open, \"가\", \"빨강\", \"네모\")", "별"),
+        ("line(70)", "80000원"),
         ("signal x = close > open or", "값이나 식"),
     ] {
         let error = compile(&block(line)).expect_err(line);

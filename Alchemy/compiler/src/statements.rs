@@ -14,7 +14,7 @@ use crate::names::{find_color, find_shape, is_function, is_reserved, suggest_ord
 use crate::parser::{ExprId, ExprKind, Guard, Statement, STATEMENT_STARTS};
 use crate::source_text::format_expression;
 
-const PANEL_CONTENT: &str = "panel 안에는 plot과 hline만 쓸 수 있습니다.";
+const PANEL_CONTENT: &str = "panel 안에는 draw과 line만 쓸 수 있습니다.";
 const IF_CONTENT: &str = "if 안에는 buy(10주)나 sell(10주) 같은 주문만 한 개 이상 적습니다.";
 
 impl<'p, 'a> Checker<'p, 'a> {
@@ -102,9 +102,9 @@ impl<'p, 'a> Checker<'p, 'a> {
 
     fn call_statement(&mut self, id: ExprId) -> Result<()> {
         let output = match self.expressions[id].token.text.as_ref() {
-            "plot" => self.plot(id, "")?,
-            "hline" => self.hline(id, "")?,
-            "marker" => self.marker(id)?,
+            "draw" => self.draw(id, "")?,
+            "line" => self.line(id, "")?,
+            "mark" => self.mark(id)?,
             name @ ("buy" | "sell") => {
                 return Err(self.error_from(
                     id,
@@ -116,7 +116,7 @@ impl<'p, 'a> Checker<'p, 'a> {
                 return Err(self.error_from(
                     id,
                     "E_CALL",
-                    "panel(\"RSI\") { plot(…) }처럼 뒤에 { }를 붙이고 그 안에 선을 적으세요.",
+                    "panel(\"RSI\") { draw(…) }처럼 뒤에 { }를 붙이고 그 안에 선을 적으세요.",
                 ));
             }
             name if is_function(name) => {
@@ -174,7 +174,7 @@ impl<'p, 'a> Checker<'p, 'a> {
         let side = match name {
             "buy" => Side::Buy,
             "sell" => Side::Sell,
-            "plot" | "hline" | "marker" | "panel" => {
+            "draw" | "line" | "mark" | "panel" => {
                 return Err(self.error_from(
                     id,
                     "E_CALL",
@@ -333,7 +333,7 @@ impl<'p, 'a> Checker<'p, 'a> {
             return Err(self.error_from(
                 id,
                 "E_SYNTAX",
-                "panel에는 이름이 있어야 하고, 안에 plot이나 hline이 하나 이상 있어야 합니다.",
+                "panel에는 이름이 있어야 하고, 안에 draw이나 line이 하나 이상 있어야 합니다.",
             ));
         }
         for statement in body {
@@ -346,8 +346,8 @@ impl<'p, 'a> Checker<'p, 'a> {
                 }
             };
             let output = match self.expressions[call].token.text.as_ref() {
-                "plot" => self.plot(call, &title)?,
-                "hline" => self.hline(call, &title)?,
+                "draw" => self.draw(call, &title)?,
+                "line" => self.line(call, &title)?,
                 _ => return Err(self.error_from(call, "E_SYNTAX", PANEL_CONTENT)),
             };
             self.module.outputs.push(output);
@@ -355,7 +355,7 @@ impl<'p, 'a> Checker<'p, 'a> {
         Ok(())
     }
 
-    fn plot(&mut self, id: ExprId, panel: &str) -> Result<Output> {
+    fn draw(&mut self, id: ExprId, panel: &str) -> Result<Output> {
         let (input, color) = match *self.arguments(id) {
             [input] => (input, String::new()),
             [input, color] => (input, self.color(color)?),
@@ -363,7 +363,7 @@ impl<'p, 'a> Checker<'p, 'a> {
                 return Err(self.error_from(
                     id,
                     "E_CALL",
-                    "plot(값)이나 plot(값, \"빨강\")처럼 적으세요.",
+                    "draw(값)이나 draw(값, \"빨강\")처럼 적으세요.",
                 ));
             }
         };
@@ -372,7 +372,7 @@ impl<'p, 'a> Checker<'p, 'a> {
             return Err(self.error_from(
                 id,
                 "E_TYPE",
-                "plot에는 close나 sma(close, 20)처럼 봉마다 변하는 수가 필요합니다. 고정된 값은 hline(80000원)으로 그리세요.",
+                "draw에는 close나 sma(close, 20)처럼 봉마다 변하는 수가 필요합니다. 고정된 값은 line(80000원)으로 그리세요.",
             ));
         }
         let start = self.expressions[id].token.span.start;
@@ -389,7 +389,7 @@ impl<'p, 'a> Checker<'p, 'a> {
         })
     }
 
-    fn hline(&mut self, id: ExprId, panel: &str) -> Result<Output> {
+    fn line(&mut self, id: ExprId, panel: &str) -> Result<Output> {
         let (input, color) = match *self.arguments(id) {
             [input] => (input, String::new()),
             [input, color] => (input, self.color(color)?),
@@ -397,7 +397,7 @@ impl<'p, 'a> Checker<'p, 'a> {
                 return Err(self.error_from(
                     id,
                     "E_CALL",
-                    "hline(80000원)이나 hline(80000원, \"회색\")처럼 적으세요.",
+                    "line(80000원)이나 line(80000원, \"회색\")처럼 적으세요.",
                 ));
             }
         };
@@ -406,14 +406,14 @@ impl<'p, 'a> Checker<'p, 'a> {
             return Err(self.error_from(
                 id,
                 "E_TYPE",
-                "hline에는 80000원이나 30처럼 고정된 수가 필요합니다. 변하는 값은 plot으로 그리세요.",
+                "line에는 80000원이나 30처럼 고정된 수가 필요합니다. 변하는 값은 draw으로 그리세요.",
             ));
         }
         if panel.is_empty() && value.kind != Kind::Krw {
             return Err(self.error_from(
                 id,
                 "E_UNIT",
-                "가격 칸의 hline에는 80000원처럼 원 단위가 필요합니다. 다른 단위는 panel 안에 그리세요.",
+                "가격 칸의 line에는 80000원처럼 원 단위가 필요합니다. 다른 단위는 panel 안에 그리세요.",
             ));
         }
         self.label_unit(value);
@@ -424,7 +424,7 @@ impl<'p, 'a> Checker<'p, 'a> {
         })
     }
 
-    fn marker(&mut self, id: ExprId) -> Result<Output> {
+    fn mark(&mut self, id: ExprId) -> Result<Output> {
         let arguments = self.arguments(id);
         // 가격은 글자가 아니므로 색과 모양을 생략해도 마지막 인자로 구분할 수 있다.
         let (arguments, price) = match arguments {
@@ -442,7 +442,7 @@ impl<'p, 'a> Checker<'p, 'a> {
             return Err(self.error_from(
                 id,
                 "E_TYPE",
-                "marker의 첫 인자에는 crosses_above(close, 평균)처럼 봉마다 달라지는 조건이 필요합니다.",
+                "mark의 첫 인자에는 cross_up(close, 평균)처럼 봉마다 달라지는 조건이 필요합니다.",
             ));
         }
         let label = self.text(label)?;
@@ -462,7 +462,7 @@ impl<'p, 'a> Checker<'p, 'a> {
         self.error_from(
             id,
             "E_CALL",
-            "marker(조건, \"글자\", \"색\", \"모양\", 가격) 순서로 적으세요. 색, 모양, 가격은 뺄 수 있습니다.",
+            "mark(조건, \"글자\", \"색\", \"모양\", 가격) 순서로 적으세요. 색, 모양, 가격은 뺄 수 있습니다.",
         )
     }
 

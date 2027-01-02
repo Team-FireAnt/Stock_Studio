@@ -210,7 +210,7 @@ impl<'p, 'a> Checker<'p, 'a> {
         if !value.is_series || value.kind == Kind::Event {
             let advice = match value.kind {
                 Kind::Event => "지난 사건은 within(stock.vi.started, 10m)으로 확인하세요.",
-                Kind::Stock | Kind::StockSet => "contains_stock(…)[1]처럼 판정한 결과에 적으세요.",
+                Kind::Stock | Kind::StockSet => "has(…)[1]처럼 판정한 결과에 적으세요.",
                 _ => "고정된 값은 봉마다 같습니다. [ ]를 지우세요.",
             };
             return Err(self.error_from(
@@ -276,10 +276,10 @@ impl<'p, 'a> Checker<'p, 'a> {
             return self.window(id, op, arguments, depth);
         }
         match name {
-            "crosses_above" | "crosses_below" => self.cross(id, arguments, depth),
+            "cross_up" | "cross_down" => self.cross(id, arguments, depth),
             "within" => self.within(id, arguments, depth),
-            "contains_stock" => self.contains_stock(id, arguments, depth),
-            "stock_count" => self.stock_count(id, arguments, depth),
+            "has" => self.has(id, arguments, depth),
+            "count" => self.count(id, arguments, depth),
             _ if is_statement(name) => Err(self.error_from(
                 id,
                 "E_NAME",
@@ -399,7 +399,7 @@ impl<'p, 'a> Checker<'p, 'a> {
                 format!("{name}에는 봉마다 변하고 단위가 같은 값 두 개가 필요합니다. {advice}"),
             ));
         }
-        let node = Node::Cross(name == "crosses_above", left.node, right.node);
+        let node = Node::Cross(name == "cross_up", left.node, right.node);
         self.push_indicator(id, node, Kind::Bool)
     }
 
@@ -438,9 +438,9 @@ impl<'p, 'a> Checker<'p, 'a> {
         Ok(value)
     }
 
-    fn contains_stock(&mut self, id: ExprId, arguments: &[ExprId], depth: usize) -> Result<Value> {
+    fn has(&mut self, id: ExprId, arguments: &[ExprId], depth: usize) -> Result<Value> {
         let [set, member] = arguments else {
-            return Err(self.arity_error(id, 2, "contains_stock(leader.suppliers, stock)"));
+            return Err(self.arity_error(id, 2, "has(leader.suppliers, stock)"));
         };
         let set = self.stock_set(id, *set, depth)?;
         let stock = self.check_nested(*member, depth)?;
@@ -448,16 +448,16 @@ impl<'p, 'a> Checker<'p, 'a> {
             return Err(self.error_at(
                 *member,
                 "E_TYPE",
-                "contains_stock의 두 번째 인자에는 stock을 적으세요. 지금 계산하는 종목이라는 뜻입니다.",
+                "has의 두 번째 인자에는 stock을 적으세요. 지금 계산하는 종목이라는 뜻입니다.",
             ));
         }
         let node = Node::ContainsStock(set.node, stock.node);
         Ok(self.push(node, Kind::Bool, true, None))
     }
 
-    fn stock_count(&mut self, id: ExprId, arguments: &[ExprId], depth: usize) -> Result<Value> {
+    fn count(&mut self, id: ExprId, arguments: &[ExprId], depth: usize) -> Result<Value> {
         let [set] = arguments else {
-            return Err(self.arity_error(id, 1, "stock_count(leader.suppliers)"));
+            return Err(self.arity_error(id, 1, "count(leader.suppliers)"));
         };
         let set = self.stock_set(id, *set, depth)?;
         Ok(self.push(Node::StockCount(set.node), Kind::Number, true, None))

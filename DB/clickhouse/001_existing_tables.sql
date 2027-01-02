@@ -110,6 +110,25 @@ PARTITION BY toYYYYMMDD(recv_ts)
 ORDER BY (recv_ts, realkey)
 TTL toDateTime(recv_ts) + INTERVAL 20 DAY;
 
+-- LS증권 테마와 종목. 날마다 23:40에 그날 것을 모두 받아 쌓는다(Backend/deploy/graph/ls_night.py). 지난 날은 다시 받을 수 없다.
+CREATE TABLE IF NOT EXISTS {db}.ls_themes
+(
+    day         Date,                                 -- 받은 날
+    theme_code  LowCardinality(String),
+    theme_name  LowCardinality(String),
+    symbol      LowCardinality(String),
+    recv_ts     DateTime64(6, 'Asia/Seoul')           -- 하루 치는 모두 같다
+) ENGINE = ReplacingMergeTree(recv_ts) ORDER BY (day, theme_code, symbol);
+
+-- LS증권 뉴스 본문. 밤마다 그때까지 받은 제목의 것을 받는다.
+CREATE TABLE IF NOT EXISTS {db}.ls_news_bodies
+(
+    realkey  String,                                  -- ls_news의 realkey
+    body     String CODEC(ZSTD(3)),                   -- 받은 그대로. 태그가 섞여 있다. 비어 있으면 LS가 본문을 주지 않은 것
+    codes    Array(String),                           -- 본문을 물을 때 함께 온 종목. ls_news의 codes보다 넓다
+    recv_ts  DateTime64(6, 'Asia/Seoul')
+) ENGINE = ReplacingMergeTree(recv_ts) ORDER BY realkey;
+
 -- 뉴스 기사 (python -m news_collector)
 -- 발행 시각 순으로 정렬해 저장한다. 시간 순으로 읽으려면 ORDER BY pub_ts, link.
 -- 같은 기사가 다시 들어오면 병합될 때 한 행만 남는다. 병합 전 중복까지 없애려면 FROM news_articles FINAL.

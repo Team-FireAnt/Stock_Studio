@@ -4,6 +4,7 @@ import { Bars } from "@/lib/bars";
 import { dayOf, dayStart, shortDay } from "@/lib/clock";
 import { number } from "@/lib/format";
 import type { BacktestResult, StrategyOrder, Trade } from "@/lib/types";
+import { filledOf, type FilledOrder } from "@/vm/run";
 
 // 백테스트의 결과를 그림과 표에 쓸 모양으로 바꾼다. 화면을 모르는 계산만 둔다.
 
@@ -68,14 +69,14 @@ export function lastDays(times: Float64Array, length: number, days: number): num
   return length;
 }
 
-export type Fill = StrategyOrder & { filled_t: number; price: number };
+export type Fill = FilledOrder;
 
 /**
  * 체결된 주문. 거래 하나는 판 것 하나라서 산 횟수와 다를 수 있다. 나눠 사거나 나눠 팔기 때문이다.
  * 사고판 횟수와 점은 거래가 아니라 이것으로 센다(FE-BT-05).
  */
 export function fillsOf(orders: StrategyOrder[]): Fill[] {
-  return orders.filter((order): order is Fill => order.filled_t !== null && order.price !== null);
+  return filledOf(orders);
 }
 
 /** 산 횟수와 판 횟수. */

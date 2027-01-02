@@ -12,7 +12,7 @@ import { recentStocks } from "@/lib/settings";
 import { createSavedStore, useStore } from "@/lib/store";
 import { showToast } from "@/lib/toast";
 import type { RankingAnswer, Strategy, StrategyExample } from "@/lib/types";
-import { isChartOn, isTradeOn, useChartStrategy, useLive, useStrategies } from "@/strategy/live";
+import { isChartOn, isTradeOn, useChartStrategies, useLive, useStrategies } from "@/strategy/live";
 import { OnOff, StrategyAbout } from "@/strategy/OnOff";
 import { RunDialog } from "@/strategy/RunDialog";
 import { adoptStrategy, copyStrategy, createStrategy, deleteStrategy } from "./StrategyFile";
@@ -155,9 +155,9 @@ function ListRow({ strategy, active, close, onRun }: { strategy: Strategy; activ
 export function StrategyActions({ strategy, onDone, onRename }: { strategy: Strategy; onDone: () => void; onRename?: () => void }) {
   const navigate = useNavigate();
   const { on } = useLive();
-  const chart = useChartStrategy();
+  const charts = useChartStrategies();
   const [renaming, setRenaming] = useState(false);
-  const running = on?.request.strategy_id === strategy.id || chart?.id === strategy.id;
+  const running = on?.request.strategy_id === strategy.id || charts.some((item) => item.id === strategy.id);
   const copy = async () => {
     onDone();
     try {

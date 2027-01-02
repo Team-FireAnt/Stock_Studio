@@ -9,17 +9,17 @@ import { nameOf, useStocks } from "@/lib/stocks";
 import type { LiveStrategy, Strategy } from "@/lib/types";
 import { useLoginPath, useUser } from "@/lib/user";
 import { AccountBadge } from "@/strategy/account";
-import { useChartStrategy, useLive, useStrategies } from "@/strategy/live";
+import { useChartStrategies, useLive, useStrategies } from "@/strategy/live";
 import { OnOff, StrategyAbout } from "@/strategy/OnOff";
 import { RunDialog } from "@/strategy/RunDialog";
 import { SilentNotice } from "@/strategy/SilentNotice";
 
 /** 윗줄의 전략 등(FE-SHELL-04). 펼치면 전략마다 켜고 끄고, 켜 둔 매매 전략의 상태를 본다. */
 export function StrategyMenu({ compact }: { compact: boolean }) {
-  const chart = useChartStrategy();
+  const charts = useChartStrategies();
   const { on } = useLive();
   const [running, setRunning] = useState<Strategy | null>(null);
-  const count = (chart ? 1 : 0) + (on ? 1 : 0);
+  const count = charts.length + (on ? 1 : 0);
   const stuck = on?.no_data_since != null || on?.state === "error";
   const label = count > 0 ? `전략 ${count}개 켜짐` : "전략 꺼짐";
   return (
@@ -62,7 +62,7 @@ function Menu({ close, onRun }: { close: () => void; onRun: (strategy: Strategy)
         {query.data && strategies.length === 0 && <li className="empty"><strong>아직 전략이 없어요</strong><span>빈 전략이나 예제에서 시작해 보세요.</span></li>}
         {strategies.map((strategy) => <StrategyRow key={strategy.id} strategy={strategy} close={close} onRun={onRun} />)}
       </ul>
-      <p className="menu-note">차트 전략은 차트에 그리기만 하고, 매매 전략은 서버에서 돌아 주문을 내요. 하나씩 켤 수 있어요.</p>
+      <p className="menu-note">차트 전략은 차트에 그리기만 하고, 매매 전략은 서버에서 돌아 주문을 내요. 차트 전략은 여러 개, 매매 전략은 하나를 켤 수 있어요.</p>
     </>
   );
 }

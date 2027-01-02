@@ -210,7 +210,10 @@ export interface Evaluated {
   plots: PlotLine[];
   markers: ChartMarker[];
   hlines: HorizontalLine[];
-  fills: PreviewFill[];
+  /** 이 코드가 낸 주문. 백테스트 결과의 `orders`와 같은 모양이다. `filled_t`가 있는 것이 체결된 것이다(#169). */
+  orders?: StrategyOrder[];
+  /** `orders`를 주기 전의 VM이 주던 체결. 새 VM이 `Develop`에 들어오면 지운다. */
+  fills?: PreviewFill[];
   conditions: ConditionValue[];
   position: { shares: number; avg_entry_price: number | null; return_pct: number | null } | null;
   errors: CodeError[];

@@ -1,6 +1,6 @@
 import { classes } from "@/components/ui";
 import type { Strategy } from "@/lib/types";
-import { turnOffChart, turnOffTrade, turnOnChart, useChartStrategy, useLive } from "./live";
+import { turnOffChart, turnOffTrade, turnOnChart, useChartStrategies, useLive } from "./live";
 import { useCheckState } from "./useCheck";
 
 // 전략의 목록마다 나오는 것. 윗줄의 전략 등, 전략 화면, 내 투자가 함께 쓴다.
@@ -18,14 +18,14 @@ export function StrategyAbout({ source }: { source: string }) {
 /** 켜짐·꺼짐 알약. 누르면 켜고 끈다. `before`는 켜기 전에 할 일이고, 저장한 전략을 준다. */
 export function OnOff({ strategy, onRun, before }: { strategy: Strategy; onRun: (strategy: Strategy) => void; before?: () => Promise<Strategy | null> }) {
   const { check, problem } = useCheckState(strategy.source);
-  const chart = useChartStrategy();
+  const charts = useChartStrategies();
   const { on } = useLive();
-  const drawing = chart?.id === strategy.id;
+  const drawing = charts.some((item) => item.id === strategy.id);
   const trading = on?.request.strategy_id === strategy.id;
   const isOn = drawing || trading;
   const toggle = async () => {
     // 켠 뒤에 코드의 종류를 바꾸거나 틀리게 고쳤어도 끌 수 있게, 켜져 있는지를 먼저 본다.
-    if (drawing) return turnOffChart();
+    if (drawing) return turnOffChart(strategy.id);
     if (trading && on) return void turnOffTrade(on);
     const saved = before ? await before() : strategy;
     if (!saved || !check?.ok) return;

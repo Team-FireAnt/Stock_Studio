@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { allRelationsOf, useFeed } from "@/chart/useRun";
 import { dayOf, dayStart, serverNow } from "@/lib/clock";
 import { feedOf, type ChartFeed } from "@/lib/feed";
-import type { ChartMarker, ConditionValue, Interval, PreviewFill, RelationSpan } from "@/lib/types";
+import type { ChartMarker, ConditionValue, Interval, RelationSpan, StrategyOrder } from "@/lib/types";
 import { batchVm, checkSource, isCancelled } from "@/vm/client";
-import { leaderSlice, packBars, warmupStart } from "@/vm/run";
+import { filledOf, leaderSlice, ordersOf, packBars, warmupStart, type FilledOrder } from "@/vm/run";
 
 // 코드를 차트에 띄운 종목의 마지막 하루에 돌린다(FE-STRAT-07).
 
@@ -13,7 +13,8 @@ export interface Preview {
   day: string;
   lines: { name: string; color: string }[];
   markers: ChartMarker[];
-  fills: PreviewFill[];
+  /** 이 코드가 낸 주문. 체결되지 않은 것도 들어 있다. */
+  orders: StrategyOrder[];
   conditions: ConditionValue[];
   /** 표식과 체결을 시각 순서로 모은 것. */
   events: PreviewEvent[];
@@ -49,9 +50,9 @@ async function loadBack(feed: ChartFeed, time: number, extra: number, signal: Ab
   }
 }
 
-export function sortEvents(markers: ChartMarker[], fills: PreviewFill[]): PreviewEvent[] {
+export function sortEvents(markers: ChartMarker[], fills: FilledOrder[]): PreviewEvent[] {
   return [
-    ...fills.map<PreviewEvent>((fill) => ({ t: fill.t, kind: fill.side, label: `${fill.side === "buy" ? "매수" : "매도"} ${fill.shares.toLocaleString("ko-KR")}주` })),
+    ...fills.map<PreviewEvent>((fill) => ({ t: fill.filled_t, kind: fill.side, label: `${fill.side === "buy" ? "매수" : "매도"} ${fill.shares.toLocaleString("ko-KR")}주` })),
     ...markers.map<PreviewEvent>((marker) => ({ t: marker.t, kind: "mark", label: marker.label })),
   ].sort((a, b) => a.t - b.t);
 }
@@ -99,11 +100,11 @@ export function usePreview(source: string | null, code: string | null, interval:
       const result = await batchVm.call("evaluate", [{ source, code: feed.code, bars: packed, relations, position: null, orders: null }], signal);
       if (!result.ok) return finish({ problem: result.errors[0]?.message ?? "계산하지 못했어요." });
       const markers = result.markers.filter((item) => item.t > start);
-      const fills = result.fills.filter((item) => item.t > start);
+      const orders = ordersOf(result, code ?? "").filter((item) => (item.filled_t ?? item.ordered_t) > start);
       finish({
         problem: null,
         preview: {
-          day, markers, fills, conditions: result.conditions, events: sortEvents(markers, fills),
+          day, markers, orders, conditions: result.conditions, events: sortEvents(markers, filledOf(orders)),
           lines: result.plots.map(({ name, color }) => ({ name, color })),
         },
       });

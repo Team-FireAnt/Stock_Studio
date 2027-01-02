@@ -1,7 +1,8 @@
-import { chartStrategy, type ChartStrategy } from "@/chart/settings";
+import { CHART_STRATEGY_LIMIT, chartStrategies, type ChartStrategy } from "@/chart/settings";
 import { confirmAction } from "@/components/ui";
 import { api, reasonOf } from "@/lib/api";
 import { quoted } from "@/lib/hangul";
+import { useMemo } from "react";
 import { invalidate, peekQueryData, setQueryData, useQuery } from "@/lib/query";
 import { useStore } from "@/lib/store";
 import { showToast } from "@/lib/toast";
@@ -30,13 +31,14 @@ export function useLive(): { on: LiveStrategy | null; ended: LiveStrategy | null
   };
 }
 
-const ownedBy = (user: User | null | undefined, saved: ChartStrategy | null) => (user && saved?.owner === user.id ? saved : null);
+const NO_CHARTS: ChartStrategy[] = [];
+const ownedBy = (user: User | null | undefined, saved: ChartStrategy[]) => (user ? saved.filter((item) => item.owner === user.id) : NO_CHARTS);
 
-/** 로그인한 사람이 켜 둔 차트 전략. 로그아웃하면 그리지 않고, 다시 로그인하면 이어서 그린다. */
-export function useChartStrategy(): ChartStrategy | null {
+/** 로그인한 사람이 켜 둔 차트 전략들. 로그아웃하면 그리지 않고, 다시 로그인하면 이어서 그린다. */
+export function useChartStrategies(): ChartStrategy[] {
   const user = useUser();
-  const saved = useStore(chartStrategy);
-  return ownedBy(user, saved);
+  const saved = useStore(chartStrategies);
+  return useMemo(() => ownedBy(user, saved), [user, saved]);
 }
 
 export interface RunRequest { codes: string[]; fee_pct: number; tax_pct: number }
@@ -75,32 +77,35 @@ export async function turnOffTrade(live: LiveStrategy): Promise<boolean> {
   }
 }
 
-/** 같은 종류가 이미 켜져 있으면 막고 까닭을 알린다. */
+/** 차트 전략을 하나 더 켠다. 다 찼으면 막고 까닭을 알린다. */
 export function turnOnChart(strategy: Strategy): boolean {
   const user = currentUser.get();
   if (!user) return false;
-  const on = ownedBy(user, chartStrategy.get());
-  if (on && on.id !== strategy.id) {
-    showToast(`차트 전략은 하나만 켤 수 있어요. 지금은 ${quoted(on.name, "이", "가")} 켜져 있어요. 먼저 꺼 주세요.`, "warn");
+  const all = chartStrategies.get();
+  const mine = ownedBy(user, all);
+  if (mine.some((item) => item.id === strategy.id)) return true;
+  if (mine.length >= CHART_STRATEGY_LIMIT) {
+    showToast(`차트 전략은 ${CHART_STRATEGY_LIMIT}개까지 켤 수 있어요. 다른 것을 먼저 꺼 주세요.`, "warn");
     return false;
   }
-  chartStrategy.set({ id: strategy.id, owner: user.id, name: strategy.name, source: strategy.source, since: Date.now() / 1000 });
+  chartStrategies.set([...all, { id: strategy.id, owner: user.id, name: strategy.name, source: strategy.source, since: Date.now() / 1000 }]);
   showToast(`${quoted(strategy.name, "을", "를")} 차트에 그려요. 주문은 나가지 않아요.`, "good");
   return true;
 }
 
-export function turnOffChart(): void {
-  chartStrategy.set(null);
+export function turnOffChart(id: number): void {
+  const user = currentUser.get();
+  chartStrategies.set(chartStrategies.get().filter((item) => !(item.id === id && item.owner === user?.id)));
 }
 
 /** 저장한 코드가 바뀌면 켜 둔 차트 전략도 새 코드로 그린다. */
 export function followSavedStrategy(strategy: Strategy): void {
-  const on = chartStrategy.get();
-  if (on?.id === strategy.id && (on.source !== strategy.source || on.name !== strategy.name)) {
-    chartStrategy.set({ ...on, source: strategy.source, name: strategy.name });
+  const all = chartStrategies.get();
+  if (all.some((on) => on.id === strategy.id && (on.source !== strategy.source || on.name !== strategy.name))) {
+    chartStrategies.set(all.map((on) => (on.id === strategy.id ? { ...on, source: strategy.source, name: strategy.name } : on)));
   }
 }
 
-export const isChartOn = (id: number): boolean => ownedBy(currentUser.get(), chartStrategy.get())?.id === id;
+export const isChartOn = (id: number): boolean => ownedBy(currentUser.get(), chartStrategies.get()).some((item) => item.id === id);
 export const isTradeOn = (id: number): boolean =>
   (peekQueryData<{ strategies: LiveStrategy[] }>(KEYS.live)?.strategies ?? []).some((live) => live.state === "on" && live.request.strategy_id === id);

@@ -40,16 +40,45 @@
 .minute-menu { min-width: 100px; }
 .minute-menu .menu-item { min-height: 32px; }
 
-.indicator-editor { padding: 16px; display: grid; gap: 10px; }
-.indicator-editor h3 { font-size: 15px; }
-.indicator-editor h4 { font-size: 13px; color: var(--muted); font-weight: 600; margin-top: 4px; }
+.indicator-dialog { display: grid; grid-template-columns: 264px minmax(0, 1fr); height: min(540px, calc(100vh - 150px)); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+.indicator-side { min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 12px 0 0; border-right: 1px solid var(--border); }
+.indicator-side > .input { flex: none; height: 36px; margin: 0 12px; width: calc(100% - 24px); }
+.indicator-sectors { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 12px; display: grid; align-content: start; gap: 6px; }
+.indicator-sectors > p, .indicator-sectors section > p { padding: 4px 8px; }
+.indicator-sectors ul { display: grid; gap: 1px; }
+.indicator-sector { width: 100%; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 6px; border-radius: 8px; color: var(--muted); font-size: 13px; text-align: left; }
+.indicator-sector:hover { background: var(--control-hover); color: var(--text); }
+.indicator-sector > b { flex: 1; font-weight: 600; }
+.indicator-row { min-width: 0; display: flex; align-items: center; gap: 2px; min-height: 34px; padding-left: 8px; border-radius: 8px; font-weight: 600; }
+.indicator-row.off { color: var(--text-soft); font-weight: 500; }
+.indicator-row:hover { background: var(--control-hover); }
+.indicator-row.active { background: var(--control); color: var(--text); }
+.indicator-row .color-dot { background: none; }
+.indicator-row button.color-dot:hover:not(:disabled) { background: var(--control); color: var(--text); }
+.indicator-row button:disabled { opacity: 0.45; }
+.indicator-pick { flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: center; gap: 6px; padding: 0 8px 0 4px; text-align: left; font: inherit; color: inherit; border-radius: 8px; }
+.indicator-pick > small { margin-left: auto; }
+.indicator-on { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+.indicator-detail { min-width: 0; min-height: 0; overflow-y: auto; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px; }
+.indicator-detail > .empty { margin: auto; }
+.indicator-detail > header { display: grid; gap: 6px; }
+.indicator-detail h3 { font-size: 18px; }
+.indicator-detail > footer { margin-top: auto; padding-top: 6px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.indicator-price { display: flex; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; }
+.indicator-price strong { font-size: 22px; }
+.indicator-price strong small { font-size: 14px; margin-left: 1px; }
+.indicator-field { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; }
+.indicator-field .number-field { width: 150px; flex: none; }
+.indicator-themes { display: grid; gap: 6px; }
+.indicator-code { flex: 1 1 200px; min-height: 200px; border: 1px solid var(--border); border-radius: 10px; overflow: auto; }
+@media (max-width: 680px) {
+  .indicator-dialog { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 45%) minmax(0, 1fr); }
+  .indicator-side { border-right: 0; border-bottom: 1px solid var(--border); }
+}
 .overlay-editor { display: grid; gap: 10px; }
 .overlay-editor > .button { justify-self: start; }
-.indicator-editor ul, .overlay-editor ul { display: grid; gap: 6px; }
-.indicator-editor li, .overlay-editor li { display: flex; align-items: center; gap: 8px; min-height: 32px; }
-.indicator-editor li.off .indicator-name, .overlay-editor li.off .stock-name { opacity: 0.45; }
-.indicator-editor .number-field { width: 138px; flex: none; }
-.indicator-name { text-align: left; font-weight: 600; }
+.overlay-editor ul { display: grid; gap: 6px; }
+.overlay-editor li { display: flex; align-items: center; gap: 8px; min-height: 32px; }
 .color-dot { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 7px; flex: none; color: var(--muted); }
 .color-dot > i { width: 14px; height: 14px; border-radius: 50%; }
 .color-dot:hover, .color-dot[aria-pressed="true"] { background: var(--control-hover); }

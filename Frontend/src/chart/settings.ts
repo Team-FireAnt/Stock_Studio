@@ -8,7 +8,7 @@ import { DEFAULT_INDICATORS, type Indicator } from "@/vm/indicators";
 export interface OverlaySetting { code: string; kind: "line" | "candle"; color: ColorName; on: boolean }
 export interface ChartSettings {
   kind: CandleKind;
-  /** 장 시작 전과 마감 뒤의 봉을 넣을지(FE-CHART-15). */
+  /** 쓰지 않는다. 장 시작 전과 마감 뒤의 봉은 늘 넣는다(FE-CHART-15). 저장해 둔 설정에 남아 있어 자리만 둔다. */
   extended: boolean;
   legend: boolean;
   indicators: Indicator[];
@@ -26,6 +26,8 @@ export const saveOverlays = (code: string, overlays: OverlaySetting[]) => writeS
 export const readDrawings = (code: string): Drawing[] => readSaved<Drawing[]>(`drawings:${code}`, []);
 export const saveDrawings = (code: string, drawings: Drawing[]) => writeSaved(`drawings:${code}`, drawings.length ? drawings : undefined);
 
-/** 켜 둔 차트 전략. 어느 것을 켰는지는 브라우저에 둔다(명세 8.2). 하나까지다(FE-STRAT-11). `owner`는 켠 사람의 id다. */
+/** 켜 둔 차트 전략. 어느 것을 켰는지는 브라우저에 둔다(명세 8.2). `CHART_STRATEGY_LIMIT`개까지다(FE-STRAT-11). `owner`는 켠 사람의 id다. */
 export interface ChartStrategy { id: number; owner: number; name: string; source: string; since: number }
-export const chartStrategy = createSavedStore<ChartStrategy | null>("chart:strategy", null);
+export const CHART_STRATEGY_LIMIT = 5;
+const formerChartStrategy = readSaved<ChartStrategy | null>("chart:strategy", null);
+export const chartStrategies = createSavedStore<ChartStrategy[]>("chart:strategies", formerChartStrategy ? [formerChartStrategy] : []);

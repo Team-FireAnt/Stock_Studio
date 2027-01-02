@@ -109,6 +109,8 @@ export class ChartEngine {
   private ownAxis = 58;
   private panes: Pane[] = [];
   private manual: Span | null = null;
+  /** 겹쳐 그린 종목마다 따로 쓰는 세로 범위(FE-CHART-25). */
+  private overlaySpans = new Map<string, Span>();
   private legendHeight = 0;
   private frame = 0;
   private dirtyBase = false;
@@ -450,6 +452,7 @@ export class ChartEngine {
   private measure(data: ChartData, from: number, to: number): void {
     const { bars } = data;
     const marked = { above: false, below: false };
+    const overlaid = new Map<string, Span>();
     for (const pane of this.panes) {
       const span = emptySpan();
       if (pane.id === PRICE_PANE) {
@@ -462,10 +465,12 @@ export class ChartEngine {
           for (let index = from; index < to; index += 1) include(span, bars.close[index]);
         }
         for (const overlay of data.overlays) {
+          const own = emptySpan();
           this.eachAligned(data, overlay.bars, from, to, (_, other) => {
-            include(span, overlay.kind === "candle" ? overlay.bars.high[other] : overlay.bars.close[other]);
-            include(span, overlay.kind === "candle" ? overlay.bars.low[other] : overlay.bars.close[other]);
+            include(own, overlay.kind === "candle" ? overlay.bars.high[other] : overlay.bars.close[other]);
+            include(own, overlay.kind === "candle" ? overlay.bars.low[other] : overlay.bars.close[other]);
           });
+          overlaid.set(overlay.code, own);
         }
         this.eachCompared(data, from, to, (_, value) => include(span, value));
         for (const dot of data.dots) {
@@ -506,7 +511,12 @@ export class ChartEngine {
       }
       if (pane.range) pane.span = { min: pane.range[0], max: pane.range[1] };
       else if (pane.id === VOLUME_PANE) pane.span = padSpan(span, ...paneMargins(pane.height, 0));
-      else if (pane.id === PRICE_PANE) pane.span = this.manual ?? padSpan(span, ...margins(pane.height, this.legendHeight, data.showExtremes, marked));
+      else if (pane.id === PRICE_PANE) {
+        const edges = margins(pane.height, this.legendHeight, data.showExtremes, marked);
+        pane.span = this.manual ?? padSpan(span, ...edges);
+        this.overlaySpans.clear();
+        for (const [code, own] of overlaid) if (Number.isFinite(own.min)) this.overlaySpans.set(code, padSpan(own, ...edges));
+      }
       else pane.span = padSpan(span, ...paneMargins(pane.height, pane.height * 0.08));
       pane.ticks = niceTicks(pane.span, pane.height, pane.id === PRICE_PANE ? 44 : 30);
     }
@@ -543,6 +553,10 @@ export class ChartEngine {
       for (const pane of this.panes) {
         const format = this.formatOf(pane);
         for (const tick of pane.ticks) widest = Math.max(widest, context.measureText(format(tick)).width);
+      }
+      for (const overlay of data.overlays) {
+        const own = this.overlaySpans.get(overlay.code);
+        if (own) widest = Math.max(widest, context.measureText(number(Math.round(own.max))).width);
       }
       const last = data.bars.length ? data.bars.close[data.bars.length - 1] : 0;
       if (data.showLastPrice) widest = Math.max(widest, context.measureText(this.formatOf(this.panes[0])(last)).width);
@@ -831,7 +845,10 @@ export class ChartEngine {
     }
   }
 
-  private drawOverlay(context: CanvasRenderingContext2D, data: ChartData, overlay: OverlaySeries, pane: Pane, from: number, to: number): void {
+  private drawOverlay(context: CanvasRenderingContext2D, data: ChartData, overlay: OverlaySeries, price: Pane, from: number, to: number): void {
+    const span = this.overlaySpans.get(overlay.code);
+    if (!span) return;
+    const pane: Pane = { ...price, span };
     const map = new Int32Array(Math.max(0, to - from)).fill(-1);
     this.eachAligned(data, overlay.bars, from, to, (index, other) => {
       map[index - from] = other;
@@ -1264,6 +1281,8 @@ export class ChartEngine {
         context.fillText(format(tick), this.plotWidth + 8, y);
       }
     }
+    this.drawOverlayValues(context, data, colors, price, [lastY, beforeY]);
+    context.font = `${size}px ${colors.font}`;
     const bottom = this.height - (data.compact ? 9 : 12);
     for (const label of this.timeMarks(data, from, to)) {
       context.font = `${label.strong ? 600 : 400} ${size}px ${colors.font}`;
@@ -1276,6 +1295,28 @@ export class ChartEngine {
     if (data.loadingOlder) {
       context.font = `11px ${colors.font}`;
       this.haloText(context, colors, "옛 봉을 불러오는 중", 8, this.panes[0].top + this.panes[0].height - 12, "left", colors.muted);
+    }
+  }
+
+  /** 겹쳐 그린 종목은 제 세로 범위를 쓴다. 가격 눈금 아래에 그 높이의 값을 그 선의 색으로 흐리게 적는다(FE-CHART-25). */
+  private drawOverlayValues(context: CanvasRenderingContext2D, data: ChartData, colors: Palette, price: Pane, taken: number[]): void {
+    const shown = data.overlays.filter((overlay) => this.overlaySpans.has(overlay.code));
+    if (shown.length === 0 || price.ticks.length === 0) return;
+    const row = 11;
+    const ys = price.ticks.map((tick) => yOf(price.span, price.top, price.height, tick));
+    const gap = ys.length > 1 ? Math.abs(ys[1] - ys[0]) : price.height;
+    const rows = Math.min(shown.length, Math.floor((gap - 13) / row));
+    context.font = `10px ${colors.font}`;
+    for (const y of ys) {
+      if (y < price.top + 7) continue;
+      for (let index = 0; index < rows; index += 1) {
+        const at = y + 12 + index * row;
+        if (at > price.top + price.height - 5 || taken.some((other) => Math.abs(at - other) < 14)) continue;
+        const overlay = shown[index];
+        const value = valueAt(this.overlaySpans.get(overlay.code)!, price.top, price.height, y);
+        context.fillStyle = fade(overlay.kind === "line" ? resolveColor(overlay.color, "blue") : colors.muted, 0.6);
+        context.fillText(number(Math.round(value)), this.plotWidth + 8, at);
+      }
     }
   }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Trade } from "@/lib/types";
+import { filledOf, ordersOf } from "@/vm/run";
 import { sortEvents } from "./preview";
 import { fillLabel, nearText, sortTrades, unfilledText } from "./results";
 
@@ -44,7 +45,18 @@ it("켜 둔 전략의 체결은 아직 오지 않은 시각으로 적지 않는�
   expect(fillLabel(end, false)).toContain("09:42");
 });
 
-it("미리 보기의 표시와 체결을 시각 순서로 섞는다", () => {
-  const events = sortEvents([{ t: 20, label: "돌파" }] as never, [{ t: 30, side: "sell", shares: 1_000, price: 1 }, { t: 10, side: "buy", shares: 10, price: 1 }] as never);
+it("미리 보기의 표시와 체결된 주문을 시각 순서로 섞는다. 체결되지 않은 주문은 넣지 않는다", () => {
+  const orders = [
+    { ordered_t: 25, filled_t: 30, side: "sell", shares: 1_000, price: 1, unfilled: null },
+    { ordered_t: 5, filled_t: 10, side: "buy", shares: 10, price: 1, unfilled: null },
+    { ordered_t: 15, filled_t: null, side: "buy", shares: 3, price: null, unfilled: "expired" },
+  ] as never;
+  const events = sortEvents([{ t: 20, label: "돌파" }] as never, filledOf(orders));
   expect(events).toEqual([{ t: 10, kind: "buy", label: "매수 10주" }, { t: 20, kind: "mark", label: "돌파" }, { t: 30, kind: "sell", label: "매도 1,000주" }]);
+});
+
+it("orders를 주기 전의 VM이 준 체결은 같은 모양의 주문으로 옮긴다", () => {
+  const old = ordersOf({ fills: [{ t: 10, side: "buy", shares: 10, price: 500 }] } as never, "990001");
+  expect(filledOf(old).map((order) => [order.code, order.filled_t, order.side, order.shares, order.price])).toEqual([["990001", 10, "buy", 10, 500]]);
+  expect(ordersOf({ orders: [], fills: [{ t: 10, side: "buy", shares: 10, price: 500 }] } as never)).toEqual([]);
 });

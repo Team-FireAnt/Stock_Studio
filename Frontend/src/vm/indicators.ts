@@ -5,7 +5,11 @@ import { number } from "@/lib/format";
 // 메뉴의 지표도 Alchemy 코드로 적어 VM으로 계산한다. 화면이 같은 지표를 따로 만들지 않는다(FE-VM-09).
 
 export type IndicatorKind = "sma" | "ema" | "bollinger" | "vwap" | "volume" | "rsi" | "macd";
-export interface Indicator { id: string; kind: IndicatorKind; length: number; color: ColorName; on: boolean }
+export interface Indicator {
+  id: string; kind: IndicatorKind; length: number; color: ColorName; on: boolean;
+  /** 거래량의 평균선을 그릴지. 적지 않으면 그린다. */
+  average?: boolean;
+}
 
 export const LENGTH_MIN = 2;
 export const LENGTH_MAX = 400;
@@ -16,7 +20,7 @@ export const INDICATORS: Record<IndicatorKind, { label: string; length: number |
   ema: { label: "지수이동평균", length: 20, color: "green", about: "가까운 봉을 더 무겁게 친 평균이에요" },
   bollinger: { label: "볼린저밴드", length: 20, color: "blue", about: "이동평균의 위아래로 표준편차 두 배만큼 떨어진 선이에요" },
   vwap: { label: "VWAP", length: null, color: "pink", about: "그날 거래된 값의 평균 가격이에요" },
-  volume: { label: "거래량", length: 20, color: "orange", about: "봉마다의 거래량과 그 평균이에요" },
+  volume: { label: "거래량", length: 20, color: "orange", about: "봉마다의 거래량이에요. 평균선을 함께 그릴 수 있어요" },
   rsi: { label: "RSI", length: 14, color: "purple", about: "오른 폭과 내린 폭을 견준 값이에요. 0에서 100 사이예요" },
   macd: { label: "MACD", length: null, color: "blue", about: "12봉과 26봉 지수이동평균의 차이와 그 9봉 평균이에요" },
 };
@@ -49,7 +53,7 @@ export interface IndicatorProgram {
 
 export function indicatorName(indicator: Indicator): string {
   const { label, length } = INDICATORS[indicator.kind];
-  return length === null ? label : `${label} ${indicator.length}`;
+  return length === null || indicator.average === false ? label : `${label} ${indicator.length}`;
 }
 
 /** 켜 둔 지표를 코드 하나로 적는다. 선의 차례가 코드의 plot 차례와 같다. */
@@ -93,6 +97,7 @@ export function composeIndicators(indicators: Indicator[], intraday: boolean): I
       }
       body.push(`    ${line(define("day_traded_value / day_volume"), { ...price, name, color })}`);
     } else if (kind === "volume") {
+      if (indicator.average === false) continue;
       panel("거래량", [line(define(`sma(volume, ${length})`), { indicator: id, pane: VOLUME_PANE, unit: "주", name: "평균", color })]);
     } else if (kind === "rsi") {
       const pane = `rsi:${id}`;

@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router";
 import { Link } from "@/components/link";
 import { ChartToolbar } from "@/chart/ChartToolbar";
 import { MarketChart } from "@/chart/MarketChart";
-import { useChartLayer } from "@/chart/useLayer";
+import { useChartLayers } from "@/chart/useLayer";
 import { Icon } from "@/components/Icon";
 import { PanelEditor, PanelGrid, usePanelLayout, type PanelInfo, type PanelWidth, type SavedLayouts } from "@/components/PanelGrid";
 import type { PanelLayout } from "@/components/panelLayout";
@@ -195,14 +195,14 @@ const NO_LEVELS: LevelLine[] = [];
 
 function ChartPanel({ code }: { code: string }) {
   const interval = useStore(chartInterval);
-  const layer = useChartLayer(code);
+  const layers = useChartLayers(code);
   const account = useAccount().data;
   const holding = account?.holdings.find((item) => item.code === code);
   const average = holding?.avg_price ?? null;
   const levels = useMemo<LevelLine[]>(() => (average === null ? NO_LEVELS : [{ value: average, color: "gray", unit: "원", pane: "", dashed: true, label: true, title: "내 평균" }]), [average]);
   return (
     <MarketChart
-      code={code} interval={interval} strategy={layer} levels={levels} drawable
+      code={code} interval={interval} layers={layers} levels={levels} drawable
       toolbar={<ChartToolbar code={code} interval={interval} onInterval={(next) => chartInterval.set(next)} />}
     />
   );

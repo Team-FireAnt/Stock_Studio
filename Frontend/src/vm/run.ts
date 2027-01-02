@@ -2,12 +2,25 @@ import { BAR_COLUMNS, type Bars } from "@/lib/bars";
 import { dayOf, dayStart, serverNow } from "@/lib/clock";
 import type { ChartFeed, FeedChange } from "@/lib/feed";
 import type {
-  CheckResult, ChartMarker, CodeError, ConditionValue, Evaluated, HorizontalLine, PreviewFill, RelationSpan, StrategyOrder,
+  CheckResult, ChartMarker, CodeError, ConditionValue, Evaluated, HorizontalLine, RelationSpan, StrategyOrder,
 } from "@/lib/types";
 import type { EvaluateRequest, VmBars } from "./api";
 import { batchVm, isCancelled, liveVm } from "./client";
 
 // 차트에 보이는 구간만 VM으로 계산하고, 틱이 오면 마지막 봉만 다시 계산한다(FE-VM-02, FE-VM-04, FE-TICK-05).
+
+export type FilledOrder = StrategyOrder & { filled_t: number; price: number };
+/** 체결된 주문만 고른다. 사고판 점은 이것으로 찍는다. */
+export const filledOf = (orders: StrategyOrder[]): FilledOrder[] => orders.filter((order): order is FilledOrder => order.filled_t !== null && order.price !== null);
+
+/** VM이 낸 주문. `orders`를 주기 전의 VM이면 체결(`fills`)을 같은 모양으로 옮긴다. */
+export function ordersOf(result: Evaluated, code = ""): StrategyOrder[] {
+  if (result.orders) return result.orders;
+  return (result.fills ?? []).map((fill) => ({
+    code, side: fill.side, shares: fill.shares, reason: "strategy", order_type: "market", limit_price: null, expires_t: null,
+    ordered_t: fill.t, signal_price: null, filled_t: fill.t, price: fill.price, fee: null, tax: null, unfilled: null, trade_no: null, conditions: [],
+  }));
+}
 
 export interface RunPlot { name: string; color: string; panel: string; unit: string; values: Float64Array }
 export interface RunOutput {
@@ -16,7 +29,8 @@ export interface RunOutput {
   plots: RunPlot[];
   markers: ChartMarker[];
   hlines: HorizontalLine[];
-  fills: PreviewFill[];
+  /** 이 코드가 낸 주문. 체결된 것은 `filled_t`가 있다. */
+  orders: StrategyOrder[];
   conditions: ConditionValue[];
   position: Evaluated["position"];
   errors: CodeError[];
@@ -63,7 +77,7 @@ export class ChartRun {
   private buffers: Float64Array[] = [];
   private count = 0;
   private fixedMarkers: ChartMarker[] = [];
-  private fixedFills: PreviewFill[] = [];
+  private fixedOrders: StrategyOrder[] = [];
   private controller: AbortController | null = null;
   private busy = false;
   private again = false;
@@ -223,13 +237,13 @@ export class ChartRun {
       return buffer;
     });
     this.fixedMarkers = result.markers;
-    this.fixedFills = result.fills;
+    this.fixedOrders = ordersOf(result);
     this.output = {
       start,
       plots: result.plots.map((plot, index) => ({
         name: plot.name, color: plot.color, panel: plot.panel, unit: plot.unit, values: this.buffers[index].subarray(0, count),
       })),
-      markers: result.markers, hlines: result.hlines, fills: result.fills,
+      markers: result.markers, hlines: result.hlines, orders: this.fixedOrders,
       conditions: result.conditions, position: result.position, errors: result.errors,
     };
     this.changed();
@@ -278,7 +292,7 @@ export class ChartRun {
       session.next = finished;
       this.write(result, from);
       this.fixedMarkers = [...this.fixedMarkers, ...result.markers];
-      this.fixedFills = [...this.fixedFills, ...result.fills];
+      this.fixedOrders = [...this.fixedOrders, ...ordersOf(result)];
       this.publish(result, [], []);
     }
     if (forming && this.session === session) {
@@ -286,7 +300,7 @@ export class ChartRun {
       const result = await liveVm.call("peek", [session.id, this.request(place - bars.base, end - bars.base).bars]);
       if (this.session !== session) return;
       this.write(result, place);
-      this.publish(result, result.markers, result.fills);
+      this.publish(result, result.markers, ordersOf(result));
     }
   }
 
@@ -308,14 +322,14 @@ export class ChartRun {
     });
   }
 
-  private publish(result: Evaluated, liveMarkers: ChartMarker[], liveFills: PreviewFill[]): void {
+  private publish(result: Evaluated, liveMarkers: ChartMarker[], liveOrders: StrategyOrder[]): void {
     const output = this.output;
     if (!output) return;
     this.output = {
       ...output,
       plots: output.plots.map((plot, index) => ({ ...plot, values: (this.buffers[index] ?? plot.values).subarray(0, this.count) })),
       markers: liveMarkers.length ? [...this.fixedMarkers, ...liveMarkers] : this.fixedMarkers,
-      fills: liveFills.length ? [...this.fixedFills, ...liveFills] : this.fixedFills,
+      orders: liveOrders.length ? [...this.fixedOrders, ...liveOrders] : this.fixedOrders,
       conditions: result.conditions,
       position: result.position,
     };

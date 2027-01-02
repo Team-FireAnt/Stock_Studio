@@ -37,8 +37,9 @@ class MethodComparison:
 def measure_scores(
     loaded: LoadedGraph, random: np.random.Generator, pace: Pace
 ) -> list[Timing]:
-    """지금 쓰는 방식. 테마에서 출발하는 것은 표가 없어 그때 찾는다."""
-    graph, view = loaded.graph, loaded.view
+    """짓는 프로그램의 방식. 테마에서 출발하는 것은 표가 없어 그때 찾는다."""
+    graph = loaded.graph
+    view = create_prepared_view(graph, loaded.view.at)
     companies = random.integers(0, len(graph.companies), _COUNT).tolist()
     busiest = find_busiest_company(graph, view.at)
     themes = range(len(graph.themes))
@@ -63,13 +64,14 @@ def compare_scores(
 ) -> MethodComparison:
     """모든 회사를 한 번씩 주인공으로 놓고 두 방식으로 셈한다."""
     graph, count = loaded.graph, len(loaded.graph.companies)
+    ready = create_prepared_view(graph, loaded.view.at)
     searching = create_searching_view(graph, loaded.view.at)
     values = _create_traded_values(graph, random)
     prepared, searched, different_count = [], [], 0
     for company in random.permutation(count).tolist():
         start = EventStart((company,), ((company + 1) % count,))
         answers: list[list[RelatedCompany]] = []
-        for view, times in ((loaded.view, prepared), (searching, searched)):
+        for view, times in ((ready, prepared), (searching, searched)):
             elapsed, answer = time_call(
                 calculate_related, graph, view, start, values
             )
@@ -81,6 +83,13 @@ def compare_scores(
         Timing(METHOD, "뉴스 하나의 점수 계산, 뉴스마다 찾음", searched),
     )
     return MethodComparison(timings, count, different_count)
+
+
+def create_prepared_view(graph: Graph, at: int) -> LiveView:
+    """모든 회사의 가까운 종목 표까지 만들어 둔 것."""
+    view = LiveView(graph, at)
+    view.prepare_all()
+    return view
 
 
 def create_searching_view(graph: Graph, at: int) -> LiveView:

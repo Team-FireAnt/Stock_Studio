@@ -19,7 +19,6 @@ from measure_answers import (
 )
 from measure_changes import (
     compare_changes,
-    is_same_as_fresh,
     measure_big_changes,
     measure_changes,
 )
@@ -116,11 +115,12 @@ def _measure_everything(
     comparison = compare_scores(loaded, random)
     targets = measure_targets(loaded, maker, BUSY)
     big_changes = measure_big_changes(loaded, maker)
-    checks = _describe_checks(comparison, is_same_as_fresh(loaded))
+    compared_changes, is_same = compare_changes(loaded, maker)
+    checks = _describe_checks(comparison, is_same)
     timings = [
         *targets,
         *comparison.timings,
-        *compare_changes(loaded, maker),
+        *compared_changes,
         *long_answers,
         *big_changes,
     ]

@@ -131,7 +131,7 @@ impl Session {
             Json::parse(request).map_err(|error| format!("요청을 읽지 못했습니다: {error}"))?;
         let source = read_text(&request, "source")?;
         let compiled = compile(source)?;
-        let plan = Arc::new(Plan::new(compiled.module));
+        let plan = Arc::new(Plan::new(compiled.module)?);
         let needed = Needed::find(&plan)?;
         let code = read_text(&request, "code")?.to_string();
         let bars = request
@@ -741,7 +741,7 @@ fn run_request(request: &str, writer: &mut JsonWriter<'_>) -> Outcome<()> {
         ));
     }
     let compiled = compile(read_text(&request, "source")?)?;
-    let plan = Arc::new(Plan::new(compiled.module));
+    let plan = Arc::new(Plan::new(compiled.module)?);
     let needed = Needed::find(&plan)?;
     let codes = read_target_codes(&request)?;
     let settings = read_settings(&request, &plan, &codes)?;

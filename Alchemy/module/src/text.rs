@@ -79,7 +79,11 @@ impl Module {
             writeln!(text, "ALCHEMY 1 {} {guard}", self.minutes)?;
         } else {
             let kind = self.kind.name();
-            writeln!(text, "ALCHEMY 2 {kind} {} {guard} {MAX_BUYS}", self.minutes)?;
+            writeln!(
+                text,
+                "ALCHEMY 2 {kind} {} {guard} {}",
+                self.minutes, self.max_buys
+            )?;
         }
         if let Some(leader) = &self.leader {
             writeln!(text, "LEADER {}", encode(leader))?;
@@ -285,20 +289,19 @@ impl Loader {
 
     fn read_header(line: &str) -> Result<Self> {
         let words = line.split(' ').collect::<Vec<_>>();
-        let (version, kind, minutes, guard) = match words[..] {
-            ["ALCHEMY", "1", minutes, guard] => (1, None, minutes, guard),
+        let (version, kind, minutes, guard, max_buys) = match words[..] {
+            ["ALCHEMY", "1", minutes, guard] => (1, None, minutes, guard, 1),
             ["ALCHEMY", "2", kind, minutes, guard, buys] => {
                 let kind = match kind {
                     "chart" => StrategyKind::Chart,
                     "trade" => StrategyKind::Trade,
                     _ => return Err(format!("전략 종류는 chart 또는 trade입니다: {kind}")),
                 };
-                if parse::<u32>(buys)? != MAX_BUYS {
-                    return Err(format!(
-                        "분할 매수(max_buys)는 아직 지원하지 않습니다. {MAX_BUYS}만 쓸 수 있습니다: {buys}"
-                    ));
+                let max_buys = parse::<u32>(buys)?;
+                if !(1..=MAX_BUYS).contains(&max_buys) {
+                    return Err(format!("max_buys는 1~{MAX_BUYS}이어야 합니다: {buys}"));
                 }
-                (2, Some(kind), minutes, guard)
+                (2, Some(kind), minutes, guard, max_buys)
             }
             ["ALCHEMY", version, ..] if version != "1" && version != "2" => {
                 return Err(format!(
@@ -319,6 +322,7 @@ impl Loader {
                 kind: kind.unwrap_or(StrategyKind::Chart),
                 minutes,
                 stop_loss: (guard > 0).then_some(guard),
+                max_buys,
                 leader: None,
                 nodes: Vec::new(),
                 outputs: Vec::new(),
@@ -669,7 +673,8 @@ END
             ("ALCHEMY 1 1 0\nOUTPUTS\nEND\n", "올바르지 않은 출력"),
             ("ALCHEMY 2 chart 1 0 1\nOUTPUTS\n", "잘렸습니다"),
             ("ALCHEMY 2 chart 1 0 1\nOUTPUTS\nEND\nEND\n", "END 뒤에는"),
-            ("ALCHEMY 2 chart 1 0 2\nOUTPUTS\n", "max_buys"),
+            ("ALCHEMY 2 trade 1 0 0\nOUTPUTS\n", "max_buys"),
+            ("ALCHEMY 2 trade 1 0 11\nOUTPUTS\n", "max_buys"),
             ("ALCHEMY 2 other 1 0 1\nOUTPUTS\n", "chart 또는 trade"),
             ("ALCHEMY 2 chart 1 30000 1\nOUTPUTS\nEND\n", "차트 전략"),
             (

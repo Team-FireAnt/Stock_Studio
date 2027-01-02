@@ -235,7 +235,8 @@ impl Runner {
 
     /// 밖에서 알려 준 보유로 바꾼다.
     pub fn set_holding(&mut self, stock: usize, holding: Holding) {
-        self.stocks[stock].trading.holding = holding;
+        let max_buys = self.plan.module.max_buys;
+        self.stocks[stock].trading.set_holding(holding, max_buys);
     }
 
     pub fn sales(&self) -> &Sales {
@@ -309,6 +310,50 @@ impl Runner {
         };
         turn.run_bar(&stock.calculator, bar, stock.is_traced)?;
         Ok(trading)
+    }
+
+    /// 만들어지는 봉으로 사고팔지 판단한다. `time`은 이 봉을 바꾼 체결의 시각이다.
+    /// 사건을 내지 않았으면 상태가 그대로라서, 다시 켤 때 그 입력을 빼고 넣어도 같은 상태가 된다.
+    pub fn push_forming(
+        &mut self,
+        stock: usize,
+        bar: &Bar,
+        time: i64,
+        view: &mut View,
+    ) -> Result<Handled, String> {
+        view.events.clear();
+        if self.settings.execution != Execution::External {
+            return Ok(Handled::Rejected(
+                "만들어지는 봉으로 사고파는 것은 체결을 밖에서 알려 줄 때만 됩니다.",
+            ));
+        }
+        if !(bar.open_time..bar.close_time).contains(&time) {
+            return Ok(Handled::Rejected("체결의 시각이 이 봉 안에 있지 않습니다."));
+        }
+        let last_close_time = self.last_close_time(stock);
+        if last_close_time.is_none_or(|last| bar.close_time <= last) {
+            return Ok(Handled::Rejected(
+                "이미 끝난 봉이거나, 끝난 봉을 아직 하나도 받지 않은 종목입니다.",
+            ));
+        }
+        let plan = Arc::clone(&self.plan);
+        let Stock {
+            code,
+            calculator,
+            trading,
+            ..
+        } = &mut self.stocks[stock];
+        let turn = Turn {
+            plan: &plan,
+            settings: &self.settings,
+            halts: self.halts.as_ref(),
+            code,
+            trading,
+            money: &mut self.money,
+            view,
+        };
+        turn.run_forming(calculator, bar, time)?;
+        Ok(Handled::Done)
     }
 
     /// 봉이 끝나기 전에 난 시장 체결. 손절과, 체결가로 흉내 내는 체결에만 쓴다(명세 8장).

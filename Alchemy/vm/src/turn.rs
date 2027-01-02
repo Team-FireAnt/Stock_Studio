@@ -22,6 +22,8 @@ use crate::runner::{Execution, Handled, OrderUpdate, Settings, StopMode, Trade, 
 #[derive(Debug, Clone, Default)]
 pub struct Trading {
     pub holding: Holding,
+    /// 지금 가진 것을 몇 번에 나눠 샀는지. 모두 팔면 0이다.
+    buys: u32,
     /// 체결을 기다리는 주문. 종목마다 하나뿐이다(명세 5.6).
     pub waiting: Option<Order>,
     /// 손절하려고 거둬 달라고 한 주문. 거뒀다는 답이 오기 전에는 더 체결될 수 있다.
@@ -36,6 +38,8 @@ pub struct Trading {
     stopped_at: Option<i64>,
     /// 손절 주문이 거절됐다. 봉이 끝날 때 다시 판단한다.
     was_stop_refused: bool,
+    /// 봉이 끝나기 전에 이미 사거나 팔기로 한 봉.
+    decided: Decided,
     trades: TradeOrder,
 }
 
@@ -47,6 +51,13 @@ struct TradeOrder {
     cum_volume: Option<i64>,
     /// 지금 만들어지는 봉에 든 체결의 수.
     in_bar: u32,
+}
+
+/// 산 봉과 판 봉이 끝나는 시각. 체결마다 판단해도 한 봉에서는 한 번 사고 한 번 판다.
+#[derive(Debug, Clone, Copy, Default)]
+struct Decided {
+    buy: Option<i64>,
+    sell: Option<i64>,
 }
 
 #[derive(Debug, Clone)]
@@ -63,6 +74,19 @@ pub(crate) struct Money {
     pub account: Account,
     pub sales: Sales,
     order_count: i64,
+}
+
+impl Trading {
+    /// 밖에서 알려 준 보유로 바꾼다.
+    pub(crate) fn set_holding(&mut self, holding: Holding, max_buys: u32) {
+        self.buys = match (holding.shares, self.buys) {
+            (0, _) => 0,
+            // 몇 번에 나눠 샀는지 모른다. 정한 횟수보다 많이 살 수 있으므로 더 사지 않는다.
+            (_, 0) => max_buys,
+            (_, known) => known,
+        };
+        self.holding = holding;
+    }
 }
 
 impl Money {
@@ -131,6 +155,43 @@ impl Turn<'_> {
         }
         self.trading.last_bar = Some((bar.open_time, bar.close_time));
         self.trading.trades.in_bar = 0;
+        Ok(())
+    }
+
+    /// 만들어지는 봉으로 일반 주문을 판단한다. `time`은 이 봉을 바꾼 체결의 시각이다.
+    /// 지표와 이력에는 넣지 않는다. 사건을 내지 않았으면 상태도 그대로다.
+    pub fn run_forming(
+        mut self,
+        calculator: &Calculator,
+        bar: &Bar,
+        time: i64,
+    ) -> Result<(), String> {
+        self.view.events.clear();
+        let is_early = self.settings.trade_from.is_some_and(|from| time < from);
+        if is_early || self.trading.stopped_at.is_some() {
+            return Ok(());
+        }
+        calculator
+            .evaluate(self.plan, bar, &self.trading.holding, &mut self.view.cells)
+            .map_err(|(step, error)| self.describe(step, error))?;
+        let close = bar.get(Column::Close);
+        // 손절할 가격이면 일반 주문을 내지 않는다. 손절은 체결을 따로 받아 판단한다.
+        if self.reaches_stop(close)? {
+            return Ok(());
+        }
+        let is_session_start =
+            self.settings.is_intraday && self.trading.session != Some(Session::at(bar.open_time));
+        let plan = self.plan;
+        for output in &plan.module.outputs {
+            let Output::Order(order) = output else {
+                continue;
+            };
+            // 쉬는 동안 벌어진 가격만 보고 사지 않는다.
+            if is_session_start && order.side == Side::Buy {
+                continue;
+            }
+            self.place(order, bar, When::Moment(time), close)?;
+        }
         Ok(())
     }
 
@@ -209,6 +270,7 @@ impl Turn<'_> {
                     return;
                 };
                 holding.buy(shares, price, fee);
+                self.trading.buys += 1;
                 (shares, fee, 0, None)
             }
             Side::Sell => {
@@ -217,6 +279,9 @@ impl Turn<'_> {
                 let (fee, tax) = self.money.account.receive(amount);
                 let profit = holding.sell(shares, price, fee + tax);
                 let is_closed = holding.shares == 0;
+                if is_closed {
+                    self.trading.buys = 0;
+                }
                 self.money.sales.add(amount - fee - tax, profit, is_closed);
                 (shares, fee, tax, Some(profit))
             }
@@ -304,14 +369,9 @@ impl Turn<'_> {
     /// 종가로 손절을 판단한다. 손절해야 하면 참이고, 이 봉에서는 일반 주문을 내지 않는다.
     fn stop_at_close(&mut self, bar: &Bar) -> Result<bool, String> {
         self.trading.was_stop_refused = false;
-        let Some(stop_loss) = self.plan.module.stop_loss else {
-            return Ok(false);
-        };
         let close = bar.get(Column::Close);
-        match self.trading.holding.return_ratio(close) {
-            Cell::Known(ratio) if ratio <= -stop_loss => {}
-            Cell::Failed(error) => return Err(error.to_string()),
-            _ => return Ok(false),
+        if !self.reaches_stop(close)? {
+            return Ok(false);
         }
         self.begin_stop(StopPlan {
             trigger: None,
@@ -320,6 +380,17 @@ impl Turn<'_> {
             condition: self.stop_condition(close),
         });
         Ok(true)
+    }
+
+    fn reaches_stop(&self, price: Option<i64>) -> Result<bool, String> {
+        let Some(stop_loss) = self.plan.module.stop_loss else {
+            return Ok(false);
+        };
+        match self.trading.holding.return_ratio(price) {
+            Cell::Known(ratio) => Ok(ratio <= -stop_loss),
+            Cell::Failed(error) => Err(error.to_string()),
+            _ => Ok(false),
+        }
     }
 
     fn stop_condition(&self, price: Option<i64>) -> Condition {
@@ -415,7 +486,10 @@ impl Turn<'_> {
                 output: index,
                 value: self.cell(*node).known(),
             },
-            Output::Order(order) if may_order => return self.place(order, bar),
+            Output::Order(order) if may_order => {
+                let when = When::Bar(bar.close_time);
+                return self.place(order, bar, when, self.trading.last_close);
+            }
             _ => return Ok(()),
         };
         if self.settings.draws {
@@ -424,8 +498,16 @@ impl Turn<'_> {
         Ok(())
     }
 
-    fn place(&mut self, order: &alchemy_module::Order, bar: &Bar) -> Result<(), String> {
-        if self.read(order.test)? != Some(1) {
+    /// 조건이 맞으면 주문을 낸다. `when`은 판단한 때이고 `signal_price`는 그때의 가격이다.
+    fn place(
+        &mut self,
+        order: &alchemy_module::Order,
+        bar: &Bar,
+        when: When,
+        signal_price: Option<i64>,
+    ) -> Result<(), String> {
+        let has_decided = self.trading.decided.at(order.side) == Some(bar.close_time);
+        if has_decided || self.read(order.test)? != Some(1) {
             return Ok(());
         }
         let shares = match order.quantity {
@@ -436,7 +518,10 @@ impl Turn<'_> {
         let held = self.trading.holding.shares;
         let is_busy = self.trading.waiting.is_some() || self.trading.closing.is_some();
         let (is_possible, shares) = match order.side {
-            Side::Buy => (held == 0, shares),
+            Side::Buy => (
+                held == 0 || self.trading.buys < self.plan.module.max_buys,
+                shares,
+            ),
             Side::Sell => (held > 0, shares.min(held)),
         };
         if shares < 1 || !is_possible || is_busy {
@@ -457,18 +542,22 @@ impl Turn<'_> {
             },
             None => None,
         };
+        if matches!(when, When::Moment(_)) {
+            *self.trading.decided.slot(order.side) = Some(bar.close_time);
+        }
+        let ordered_at = when.time();
         let mut order = self.create_order(
             order.side,
             shares,
             Reason::Strategy,
-            bar.close_time,
-            self.trading.last_close,
+            ordered_at,
+            signal_price,
             conditions,
         );
         if let Some((price, minutes)) = price {
             order.limit = Some(LimitTerms {
                 price,
-                expires_at: find_expiry(bar.close_time, minutes),
+                expires_at: find_expiry(ordered_at, minutes),
             });
             if let Err(near) = check_limit_price(price) {
                 self.view
@@ -476,7 +565,7 @@ impl Turn<'_> {
                     .push(Event::Unfilled(Box::new(UnfilledOrder {
                         order,
                         cause: Cause::Known(Unfilled::InvalidPrice),
-                        when: When::Bar(bar.close_time),
+                        when,
                         near: Some(near),
                     })));
                 return Ok(());
@@ -703,13 +792,21 @@ impl Turn<'_> {
                 let (fee, tax) = (i128::from(*fee), i128::from(*tax));
                 let profit = match order.side {
                     Side::Buy => {
+                        // 한 주문이 나뉘어 체결돼도 한 번 산 것이다.
+                        if order.filled == 0 || holding.shares == 0 {
+                            self.trading.buys += 1;
+                        }
                         holding.buy(*shares, *price, fee);
                         None
                     }
                     Side::Sell => {
                         let profit = holding.sell(*shares, *price, fee + tax);
                         let income = i128::from(*price) * i128::from(*shares) - fee - tax;
-                        self.money.sales.add(income, profit, holding.shares == 0);
+                        let is_closed = holding.shares == 0;
+                        if is_closed {
+                            self.trading.buys = 0;
+                        }
+                        self.money.sales.add(income, profit, is_closed);
                         Some(profit)
                     }
                 };
@@ -747,6 +844,22 @@ impl Turn<'_> {
             }
         }
         Handled::Done
+    }
+}
+
+impl Decided {
+    fn at(&self, side: Side) -> Option<i64> {
+        match side {
+            Side::Buy => self.buy,
+            Side::Sell => self.sell,
+        }
+    }
+
+    fn slot(&mut self, side: Side) -> &mut Option<i64> {
+        match side {
+            Side::Buy => &mut self.buy,
+            Side::Sell => &mut self.sell,
+        }
     }
 }
 

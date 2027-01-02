@@ -210,6 +210,8 @@ fn calculate_binary(op: BinaryOp, left: Cell, right: Cell) -> Cell {
         BinaryOp::Add => fixed::add(a, b).into(),
         BinaryOp::Sub => fixed::subtract(a, b).into(),
         BinaryOp::Mul => fixed::multiply(a, b).into(),
+        // 0으로 나눈 값은 모름이다(R18). 멈추면 가진 주식의 손절까지 함께 멈춘다.
+        BinaryOp::Div if b == 0 => Cell::Missing,
         BinaryOp::Div => fixed::divide(a, b).into(),
         BinaryOp::Eq => Cell::Known(i64::from(a == b)),
         BinaryOp::Ne => Cell::Known(i64::from(a != b)),
@@ -267,8 +269,17 @@ mod tests {
     }
 
     #[test]
+    fn dividing_by_zero_is_unknown_and_overflow_is_a_failure() {
+        let divide = |a, b| calculate_binary(BinaryOp::Div, Cell::Known(a), Cell::Known(b));
+        assert_eq!(divide(SCALE, 0), Cell::Missing);
+        assert_eq!(divide(0, 0), Cell::Missing);
+        assert_eq!(divide(SCALE, 2 * SCALE), Cell::Known(SCALE / 2));
+        assert_eq!(divide(i64::MAX, 1), Cell::Failed(MathError::OutOfRange));
+    }
+
+    #[test]
     fn a_decided_left_side_hides_the_failure_on_the_right() {
-        let failed = Cell::Failed(MathError::DivideByZero);
+        let failed = Cell::Failed(MathError::OutOfRange);
         let and = |left| calculate_binary(BinaryOp::And, left, failed);
         let or = |left| calculate_binary(BinaryOp::Or, left, failed);
         assert_eq!(and(Cell::Known(0)), Cell::Known(0));

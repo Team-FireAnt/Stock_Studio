@@ -45,6 +45,7 @@ pub enum Statement<'a> {
 pub struct Guard<'a> {
     pub token: Token<'a>,
     pub stop_loss: ExprId,
+    pub max_buys: Option<ExprId>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -247,29 +248,38 @@ impl<'a> Parser<'a> {
         };
         self.expect_with(TokenKind::LeftBrace, ADVICE)?;
         self.skip_lines()?;
-        let mut stop_loss = None;
+        let (mut stop_loss, mut max_buys) = (None, None);
         while !self.is_next(TokenKind::RightBrace) || stop_loss.is_none() {
             let name = self.expect_with(TokenKind::Name, ADVICE)?;
-            if name.text != "stop_loss" {
-                return Err(name.error("E_GUARD", explain_setting(&name.text)));
-            }
-            if stop_loss.is_some() {
-                return Err(
-                    name.error("E_GUARD", "stop_loss는 한 번만 적습니다. 이 줄을 지우세요.")
-                );
+            let setting = match name.text.as_ref() {
+                "stop_loss" => &mut stop_loss,
+                "max_buys" => &mut max_buys,
+                other => return Err(name.error("E_GUARD", explain_setting(other))),
+            };
+            if setting.is_some() {
+                let reason = format!("{}는 한 번만 적습니다. 이 줄을 지우세요.", name.text);
+                return Err(name.error("E_GUARD", reason));
             }
             self.expect_with(TokenKind::Assign, ADVICE)?;
-            stop_loss = Some(self.expression(priority::LOWEST, 0)?);
-            // 한 줄에 이어 적은 설정도 줄을 나누라고 하기 전에 쓸 수 있는 것인지부터 말한다.
-            if self.is_next(TokenKind::NewLine) {
-                self.skip_lines()?;
-            } else if !self.is_next(TokenKind::Name) {
+            *setting = Some(self.expression(priority::LOWEST, 0)?);
+            if self.is_next(TokenKind::Name) {
+                self.expect_with(
+                    TokenKind::NewLine,
+                    "guard의 설정은 한 줄에 하나씩 적습니다.",
+                )?;
+            }
+            if !self.is_next(TokenKind::NewLine) {
                 break;
             }
+            self.skip_lines()?;
         }
         self.expect_with(TokenKind::RightBrace, ADVICE)?;
         self.skip_lines()?;
-        Ok(stop_loss.map(|stop_loss| Guard { token, stop_loss }))
+        Ok(stop_loss.map(|stop_loss| Guard {
+            token,
+            stop_loss,
+            max_buys,
+        }))
     }
 
     /// `on` 앞의 줄을 순서대로 읽고도 남았으면 순서가 틀렸거나 두 번 적은 것이다.
@@ -485,10 +495,7 @@ impl<'a> Parser<'a> {
 }
 
 fn explain_setting(name: &str) -> String {
-    if name == "max_buys" {
-        return "나눠 사는 횟수(max_buys)는 아직 지원하지 않습니다. 이 줄을 지우세요.".into();
-    }
     format!(
-        "guard에는 stop_loss만 적을 수 있습니다: {name}. guard {{ stop_loss = 3% }}처럼 적으세요."
+        "guard에는 stop_loss와 max_buys만 적을 수 있습니다: {name}. guard {{ stop_loss = 3% }}처럼 적으세요."
     )
 }

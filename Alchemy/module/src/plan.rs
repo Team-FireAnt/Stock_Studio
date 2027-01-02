@@ -311,6 +311,8 @@ pub struct Module {
     pub minutes: u16,
     /// 손절 비율. 3%는 30,000이다.
     pub stop_loss: Option<i64>,
+    /// 한 종목을 처음 사서 모두 팔 때까지 살 수 있는 횟수(R14). 1이면 가진 종목을 다시 사지 않는다.
+    pub max_buys: u32,
     /// 기준 종목의 코드(결정 R20).
     pub leader: Option<String>,
     pub nodes: Vec<Node>,
@@ -375,6 +377,7 @@ impl Module {
     /// 버전 1로 적으면 잃는 것이 있는지(명세 4.9).
     pub fn needs_version_2(&self) -> bool {
         self.leader.is_some()
+            || self.max_buys > 1
             || self.orders().any(|order| order.limit.is_some())
             || self.nodes.iter().any(|node| match node {
                 Node::Window(WindowOp::Stdev, ..) => true,

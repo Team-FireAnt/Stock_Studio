@@ -332,26 +332,47 @@ fn a_limit_order_takes_a_price_and_minutes() {
 }
 
 #[test]
+fn max_buys_sets_how_many_times_a_stock_is_bought() {
+    let with_guard = |guard: &str| {
+        format!(
+            "guard {{{guard}}}\n{}",
+            in_block("if close > open { buy(1주) }")
+        )
+    };
+    for guard in [
+        "\n    stop_loss = 3%\n    max_buys = 3\n",
+        "\n    max_buys = 1 + 2\n    stop_loss = 3%\n",
+    ] {
+        let module = compile(&with_guard(guard)).unwrap().module;
+        assert_eq!(module.max_buys, 3, "{guard}");
+        // 버전 1에는 횟수를 적을 자리가 없다.
+        assert!(module.to_text().starts_with("ALCHEMY 2 trade 1 30000 3\n"));
+        assert_eq!(Module::load(&module.to_text()).unwrap(), module);
+    }
+    // 적지 않으면 예전 코드와 모듈까지 같다.
+    let module = compile(&with_guard(" stop_loss = 3% ")).unwrap().module;
+    assert_eq!((module.version, module.max_buys), (1, 1));
+
+    for (guard, code) in [
+        ("\n    stop_loss = 3%\n    max_buys = 0\n", "E_GUARD"),
+        ("\n    stop_loss = 3%\n    max_buys = 11\n", "E_GUARD"),
+        ("\n    stop_loss = 3%\n    max_buys = 1.5\n", "E_GUARD"),
+        ("\n    stop_loss = 3%\n    max_buys = 3주\n", "E_GUARD"),
+        (
+            "\n    stop_loss = 3%\n    max_buys = 2\n    max_buys = 3\n",
+            "E_GUARD",
+        ),
+        ("\n    max_buys = 2\n", "E_SYNTAX"),
+        (" stop_loss = 3% max_buys = 2 ", "E_SYNTAX"),
+    ] {
+        assert_eq!(error_code(&with_guard(guard)), code, "{guard}");
+    }
+}
+
+#[test]
 fn features_that_are_only_proposed_say_so() {
     // 제안이나 미정인 문법은 만들지 않았다. 조용히 다르게 동작하지 않고 까닭을 말해야 한다.
-    let trade = "if close > open { sell(1주) }";
     for (source, code, reason) in [
-        (
-            format!(
-                "guard {{ stop_loss = 3% max_buys = 2 }}\n{}",
-                in_block(trade)
-            ),
-            "E_GUARD",
-            "max_buys)는 아직 지원하지 않습니다",
-        ),
-        (
-            format!(
-                "guard {{\n    stop_loss = 3%\n    max_buys = 2\n}}\n{}",
-                in_block(trade)
-            ),
-            "E_GUARD",
-            "max_buys)는 아직 지원하지 않습니다",
-        ),
         (
             in_trade("if close > open { buy(100만원) }"),
             "E_UNIT",

@@ -476,7 +476,7 @@ fn a_stop_loss_survives_a_division_by_zero() {
     // X06. 시가와 종가가 같은 봉에서 사는 조건은 모름이 되지만, 그 봉에서 손절은 그대로 나간다.
     let source = "stop_loss = 3%
 on candle(1m) {
-    if (high - low) / (close - open) > 1 { buy(5주) }
+    if (high - low) / (close - open) > 100% { buy(5주) }
 }
 ";
     let bought = "2 990010 10000 10100 10000 10050".to_owned();

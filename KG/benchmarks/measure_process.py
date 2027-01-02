@@ -31,8 +31,8 @@ def main() -> None:
     graph.load(rows)
     # 서버도 올리고 나면 읽은 줄을 버린다
     del rows
+    # 서버가 붙들고 있는 것이라, 쓰지 않아도 이름을 두어 남긴다
     view = LiveView(graph, at)
-    view.prepare_all()
     gc.collect()
     found = {"empty": empty, "loaded": _read_used(), "peak": _read_peak()}
     print(json.dumps(found))

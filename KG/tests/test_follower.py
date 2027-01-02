@@ -87,6 +87,19 @@ def test_v10_compare_finds_lost_rows(
     assert "relations" in loaded.find_differences(fresh)
 
 
+def test_server_does_not_make_near_tables(
+    kit: BuildKit, follower: GraphFollower
+) -> None:
+    """서버의 답은 가까운 종목 표를 쓰지 않아, 바뀌어도 만들지 않는다."""
+    loaded = follower.load(now())
+    changed: set[int] = set()
+    for _ in run_busy_day(kit):
+        applied = loaded.apply(follower.read_rows(loaded), now())
+        changed |= applied.companies
+    assert changed
+    assert len(loaded.view.near.waiting) == len(loaded.graph.companies)
+
+
 def test_v10_service_swaps_in_database_when_different(
     kit: BuildKit,
 ) -> None:

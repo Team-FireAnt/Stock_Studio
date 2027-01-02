@@ -1,7 +1,7 @@
 """바뀐 것 하나를 서버의 메모리에 넣는 시간 (검증 10, 14, 20).
 
-DB에서 읽은 줄을 표에 더하고, 이어진 선과 가까운 종목 표를 고치고, 화면에
-알릴 신호를 만드는 데까지다. 새 줄을 DB에서 읽는 시간은 들어 있지 않다.
+DB에서 읽은 줄을 표에 더하고, 선이 바뀐 회사를 찾아 화면에 알릴 신호를
+만드는 데까지다. 새 줄을 DB에서 읽는 시간은 들어 있지 않다.
 """
 
 from collections.abc import Callable, Iterator
@@ -9,7 +9,7 @@ from functools import partial
 
 from made_changes import ChangeMaker
 from measure_answers import find_busiest_company
-from measure_scores import create_searching_view
+from measure_scores import create_prepared_view, create_searching_view
 from timing import BUSY, CHANGE, METHOD, OTHER, Pace, Timing, time_call
 
 from knowledge_graph.api.signals import create_signal
@@ -65,32 +65,34 @@ def measure_big_changes(
     ]
 
 
-def is_same_as_fresh(loaded: LoadedGraph) -> bool:
+def is_same_as_fresh(graph: Graph, view: LiveView) -> bool:
     """하나씩 고친 선과 표가, 지금 처음부터 만든 것과 같은가."""
-    fresh = LiveView(loaded.graph, loaded.view.at)
-    fresh.prepare_all()
-    return loaded.view.is_same(fresh)
+    view.prepare_all()
+    return view.is_same(create_prepared_view(graph, view.at))
 
 
-def compare_changes(loaded: LoadedGraph, maker: ChangeMaker) -> list[Timing]:
+def compare_changes(
+    loaded: LoadedGraph, maker: ChangeMaker
+) -> tuple[list[Timing], bool]:
     """두 방식으로 관계를 하나씩 바꾼다. 뉴스마다 찾는 방식은 선만 고친다.
 
-    맨 마지막에 부른다. 둘째 방식이 넣은 줄은 `loaded`의 표가 모른다.
+    둘째 값은 미리 찾아 둔 표가 처음부터 만든 것과 같은지다. 맨 마지막에
+    부른다. 여기서 넣은 줄은 `loaded`의 `view`가 모른다.
     """
-    graph, timings = loaded.graph, []
-    searching = create_searching_view(graph, loaded.view.at)
-    for method, apply in (
-        ("미리 찾아 둠", partial(apply_rows, loaded)),
-        ("뉴스마다 찾음", partial(_apply_lines, graph, searching)),
+    graph, at, timings, is_same = loaded.graph, loaded.view.at, [], True
+    for method, create_view, apply in (
+        ("미리 찾아 둠", create_prepared_view, _apply_prepared),
+        ("뉴스마다 찾음", create_searching_view, _apply_lines),
     ):
-        measure = partial(_time_apply, apply)
-        values = time_changes(
-            measure, maker, loaded.view.at, None, 60, BUSY
-        )
+        view = create_view(graph, at)
+        measure = partial(_time_apply, partial(apply, graph, view))
+        values = time_changes(measure, maker, at, None, 60, BUSY)
+        at = view.at
+        is_same &= is_same_as_fresh(graph, view)
         for name, kinds in _COMPARED_KINDS.items():
             times = [value for kind in kinds for value in values[kind]]
             timings.append(Timing(METHOD, f"{name}, {method}", times))
-    return sorted(timings, key=lambda timing: timing.name)
+    return sorted(timings, key=lambda timing: timing.name), is_same
 
 
 def time_changes[Elapsed](
@@ -163,10 +165,20 @@ def _time_apply(
     return time_call(apply, rows, at)[0]
 
 
+def _apply_prepared(
+    graph: Graph, view: LiveView, rows: GraphRows, at: int
+) -> None:
+    """선을 고치고, 가까운 종목 표까지 다시 만든다."""
+    added = graph.apply(rows)
+    companies = view.accept(added, at)
+    view.prepare_all()
+    create_signal(graph, AppliedRows(added, frozenset(companies)), at)
+
+
 def _apply_lines(
     graph: Graph, view: LiveView, rows: GraphRows, at: int
 ) -> None:
-    """`apply_rows`에서 가까운 종목 표를 다시 만드는 것만 뺐다."""
+    """선만 고친다."""
     added = graph.apply(rows)
     applied = AppliedRows(added, frozenset(view.accept(added, at)))
     create_signal(graph, applied, at)

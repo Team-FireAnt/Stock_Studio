@@ -73,6 +73,18 @@ impl StockCatalog {
 
     pub(crate) fn resolve(&self, name: &str) -> Result<String, String> {
         let name = key(name)?;
+        // 정상 코드는 파서에서 이미 확정했다. 숫자로만 쓴 값과 6자리 코드 오타를 이름으로 재해석하지 않는다.
+        let bytes = name.as_bytes();
+        if bytes.iter().all(u8::is_ascii_digit)
+            || (bytes.len() == 6
+                && bytes[0].is_ascii_digit()
+                && bytes.iter().all(u8::is_ascii_alphanumeric))
+        {
+            return Err(
+                "종목 코드는 첫 글자가 숫자인 여섯 글자입니다. 숫자와 영문 대문자로 적으세요."
+                    .into(),
+            );
+        }
         match self.codes.get(&name) {
             Some(Some(code)) => Ok(code.clone()),
             Some(None) => Err("같은 이름의 종목이 여러 개입니다. 시장을 확인하고 여섯 글자 종목 코드를 적으세요.".into()),

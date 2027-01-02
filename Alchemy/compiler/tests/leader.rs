@@ -110,3 +110,34 @@ fn saving_pins_only_the_declared_name_for_replay() {
         "E_LEADER"
     );
 }
+
+#[test]
+fn a_code_has_priority_and_invalid_codes_cannot_be_aliases() {
+    let catalog = StockCatalog::from_json(
+        r#"{"stocks":[
+        {"code":"990010","name":"005930"},
+        {"code":"990020","name":"00593"},
+        {"code":"990030","name":"00593a"},
+        {"code":"990040","name":"3세대 기업"}
+    ]}"#,
+    )
+    .unwrap();
+    for code in ["005930", "00593A"] {
+        assert_eq!(
+            catalog
+                .compile(&source(code))
+                .unwrap()
+                .module
+                .leader
+                .as_deref(),
+            Some(code)
+        );
+    }
+    for invalid in ["00593", "00593a", " 005930 "] {
+        assert_eq!(
+            catalog.compile(&source(invalid)).unwrap_err().code,
+            "E_LEADER"
+        );
+    }
+    catalog.validate(&source("3세대 기업")).unwrap();
+}

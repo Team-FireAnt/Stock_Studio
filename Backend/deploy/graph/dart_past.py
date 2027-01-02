@@ -22,7 +22,7 @@ from functools import partial
 
 from dart_collector import supply
 from dart_collector.api import BudgetExhausted, DartClient, DartError, NoKeyError
-from dart_collector.catalog import trigger
+from dart_collector.catalog import normalize, trigger
 from dart_collector.collector import HISTORY_FROM, detail_rows
 from dart_collector.config import KST, load_settings, today
 from dart_collector.writer import COLUMNS, DETAILS, Writer
@@ -66,6 +66,13 @@ WHERE stock_code != '' AND corp_cls IN ('Y', 'K') AND rcept_dt >= '2015-01-01'
 ORDER BY match(n, '배당결정'), rcept_no DESC
 """
 BATCH = 20
+# 수집기의 catalog에 없는 옛 제목. 양수와 양도처럼 둘 가운데 어느 것인지 모르면 둘 다 묻는다
+OLD_NAMES = {
+    "주요사항보고서(합병결정)": ("cmpMgDecsn",),
+    "주요사항보고서(분할(분할합병)결정)": ("cmpDvDecsn", "cmpDvmgDecsn"),
+    "주요사항보고서(중요한영업양수도결정)": ("bsnInhDecsn", "bsnTrfDecsn"),
+    "주요사항보고서(주식의포괄적교환이전결정)": ("stkExtrDecsn",),
+}
 
 
 def periods(day: date) -> list[tuple[int, str]]:
@@ -137,8 +144,9 @@ async def events(client: DartClient, writer: Writer, done: set[str]) -> None:
     jobs, unmatched = set(), 0
     for corp, title in await writer.query(EVENTS):
         found = trigger(title, {"DS005"})
-        if found:
-            jobs.add((found.apis[0].path, corp))
+        paths = [found.apis[0].path] if found else OLD_NAMES.get(normalize(title))
+        if paths:
+            jobs.update((path, corp) for path in paths)
         else:
             unmatched += 1
     waiting = sorted(job for job in jobs if f"past:event:{job[0]}:{job[1]}" not in done)

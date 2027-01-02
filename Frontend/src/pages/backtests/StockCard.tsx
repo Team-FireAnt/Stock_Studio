@@ -9,7 +9,7 @@ import { Empty, Segmented } from "@/components/ui";
 import { at, momentLabel } from "@/lib/clock";
 import { number, percent, plainPercent, toneOf, won } from "@/lib/format";
 import { rangeFeed } from "@/lib/feed";
-import { nameOf, useStocks } from "@/lib/stocks";
+import { byName, nameOf, useStocks } from "@/lib/stocks";
 import { createSavedStore, useStore } from "@/lib/store";
 import type { BacktestResult, Interval, Trade } from "@/lib/types";
 import { EXIT_LABEL, StrategyOrderTable, TradeTable } from "@/strategy/results";
@@ -44,7 +44,7 @@ export function StockCards({ id, result, from, to, picked, onPick }: {
   const traded = useMemo(() => {
     const counts = new Map<string, number>(); // 산 것과 판 것을 따로 센다. 더하면 요약의 거래 횟수다
     for (const fill of fills) counts.set(fill.code, (counts.get(fill.code) ?? 0) + 1);
-    return [...counts];
+    return byName([...counts.keys()]).map((item) => [item, counts.get(item)!] as const);
   }, [fills]);
   const dots = useMemo(() => dotsOf(fills.filter((fill) => fill.code === code), trades, picked.no, false, nameOf), [fills, code, trades, picked.no]);
   const feed = useMemo(() => rangeFeed(code, interval, start, end), [code, interval, start, end]);

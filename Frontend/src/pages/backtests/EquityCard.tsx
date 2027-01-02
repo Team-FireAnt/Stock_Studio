@@ -8,13 +8,16 @@ import { percent, signedWon, toneOf, won } from "@/lib/format";
 import { nameOf } from "@/lib/stocks";
 import { createSavedStore, useStore } from "@/lib/store";
 import type { BacktestResult } from "@/lib/types";
-import { curveOf, dailyRows, dotsOf, EQUITY_BAR_WIDTH, fillsOf, lastDays, tradeOfDot, type Curve } from "./curve";
+import { curveOf, dailyRows, dotsOf, equityBarWidth, equityMinutes, fillsOf, lastDays, tradeOfDot, type Curve } from "./curve";
 import { DotMenu, type DotSpot } from "./DotMenu";
 
 const withIndex = createSavedStore("backtest:index", true);
 
 /** 자산 곡선(FE-BT-06~11). 종목 차트와 같은 엔진으로 그려 확대와 옮기기가 같다. */
-export function EquityCard({ result, cash, picked, onPick }: { result: BacktestResult; cash: number; picked: number | null; onPick: (no: number) => void }) {
+export function EquityCard({ result, cash, interval, picked, onPick }: {
+  result: BacktestResult; cash: number; /** 돌릴 때 고른 곡선의 간격. */ interval: string | undefined; picked: number | null; onPick: (no: number) => void;
+}) {
+  const minutes = equityMinutes(interval);
   const [view, setView] = useState<"graph" | "table">("graph");
   const [engine, setEngine] = useState<ChartEngine | null>(null);
   const [spot, setSpot] = useState<DotSpot | null>(null);
@@ -23,7 +26,7 @@ export function EquityCard({ result, cash, picked, onPick }: { result: BacktestR
   const dots = useMemo(() => dotsOf(fillsOf(result.orders), result.trades, picked, true, nameOf), [result, picked]);
   const data = useMemo<ChartData>(() => ({
     ...EMPTY_DATA,
-    bars: curve.bars, interval: "5m", viewKey: "equity", kind: "line", dots, bounded: true, maxBarWidth: EQUITY_BAR_WIDTH,
+    bars: curve.bars, interval: `${minutes}m`, viewKey: "equity", kind: "line", dots, bounded: true, maxBarWidth: equityBarWidth(minutes),
     initialCount: lastDays(curve.bars.t, curve.bars.length, 5), format: (value) => percent(value), showLastPrice: true, previousClose: null,
     levels: [{ value: 0, color: "gray", pane: "", unit: "%", dashed: true }],
     lines: [
@@ -31,7 +34,7 @@ export function EquityCard({ result, cash, picked, onPick }: { result: BacktestR
       { id: "drawdown", name: "낙폭", color: "blue", pane: "drawdown", values: curve.drawdown, offset: 0, unit: "%", shape: "area" as const, width: 1.2 },
     ],
     panes: [{ id: "drawdown", title: "낙폭", weight: 0.28, format: (value) => percent(value, 1) }],
-  }), [curve, dots, showIndex]);
+  }), [curve, dots, showIndex, minutes]);
   const click = (hit: TradeDot[], x: number, y: number) => (hit.length === 1 ? onPick(tradeOfDot(hit[0].id)) : setSpot({ dots: hit, x, y }));
   return (
     <section className="card equity-card" aria-label="자산 곡선">

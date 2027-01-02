@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import { momentLabel, shortDay } from "@/lib/clock";
 import { number, percent, plainPercent, signed, signedWon, toneOf, won } from "@/lib/format";
 import { useQuery } from "@/lib/query";
-import { nameOf, useStocks } from "@/lib/stocks";
+import { byName, nameOf, useStocks } from "@/lib/stocks";
 import type { Backtest, BacktestListItem, BacktestRequest, BacktestResult, BacktestSummary } from "@/lib/types";
 import { dayMarks, elapsedLabel, elapsedPoints, thin } from "./curve";
 
@@ -43,7 +43,7 @@ const NUMBERS: { name: string; of: (summary: BacktestSummary) => number | null; 
   { name: "수수료와 세금", of: (item) => item.fees + item.taxes, text: won, gap: signedWon },
 ];
 const SETTINGS: { name: string; text: (request: BacktestRequest) => string }[] = [
-  { name: "사고판 종목", text: (request) => request.codes.map(nameOf).join(", ") },
+  { name: "거래 종목", text: (request) => byName(request.codes).map(nameOf).join(", ") },
   { name: "기간", text: (request) => `${shortDay(request.from)} ~ ${shortDay(request.to)}` },
   { name: "시작 금액", text: (request) => won(request.cash) },
   { name: "수수료 · 세금", text: (request) => `${plainPercent(request.fee_pct, 3)} · ${plainPercent(request.tax_pct, 2)}` },

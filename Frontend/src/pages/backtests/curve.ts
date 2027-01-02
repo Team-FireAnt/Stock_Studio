@@ -7,9 +7,14 @@ import type { BacktestResult, StrategyOrder, Trade } from "@/lib/types";
 
 // 백테스트의 결과를 그림과 표에 쓸 모양으로 바꾼다. 화면을 모르는 계산만 둔다.
 
-export const EQUITY_MINUTES = 5; // FE-BT-07
+/** 자산 곡선을 받는 간격(FE-BT-07). 산 순간과 판 순간이 그대로 보이게 1분으로 받는다. */
+export const EQUITY_INTERVAL = "1m";
+const FILL_BAR_SECONDS = 60;
+const MINUTES: Record<string, 1 | 5 | 30> = { "1m": 1, "5m": 5, "30m": 30 };
+/** 그 결과를 돌릴 때 고른 간격(분). 간격을 적지 않은 옛 결과는 5분이다. */
+export const equityMinutes = (interval: string | undefined): 1 | 5 | 30 => MINUTES[interval ?? "5m"] ?? 5;
 /** 종목 차트(1분봉)를 가장 크게 확대했을 때와 같은 시간이 보이는 너비(FE-BT-09). */
-export const EQUITY_BAR_WIDTH = MAX_BAR_WIDTH * EQUITY_MINUTES;
+export const equityBarWidth = (minutes: number): number => MAX_BAR_WIDTH * minutes;
 
 export interface Curve {
   /** 시작 금액에 견준 수익률(%). */
@@ -153,13 +158,18 @@ export function dailyRows(result: BacktestResult, cash: number): DayRow[] {
 }
 
 /** 체결마다 점 하나. 누르면 그 체결이 든 거래를 고른다. `onLine`이면 선 위에, 아니면 체결 가격에 찍는다. */
+/**
+ * 사고판 점. `filled_t`는 체결된 1분봉이 끝난 때이고 체결은 그 봉의 시가에 된다.
+ * 자산 곡선에서는 그 봉이 시작한 때의 값, 곧 체결되기 직전의 평가 금액 위에 찍는다.
+ * 봉이 끝난 때의 값에 찍으면 그 1분 동안 움직인 것이 사기 전에 움직인 것처럼 보인다.
+ */
 export function dotsOf(fills: Fill[], trades: Trade[], picked: number | null, onLine: boolean, name: (code: string) => string): TradeDot[] {
   const find = tradeFinder(trades, picked);
   return fills.flatMap((fill, index) => {
     const no = find(fill);
     if (no === null) return [];
     return [{
-      id: `${no}:${fill.side}:${index}`, t: fill.filled_t, side: fill.side, price: onLine ? null : fill.price, picked: no === picked,
+      id: `${no}:${fill.side}:${index}`, t: onLine ? fill.filled_t - FILL_BAR_SECONDS : fill.filled_t, side: fill.side, price: onLine ? null : fill.price, picked: no === picked,
       title: `${onLine ? `${name(fill.code)} ` : ""}${number(fill.price)}원에 ${number(fill.shares)}주 ${fill.side === "buy" ? "매수" : "매도"}`,
     }];
   });
@@ -196,7 +206,7 @@ export function dayMarks(points: [t: number, value: number][], real: boolean): {
   return marks;
 }
 
-/** 5분 간격의 점은 수만 개가 될 수 있다. 작은 그림에는 고르게 뽑아 그린다. */
+/** 자산 곡선의 점은 수십만 개가 될 수 있다. 작은 그림에는 고르게 뽑아 그린다. */
 export function thin<Row>(rows: Row[], limit = 600): Row[] {
   if (rows.length <= limit) return rows;
   return Array.from({ length: limit }, (_, index) => rows[Math.round((index / (limit - 1)) * (rows.length - 1))]);

@@ -7,9 +7,39 @@ import { shortDayName } from "@/lib/clock";
 import { number, shortWon } from "@/lib/format";
 import { nameOf, useStocks } from "@/lib/stocks";
 import type { Backtest, CheckResult, Strategy } from "@/lib/types";
-import { pickStock } from "@/shell/StockSearch";
+import { pickStocks } from "@/shell/StockSearch";
 import { useCheckState } from "@/strategy/useCheck";
 import { CODE_LIMIT, daysBetween, formProblem, lastPeriod, PERIODS, type BacktestForm } from "./form";
+
+/** 전략을 고르는 칸. 누르면 목록이 칸 아래로 펼쳐진다. */
+function StrategyPicker({ strategies, chosen, lost, onChoose }: {
+  strategies: Strategy[]; chosen: Strategy | null; lost: Backtest | null; onChoose: (strategyId: number) => void;
+}) {
+  const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
+  const [open, setOpen] = useState(false);
+  const shown = lost ? `${lost.name} (지운 전략의 그때 코드)` : chosen?.name ?? (strategies.length ? "골라 주세요" : "아직 전략이 없어요");
+  return (
+    <>
+      <button ref={setAnchor} id="backtest-strategy" type="button" className={classes("select ellipsis", open && "open", !chosen && !lost && "muted")} aria-haspopup="listbox" aria-expanded={open} disabled={strategies.length === 0} onClick={() => setOpen((now) => !now)}>
+        {shown}
+      </button>
+      {open && (
+        <Popover anchor={anchor} onClose={() => setOpen(false)} width={anchor?.offsetWidth} gap={-1} className="menu strategy-options" label="전략 고르기">
+          <div role="listbox" aria-label="전략">
+            {strategies.map((item) => {
+              const on = item.id === chosen?.id;
+              return (
+                <button key={item.id} type="button" role="option" aria-selected={on} data-autofocus={on ? "" : undefined} className={classes("menu-item", on && "active")} onClick={() => { onChoose(item.id); setOpen(false); anchor?.focus(); }}>
+                  <span className="grow ellipsis">{item.name}</span>{on && <Icon name="check" size={16} />}
+                </button>
+              );
+            })}
+          </div>
+        </Popover>
+      )}
+    </>
+  );
+}
 
 /** 설정 칸. 전략, 종목, 기간, 돈을 정해 돌린다(FE-BT-01, FE-BT-02). */
 export function SettingsCard({ form, onChange, strategies, opened, blocked, busy, onRun }: {
@@ -31,28 +61,24 @@ export function SettingsCard({ form, onChange, strategies, opened, blocked, busy
   const problem = blocked ?? formProblem(form, checked, days, source);
   const chosen = daysBetween(days, form.from, form.to);
   const add = async () => {
-    const stock = await pickStock({ title: "사고팔 종목 고르기", action: "더하기", exclude: form.codes });
-    if (stock && !form.codes.includes(stock.code)) onChange({ codes: [...form.codes, stock.code].slice(0, CODE_LIMIT) });
+    const codes = await pickStocks({ title: "거래 대상 종목 고르기", action: "넣기", chosen: form.codes, limit: CODE_LIMIT });
+    onChange({ codes });
   };
   return (
     <section className="card card-pad backtest-settings" aria-label="설정">
       <h2>설정</h2>
       <div className="field">
         <span className="row"><label htmlFor="backtest-strategy" className="grow">전략</label>{strategy && <Link className="link" to={`/strategies/${strategy.id}`}>전략 열기</Link>}</span>
-        <select id="backtest-strategy" className="select" value={lost ? "lost" : form.strategyId ?? ""} onChange={(event) => onChange({ strategyId: Number(event.target.value) })}>
-          {!strategy && !lost && <option value="" disabled>{strategies.length ? "골라 주세요" : "아직 전략이 없어요"}</option>}
-          {lost && <option value="lost">{lost.name} (지운 전략의 그때 코드)</option>}
-          {strategies.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select>
+        <StrategyPicker strategies={strategies} chosen={strategy} lost={lost} onChoose={(strategyId) => onChange({ strategyId })} />
         <CodeState check={check} />
       </div>
       <div className="field">
-        <span className="row"><span className="label grow">사고팔 종목</span>{form.codes.length > 0 && <span className="muted small-text">{form.codes.length}/{CODE_LIMIT}</span>}</span>
+        <span className="row"><span className="label grow">거래 대상 종목</span>{form.codes.length > 0 && <span className="muted small-text">{form.codes.length}/{CODE_LIMIT}</span>}</span>
         <div className="code-chips">
           {form.codes.map((code) => (
             <span key={code} className="chip small">{nameOf(code)}<button type="button" aria-label={`${nameOf(code)} 빼기`} onClick={() => onChange({ codes: form.codes.filter((item) => item !== code) })}><Icon name="close" size={14} /></button></span>
           ))}
-          <button type="button" className="button small" disabled={form.codes.length >= CODE_LIMIT} onClick={() => void add()}><Icon name="plus" size={16} /> 종목 더하기</button>
+          <button type="button" className="button small" onClick={() => void add()}><Icon name="plus" size={16} /> 종목 더하기</button>
         </div>
         <p className="hint">코드에는 종목이 적혀 있지 않아서 여기서 골라요. {CODE_LIMIT}개까지 한 계좌의 돈으로 사고팔아요.</p>
       </div>
@@ -98,15 +124,13 @@ function PeriodField({ form, onChange, days, chosen }: { form: BacktestForm; onC
   const [open, setOpen] = useState<"from" | "to" | null>(null);
   const known = useMemo(() => new Set(days), [days]);
   const last = days.at(-1);
+  // 첫날과 마지막 날은 따로 고른다. 첫날이 마지막 날보다 늦어지면 마지막 날을 첫날에 맞춘다.
   const pick = (day: string) => {
-    if (open === "from") {
-      onChange({ from: day, to: form.to && form.to >= day ? form.to : day });
-      setOpen("to");
-    } else {
-      onChange({ to: day, from: form.from && form.from <= day ? form.from : day });
-      setOpen(null);
-    }
+    if (open === "from") onChange({ from: day, to: form.to && form.to >= day ? form.to : day });
+    else onChange({ to: day });
+    setOpen(null);
   };
+  const enabled = (day: string) => known.has(day) && (open === "from" || !form.from || day >= form.from);
   return (
     <div className="field">
       <span className="row"><span className="label grow">기간</span>{chosen > 0 && <span className="muted small-text">거래일 {chosen}일</span>}</span>
@@ -123,9 +147,9 @@ function PeriodField({ form, onChange, days, chosen }: { form: BacktestForm; onC
         <button type="button" className="button small" aria-label="마지막 날 고르기" aria-expanded={open === "to"} onClick={() => setOpen(open === "to" ? null : "to")}>{form.to ? shortDayName(form.to) : "마지막 날"}</button>
       </div>
       {open && anchor.current && (
-        <Popover anchor={anchor.current} onClose={() => setOpen(null)} label={open === "from" ? "첫날" : "마지막 날"}>
+        <Popover anchor={anchor.current} onClose={() => setOpen(null)} below label={open === "from" ? "첫날" : "마지막 날"}>
           <p className="calendar-note">{open === "from" ? "첫날" : "마지막 날"}을 골라 주세요</p>
-          <Calendar key={open} value={open === "from" ? form.from : form.to} enabled={(day) => known.has(day)} first={days[0]} last={last} range={form.from && form.to ? [form.from, form.to] : null} onChange={pick} />
+          <Calendar key={open} value={open === "from" ? form.from : form.to} enabled={enabled} first={days[0]} last={last} range={form.from && form.to ? [form.from, form.to] : null} onChange={pick} />
         </Popover>
       )}
     </div>

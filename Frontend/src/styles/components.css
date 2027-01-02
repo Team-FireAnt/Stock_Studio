@@ -79,7 +79,10 @@ button.book-row:hover { background-color: var(--hover); }
 .skeleton-book > span { height: 12px; border-radius: 6px; background: var(--control); opacity: 0.55; }
 
 /* 날짜 고르기 */
-.calendar { width: 284px; padding: 12px; }
+.calendar { position: relative; width: 284px; padding: 12px; }
+.calendar-over { position: absolute; inset: 0; z-index: 1; padding: 22px 26px; border-radius: inherit; background: color-mix(in srgb, var(--surface-raised) 55%, transparent); }
+.calendar-pick { padding: 8px 10px 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-raised); box-shadow: var(--shadow); }
+.calendar-pick .calendar-months > button { height: 36px; }
 .calendar-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .calendar-title { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; padding: 4px 10px; border-radius: 8px; }
 .calendar-title:hover { background: var(--control); }

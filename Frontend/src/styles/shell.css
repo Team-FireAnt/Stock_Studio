@@ -91,6 +91,11 @@ mark { background: none; color: inherit; font-weight: 800; text-decoration: unde
 .search-row { display: flex; align-items: center; gap: 12px; height: 58px; padding: 0 8px 0 12px; border-radius: 12px; cursor: pointer; }
 .search-row[aria-selected="true"] { background: var(--control); }
 .search-row[aria-disabled="true"] { cursor: default; opacity: 0.6; }
+.search-chosen { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-height: 112px; overflow: auto; padding: 10px 20px; border-bottom: 1px solid var(--border); }
+.search-chosen .chip.small { height: 30px; padding: 0 10px; font-size: 13px; }
+.search-chosen .chip > button { display: inline-flex; margin: 0 -4px 0 4px; padding: 3px; border-radius: 50%; color: var(--muted); }
+.search-chosen .chip > button:hover { color: var(--text); background: var(--control-active); }
+.search-foot { align-items: center; }
 .search-foot { display: flex; gap: 18px; padding: 12px 20px; border-top: 1px solid var(--border); color: var(--muted); font-size: 13px; }
 .search-foot span { display: inline-flex; align-items: center; gap: 5px; }
 

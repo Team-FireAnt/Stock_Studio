@@ -10,7 +10,10 @@
 /* 설정 */
 .backtest-settings { display: grid; gap: 18px; }
 .backtest-settings .field { gap: 8px; }
-.backtest-settings .select { width: 100%; height: 40px; border-radius: 10px; }
+.backtest-settings .select { width: 100%; height: 40px; border-radius: 10px; text-align: left; }
+.backtest-settings .select.open { border-radius: 10px 10px 0 0; }
+.strategy-options { border: 1px solid var(--border-strong); border-radius: 0 0 10px 10px; background: var(--surface); box-shadow: 0 10px 20px -12px rgba(0, 0, 0, 0.35); }
+.strategy-options[data-side="above"] { border-radius: 10px; }
 .backtest-settings .link { font-weight: 500; font-size: 13px; color: var(--text-soft); }
 .code-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .chip > button { display: inline-flex; margin: 0 -4px 0 6px; padding: 3px; border-radius: 50%; color: var(--muted); }

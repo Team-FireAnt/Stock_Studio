@@ -53,6 +53,9 @@ CONTRACTS = """
 SELECT toUnixTimestamp64Micro(recv_ts) AS at, rcept_no AS id, stock_code, report_nm, toUnixTimestamp(toDateTime(rcept_dt, 'Asia/Seoul')) AS day, fields, toString(origin_dt) AS origin
 FROM dart_supply_contracts WHERE stock_code != '' AND fields NOT IN ('', '[]')
 """
+DOCUMENTS = """
+SELECT toUnixTimestamp64Micro(recv_ts) AS at, rcept_no AS id, fields FROM dart_documents WHERE status = 'ok' AND fields NOT IN ('', '[]')
+"""
 NAVER = """
 SELECT toUnixTimestamp64Micro(recv_ts) AS at, link AS id, toUnixTimestamp(toDateTime(pub_ts)) AS published, title, description, '' AS codes
 FROM news_articles WHERE link != ''
@@ -104,6 +107,10 @@ def read_codes(text: str) -> list[str]:
     return list(dict.fromkeys(code for code in found if re.fullmatch(r"[0-9A-Z]{6}", code) and code != "000000"))
 
 
+def _json(text: str) -> str:
+    return text.replace("\\u0000", " ")
+
+
 def _clean(text: str) -> str:
     return text.replace("\x00", " ")  # PostgreSQL은 이 글자를 받지 않는다
 
@@ -113,6 +120,7 @@ INSERT INTO 원본.disclosures AS old (id, source, company_code, title, publishe
 VALUES (%s, 'dart', %s, %s, to_timestamp(%s), %s, to_timestamp(%s), %s, %s, %s)
 ON CONFLICT (id) DO UPDATE SET fields = excluded.fields WHERE old.fields IS NULL AND excluded.fields IS NOT NULL
 """
+FILL_DISCLOSURE = "UPDATE 원본.disclosures SET fields = %s WHERE id = %s AND fields IS NULL"
 SAVE_ARTICLE = """
 INSERT INTO 원본.articles (source, source_id, published_at, received_at, title, summary, link, codes, live)
 VALUES (%s, %s, to_timestamp(%s), to_timestamp(%s), %s, %s, %s, %s, %s) ON CONFLICT (source, source_id) DO NOTHING
@@ -138,7 +146,7 @@ def _contract(row: Row) -> Row:
     pairs = json.loads(fields)
     if origin:  # 수집기는 고치는 날짜를 표가 아니라 따로 둔 칸에 준다
         pairs.insert(0, ["정정관련 공시서류제출일", origin])
-    return number, stock, _clean(title), day, False, at / 1e6, json.dumps(pairs, ensure_ascii=False).replace("\\u0000", " "), DART + number, False
+    return number, stock, _clean(title), day, False, at / 1e6, _json(json.dumps(pairs, ensure_ascii=False)), DART + number, False
 
 
 def _article(source: str) -> Callable[[Row], Row]:
@@ -158,7 +166,7 @@ class Feed:
     select: str
     save: str
     change: Callable[[Row], Row]
-    dropped: Callable[[dict[str, Any]], Row | None]
+    dropped: Callable[[dict[str, Any]], Row | None] | None = None  # None이면 내놓은 파일로는 오지 않는다
     page: int = PAGE
 
 
@@ -201,6 +209,7 @@ def _drop_theme(row: dict[str, Any]) -> Row:
 FEEDS = (
     Feed("공시", "dart_disclosures", DISCLOSURES, SAVE_DISCLOSURE, _disclosure, _drop_disclosure),
     Feed("공급계약 표", "dart_supply_contracts", CONTRACTS, SAVE_DISCLOSURE, _contract, _drop_contract),
+    Feed("공시 원문의 표", "dart_documents", DOCUMENTS, FILL_DISCLOSURE, lambda row: (_json(row[2]), row[1]), page=500),
     Feed("네이버 기사", "news_articles", NAVER, SAVE_ARTICLE, _article("naver"), _drop_naver),
     Feed("LS 기사", "ls_news", LS, SAVE_ARTICLE, _article("ls"), _drop_ls),
     Feed("LS 본문", "ls_news_bodies", BODIES, SAVE_BODY, lambda row: (_clean(read_text(row[2])) or "-", row[0] / 1e6, row[1]), _drop_body),
@@ -268,7 +277,7 @@ def connect_clickhouse() -> Any:
 
 def empty_outboxes(target: psycopg.Connection) -> int:
     """내놓은 파일을 오래된 것부터 넣고 지운다. 읽을 수 없는 파일은 .bad로 바꿔 두고 나머지를 이어서 넣는다."""
-    feeds = {feed.table: feed for feed in FEEDS}
+    feeds = {feed.table: feed for feed in FEEDS if feed.dropped}
     count = 0
     for path in sorted((path for folder in OUTBOXES for path in folder.glob("*.jsonl")), key=lambda path: path.name):
         try:
@@ -327,7 +336,7 @@ def keep_going(name: str, work: Callable[[bool], None]) -> None:
 def show_counts() -> None:
     with connect_graph() as target:
         for name, count in target.execute(
-            "SELECT '공시 ' || source, count(*) FROM 원본.disclosures GROUP BY source UNION ALL SELECT '기사 ' || source, count(*) FROM 원본.articles GROUP BY source "
+            "SELECT '공시 ' || source, count(*) FROM 원본.disclosures GROUP BY source UNION ALL SELECT '표가 있는 공시', count(fields) FROM 원본.disclosures UNION ALL SELECT '기사 ' || source, count(*) FROM 원본.articles GROUP BY source "
             "UNION ALL SELECT '본문', count(*) FROM 원본.article_bodies UNION ALL SELECT '테마 줄', count(*) FROM 원본.theme_members"
         ):
             log.info("그래프 DB의 %s: %d", name, count)

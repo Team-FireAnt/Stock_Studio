@@ -1,11 +1,13 @@
 """회사 이름으로 네이버 뉴스를 찾아 지난 기사를 news_articles에 넣는다. 서버 A의 예전 수집기 이미지에서 돌린다(on_a.sh가 켠다).
 
 네이버는 검색어마다 1,000건까지만 준다. 최신순만 받으면 큰 회사는 며칠 치뿐이라, 관련 높은 순으로도 한 번 더 받는다.
+낱말을 적으면 "삼성전자 수주"처럼 회사 이름에 붙여 찾는다. 그래프 담당이 정한 낱말은 on_a.sh에 있다(1/2).
 이미 있는 기사는 다시 넣지 않는다. 여러 번 돌려도 된다.
 """
 
 import asyncio
 import logging
+import sys
 from datetime import UTC, datetime, timedelta, timezone
 
 from news_collector.collector import REQUEST_GAP, article_row
@@ -42,12 +44,12 @@ async def search(naver: NaverNews, query: str, sort: str, start: int) -> list[Ar
     raise NaverError(f"{query}: {reason}")
 
 
-async def main() -> None:
+async def main(words: list[str]) -> None:
     settings = load_settings()
     naver, writer = NaverNews(settings), Writer(settings)
     saved = 0
     try:
-        for query in COMPANIES:
+        for query in [f"{company} {word}".strip() for company in COMPANIES for word in words or [""]]:
             found: dict[str, Article] = {}
             for sort in ("date", "sim"):
                 for start in STARTS:
@@ -75,4 +77,4 @@ async def main() -> None:
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%m-%d %H:%M:%S")
     logging.getLogger("httpx").setLevel(logging.WARNING)
-    asyncio.run(main())
+    asyncio.run(main(sys.argv[1:]))

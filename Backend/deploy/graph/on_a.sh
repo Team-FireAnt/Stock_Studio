@@ -4,6 +4,7 @@
 #   on_a.sh events            지난 주요사항보고서 내용 받기. 뒤에서 돈다
 #   on_a.sh rest              실적에 이어 지난 주요사항보고서, 공시 원문을 차례로 받기. 하루 몫을 다 쓰면 다음 날 이어서 받는다
 #   on_a.sh naver             정해 둔 30개 회사의 지난 네이버 기사 받기
+#   on_a.sh naver-words       같은 회사를 "수주", "소송" 같은 낱말과 함께 찾아 더 받기
 #   on_a.sh file              받은 실적을 파일로 내보내기
 #   on_a.sh night             테마와 LS 뉴스 본문을 지금 한 번 받고, 날마다 23:40에 받게 켜기
 #   on_a.sh keep-news         LS 뉴스 제목이 20일 뒤 지워지지 않게 하기
@@ -52,6 +53,7 @@ case ${1:-} in
     done
     past stock-dart-rest dart_past.py accounts events documents ;;
   naver) past stock-news-past news_past.py ;;
+  naver-words) past stock-news-words news_past.py 수주 공급계약 투자 인수 실적 소송 ;;
   file)
     out=/opt/stock-team/accounts.jsonl.gz
     sql "SELECT corp_code, bsns_year, reprt_code, data FROM dart_details FINAL WHERE api = 'fnlttMultiAcnt' ORDER BY corp_code, bsns_year, reprt_code FORMAT JSONEachRow" | gzip > "$out" || exit 1
@@ -102,12 +104,13 @@ case ${1:-} in
     echo "지난 것은 뒤에서 넣고 있어요. 'on_a.sh look'으로 볼 수 있어요." ;;
   look)
     docker ps -a --format '{{.Names}} | {{.Status}}' | grep -E 'stock-(dart|news|ls-night|graph-writer)'
-    for name in stock-dart-accounts stock-dart-events stock-dart-rest stock-news-past stock-ls-night $WRITER; do docker container inspect $name >/dev/null 2>&1 && { echo "-- $name"; docker logs --tail 4 $name 2>&1 | cut -c1-200; }; done
+    for name in stock-dart-accounts stock-dart-events stock-dart-rest stock-news-past stock-news-words stock-ls-night $WRITER; do docker container inspect $name >/dev/null 2>&1 && { echo "-- $name"; docker logs --tail 4 $name 2>&1 | cut -c1-200; }; done
     echo "그래프 DB에 아직 못 넣은 파일 $(find "$CODE/graph_outbox" -name '*.jsonl' 2>/dev/null | wc -l)개, 읽지 못한 파일 $(find "$CODE/graph_outbox" -name '*.bad' 2>/dev/null | wc -l)개"
     [ "$(field $WRITER '{{.State.Running}}')" = true ] && docker exec $WRITER python /work/graph_writer.py --counts
+    sql "SELECT 'ClickHouse의 네이버 기사', uniqExact(link) FROM news_articles UNION ALL SELECT 'ClickHouse의 LS 기사', uniqExact(realkey) FROM ls_news"
     sql "SELECT 'ClickHouse의 ' || api, count(), uniqExact(corp_code) FROM dart_details FINAL WHERE api = 'fnlttMultiAcnt' GROUP BY api"
     docker container inspect stock-ls-night >/dev/null 2>&1 && sql "SELECT 'ClickHouse의 테마', day, uniqExact(theme_code), count() FROM ls_themes FINAL GROUP BY day ORDER BY day DESC LIMIT 3" && sql "SELECT 'ClickHouse의 LS 본문', count() FROM ls_news_bodies FINAL"
     docker container inspect stock-dart-rest >/dev/null 2>&1 && [ "$(sql "EXISTS TABLE dart_documents")" = 1 ] && sql "SELECT 'ClickHouse의 공시 원문 ' || status, count() FROM dart_documents FINAL GROUP BY status"
     true ;;
-  *) sed -n '2,13p' "$0"; exit 1 ;;
+  *) sed -n '2,14p' "$0"; exit 1 ;;
 esac

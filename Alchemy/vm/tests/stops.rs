@@ -316,6 +316,128 @@ fn a_cancel_without_an_answer_does_not_leave_the_position_unprotected() {
     );
 }
 
+/// 10주 가운데 4주를 산 뒤 09:02:50에 손절이 걸려, 나머지 6주를 거둬 달라고 한 데까지다.
+fn stopped_while_buying() -> Vec<String> {
+    vec![
+        bar(1, 9_900),
+        bar(2, 10_000),
+        filled(2, 121, 4, 10_000),
+        tick(170, 9_700, 42),
+    ]
+}
+
+/// 그 뒤에 온 줄마다의 답.
+fn after_the_cancel(source: &str, later: &[String]) -> Vec<String> {
+    let lines = [stopped_while_buying(), later.to_vec()].concat();
+    let answers = external(source, &lines);
+    assert_eq!(
+        answers[..4],
+        ["", "2 buy 10 strategy", "", "cancel 2 stop_loss"]
+    );
+    answers[4..].to_vec()
+}
+
+#[test]
+fn a_recovered_price_does_not_cancel_the_stop() {
+    // X25, #199. 그 뒤로 가격이 회복돼도 취소를 부탁하고 한 봉 길이가 지나면 한 번만 판다.
+    let source = always_buy(10);
+    let later = [
+        bar(3, 9_900), // 10초밖에 지나지 않았다
+        tick(229, 9_900, 43),
+        tick(230, 9_900, 44),
+        tick(231, 9_900, 45),
+        closed(2, 232, "cancelled"),
+        filled(3, 233, 4, 9_900),
+        bar(4, 9_900), // 손절한 봉에서는 다시 사지 않는다
+        bar(5, 9_900),
+    ];
+    assert_eq!(
+        after_the_cancel(&source, &later),
+        [
+            "",
+            "",
+            "3 sell 4 stop_loss",
+            "",
+            "",
+            "",
+            "",
+            "4 buy 10 strategy"
+        ]
+    );
+    // 체결이 없으면 한 봉이 지난 뒤 처음 끝난 봉에서 판다.
+    assert_eq!(
+        after_the_cancel(&source, &[bar(3, 9_900), bar(4, 9_900)]),
+        ["", "3 sell 4 stop_loss"]
+    );
+    // 먼저 거둬지면 그때 판다.
+    let later = [bar(3, 9_900), closed(2, 200, "cancelled"), bar(4, 9_900)];
+    assert_eq!(
+        after_the_cancel(&source, &later),
+        ["", "3 sell 4 stop_loss", ""]
+    );
+}
+
+#[test]
+fn shares_bought_late_are_sold_after_the_first_sale() {
+    // X26, #200. 4주를 팔기 시작한 뒤에 3주가 더 체결됐다고 온다. 가격은 회복됐다.
+    let source = always_buy(10);
+    let later = [
+        bar(4, 9_900),
+        filled(2, 241, 3, 10_000),
+        tick(242, 9_900, 43),
+        filled(3, 243, 4, 9_700),
+        filled(4, 244, 3, 9_700),
+        bar(5, 9_900),
+        filled(2, 301, 3, 10_000), // 거둔다는 답이 없던 나머지까지 체결됐다
+        filled(5, 302, 3, 9_700),
+        bar(6, 9_900),
+        bar(7, 9_900),
+    ];
+    assert_eq!(
+        after_the_cancel(&source, &later),
+        [
+            "3 sell 4 stop_loss",
+            "",
+            "",
+            "4 sell 3 stop_loss",
+            "",
+            "",
+            "5 sell 3 stop_loss",
+            "",
+            "",
+            "6 buy 10 strategy"
+        ]
+    );
+    // 앞선 매도가 2주만 팔고 끝나면 실제로 남은 5주를 판다.
+    let later = [
+        bar(4, 9_900),
+        filled(2, 241, 3, 10_000),
+        filled(3, 242, 2, 9_700),
+        closed(3, 243, "expired"),
+    ];
+    assert_eq!(
+        after_the_cancel(&source, &later),
+        ["3 sell 4 stop_loss", "", "", "4 sell 5 stop_loss"]
+    );
+}
+
+#[test]
+fn a_refused_stop_is_tried_again_at_the_end_of_the_bar() {
+    // 명세 8.2. 거절된 사이에 가격이 회복돼도 손절은 남아 있다.
+    let lines = [
+        bar(1, 10_000),
+        position(8, 10_000),
+        tick(70, 9_700, 1),
+        closed(2, 71, "rejected"),
+        tick(72, 9_900, 2),
+        bar(2, 9_900),
+    ];
+    assert_eq!(
+        external(&always_buy(5), &lines)[2..],
+        ["2 sell 8 stop_loss", "", "", "3 sell 8 stop_loss"]
+    );
+}
+
 #[test]
 fn bars_that_already_passed_change_nothing_while_running() {
     // S-04. 다시 온 봉, 더 앞선 봉, 다른 종목의 늦은 봉을 받아도 꺼지지 않고 상태도 그대로다.

@@ -4,13 +4,13 @@ import { Icon } from "@/components/Icon";
 import { InfoTip } from "@/components/ui";
 import { dayLabel, dayOf, shortDay } from "@/lib/clock";
 import { number, percent, plainPercent, signedWon, toneOf, won } from "@/lib/format";
-import { nameOf } from "@/lib/stocks";
+import { byName, nameOf } from "@/lib/stocks";
 import type { Backtest, BacktestRequest, BacktestResult } from "@/lib/types";
 import { unfilledText } from "@/strategy/results";
 import { countFills, fillsOf, worstTrade } from "./curve";
 
 export function requestLine(request: BacktestRequest, days: number | null): string {
-  const [first, ...others] = request.codes;
+  const [first, ...others] = byName(request.codes);
   return [
     others.length ? `${nameOf(first)} 외 ${others.length}종목` : nameOf(first), `${dayLabel(request.from)} ~ ${dayLabel(request.to)}`, days === null ? "" : `거래일 ${days}일`,
     `${won(request.cash)}으로 시작`, `수수료 ${plainPercent(request.fee_pct, 3)}`, `세금 ${plainPercent(request.tax_pct, 2)}`,

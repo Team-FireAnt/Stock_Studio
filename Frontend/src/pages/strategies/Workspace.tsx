@@ -11,6 +11,7 @@ import { Icon } from "@/components/Icon";
 import { classes, Empty, ResizeHandle, Segmented } from "@/components/ui";
 import { momentLabel, shortDay } from "@/lib/clock";
 import { number } from "@/lib/format";
+import { filledOf } from "@/vm/run";
 import { barLabel, MINUTE_INTERVALS } from "@/lib/intervals";
 import { useTheme, type WidthClass } from "@/lib/settings";
 import { nameOf, useStock } from "@/lib/stocks";
@@ -20,7 +21,7 @@ import type { CheckResult, Interval, Strategy } from "@/lib/types";
 import { pickStock } from "@/shell/StockSearch";
 import { useConnection } from "@/strategy/account";
 import { ConditionCards } from "@/strategy/ConditionCards";
-import { turnOffChart, turnOffTrade, turnOnChart, useChartStrategy, useLive } from "@/strategy/live";
+import { turnOffChart, turnOffTrade, turnOnChart, useChartStrategies, useLive } from "@/strategy/live";
 import { usePreview, type PreviewState } from "@/strategy/preview";
 import { ChatPanel } from "./ChatPanel";
 import { previewStock, usePreviewStock } from "./shared";
@@ -113,8 +114,8 @@ function PreviewCard({ strategy, source, stale, code, interval, onInterval, code
   const sells = events.filter((event) => event.kind === "sell").length;
   const marks = events.length - buys - sells;
   const counted = [buys + sells > 0 && `매수 ${buys}번, 매도 ${sells}번`, marks > 0 && `표시 ${marks}번`].filter(Boolean).join(", ");
-  const dots = useMemo<TradeDot[]>(() => (preview?.fills ?? []).map((fill, index) => ({
-    id: `preview:${index}`, t: fill.t, side: fill.side, price: fill.price, title: `${fill.side === "buy" ? "매수" : "매도"} ${number(fill.shares)}주, ${number(fill.price)}원`,
+  const dots = useMemo<TradeDot[]>(() => filledOf(preview?.orders ?? []).map((fill, index) => ({
+    id: `preview:${index}`, t: fill.filled_t, side: fill.side, price: fill.price, title: `${fill.side === "buy" ? "매수" : "매도"} ${number(fill.shares)}주, ${number(fill.price)}원`,
   })), [preview]);
   const layer = useMemo(() => (source ? { name: strategy.name, source, preview: true } : null), [source, strategy.name]);
   const labels = useMemo(() => {
@@ -260,10 +261,10 @@ function CheckLine({ check, problem, onGo }: { check: CheckResult | null; proble
 function RunLine({ strategy, check, checkProblem, kind, onRun, save }: { strategy: Strategy; check: CheckResult | null; checkProblem: string | null; kind: Kind; onRun: (strategy: Strategy) => void; save: () => Promise<Strategy | null> }) {
   const navigate = useNavigate();
   const { on } = useLive();
-  const chart = useChartStrategy();
+  const charts = useChartStrategies();
   const connection = useConnection().data;
   const trade = check?.ok === true && check.kind === "trade";
-  const drawing = chart?.id === strategy.id;
+  const drawing = charts.some((item) => item.id === strategy.id);
   const trading = on?.request.strategy_id === strategy.id;
   // 어느 계좌인지 아직 모르면 모의라고 하지 않는다(FE-ACCT-04).
   const say = checkProblem ? "코드를 검사해야 돌려 볼 수 있어요." : !check ? "" : !check.ok ? "틀린 곳을 고치면 돌려 볼 수 있어요."
@@ -279,7 +280,7 @@ function RunLine({ strategy, check, checkProblem, kind, onRun, save }: { strateg
     <div className="run-line">
       <span className="muted">{say}</span>
       <button type="button" className="button" disabled={!trade} onClick={() => void withSaved((saved) => void navigate(`/backtests?strategy=${saved.id}`))}>백테스트</button>
-      {drawing ? <button type="button" className="button danger" onClick={turnOffChart}>차트에서 끄기</button>
+      {drawing ? <button type="button" className="button danger" onClick={() => turnOffChart(strategy.id)}>차트에서 끄기</button>
         : trading && on ? <button type="button" className="button danger" onClick={() => void turnOffTrade(on)}>끄기</button>
           : <button type="button" className="button primary" disabled={!check?.ok} onClick={() => void withSaved((saved) => (trade ? onRun(saved) : void turnOnChart(saved)))}>{kind === "trade" ? "매매 전략 켜기" : kind === "chart" ? "차트에 켜기" : "켜기"}</button>}
     </div>

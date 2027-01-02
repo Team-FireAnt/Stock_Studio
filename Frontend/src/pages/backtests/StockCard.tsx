@@ -9,13 +9,13 @@ import { Empty, Segmented } from "@/components/ui";
 import { at, momentLabel } from "@/lib/clock";
 import { number, percent, plainPercent, toneOf, won } from "@/lib/format";
 import { rangeFeed } from "@/lib/feed";
-import { nameOf, useStocks } from "@/lib/stocks";
+import { byName, nameOf, useStocks } from "@/lib/stocks";
 import { createSavedStore, useStore } from "@/lib/store";
 import type { BacktestResult, Interval, Trade } from "@/lib/types";
 import { EXIT_LABEL, StrategyOrderTable, TradeTable } from "@/strategy/results";
 import { INDICATORS, type Indicator } from "@/vm/indicators";
-import { dotsOf, fillsOf, tradeOfDot } from "./curve";
-import { DotMenu, type DotSpot } from "./DotMenu";
+import { atFillOpen, dotsOf, fillsOf, tradeOfDot } from "./curve";
+import { DotMenu, FillTip, type DotSpot } from "./DotMenu";
 
 // 종목별 차트와 거래(FE-BT-12~16). 차트와 목록은 늘 같은 종목을 보여 준다.
 
@@ -24,6 +24,8 @@ const NO_VOLUME: Indicator[] = [];
 const LINE: ChartSettings = { kind: "line", extended: true, legend: true, indicators: VOLUME, compare: null };
 const NO_OVERLAYS: [] = [];
 const GROUP = "backtest";
+/** 처음에 기간 전체가 보이게 한다. 봉은 한꺼번에 받으므로 다 받은 뒤에 한 번만 맞춘다. */
+const WHOLE = Number.MAX_SAFE_INTEGER;
 const BAR_LENGTHS: { value: Interval; label: string }[] = [{ value: "1m", label: "1분" }, { value: "5m", label: "5분" }, { value: "30m", label: "30분" }];
 const barLength = createSavedStore<Interval | null>("backtest:interval", null);
 
@@ -44,9 +46,10 @@ export function StockCards({ id, result, from, to, picked, onPick }: {
   const traded = useMemo(() => {
     const counts = new Map<string, number>(); // 산 것과 판 것을 따로 센다. 더하면 요약의 거래 횟수다
     for (const fill of fills) counts.set(fill.code, (counts.get(fill.code) ?? 0) + 1);
-    return [...counts];
+    return byName([...counts.keys()]).map((item) => [item, counts.get(item)!] as const);
   }, [fills]);
-  const dots = useMemo(() => dotsOf(fills.filter((fill) => fill.code === code), trades, picked.no, false, nameOf), [fills, code, trades, picked.no]);
+  const mine = useMemo(() => fills.filter((fill) => fill.code === code), [fills, code]);
+  const dots = useMemo(() => atFillOpen(dotsOf(mine, trades, picked.no, false, nameOf)), [mine, trades, picked.no]);
   const feed = useMemo(() => rangeFeed(code, interval, start, end), [code, interval, start, end]);
   const [engine, setEngine] = useState<ChartEngine | null>(null);
   const [spot, setSpot] = useState<DotSpot | null>(null);
@@ -75,8 +78,13 @@ export function StockCards({ id, result, from, to, picked, onPick }: {
         </div>
         <div className="period-chart traded">
           <MarketChart
-            code={code} interval={interval} settings={LINE} feed={feed} overlays={NO_OVERLAYS} dots={dots} group={GROUP} bounded engineRef={setEngine} onDotClick={click}
-            legendExtra={spot && <DotMenu spot={spot} onClose={() => setSpot(null)} onPick={(dot) => onPick(tradeOfDot(dot.id))} />}
+            code={code} interval={interval} settings={LINE} feed={feed} overlays={NO_OVERLAYS} dots={dots} group={GROUP} bounded initialCount={WHOLE} engineRef={setEngine} onDotClick={click}
+            legendExtra={(scene) => (
+              <>
+                {!spot && <FillTip scene={scene} fills={mine} />}
+                {spot && <DotMenu spot={spot} fills={mine} onClose={() => setSpot(null)} onPick={(dot) => onPick(tradeOfDot(dot.id))} />}
+              </>
+            )}
           />
         </div>
         <TradeTable trades={trades} picked={picked.no} onPick={(trade) => onPick(trade.no)} showStock={false} action={(trade) => <button type="button" className="button small" onClick={(event) => { event.stopPropagation(); debug(trade); }}>디버깅</button>} />
@@ -91,7 +99,7 @@ function LeaderCard({ code, interval, start, end }: { code: string; interval: In
     <section className="card stock-card" aria-label="기준 종목 차트">
       <div className="card-head"><h2>기준 종목 차트 <small className="muted">전략이 값을 본 종목의 주가</small></h2></div>
       <div className="picked-trade"><StockName code={code} name={nameOf(code)} size={24} /><span className="soft">코드의 leader가 가리키는 회사예요. 아래 차트와 함께 움직여요.</span></div>
-      <div className="period-chart"><MarketChart code={code} interval={interval} settings={LINE} indicators={NO_VOLUME} feed={feed} overlays={NO_OVERLAYS} group={GROUP} bounded /></div>
+      <div className="period-chart"><MarketChart code={code} interval={interval} settings={LINE} indicators={NO_VOLUME} feed={feed} overlays={NO_OVERLAYS} group={GROUP} bounded initialCount={WHOLE} /></div>
     </section>
   );
 }

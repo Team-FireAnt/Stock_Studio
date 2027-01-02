@@ -46,7 +46,7 @@ export function formProblem(form: BacktestForm, { check, problem }: Checked, day
   if (!check) return problem ?? "코드를 검사하고 있어요.";
   if (!check.ok) return "코드에 틀린 곳이 있어요. 전략을 열어 고쳐 주세요.";
   if (check.kind === "chart") return "매매 규칙이 없는 차트 전략이라 백테스트는 못 해요.";
-  if (form.codes.length === 0) return "사고팔 종목을 하나 이상 골라 주세요.";
+  if (form.codes.length === 0) return "거래 대상 종목을 하나 이상 골라 주세요.";
   if (!form.from || !form.to || daysBetween(days, form.from, form.to).length === 0) return "시세가 있는 기간을 골라 주세요.";
   if (!form.cash || form.cash <= 0) return "시작 금액을 적어 주세요.";
   if (form.fee === null || form.tax === null) return "수수료와 세금을 적어 주세요. 없으면 0이에요.";

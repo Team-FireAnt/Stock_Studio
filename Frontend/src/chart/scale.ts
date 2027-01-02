@@ -171,6 +171,21 @@ export function timeLabels(
 export interface Cluster<T> { items: T[]; x: number; y: number }
 
 /**
+ * 모인 점을 세로로 펼쳤을 때의 자리. 한 줄에 다 서지 못하면 옆으로 줄을 더 세운다.
+ * 자리는 `top`~`bottom`, `left`~`right`를 벗어나지 않는다. 다 설 수 없으면 null이다.
+ */
+export function spreadDots(count: number, x: number, y: number, step: number, bounds: { left: number; right: number; top: number; bottom: number }): { x: number; y: number }[] | null {
+  const rows = Math.min(count, Math.floor((bounds.bottom - bounds.top) / step));
+  if (rows < 1) return null;
+  const columns = Math.ceil(count / rows);
+  if (columns * step > bounds.right - bounds.left) return null;
+  const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
+  const left = clamp(x - ((columns - 1) * step) / 2, bounds.left + step / 2, bounds.right - step / 2 - (columns - 1) * step);
+  const top = clamp(y - ((rows - 1) * step) / 2, bounds.top + step / 2, bounds.bottom - step / 2 - (rows - 1) * step);
+  return Array.from({ length: count }, (_, index) => ({ x: left + Math.floor(index / rows) * step, y: top + (index % rows) * step }));
+}
+
+/**
  * 70% 이상 겹친 점을 하나로 모은다(FE-CHART-22). 겹친 정도는 지름에 견준 겹친 길이다.
  * `points`는 x 순서여야 한다.
  */

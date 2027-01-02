@@ -3,7 +3,7 @@ import { Link } from "@/components/link";
 import { IndicatorButton, IntervalPicker, OverlayEditor } from "@/chart/ChartToolbar";
 import { MarketChart } from "@/chart/MarketChart";
 import { chartSettings, patchChart, type ChartSettings } from "@/chart/settings";
-import { useChartLayer } from "@/chart/useLayer";
+import { useChartLayers } from "@/chart/useLayer";
 import { Icon } from "@/components/Icon";
 import { classes, Dialog, Empty, PopoverButton, useSize } from "@/components/ui";
 import { api, reasonOf } from "@/lib/api";
@@ -13,12 +13,10 @@ import { recentStocks } from "@/lib/settings";
 import { useLiveStock } from "@/lib/stocks";
 import { useStore } from "@/lib/store";
 import { showToast } from "@/lib/toast";
-import type { ChartInterval, Graph, RankingAnswer, Strategy } from "@/lib/types";
+import type { ChartInterval, Graph, RankingAnswer } from "@/lib/types";
 import { useWatchlist } from "@/lib/watchlist";
 import { codeOf, companyId, supplyPartners } from "@/graph/model";
 import { pickStock } from "@/shell/StockSearch";
-import { turnOffChart, turnOnChart, useChartStrategy, useStrategies } from "@/strategy/live";
-import { useCheckState } from "@/strategy/useCheck";
 import { areasOf, boardStore, CELL_LIMIT, cellsOf, commonInterval, divide, fillCells, loadBoard, NAME_LIMIT, patchCell, removeCell, saveBoard, savedBoards, setIntervals, SPLITS, type Area, type Cell } from "./board";
 import "./charts.css";
 
@@ -65,7 +63,6 @@ const topStocks = async (by: "value" | "rise"): Promise<string[]> => (await api.
 function Toolbar() {
   const board = useStore(boardStore);
   const settings = useStore(chartSettings);
-  const chart = useChartStrategy();
   return (
     <div className="card charts-toolbar">
       <div className="segmented split-picker" role="group" aria-label="칸 나누기">
@@ -75,10 +72,7 @@ function Toolbar() {
       </div>
       <IntervalPicker value={commonInterval(cellsOf(board))} onChange={(interval) => boardStore.set((now) => setIntervals(now, interval))} />
       <button type="button" className="charts-button" aria-pressed={board.sync} title="봉 길이가 같은 칸끼리 보는 구간과 십자선을 맞춰요" onClick={() => boardStore.set((now) => ({ ...now, sync: !now.sync }))}><Icon name="crosshair" size={18} /> 함께 움직이기</button>
-      <IndicatorButton buttonClass="charts-button" value={settings.indicators} onChange={(indicators) => patchChart({ indicators })} label={<><Icon name="chart" size={18} /> 지표</>} />
-      <PopoverButton label="차트에 겹쳐 그릴 전략 고르기" buttonClass="charts-button" className="menu" width={300} button={<><Icon name="code" size={18} /> <span className="ellipsis">{chart ? chart.name : "코드 겹쳐 그리기"}</span></>}>
-        {(close) => <StrategyLayers close={close} />}
-      </PopoverButton>
+      <IndicatorButton buttonClass="charts-button" value={settings.indicators} onChange={(indicators) => patchChart({ indicators })} compare={{ value: settings.compare, onChange: (compare) => patchChart({ compare }) }} programs label={<><Icon name="chart" size={18} /> 지표</>} />
       <span className="grow" />
       <PopoverButton label="칸 채우기" buttonClass="charts-button" align="right" className="menu" button="칸 채우기">{(close) => <FillMenu close={close} />}</PopoverButton>
       <PopoverButton label="배치 저장하고 불러오기" buttonClass="charts-button" align="right" width={320} button="배치 저장">{(close) => <SavedMenu close={close} />}</PopoverButton>
@@ -98,32 +92,6 @@ function SplitIcon({ id }: { id: string }) {
       })}
     </svg>
   );
-}
-
-/** 켜 둔 차트 전략을 칸마다 그린다(FE-MULTI-05). 하나만 켤 수 있어서 고르면 바꿔 켠다. */
-function StrategyLayers({ close }: { close: () => void }) {
-  const { strategies, query } = useStrategies();
-  const on = useChartStrategy();
-  return (
-    <>
-      <button type="button" className="menu-item" aria-pressed={!on} onClick={() => { turnOffChart(); close(); }}><span className="grow">겹치지 않기</span>{!on && <Icon name="check" size={16} />}</button>
-      <hr />
-      {strategies.map((strategy) => <LayerItem key={strategy.id} strategy={strategy} on={on?.id === strategy.id} close={close} />)}
-      {query.data && strategies.length === 0 && <p className="menu-note">아직 전략이 없어요.</p>}
-      <p className="menu-note">차트 전략만 그려요. 매매 전략은 서버에서 돌아서 차트에 그리지 않아요. <Link to="/strategies/new" className="link" onClick={close}>전략 만들기</Link></p>
-    </>
-  );
-}
-
-function LayerItem({ strategy, on, close }: { strategy: Strategy; on: boolean; close: () => void }) {
-  const { check, problem } = useCheckState(strategy.source);
-  const chart = check?.ok === true && check.kind === "chart";
-  const about = problem ? "검사하지 못했어요" : !check ? "검사하는 중" : !check.ok ? "틀린 곳이 있어요" : chart ? "차트만 그려요" : "매매 전략";
-  const pick = () => {
-    if (!on) turnOnChart(strategy); // 다른 것이 켜져 있으면 바꾸지 않고 까닭을 알린다(FE-STRAT-11)
-    close();
-  };
-  return <button type="button" className="menu-item" aria-pressed={on} disabled={!chart} onClick={pick}><span className="grow ellipsis">{strategy.name}</span>{on ? <Icon name="check" size={16} /> : <small className="muted">{about}</small>}</button>;
 }
 
 function FillMenu({ close }: { close: () => void }) {
@@ -209,7 +177,7 @@ const PRICE_KINDS = ["sma", "ema", "bollinger", "vwap"];
 function ChartCell({ cell, code, area, group, alone }: { cell: Cell; code: string; area: Area; group: string | null; alone: boolean }) {
   const [box, size] = useSize<HTMLDivElement>();
   const stock = useLiveStock(code);
-  const layer = useChartLayer(code);
+  const layers = useChartLayers(code);
   const settings = useStore(chartSettings);
   const [overlaying, setOverlaying] = useState(false);
   // 작은 칸에는 글자를 줄이고, 더 작으면 아래쪽 칸을 접는다(FE-MULTI-06).
@@ -240,7 +208,7 @@ function ChartCell({ cell, code, area, group, alone }: { cell: Cell; code: strin
         </PopoverButton>
       </header>
       <div ref={box} className="cell-body">
-        {size.width > 0 && <MarketChart code={code} interval={cell.interval} settings={shown} strategy={layer} group={group} compact={compact} untitled initialCount={Math.max(40, Math.round(size.width / 5))} className={tiny ? "tiny" : undefined} />}
+        {size.width > 0 && <MarketChart code={code} interval={cell.interval} settings={shown} layers={layers} group={group} compact={compact} untitled initialCount={Math.max(40, Math.round(size.width / 5))} className={tiny ? "tiny" : undefined} />}
       </div>
       {overlaying && <Dialog title={`${name}에 겹쳐 그리기`} width={420} onClose={() => setOverlaying(false)}><OverlayEditor code={code} /></Dialog>}
     </section>

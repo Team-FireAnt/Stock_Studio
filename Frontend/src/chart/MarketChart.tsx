@@ -9,12 +9,12 @@ import { createStore, useStore } from "@/lib/store";
 import type { ChartInterval, StrategyOrder } from "@/lib/types";
 import { composeIndicators, type Indicator } from "@/vm/indicators";
 import type { RunOutput } from "@/vm/run";
-import { ChartView, LatestButton } from "./ChartView";
+import { ChartView, LatestButton, type ChartScene } from "./ChartView";
 import { DrawingHistory, newDrawingId, TEXT_LIMIT } from "./drawings";
 import { EMPTY_DATA, type ChartEngine } from "./engine";
 import { Legend, type LegendSignal } from "./Legend";
 import type { Anchor, ChartData, Drawing, LevelLine, LineSeries, PaneSpec, ShapeMark, Tool, TradeDot } from "./model";
-import { chartSettings, readDrawings, readOverlays, saveDrawings, saveOverlays, type ChartSettings, type OverlaySetting } from "./settings";
+import { CHART_STRATEGY_LIMIT, chartSettings, readDrawings, readOverlays, saveDrawings, saveOverlays, type ChartSettings, type OverlaySetting } from "./settings";
 import { useCompanions } from "./useCompanions";
 import { useFeed, useRun } from "./useRun";
 
@@ -29,6 +29,9 @@ export interface StrategyLayer {
   preview?: boolean;
 }
 
+const NO_LAYERS: StrategyLayer[] = [];
+const LAYER_SLOTS = Array.from({ length: CHART_STRATEGY_LIMIT }, (_, index) => index);
+
 export interface MarketChartProps {
   code: string;
   interval: ChartInterval;
@@ -38,6 +41,8 @@ export interface MarketChartProps {
   feed?: ChartFeed;
   leaderFeed?: (code: string) => ChartFeed | null;
   strategy?: StrategyLayer | null;
+  /** 켜 둔 차트 전략들. `strategy`를 주면 그것만 그린다. */
+  layers?: StrategyLayer[];
   dots?: TradeDot[];
   levels?: LevelLine[];
   overlays?: OverlaySetting[];
@@ -55,7 +60,8 @@ export interface MarketChartProps {
   onBarClick?: (t: number, price: number) => void;
   onDotClick?: (dots: TradeDot[], x: number, y: number) => void;
   onRun?: (output: RunOutput | null, problem: string | null) => void;
-  legendExtra?: ReactNode;
+  /** 범례 옆에 더 그릴 것. 마우스가 있는 곳을 알아야 하면 함수로 준다. */
+  legendExtra?: ReactNode | ((scene: ChartScene) => ReactNode);
 }
 
 const NO_DOTS: TradeDot[] = [];
@@ -68,7 +74,7 @@ export function MarketChart(props: MarketChartProps) {
   const indicators = props.indicators ?? settings.indicators;
   const stock = useStock(isIndexCode(code) ? null : code);
   const name = isIndexCode(code) ? nameOf(code) : stock?.name ?? nameOf(code);
-  const feed = useMemo(() => props.feed ?? feedOf(code, interval, settings.extended), [props.feed, code, interval, settings.extended]);
+  const feed = useMemo(() => props.feed ?? feedOf(code, interval), [props.feed, code, interval]);
   const version = useFeed(feed);
   const [engine, setEngine] = useState<ChartEngine | null>(null);
   const intraday = isIntraday(interval);
@@ -76,15 +82,19 @@ export function MarketChart(props: MarketChartProps) {
   // ---------------------------------------------------------------- 지표와 전략
   const program = useMemo(() => composeIndicators(isIndexCode(code) ? indicators.filter((item) => item.kind !== "volume" && item.kind !== "vwap") : indicators, intraday), [indicators, intraday, code]);
   const study = useRun(program.source, feed);
-  const layer = useRun(strategy?.source ?? null, feed, { orders: strategy?.orders, leaderFeed: props.leaderFeed });
+  const shown = useMemo(() => (strategy ? [strategy] : props.layers ?? NO_LAYERS), [strategy, props.layers]);
+  // 훅의 수가 바뀌지 않게 자리 수만큼 늘 둔다. 빈 자리는 아무것도 돌리지 않는다.
+  const runs = LAYER_SLOTS.map((index) => useRun(shown[index]?.source ?? null, feed, { orders: shown[index]?.orders, leaderFeed: props.leaderFeed }));
+  const outputs = runs.map((run) => run.output);
+  const problems = runs.map((run) => run.problem);
   const { onRun } = props;
-  useEffect(() => onRun?.(layer.output, layer.problem), [onRun, layer.output, layer.problem]);
+  useEffect(() => onRun?.(outputs[0], problems[0]), [onRun, outputs[0], problems[0]]);
 
   // ---------------------------------------------------------------- 겹쳐 그리기
   const [ownOverlays, setOwnOverlays] = useOverlays(code);
-  const overlays = (props.overlays ?? ownOverlays).filter((item) => item.on && item.code !== code);
+  const overlays = (props.overlays ?? ownOverlays).filter((item) => item.code !== code);
   const compare = interval === "tick" || isIndexCode(code) ? null : settings.compare;
-  const companions = useCompanions([...overlays.map((item) => item.code), ...(compare ? [compare] : [])], feed, interval, settings.extended, version);
+  const companions = useCompanions([...overlays.map((item) => item.code), ...(compare ? [compare] : [])], feed, interval, true, version);
 
   // ---------------------------------------------------------------- 그린 것
   const [tool, setTool] = useState<Tool>("cursor");
@@ -104,25 +114,28 @@ export function MarketChart(props: MarketChartProps) {
     }
     const allLevels: LevelLine[] = [...levels, ...program.levels.map((level) => ({ ...level, color: "gray", unit: "", dashed: true }))];
     const marks: ShapeMark[] = [];
-    if (layer.output && strategy) {
-      const offset = layer.output.start - bars.base;
-      for (const plot of layer.output.plots) {
+    shown.forEach((_, slot) => {
+      const output = outputs[slot];
+      if (!output) return;
+      const offset = output.start - bars.base;
+      const own = slot === 0 ? "code" : `code${slot}`;
+      for (const plot of output.plots) {
         const pane = plot.panel ? `code:${plot.panel}` : "";
         if (pane && !panes.some((item) => item.id === pane)) panes.push({ id: pane, title: plot.panel, weight: 0.26 });
-        lines.push({ id: `code:${plot.panel}:${plot.name}`, name: plot.name, color: plot.color, pane, values: plot.values, offset, unit: plot.unit, width: 2 });
+        lines.push({ id: `${own}:${plot.panel}:${plot.name}`, name: plot.name, color: plot.color, pane, values: plot.values, offset, unit: plot.unit, width: 2 });
       }
-      for (const level of layer.output.hlines) {
+      for (const level of output.hlines) {
         const pane = level.panel ? `code:${level.panel}` : "";
         if (pane && !panes.some((item) => item.id === pane)) panes.push({ id: pane, title: level.panel, weight: 0.26 });
         allLevels.push({ value: level.value, color: level.color, pane, unit: level.unit, dashed: true, label: true });
       }
-      marks.push(...layer.output.markers);
-    }
+      marks.push(...output.markers);
+    });
     return {
       ...EMPTY_DATA,
-      bars, interval, viewKey: `${code}|${interval}|${settings.extended}|${props.feed ? "range" : "live"}`,
+      bars, interval, viewKey: `${code}|${interval}|${props.feed ? "range" : "live"}`,
       kind: interval === "tick" ? "line" : settings.kind, showVolume, lines, levels: allLevels, marks, dots,
-      overlays: overlays.map((item, index) => ({ code: item.code, name: nameOf(item.code), kind: item.kind, color: item.color, bars: companions[index].bars })),
+      overlays: overlays.map((item, index) => ({ code: item.code, name: nameOf(item.code), kind: "line", color: item.color, bars: companions[index].bars })),
       compare: compare ? { code: compare, name: nameOf(compare), color: "gray", bars: companions[overlays.length].bars } : null,
       drawings: drawings.now,
       previousClose: !intraday ? null : cursor ? closeBefore(bars, cursor.t) : props.feed ? null : stock?.prev_close ?? null,
@@ -131,14 +144,15 @@ export function MarketChart(props: MarketChartProps) {
     };
     // version은 봉이 붙거나 바뀐 것을 알린다. bars 객체는 그대로다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [version, bars, study.output, layer.output, program, settings, overlays.map((item) => item.code + item.kind + item.color).join(), compare, companions, drawings.now, dots, levels, cursor, bounded, compact, showVolume, stock?.prev_close, name, feed.loadingOlder]);
+  }, [version, bars, study.output, shown, ...outputs, program, settings, overlays.map((item) => item.code + item.kind + item.color).join(), compare, companions, drawings.now, dots, levels, cursor, bounded, compact, showVolume, stock?.prev_close, name, feed.loadingOlder]);
 
   const { show: showStudy } = study;
-  const { show: showLayer } = layer;
+  const showLayers = runs.map((run) => run.show);
   const onView = useCallback((range: { from: number; to: number }) => {
     showStudy(range.from, range.to);
-    showLayer(range.from, range.to);
-  }, [showStudy, showLayer]);
+    for (const show of showLayers) show(range.from, range.to);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showStudy, ...showLayers]);
   const { engineRef } = props;
   const receiveEngine = useCallback((next: ChartEngine | null) => {
     setEngine(next);
@@ -152,7 +166,11 @@ export function MarketChart(props: MarketChartProps) {
     return () => window.removeEventListener("keydown", key);
   }, [drawable, tool]);
 
-  const signals = useMemo<LegendSignal[]>(() => (strategy && !strategy.preview ? [{ name: strategy.name, conditions: layer.output?.conditions ?? [], problem: layer.problem }] : []), [strategy, layer.output, layer.problem]);
+  const signals = useMemo<LegendSignal[]>(
+    () => shown.flatMap((item, slot) => (item.preview ? [] : [{ name: item.name, conditions: outputs[slot]?.conditions ?? [], problem: problems[slot] }])),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [shown, ...outputs, ...problems],
+  );
   const empty = feed.status === "ready" && bars.length === 0;
 
   return (
@@ -175,7 +193,7 @@ export function MarketChart(props: MarketChartProps) {
               {bars.length > 0 && (settings.legend || strategy) && (
                 <Legend scene={scene} data={data} name={props.untitled ? null : name} signals={signals} notes={program.skipped} narrow={compact} onRemoveOverlay={props.overlays ? undefined : (removed) => setOwnOverlays((now) => now.filter((item) => item.code !== removed))} />
               )}
-              {props.legendExtra}
+              {typeof props.legendExtra === "function" ? props.legendExtra(scene) : props.legendExtra}
               {feed.loadingOlder && <span className="chart-loading"><span className="spinner" /> 옛 봉을 불러오는 중</span>}
               {feed.status === "loading" && bars.length === 0 && <div className="chart-cover"><span className="spinner" /><span className="visually-hidden">차트를 불러오는 중</span></div>}
               {feed.status === "error" && bars.length === 0 && <div className="chart-cover"><Problem error={feed.error} onRetry={() => void feed.reload()} title="차트를 읽지 못했어요" /></div>}

@@ -10,7 +10,7 @@ const { calls, clock, vm } = vi.hoisted(() => {
   const calls: { name: string; times: number[]; leader: number[] }[] = [];
   const clock = { now: 0 };
   const evaluated = (bars: VmBars[]): Evaluated => ({
-    ok: true, errors: [], markers: [], fills: [], hlines: [], conditions: [], position: null,
+    ok: true, errors: [], markers: [], orders: [], hlines: [], conditions: [], position: null,
     plots: [{ name: "값", color: "", panel: "", unit: "", values: Float64Array.from(bars[0].rows, (row) => row[0]) }],
   }) as unknown as Evaluated;
   let sessions = 0;

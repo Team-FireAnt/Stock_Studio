@@ -15,7 +15,7 @@ import { KEYS } from "@/lib/user-socket";
 import { useStrategies } from "@/strategy/live";
 import { CodeDialog } from "./CodeDialog";
 import { CompareCard } from "./CompareCard";
-import { worstTrade } from "./curve";
+import { EQUITY_INTERVAL, worstTrade } from "./curve";
 import { EquityCard } from "./EquityCard";
 import { firstChoice, formOf, lastPeriod, savedForm, type BacktestForm } from "./form";
 import { SettingsCard } from "./Settings";
@@ -71,7 +71,7 @@ function useForm(opened: Backtest | null) {
   const [search] = useSearchParams();
   const wanted = Number(search.get("strategy")) || null;
   const days = useMarketDays().data?.days;
-  const { strategies } = useStrategies();
+  const { strategies, query } = useStrategies();
   const [form, setForm] = useState<BacktestForm>(() => {
     const saved = savedForm.get();
     const codes = saved.codes.length ? saved.codes : runSettings.get().codes;
@@ -93,6 +93,13 @@ function useForm(opened: Backtest | null) {
     const period = lastPeriod(days.filter((day) => day.ready).map((day) => day.day), 5);
     if (period) setForm((now) => (now.from && now.to ? now : { ...now, ...period }));
   }, [days, form.from, form.to]);
+  const loaded = query.data !== undefined;
+  useEffect(() => {
+    // 저장해 둔 전략이 지워졌거나 다른 서버의 것이면 안 고른 것으로 되돌린다. 아래에서 첫 전략을 다시 고른다.
+    const gone = form.strategyId;
+    if (!loaded || gone === null || gone === opened?.request.strategy_id || strategies.some((item) => item.id === gone)) return;
+    setForm((now) => (now.strategyId === gone ? { ...now, strategyId: null } : now));
+  }, [loaded, strategies, form.strategyId, opened]);
   const lost = opened !== null && opened.request.strategy_id === null; // 지운 전략의 결과. 설정 칸에는 그때의 코드가 골라진다(FE-BT-04)
   useEffect(() => {
     if (form.strategyId !== null || lost || strategies.length === 0) return;
@@ -114,7 +121,7 @@ function useRunner(form: BacktestForm) {
     savedForm.set(form);
     try {
       const made = await api.post<Backtest>(KEYS.backtests, {
-        strategy_id: strategyId, source, codes: form.codes, from: form.from, to: form.to, cash: form.cash, fee_pct: form.fee, tax_pct: form.tax, equity_interval: "5m",
+        strategy_id: strategyId, source, codes: form.codes, from: form.from, to: form.to, cash: form.cash, fee_pct: form.fee, tax_pct: form.tax, equity_interval: EQUITY_INTERVAL,
       });
       setQueryData<Backtest>(`${KEYS.backtests}/${made.id}`, made);
       invalidate((key) => key === KEYS.backtests);
@@ -218,7 +225,7 @@ function ResultCards({ backtest, result }: { backtest: Backtest; result: Backtes
   const pick = useCallback((no: number) => setSearch({ trade: String(no) }, { replace: true, preventScrollReset: true }), [setSearch]);
   return (
     <>
-      <EquityCard result={result} cash={backtest.request.cash} picked={picked?.no ?? null} onPick={pick} />
+      <EquityCard result={result} cash={backtest.request.cash} interval={backtest.request.equity_interval} picked={picked?.no ?? null} onPick={pick} />
       {picked ? <StockCards id={backtest.id} result={result} from={backtest.request.from} to={backtest.request.to} picked={picked} onPick={pick} /> : <NoTradeCard result={result} />}
     </>
   );

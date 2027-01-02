@@ -98,6 +98,9 @@ export function stockOf(code: string): Stock | null | undefined {
   return known.get().get(code);
 }
 
+/** 종목을 이름의 가나다순으로 세운다. 이름을 모르는 종목은 코드로 견준다. */
+export const byName = (codes: readonly string[]): string[] => [...codes].sort((a, b) => nameOf(a).localeCompare(nameOf(b), "ko"));
+
 export function nameOf(code: string): string {
   if (code === "KOSPI") return "코스피";
   if (code === "KOSDAQ") return "코스닥";

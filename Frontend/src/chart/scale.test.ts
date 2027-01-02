@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampView, clusterDots, emptySpan, include, indexAt, niceTicks, padSpan, timeLabels, valueAt, visibleRange, xOf, yOf, zoomAt } from "./scale";
+import { clampView, clusterDots, spreadDots, emptySpan, include, indexAt, niceTicks, padSpan, timeLabels, valueAt, visibleRange, xOf, yOf, zoomAt } from "./scale";
 
 const KST_0900 = Date.parse("2026-12-30T00:00:00Z") / 1000; // 한국 시각 09:00
 
@@ -92,6 +92,18 @@ describe("겹친 점", () => {
     // 지름 10에서 3만큼 떨어지면 7이 겹친다.
     expect(clusterDots([dot(0), dot(3)], 5)).toHaveLength(1);
     expect(clusterDots([dot(0), dot(3.1)], 5)).toHaveLength(2);
+  });
+  it("모인 점을 세로로 펼치고, 칸을 벗어나지 않게 옮긴다", () => {
+    const bounds = { left: 0, right: 200, top: 0, bottom: 100 };
+    expect(spreadDots(3, 100, 50, 16, bounds)).toEqual([{ x: 100, y: 34 }, { x: 100, y: 50 }, { x: 100, y: 66 }]);
+    expect(spreadDots(3, 100, 2, 16, bounds)!.map((spot) => spot.y)).toEqual([8, 24, 40]);
+  });
+  it("한 줄에 다 서지 못하면 옆으로 줄을 더 세우고, 그래도 못 서면 펼치지 않는다", () => {
+    const bounds = { left: 0, right: 200, top: 0, bottom: 100 };
+    const spots = spreadDots(8, 100, 50, 16, bounds)!;
+    expect(new Set(spots.map((spot) => spot.x)).size).toBe(2);
+    expect(spots.every((spot) => spot.y >= 8 && spot.y <= 92)).toBe(true);
+    expect(spreadDots(500, 100, 50, 16, bounds)).toBeNull();
   });
   it("가로가 가까워도 높이가 멀면 따로 둔다", () => {
     expect(clusterDots([dot(0, 0), dot(1, 40), dot(2, 1)], 5).map((cluster) => cluster.items.length)).toEqual([2, 1]);

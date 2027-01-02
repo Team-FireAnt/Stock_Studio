@@ -111,8 +111,12 @@ export function Loaded<T>({ query, children, rows, empty }: {
 }
 
 /** 부른 곳 아래에 뜨는 창. 바깥을 누르거나 Esc를 누르면 닫힌다. */
-export function Popover({ anchor, onClose, children, align = "left", width, className, label }: {
+export function Popover({ anchor, onClose, children, align = "left", width, className, label, gap = 6, below: onlyBelow = false }: {
   anchor: HTMLElement | null; onClose: () => void; children: ReactNode; align?: "left" | "right"; width?: number; className?: string; label?: string;
+  /** 늘 아래에 연다. 아래가 모자라면 위로 뒤집지 않고, 뒤의 화면을 모자란 만큼 올린다. */
+  below?: boolean;
+  /** 부른 곳과의 틈. 0보다 작으면 테두리가 겹쳐 하나로 이어져 보인다. */
+  gap?: number;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<CSSProperties>({ visibility: "hidden" });
@@ -127,18 +131,30 @@ export function Popover({ anchor, onClose, children, align = "left", width, clas
 
   useLayoutEffect(() => {
     if (!anchor || !box.current) return;
+    let made = false;
+    const makeRoom = (short: number) => {
+      if (made) return;
+      made = true;
+      for (let parent = anchor.parentElement; parent; parent = parent.parentElement) {
+        const flow = getComputedStyle(parent).overflowY;
+        if ((flow === "auto" || flow === "scroll") && parent.scrollHeight > parent.clientHeight) return parent.scrollBy({ top: short });
+      }
+      window.scrollBy({ top: short });
+    };
     const position = () => {
       const target = anchor.getBoundingClientRect();
       const own = box.current!.getBoundingClientRect();
       const edge = 8;
       let left = align === "right" ? target.right - own.width : target.left;
       left = Math.max(edge, Math.min(window.innerWidth - own.width - edge, left));
-      const below = target.bottom + 6;
+      const below = target.bottom + gap;
       const room = window.innerHeight - below - edge;
-      const flip = own.height > room && target.top > room;
+      const flip = !onlyBelow && own.height > room && target.top > room;
+      if (onlyBelow && box.current!.scrollHeight > room) makeRoom(box.current!.scrollHeight - room);
+      box.current!.dataset.side = flip ? "above" : "below";
       setPlace({
-        left, top: flip ? Math.max(edge, target.top - 6 - own.height) : below,
-        maxHeight: flip ? target.top - 6 - edge : Math.max(160, room),
+        left, top: flip ? Math.max(edge, target.top - gap - own.height) : below,
+        maxHeight: flip ? target.top - gap - edge : Math.max(160, room),
       });
     };
     // 뒤의 화면을 굴리면 단추를 따라간다. 창 안을 굴리는 것은 상관없다.
@@ -155,7 +171,7 @@ export function Popover({ anchor, onClose, children, align = "left", width, clas
       window.removeEventListener("resize", position);
       window.removeEventListener("scroll", scrolled, true);
     };
-  }, [anchor, align]);
+  }, [anchor, align, gap, onlyBelow]);
 
   useEffect(() => {
     const press = (event: PointerEvent) => {

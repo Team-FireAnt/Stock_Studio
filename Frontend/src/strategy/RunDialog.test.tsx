@@ -14,7 +14,7 @@ const turnOnTrade = vi.hoisted(() => vi.fn());
 const turnOnChart = vi.hoisted(() => vi.fn());
 vi.mock("@/vm/client", () => ({ checkSource }));
 vi.mock("./account", () => ({ brokerName: () => "증권사", useAccount: () => ({ data: undefined }), useConnection: () => ({ ...useStore(account), reload: () => {} }) }));
-vi.mock("./live", () => ({ turnOnTrade, turnOnChart, turnOffChart: () => {}, turnOffTrade: () => {}, useLive: () => ({ on: null }), useChartStrategy: () => null }));
+vi.mock("./live", () => ({ turnOnTrade, turnOnChart, turnOffChart: () => {}, turnOffTrade: () => {}, useLive: () => ({ on: null }), useChartStrategies: () => [] }));
 vi.mock("@/lib/stocks", async (original) => ({ ...(await original<object>()), useStocks: () => new Map() }));
 
 import { OnOff, StrategyAbout } from "./OnOff";

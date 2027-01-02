@@ -6,7 +6,7 @@ import { quoted } from "@/lib/hangul";
 import { runSettings } from "@/lib/settings";
 import { nameOf, useStocks } from "@/lib/stocks";
 import type { Strategy } from "@/lib/types";
-import { pickStock } from "@/shell/StockSearch";
+import { pickStocks } from "@/shell/StockSearch";
 import { brokerName, useAccount, useConnection } from "./account";
 import { turnOnTrade, useLive } from "./live";
 import { useCheckState } from "./useCheck";
@@ -35,15 +35,14 @@ export function RunDialog({ strategy, onClose, codes: first }: { strategy: Strat
     if (checkProblem) return checkProblem;
     if (check && !check.ok) return "코드에 틀린 곳이 있어서 켤 수 없어요.";
     if (check?.kind === "chart") return "차트에 그리기만 하는 전략이라 주문을 내지 않아요.";
-    if (codes.length === 0) return "사고팔 종목을 하나 이상 골라 주세요.";
+    if (codes.length === 0) return "거래 대상 종목을 하나 이상 골라 주세요.";
     if (fee === null || tax === null) return "수수료와 세금을 적어 주세요. 없으면 0이에요.";
     return null;
   }, [other, on, check, checkProblem, codes, fee, tax]);
   const waiting = !check || !connection; // 어느 계좌로 주문이 나가는지 알기 전에는 켜지 않는다(FE-ACCT-04)
 
   const add = async () => {
-    const stock = await pickStock({ title: "사고팔 종목 고르기", action: "더하기", exclude: codes });
-    if (stock) setCodes((now) => (now.includes(stock.code) || now.length >= RUN_CODES ? now : [...now, stock.code]));
+    setCodes(await pickStocks({ title: "거래 대상 종목 고르기", action: "넣기", chosen: codes, limit: RUN_CODES }));
   };
   const start = async () => {
     if (problem || waiting || fee === null || tax === null) return;
@@ -70,7 +69,7 @@ export function RunDialog({ strategy, onClose, codes: first }: { strategy: Strat
           {check?.leader && <span className="muted"> · 기준 종목 {nameOf(check.leader.code)}</span>}
         </p>
         <div className="field">
-          <span className="label">사고팔 종목 ({codes.length}/{RUN_CODES})</span>
+          <span className="label">거래 대상 종목 ({codes.length}/{RUN_CODES})</span>
           <ul className="run-codes">
             {codes.map((code) => (
               <li key={code}>
@@ -79,7 +78,7 @@ export function RunDialog({ strategy, onClose, codes: first }: { strategy: Strat
               </li>
             ))}
           </ul>
-          <button type="button" className="button small" disabled={codes.length >= RUN_CODES} onClick={() => void add()}><Icon name="plus" size={16} /> 종목 더하기</button>
+          <button type="button" className="button small" onClick={() => void add()}><Icon name="plus" size={16} /> 종목 더하기</button>
         </div>
         <div className="run-costs">
           <div className="field">

@@ -6,7 +6,6 @@ import { MarketChart } from "@/chart/MarketChart";
 import { chartSettings, patchChart } from "@/chart/settings";
 import { Tabs } from "@/components/ui";
 import { number, percent, shortWon, signed, toneOf } from "@/lib/format";
-import { isIntraday } from "@/lib/intervals";
 import { marketSocket } from "@/lib/market-socket";
 import { chartInterval } from "@/lib/settings";
 import { useStore } from "@/lib/store";
@@ -69,9 +68,6 @@ function IndexChart({ code }: { code: IndexCode }) {
           <IntervalPicker value={interval} onChange={setInterval} tick={false} />
           <KindPicker value={settings.kind} onChange={(kind) => patchChart({ kind })} />
           <IndicatorButton value={settings.indicators} onChange={(indicators) => patchChart({ indicators })} />
-          {isIntraday(interval) && (
-            <button type="button" className="toolbar-button" aria-pressed={settings.extended} title="장 시작 전(08:00~09:00)과 장 마감 뒤(15:40~20:00)의 봉" onClick={() => patchChart({ extended: !settings.extended })}>장 전후</button>
-          )}
           <span className="grow" />
           <button type="button" className="toolbar-button" aria-pressed={settings.legend} title="차트 위의 값 보이기" onClick={() => patchChart({ legend: !settings.legend })}>범례</button>
         </div>

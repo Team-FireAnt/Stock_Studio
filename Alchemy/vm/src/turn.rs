@@ -22,6 +22,8 @@ use crate::runner::{Execution, Handled, OrderUpdate, Settings, StopMode, Trade, 
 #[derive(Debug, Clone, Default)]
 pub struct Trading {
     pub holding: Holding,
+    /// 지금 가진 것을 몇 번에 나눠 샀는지. 모두 팔면 0이다.
+    buys: u32,
     /// 체결을 기다리는 주문. 종목마다 하나뿐이다(명세 5.6).
     pub waiting: Option<Order>,
     /// 손절하려고 거둬 달라고 한 주문. 거뒀다는 답이 오기 전에는 더 체결될 수 있다.
@@ -72,6 +74,19 @@ pub(crate) struct Money {
     pub account: Account,
     pub sales: Sales,
     order_count: i64,
+}
+
+impl Trading {
+    /// 밖에서 알려 준 보유로 바꾼다.
+    pub(crate) fn set_holding(&mut self, holding: Holding, max_buys: u32) {
+        self.buys = match (holding.shares, self.buys) {
+            (0, _) => 0,
+            // 몇 번에 나눠 샀는지 모른다. 정한 횟수보다 많이 살 수 있으므로 더 사지 않는다.
+            (_, 0) => max_buys,
+            (_, known) => known,
+        };
+        self.holding = holding;
+    }
 }
 
 impl Money {
@@ -255,6 +270,7 @@ impl Turn<'_> {
                     return;
                 };
                 holding.buy(shares, price, fee);
+                self.trading.buys += 1;
                 (shares, fee, 0, None)
             }
             Side::Sell => {
@@ -263,6 +279,9 @@ impl Turn<'_> {
                 let (fee, tax) = self.money.account.receive(amount);
                 let profit = holding.sell(shares, price, fee + tax);
                 let is_closed = holding.shares == 0;
+                if is_closed {
+                    self.trading.buys = 0;
+                }
                 self.money.sales.add(amount - fee - tax, profit, is_closed);
                 (shares, fee, tax, Some(profit))
             }
@@ -499,7 +518,10 @@ impl Turn<'_> {
         let held = self.trading.holding.shares;
         let is_busy = self.trading.waiting.is_some() || self.trading.closing.is_some();
         let (is_possible, shares) = match order.side {
-            Side::Buy => (held == 0, shares),
+            Side::Buy => (
+                held == 0 || self.trading.buys < self.plan.module.max_buys,
+                shares,
+            ),
             Side::Sell => (held > 0, shares.min(held)),
         };
         if shares < 1 || !is_possible || is_busy {
@@ -770,13 +792,21 @@ impl Turn<'_> {
                 let (fee, tax) = (i128::from(*fee), i128::from(*tax));
                 let profit = match order.side {
                     Side::Buy => {
+                        // 한 주문이 나뉘어 체결돼도 한 번 산 것이다.
+                        if order.filled == 0 || holding.shares == 0 {
+                            self.trading.buys += 1;
+                        }
                         holding.buy(*shares, *price, fee);
                         None
                     }
                     Side::Sell => {
                         let profit = holding.sell(*shares, *price, fee + tax);
                         let income = i128::from(*price) * i128::from(*shares) - fee - tax;
-                        self.money.sales.add(income, profit, holding.shares == 0);
+                        let is_closed = holding.shares == 0;
+                        if is_closed {
+                            self.trading.buys = 0;
+                        }
+                        self.money.sales.add(income, profit, is_closed);
                         Some(profit)
                     }
                 };

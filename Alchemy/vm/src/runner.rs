@@ -235,7 +235,8 @@ impl Runner {
 
     /// 밖에서 알려 준 보유로 바꾼다.
     pub fn set_holding(&mut self, stock: usize, holding: Holding) {
-        self.stocks[stock].trading.holding = holding;
+        let max_buys = self.plan.module.max_buys;
+        self.stocks[stock].trading.set_holding(holding, max_buys);
     }
 
     pub fn sales(&self) -> &Sales {

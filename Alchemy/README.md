@@ -90,7 +90,7 @@ alchemy.evaluate({ source, code, bars: [bars] });   // 선, 표식, 마지막 �
 ## 시험
 
 ```bash
-cargo test --locked                       # Rust 시험 174개
+cargo test --locked                       # Rust 시험 180개
 node --test browser/alchemy.test.js       # 브라우저 시험 25개. ./build.sh 다음에 돌린다
 cargo clippy --workspace --all-targets    # 경고가 없어야 한다
 cargo fmt --all --check
@@ -110,6 +110,7 @@ cargo fmt --all --check
 | 5.1, 5.7, 6.2, 13.9의 표, V01·V03·V04·V06, E01~E07, X01, X13의 정량 주문, A-01, A-04~A-07 | `vm/tests/execution.rs` |
 | 지정가: X04, X14, X23, T-08 | `vm/tests/limits.rs` |
 | 손절과 장중 실행: 8.3의 표, X12, X15, X19의 마지막, S-04, T-02, T-03 | `vm/tests/stops.rs` |
+| 나눠 사기: 7.3의 표, X03 | `vm/tests/buys.rs` |
 | 만들어지는 봉으로 사고팔기(명세에 없다) | `vm/tests/forming.rs` |
 | 차트 전략과 매매 기록: X19, X21, I02 | `vm/tests/chart.rs` |
 | 회사 관계: G01, G03, X05의 관계 부분, S-02 | `vm/tests/relations.rs` |
@@ -125,7 +126,6 @@ cargo fmt --all --check
 | 사례 | 까닭 |
 |---|---|
 | X02, X13의 `buy_max` | 금액이나 남은 현금으로 사는 것(R15)은 제안이다. 쓰면 `E_UNIT`, `E_NAME`으로 알린다 |
-| X03 | 분할 매수 `max_buys`(R14)는 제안이다. 쓰면 `E_GUARD`로 알린다 |
 | X05의 계약 부분, X18 | 계약 체결·해지(R07)는 문법과 데이터 모양이 협의 전이다. 쓰면 `E_NAME`으로 알린다 |
 | X06 | 0으로 나누면 그 식만 모름으로 보는 것(R18)은 제안이다. 지금은 까닭을 알리고 그 실행을 멈춘다 |
 | X09 | 장중에 기록을 켜고 끄는 것(R05)은 제안이다 |

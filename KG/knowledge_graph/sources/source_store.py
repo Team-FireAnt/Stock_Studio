@@ -54,28 +54,20 @@ def save_disclosures(
 def save_filed_times(
     connection: Connection, disclosures: Sequence[FiledDisclosure]
 ) -> None:
-    """나온 시각을 고쳐 적고, 접수일이 나온 날과 다르면 접수일을 남긴다."""
+    """공시가 나온 시각만 고쳐 적는다."""
     with connection.transaction(), connection.cursor() as cursor:
         cursor.execute(
-            "CREATE TEMP TABLE filed_times (id text PRIMARY KEY, day date, "
+            "CREATE TEMP TABLE filed_times (id text PRIMARY KEY, "
             "published_at timestamptz, time_known boolean) ON COMMIT DROP"
         )
         with cursor.copy("COPY filed_times FROM STDIN") as copy:
             for item in disclosures:
                 moment = convert_moment(item.published_at)
-                copy.write_row(
-                    (item.id, item.accepted_on, moment, item.is_time_known)
-                )
+                copy.write_row((item.id, moment, item.is_time_known))
         cursor.execute(
             "UPDATE 원본.disclosures AS old SET "
             "published_at = new.published_at, time_known = new.time_known "
             "FROM filed_times AS new WHERE old.id = new.id"
-        )
-        cursor.execute(
-            "INSERT INTO 원본.accepted_days (disclosure_id, day) "
-            "SELECT id, day FROM filed_times "
-            "WHERE day <> (published_at AT TIME ZONE 'Asia/Seoul')::date "
-            "ON CONFLICT (disclosure_id) DO NOTHING"
         )
 
 

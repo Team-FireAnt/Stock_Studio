@@ -56,24 +56,12 @@ def read_filed_times(connection: Connection, first: int) -> list[FiledTimes]:
 def read_used_times(connection: Connection) -> list[FiledDisclosure]:
     """사건으로 만드는 종류의 공시만. 접수번호의 차례다."""
     rows = connection.execute(
-        "SELECT d.id, "
-        "coalesce(a.day, (d.published_at AT TIME ZONE 'Asia/Seoul')::date), "
-        "(extract(epoch FROM d.published_at) * 1000000)::bigint, "
-        "d.time_known, d.live FROM 원본.disclosures d "
-        "LEFT JOIN 원본.accepted_days a ON a.disclosure_id = d.id "
-        "WHERE d.title = ANY(%s) ORDER BY d.id",
+        "SELECT id, (extract(epoch FROM published_at) * 1000000)::bigint, "
+        "time_known, live FROM 원본.disclosures "
+        "WHERE title = ANY(%s) ORDER BY id",
         [_find_used_titles(connection)],
     ).fetchall()
     return [FiledDisclosure(*row) for row in rows]
-
-
-def read_accepted_days(connection: Connection) -> dict[str, date]:
-    """나온 날과 접수일이 다른 공시만. 접수번호마다 접수일이다."""
-    return dict(
-        connection.execute(
-            "SELECT disclosure_id, day FROM 원본.accepted_days"
-        ).fetchall()
-    )
 
 
 def read_disclosures(

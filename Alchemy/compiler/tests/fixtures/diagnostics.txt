@@ -253,3 +253,15 @@ on candle(1m) {
 on candle(1m) {
     bad = 9223372036854 + 10
 }
+
+=== 43
+2:11-2:28 E_WINDOW
+on candle(1m) {
+    bad = sma(close, 10001)
+}
+
+=== 44
+2:16-2:23 E_HISTORY
+on candle(1m) {
+    bad = close[10001]
+}

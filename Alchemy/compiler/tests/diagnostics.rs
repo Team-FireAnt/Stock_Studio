@@ -18,7 +18,7 @@ fn place(error: &Diagnostic) -> String {
 #[test]
 fn every_mistake_is_reported_at_its_own_place() {
     let cases = CASES.split("=== ").skip(1).collect::<Vec<_>>();
-    assert_eq!(cases.len(), 42);
+    assert_eq!(cases.len(), 44);
     for case in cases {
         let (number, rest) = case.split_once('\n').unwrap();
         let (expected, source) = rest.split_once('\n').unwrap();

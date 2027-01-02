@@ -256,7 +256,7 @@ fn a_relation_that_changes_inside_the_bar_counts_from_the_next_tick() {
     let source = "leader = \"990020\"
 guard { stop_loss = 3% }
 on candle(1m) {
-    if contains_stock(leader.suppliers, stock) { buy(5주) }
+    if has(leader.suppliers, stock) { buy(5주) }
 }
 ";
     let header = "bar_close_time stock.ticker open close leader.suppliers";

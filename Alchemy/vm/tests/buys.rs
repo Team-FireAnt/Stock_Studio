@@ -17,7 +17,7 @@ fn buy_in_parts(max_buys: u32) -> String {
 on candle(1m) {{
     if close > 9000원 and close < 11000원 {{ buy(10주) }}
     if close == 11000원 {{ sell(5주) }}
-    if close == 12000원 {{ sell(position.shares) }}
+    if close == 12000원 {{ sell(all) }}
 }}
 "
     )

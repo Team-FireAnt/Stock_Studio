@@ -315,7 +315,7 @@ mod tests {
     #[test]
     fn repeated_expressions_are_calculated_once() {
         let plan = plan(
-            "on candle(1m) {\nplot(sma(close, 20))\nplot(sma(close, 20) + 1원)\nsignal up = close > sma(close, 20)\n}",
+            "on candle(1m) {\ndraw(sma(close, 20))\ndraw(sma(close, 20) + 1원)\nsignal up = close > sma(close, 20)\n}",
         );
         assert_eq!(plan.windows.len(), 1);
         assert_eq!(plan.histories.len(), 1);
@@ -324,22 +324,22 @@ mod tests {
 
     #[test]
     fn looking_back_stops_at_the_limit() {
-        let load = |expression: &str| {
-            let source = format!("on candle(1m) {{\nplot({expression})\n}}");
-            Plan::new(alchemy_compiler::compile(&source).unwrap().module)
+        // 컴파일러가 먼저 막으므로, 컴파일된 모듈의 숫자를 고쳐 VM에 바로 넣는다.
+        let load = |expression: &str, bars: &str| {
+            let source = format!("on candle(1m) {{\ndraw({expression})\n}}");
+            let text = alchemy_compiler::compile(&source).unwrap().module.to_text();
+            Plan::new(Module::load(&text.replace(" 10000\n", bars)).unwrap())
         };
-        for fits in ["sma(close, 10000)", "close[10000]"] {
-            assert!(load(fits).is_ok(), "{fits}");
-        }
-        for too_long in ["sma(close, 10001)", "close[10001]"] {
-            let error = load(too_long).err().unwrap();
+        for expression in ["sma(close, 10000)", "close[10000]"] {
+            assert!(load(expression, " 10000\n").is_ok(), "{expression}");
+            let error = load(expression, " 10001\n").err().unwrap();
             assert!(error.contains("10000봉까지만"), "{error}");
         }
     }
 
     #[test]
     fn one_history_serves_every_reader() {
-        let plan = plan("on candle(1m) {\nplot(close[7])\nplot(close[2])\nplot(sma(close, 5))\n}");
+        let plan = plan("on candle(1m) {\ndraw(close[7])\ndraw(close[2])\ndraw(sma(close, 5))\n}");
         assert_eq!(plan.histories.len(), 1);
         assert_eq!(plan.histories[0].depth, 7);
     }

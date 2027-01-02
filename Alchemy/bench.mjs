@@ -74,7 +74,7 @@ guard { stop_loss = 3% }
 
 on candle(1m) {
     if close > highest(high[1], 20) and volume > sma(volume[1], 20) * 1.5 { buy(10주) }
-    if close < sma(close, 20) { sell(position.shares) }
+    if close < sma(close, 20) { sell(all) }
 }
 `;
 const FIVE = `on candle(1m) {
@@ -142,23 +142,23 @@ const CHART = `chart
 on candle(1m) {
     middle = sma(close, 20)
     width = stdev(close, 20) * 2
-    plot(sma(close, 5))
-    plot(middle)
-    plot(sma(close, 60))
-    plot(ema(close, 20))
-    plot(middle + width)
-    plot(middle - width)
-    plot(highest(high[1], 20))
+    draw(sma(close, 5))
+    draw(middle)
+    draw(sma(close, 60))
+    draw(ema(close, 20))
+    draw(middle + width)
+    draw(middle - width)
+    draw(highest(high[1], 20))
     panel("RSI") {
-        plot(rsi(close, 14))
+        draw(rsi(close, 14))
     }
     macd = ema(close, 12) - ema(close, 26)
     panel("MACD") {
-        plot(macd)
-        plot(ema(macd, 9))
+        draw(macd)
+        draw(ema(macd, 9))
     }
     panel("거래량") {
-        plot(sma(volume, 20))
+        draw(sma(volume, 20))
     }
 }
 `;

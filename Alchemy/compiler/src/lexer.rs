@@ -153,6 +153,15 @@ impl<'a> Lexer<'a> {
     }
 
     pub fn next(&mut self) -> Result<Token<'a>> {
+        self.next_token(false)
+    }
+
+    /// `leader =` 바로 뒤의 문자열만 종목 목록으로 검사한다.
+    pub fn next_leader_value(&mut self) -> Result<Token<'a>> {
+        self.next_token(true)
+    }
+
+    fn next_token(&mut self, allow_stock_name: bool) -> Result<Token<'a>> {
         self.skip_blanks()?;
         let source = self.remaining;
         let Some(first) = source.chars().next() else {
@@ -167,7 +176,7 @@ impl<'a> Lexer<'a> {
                 };
                 Ok(token)
             }
-            '"' => self.text(),
+            '"' => self.text(allow_stock_name),
             '0'..='9' => self.number(),
             _ if first.is_ascii_alphabetic() => Ok(self.name()),
             _ => {
@@ -214,7 +223,7 @@ impl<'a> Lexer<'a> {
             return Err(Diagnostic::new(
                 "E_LEX",
                 Span { start, end },
-                "따옴표 안에는 영문, 숫자, 공백과 ASCII 기호만 쓰세요.",
+                "기준 종목 이름 외에는 따옴표 안에 영문, 숫자, 공백과 ASCII 기호만 쓰세요.",
             ));
         }
         Ok(())
@@ -232,7 +241,7 @@ impl<'a> Lexer<'a> {
         Ok(self.take(TokenKind::End, 0))
     }
 
-    fn text(&mut self) -> Result<Token<'a>> {
+    fn text(&mut self, allow_stock_name: bool) -> Result<Token<'a>> {
         let source = self.remaining;
         let mut is_escaped = false;
         for (index, character) in source.char_indices().skip(1) {
@@ -248,7 +257,9 @@ impl<'a> Lexer<'a> {
                 }
                 '\\' => is_escaped = true,
                 '"' => {
-                    self.check_quoted_text(&source[..index])?;
+                    if !allow_stock_name {
+                        self.check_quoted_text(&source[..index])?;
+                    }
                     return Ok(self.take(TokenKind::Text, index + 1));
                 }
                 _ => {}
@@ -368,7 +379,7 @@ fn explain_unknown(character: char) -> String {
         '÷' => "나누기는 /로 적으세요.",
         '₩' | '￦' => "금액은 10000원처럼 뒤에 원을 붙이세요.",
         _ if character.is_alphabetic() => {
-            "이름은 영문자로 시작하고 그 뒤에는 영문자, 숫자, 밑줄을 쓰세요. 한글은 주석이나 숫자 뒤의 단위와 배수에 쓸 수 있습니다."
+            "이름은 영문자로 시작하고 그 뒤에는 영문자, 숫자, 밑줄을 쓰세요. 한글은 큰따옴표로 감싼 기준 종목 이름, 주석, 숫자 뒤의 단위와 배수에 쓸 수 있습니다."
         }
         _ => "지우거나 쓸 수 있는 기호로 바꾸세요.",
     };
@@ -382,7 +393,7 @@ fn explain_unknown(character: char) -> String {
     format!("쓸 수 없는 글자입니다: {character}. {advice}")
 }
 
-fn is_invisible(character: char) -> bool {
+pub(crate) fn is_invisible(character: char) -> bool {
     matches!(
         character,
         '\u{ad}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}'

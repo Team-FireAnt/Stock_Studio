@@ -397,6 +397,29 @@ fn a_leader_is_declared_once_with_a_stock_code() {
 }
 
 #[test]
+fn only_the_quoted_leader_value_accepts_a_korean_name() {
+    let unquoted = error("leader = 삼성전자\non candle(1m) { draw(close) }");
+    assert_eq!(unquoted.code, "E_LEX");
+    assert_eq!(unquoted.span.start.column, 10);
+
+    for line in [
+        r#"mark(true, "삼성전자")"#,
+        r#"label = "삼성전자""#,
+        "draw(leader.공급사)",
+    ] {
+        let source = format!("leader = \"990010\"\n{}", in_block(line));
+        let issue = error(&source);
+        let column = 5 + line.chars().position(|c| !c.is_ascii()).unwrap();
+        assert_eq!(issue.code, "E_LEX", "{line}");
+        assert_eq!(
+            (issue.span.start.line, issue.span.start.column),
+            (3, column)
+        );
+        assert_eq!(issue.span.end.column, column + 1);
+    }
+}
+
+#[test]
 fn fills_are_read_only_by_a_chart() {
     // R21
     let body = in_block("mark(fill.buy_qty > 0주, \"Buy\", \"red\", \"up\", fill.buy_price)");

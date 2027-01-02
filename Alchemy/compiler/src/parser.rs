@@ -101,7 +101,7 @@ pub fn find_operator(token: &Token<'_>) -> Option<(u8, Infix)> {
     })
 }
 
-pub fn parse(source: &str) -> Result<Program<'_>> {
+pub fn parse<'a>(source: &'a str, stocks: &crate::StockCatalog) -> Result<Program<'a>> {
     let mut lexer = Lexer::new(source);
     let lookahead = lexer.next()?;
     let parser = Parser {
@@ -109,7 +109,7 @@ pub fn parse(source: &str) -> Result<Program<'_>> {
         lookahead,
         expressions: Vec::new(),
     };
-    parser.program()
+    parser.program(stocks)
 }
 
 struct Parser<'a> {
@@ -184,10 +184,10 @@ impl<'a> Parser<'a> {
         self.expressions[id].span
     }
 
-    fn program(mut self) -> Result<Program<'a>> {
+    fn program(mut self, stocks: &crate::StockCatalog) -> Result<Program<'a>> {
         self.skip_lines()?;
         let kind = self.kind_line()?;
-        let leader = self.leader_line()?;
+        let leader = self.leader_line(stocks)?;
         let guard = self.guard_block()?;
         self.reject_misplaced_header(leader.is_some(), guard.is_some())?;
         self.expect_with(
@@ -227,22 +227,30 @@ impl<'a> Parser<'a> {
         Ok(Some(kind))
     }
 
-    fn leader_line(&mut self) -> Result<Option<Leader>> {
-        const ADVICE: &str = "leader = \"990010\"처럼 큰따옴표로 감싼 종목 코드 하나를 적으세요.";
+    fn leader_line(&mut self, stocks: &crate::StockCatalog) -> Result<Option<Leader>> {
+        const ADVICE: &str = "큰따옴표 안에 종목 코드나 종목 목록의 정확한 이름을 적으세요.";
         if !self.is_next_name("leader") {
             return Ok(None);
         }
         self.take()?;
-        self.expect_with(TokenKind::Assign, ADVICE)?;
+        if !self.is_next(TokenKind::Assign) {
+            return Err(self.unexpected("leader 뒤에는 '='가 와야 합니다.", ADVICE));
+        }
+        // 먼저 읽어 둔 '='를 소비하면서 다음 한 낱말에만 종목명 규칙을 적용한다.
+        self.lookahead = self.lexer.next_leader_value()?;
         let token = self.expect_with(TokenKind::Text, ADVICE)?;
         let code = read_text(&token);
-        if !is_stock_code(&code) {
-            return Err(token.error(
-                "E_LEADER",
-                format!("종목 코드가 아닙니다: {code}. 회사 이름 대신 \"990010\"처럼 여섯 글자 종목 코드를 적으세요."),
-            ));
-        }
-        self.expect_with(TokenKind::NewLine, "leader 줄에는 종목 코드만 적습니다.")?;
+        let code = if is_stock_code(&code) {
+            code
+        } else {
+            stocks
+                .resolve(&code)
+                .map_err(|why| token.error("E_LEADER", why))?
+        };
+        self.expect_with(
+            TokenKind::NewLine,
+            "leader 줄에는 종목 코드나 이름을 하나만 적습니다.",
+        )?;
         self.skip_lines()?;
         Ok(Some(Leader {
             code,

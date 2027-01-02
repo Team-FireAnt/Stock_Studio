@@ -3,7 +3,7 @@
 use alchemy_module::json::JsonWriter;
 use alchemy_module::{Field, Module};
 
-use crate::{analyze, Compiled, Diagnostic, Span};
+use crate::{analyze, Compiled, Diagnostic, Span, StockCatalog};
 
 /// 장중 실행이 받는 봉 길이(명세 10.8).
 const LIVE_MINUTES: [u16; 1] = [1];
@@ -12,9 +12,7 @@ const BACKTEST_MINUTES: [u16; 5] = [1, 5, 15, 30, 60];
 
 /// 소스를 검사한 결과를 JSON 한 줄로 준다.
 pub fn check(source: &str) -> String {
-    let mut writer = JsonWriter::new();
-    write_source_check(&mut writer, source);
-    writer.into_string()
+    StockCatalog::default().check(source)
 }
 
 pub fn write_check(writer: &mut JsonWriter<'_>, result: &Result<Compiled, Diagnostic>) {
@@ -23,19 +21,32 @@ pub fn write_check(writer: &mut JsonWriter<'_>, result: &Result<Compiled, Diagno
 
 /// CLI에서 검사 성공 여부와 실행 가능 여부를 구분한다.
 pub fn write_source_check(writer: &mut JsonWriter<'_>, source: &str) -> bool {
-    match analyze(source) {
-        Ok(analysis) => {
-            write_result(
-                writer,
-                Ok(&analysis.draft),
-                analysis.unavailable.is_some(),
-                analysis.leader_previous,
-            );
-            true
-        }
-        Err(error) => {
-            write_result(writer, Err(&error), false, false);
-            false
+    StockCatalog::default().write_source_check(writer, source)
+}
+
+impl StockCatalog {
+    /// 검사 결과에 확정한 코드와 원문에서의 위치를 함께 기록한다.
+    pub fn check(&self, source: &str) -> String {
+        let mut writer = JsonWriter::new();
+        self.write_source_check(&mut writer, source);
+        writer.into_string()
+    }
+
+    pub fn write_source_check(&self, writer: &mut JsonWriter<'_>, source: &str) -> bool {
+        match analyze(source, self) {
+            Ok(analysis) => {
+                write_result(
+                    writer,
+                    Ok(&analysis.draft),
+                    analysis.unavailable.is_some(),
+                    analysis.leader_previous,
+                );
+                true
+            }
+            Err(error) => {
+                write_result(writer, Err(&error), false, false);
+                false
+            }
         }
     }
 }

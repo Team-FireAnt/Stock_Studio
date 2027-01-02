@@ -214,7 +214,7 @@ impl<'p, 'a> Checker<'p, 'a> {
         if field.is_leader() && self.module.leader.is_none() {
             return Err(token.error(
                 "E_LEADER",
-                format!("기준 종목이 없어 읽을 수 없습니다: {name}. on 앞에 leader = \"990010\"처럼 종목 코드를 한 번 적으세요."),
+                format!("기준 종목이 없어 읽을 수 없습니다: {name}. on 앞에 leader = \"990010\"처럼 종목 코드나 정확한 종목명을 한 번 적으세요."),
             ));
         }
         // 종목과 종목 목록은 그 봉에서 판정에만 쓴다. 이력은 판정 결과나 개수에 적용한다.

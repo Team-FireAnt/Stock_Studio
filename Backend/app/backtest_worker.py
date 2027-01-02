@@ -9,7 +9,9 @@ import asyncio
 import contextlib
 import json
 import logging
+import mmap
 import os
+import re
 import secrets
 import shutil
 import signal
@@ -39,6 +41,7 @@ _WAIT_SECONDS = 0.5
 _ALIVE_SECONDS = 5
 _KEEP_SECONDS = 3  # 진행이 없어도 이만큼마다 살아 있다고 알린다
 _WRITTEN, _RAN = 0.1, 0.95  # 진행 상황에서 봉을 다 적은 때와 VM이 끝난 때
+_UNFILLED = b'"unfilled":['
 _BROKEN = "백테스트를 하다 문제가 생겨 멈췄으니 잠시 뒤에 다시 돌려 주세요."
 
 
@@ -262,17 +265,42 @@ def _plain(number: float) -> str:
 
 
 def _read_answer(path: Path, code: int | None, last_words: str) -> dict[str, Any]:
-    if path.stat().st_size > config.BACKTEST_OUTPUT_MB * 2**20:
+    text, dropped = _drop_blocked(path) if path.stat().st_size else (b"", 0)
+    if len(text) > config.BACKTEST_OUTPUT_MB * 2**20:
         raise CannotRun("사고판 횟수가 너무 많아 결과를 담지 못했으니 종목이나 기간을 줄여 다시 돌려 주세요.")
     try:
-        answer = json.loads(path.read_bytes())
+        answer = json.loads(text)
     except ValueError as error:
         raise RuntimeError(f"vm exited with {code} without a report: {last_words}") from error
     if not answer["ok"]:
         errors = answer.get("errors") or [{}]
         log.warning("vm refused: %s", errors[0])
         raise CannotRun(f"코드를 돌리다 멈췄어요. {errors[0].get('message') or ''}".strip())
-    return answer
+    return answer | {"blocked_dropped": dropped}
+
+
+def _drop_blocked(path: Path) -> tuple[bytes, int]:
+    """돈이 모자라 못 산 주문은 앞의 것만 남기고, 버린 수를 함께 준다.
+
+    돈이 떨어진 전략은 봉마다 이런 주문을 내서 결과의 대부분을 차지한다. 다 읽으면 메모리가 모자라므로 JSON으로 풀기 전에 글자로 자른다.
+    글자 안의 따옴표는 늘 `\\"`로 적히므로 아래의 표시는 글자 안에 나타나지 않는다. 표시가 없으면 그대로 준다.
+    """
+    with path.open("rb") as file, mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as text:
+        begin = text.find(_UNFILLED)
+        end = text.find(b'],"equity":[', begin) if begin >= 0 else -1
+        if end < 0:
+            return text[:], 0
+        begin += len(_UNFILLED)
+        kept, seen, start = [], 0, begin
+        for stop in [*(found.start() + 1 for found in re.finditer(rb'\},\{"code":', text[begin:end])), end - begin]:
+            item = text[start : begin + stop]
+            start = begin + stop + 1
+            if b'"side":"buy"' in item and b'"reason":"no_cash"' in item:
+                seen += 1
+                if seen > config.BACKTEST_KEEP_BLOCKED:
+                    continue
+            kept.append(item)
+        return text[:begin] + b",".join(kept) + text[end:], max(0, seen - config.BACKTEST_KEEP_BLOCKED)
 
 
 def _notes(answer: dict[str, Any], written: bar_input.Written, skipped: Sequence[date], silent: Sequence[str], has_kospi: bool) -> list[str]:
@@ -282,6 +310,8 @@ def _notes(answer: dict[str, Any], written: bar_input.Written, skipped: Sequence
         notes.append(f"이 기간에 봉이 하나도 없는 종목은 빠졌어요. {', '.join(silent)}")
     if report.uses_limit_orders(answer):
         notes.append("지난 호가가 없어 지정가 주문은 봉의 가격으로 체결을 가렸어요. 켜 둔 전략은 그때의 호가로 가리므로 체결이 다를 수 있어요.")
+    if answer["blocked_dropped"]:
+        notes.append(f"돈이 모자라 사지 못한 주문이 많아 처음 {config.BACKTEST_KEEP_BLOCKED:,}번만 목록에 담고 나머지 {answer['blocked_dropped']:,}번은 세기만 했어요.")
     if skipped:
         notes.append(f"거래일 {len(skipped)}일은 1분봉이 아직 저장되지 않아 빼고 돌렸어요.")
     if written.is_warmup_short:

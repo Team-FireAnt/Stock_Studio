@@ -45,7 +45,7 @@ def convert(report: Json, context: Context) -> Json:
         "interval": report["interval"],
         "leader": context.leader,
         "symbols": [{"code": code, "name": context.names[code][0], "market": context.names[code][1]} for code in context.codes],
-        "summary": shapes.summary(_summarize(fills, unfilled, trades, curve, context)),
+        "summary": shapes.summary(_summarize(fills, unfilled, trades, curve, context, report.get("blocked_dropped", 0))),
         "equity": {"columns": ["t", "value"], "rows": _thin(curve, context.equity_seconds)},
         "index": {"columns": ["t", "change_pct"], "rows": _index_rows(kospi)} if kospi else None,
         "trades": [
@@ -155,7 +155,7 @@ def _make_trades(fills: Sequence[Json], last_close: dict[str, int]) -> list[Trad
 # --- 요약과 곡선 ---
 
 
-def _summarize(fills: Sequence[Json], unfilled: Sequence[Json], trades: Sequence[Trade], curve: Sequence[tuple[int, int]], context: Context) -> Json:
+def _summarize(fills: Sequence[Json], unfilled: Sequence[Json], trades: Sequence[Trade], curve: Sequence[tuple[int, int]], context: Context, blocked_dropped: int) -> Json:
     pnl = (curve[-1][1] if curve else context.cash) - context.cash
     mdd_pct, mdd_t = _max_drawdown(curve, context.cash)
     return {
@@ -169,7 +169,7 @@ def _summarize(fills: Sequence[Json], unfilled: Sequence[Json], trades: Sequence
         "taxes": sum(fill["tax"] for fill in fills),
         "slippage_pct": slippage((fill["side"], fill["signal_price"], fill["price"], fill["shares"]) for fill in fills),
         "days": context.days,
-        "blocked": sum(order["side"] == "buy" and order["unfilled"] == "no_cash" for order in unfilled),
+        "blocked": sum(order["side"] == "buy" and order["unfilled"] == "no_cash" for order in unfilled) + blocked_dropped,
     }
 
 

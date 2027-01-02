@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import threading
 import time
@@ -14,7 +15,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-from app import config
+from app import backtest_worker, config
 from app.backtest import input as bar_input
 from app.backtest import jobs
 from app.backtest_worker import Worker
@@ -371,6 +372,28 @@ async def test_a_result_too_big_to_read_is_refused(me: Person, other: Person, ma
     assert "횟수가 너무 많아" in refused["error"]
     again = (await run_and_read(other, make_worker(), request()))["result"]
     assert again["trades"] == alone["trades"] and again["summary"] == alone["summary"]
+
+
+def test_blocked_buys_are_cut_before_reading_but_all_counted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """돈이 떨어진 전략은 봉마다 못 산 주문을 낸다. 다 읽으면 결과가 커서 거절하게 된다."""
+
+    def order(number: int, side: str, reason: str) -> dict[str, Any]:
+        conditions = [{"text": 'name == "},{\\"code\\":"', "left": number}, {"text": "close > 1", "left": 2}]
+        return {"code": SHIP, "side": side, "reason": reason, "number": number, "conditions": conditions}
+
+    unfilled = [order(n, "sell", "no_shares") if n % 4 == 0 else order(n, "buy", "no_cash") for n in range(12)]
+    answer = {"ok": True, "fills": [order(99, "buy", "no_cash")], "unfilled": unfilled, "equity": [{"value": 1}]}
+    path = tmp_path / "report.json"
+    path.write_text(json.dumps(answer, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    monkeypatch.setattr(config, "BACKTEST_KEEP_BLOCKED", 2)
+    read = backtest_worker._read_answer(path, 0, "")
+    assert [item["number"] for item in read["unfilled"]] == [0, 1, 2, 4, 8]
+    assert read["blocked_dropped"] == 7
+    assert read["fills"] == answer["fills"] and read["equity"] == answer["equity"]
+    monkeypatch.setattr(config, "BACKTEST_KEEP_BLOCKED", 100)
+    assert backtest_worker._read_answer(path, 0, "") == answer | {"blocked_dropped": 0}
+    path.write_text(json.dumps(answer | {"unfilled": []}, separators=(",", ":")))
+    assert backtest_worker._read_answer(path, 0, "")["unfilled"] == []
 
 
 async def test_no_stored_day_at_all_fails_with_a_reason(me: Person, make_worker: Callable[[], Worker]) -> None:

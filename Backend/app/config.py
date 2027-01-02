@@ -70,7 +70,8 @@ BACKTEST_CODES = 20
 BACKTEST_KEEP = _setting("BACKTEST_KEEP", 50)  # FE-BT-20
 BACKTEST_SHORT_DAYS = _setting("BACKTEST_SHORT_DAYS", 40)  # 종목 수 × 거래일이 이 이하면 짧은 줄에 선다
 BACKTEST_TIMEOUT_SECONDS = _setting("BACKTEST_TIMEOUT_SECONDS", 600)
-BACKTEST_OUTPUT_MB = _setting("BACKTEST_OUTPUT_MB", 100)  # VM의 결과가 이보다 크면 읽지 않는다. 읽으면 메모리를 여섯 배쯤 쓴다
+BACKTEST_OUTPUT_MB = _setting("BACKTEST_OUTPUT_MB", 100)  # 줄인 VM의 결과가 이보다 크면 읽지 않는다. 읽으면 메모리를 여섯 배쯤 쓴다
+BACKTEST_KEEP_BLOCKED = _setting("BACKTEST_KEEP_BLOCKED", 1000)  # 돈이 모자라 못 산 주문을 목록에 담는 수. 나머지는 세기만 한다
 BACKTEST_SILENT_SECONDS = _setting("BACKTEST_SILENT_SECONDS", 30)  # 소식이 끊긴 실행 프로그램의 일을 되돌리는 때
 WARMUP_CAP = 5_000  # FE-VM-13
 

@@ -25,6 +25,7 @@ from shared import clock, market_calendar
 log = logging.getLogger(__name__)
 
 INDEX_CODES = {"KOSPI": "001", "KOSDAQ": "301"}
+DISCLOSED_AHEAD_DAYS = 10  # 저녁 공시는 접수일이 다음 영업일이다. 연휴 때 8일 뒤로 적힌 적이 있다
 
 TICK = np.dtype([("t", "<u4"), ("price", "<u4"), ("volume", "<u4"), ("cum_volume", "<u8"), ("side", "i1"), ("nxt", "u1")])
 _TICK_COLUMNS = "toUInt32(ts), price, volume, cum_volume, side, toUInt8(venue = 'NXT')"
@@ -384,10 +385,12 @@ class History:
         return self._first_time("SELECT toUInt32(min(pub_ts)) FROM news_articles HAVING count() > 0")
 
     def disclosures(self, code: str | None, first: float, last: float, limit: int) -> list[Article]:
-        """first부터 last까지 알려진 공시. 늦은 것부터. DART는 접수 시각을 주지 않아서, 나중에 받은 것은 그날이 끝날 때 알려진 것으로 본다."""
+        """first부터 last까지 알려진 공시. 늦은 것부터. DART는 접수 시각을 주지 않아서, 나중에 받은 것은 그날이 끝날 때 알려진 것으로 본다.
+
+        저녁에 낸 공시는 접수일이 다음 영업일로 적히므로, 받은 때가 범위 안이면 접수일이 뒤여도 준다."""
         chosen = "AND stock_code = {code:String}" if code else ""
         sql = f"""SELECT if(live = 1, toUInt32(recv_ts), least(toUInt32(recv_ts), toUInt32(toDateTime(rcept_dt + 1)) - 1)) AS t, report_nm, rcept_no FROM dart_disclosures FINAL
-                  WHERE rcept_dt >= toDate(toDateTime({{a:UInt32}})) AND rcept_dt <= toDate(toDateTime({{b:UInt32}})) {chosen} AND t >= {{a:UInt32}} AND t <= {{b:UInt32}}
+                  WHERE rcept_dt >= toDate(toDateTime({{a:UInt32}})) AND rcept_dt <= toDate(toDateTime({{b:UInt32}})) + {DISCLOSED_AHEAD_DAYS} {chosen} AND t >= {{a:UInt32}} AND t <= {{b:UInt32}}
                   ORDER BY t DESC, seq DESC LIMIT {{limit:UInt32}}"""
         rows = self.client.query(sql, parameters={"code": code or "", "a": int(max(first, 0)), "b": int(last), "limit": limit}).result_rows
         return [Article(t, title, self._disclosure_link(number)) for t, title, number in rows]
@@ -416,9 +419,9 @@ class History:
                  INNER JOIN (SELECT link, title FROM news_articles FINAL WHERE pub_ts >= toDateTime64({a:UInt32}, 0) AND pub_ts <= toDateTime64({b:UInt32}, 0)) AS a ON a.link = m.link"""
         for code, t, title, link in self.client.query(sql, parameters={"a": begin, "b": int(end)}).result_rows:
             found.setdefault(code, []).append(Article(t, title, link))
-        sql = """SELECT stock_code, if(live = 1, toUInt32(recv_ts), least(toUInt32(recv_ts), toUInt32(toDateTime(rcept_dt + 1)) - 1)) AS t, report_nm, rcept_no
-                 FROM dart_disclosures FINAL WHERE rcept_dt = {day:Date} AND stock_code != '' AND t <= {b:UInt32}"""
-        for code, t, title, number in self.client.query(sql, parameters={"day": day, "b": int(end)}).result_rows:
+        sql = f"""SELECT stock_code, if(live = 1, toUInt32(recv_ts), least(toUInt32(recv_ts), toUInt32(toDateTime(rcept_dt + 1)) - 1)) AS t, report_nm, rcept_no
+                 FROM dart_disclosures FINAL WHERE rcept_dt >= {{day:Date}} AND rcept_dt <= {{day:Date}} + {DISCLOSED_AHEAD_DAYS} AND stock_code != '' AND t >= {{a:UInt32}} AND t <= {{b:UInt32}}"""
+        for code, t, title, number in self.client.query(sql, parameters={"day": day, "a": begin, "b": int(end)}).result_rows:
             found.setdefault(code, []).append(Article(t, title, self._disclosure_link(number)))
         for articles in found.values():
             articles.sort(key=lambda article: article.t, reverse=True)

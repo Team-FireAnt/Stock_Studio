@@ -58,3 +58,23 @@ def test_bars_are_not_doubled_while_the_day_changes(config: Config, market: Samp
         bars, _, cum_volume = server._join_bars(history, server._Wanted(CODE, interval, True, 600, None, None, None), yesterday)
         assert len(bars) == len(set(bars["t"].tolist())) == (len(yesterday) if interval == "1m" else 1)
         assert cum_volume == 0  # 오늘 체결이 아직 없다. 어제의 누적을 주면 화면이 오늘 체결을 이미 더한 것으로 안다
+
+
+def test_an_evening_disclosure_is_known_when_it_was_received(config: Config, client: db.Client, set_clock: Callable[..., None]) -> None:
+    """저녁 6시 넘어 낸 공시는 접수일이 다음 영업일로 적힌다. 받은 날의 일이고, 접수일에 또 나오지 않는다."""
+    filed, received = date(2026, 12, 31), clock.at(DAY, 18, 26)
+    late = clock.at(date(2027, 1, 2), 9)  # 나중에 모은 것은 접수일이 끝날 때 안 것으로 본다
+    rows = [
+        (filed, "20261231900001", 1, CODE, "주요사항보고서(유상증자결정)", 1, received * 1_000_000),
+        (filed, "20261231900002", 2, CODE, "현금ㆍ현물배당결정", 0, late * 1_000_000),
+    ]
+    names = ["rcept_dt", "rcept_no", "seq", "stock_code", "report_nm", "live", "recv_ts"]
+    client.insert("dart_disclosures", rows, column_names=names, column_type_names=["Date", "String", "UInt32", "String", "String", "UInt8", "DateTime64(6)"])
+    history = History(config)
+    evening = clock.at(DAY, 20)
+    assert history.disclosures(CODE, 0, received - 1, 10) == []
+    [found] = history.disclosures(CODE, clock.day_start(DAY), evening, 10)
+    assert found.t == received and "유상증자" in found.title
+    assert history.day_marks(DAY, received - 1).articles == {}
+    assert [article.t for article in history.day_marks(DAY, evening).articles[CODE]] == [received]
+    assert ["배당" in article.title for article in history.day_marks(filed, clock.at(filed, 23, 59, 59)).articles[CODE]] == [True]

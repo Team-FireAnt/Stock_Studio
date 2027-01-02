@@ -113,6 +113,16 @@ def format_value(value: float) -> str:
     return f"{value:,.0f}" if value >= 100 else f"{value:.2f}"
 
 
+def pad_text(text: str, width: int, is_right: bool = False) -> str:
+    """한글은 두 칸을 차지한다."""
+    used = sum(
+        2 if unicodedata.east_asian_width(letter) in "WF" else 1
+        for letter in text
+    )
+    room = " " * max(0, width - used)
+    return room + text if is_right else text + room
+
+
 def describe_machine() -> str:
     return (
         f"{platform.system()} {platform.machine()} {os.cpu_count()}코어, "
@@ -156,18 +166,8 @@ def _format_timing(timing: Timing) -> str:
 
 
 def _format_row(name: str, *values: str) -> str:
-    cells = [_pad(value, _VALUE_WIDTH, is_right=True) for value in values]
-    return _pad(name, _NAME_WIDTH) + "".join(cells)
-
-
-def _pad(text: str, width: int, is_right: bool = False) -> str:
-    """한글은 두 칸을 차지한다."""
-    used = sum(
-        2 if unicodedata.east_asian_width(letter) in "WF" else 1
-        for letter in text
-    )
-    room = " " * max(0, width - used)
-    return room + text if is_right else text + room
+    cells = [pad_text(value, _VALUE_WIDTH, is_right=True) for value in values]
+    return pad_text(name, _NAME_WIDTH) + "".join(cells)
 
 
 def _create_verdict(target: Target, timings: Sequence[Timing]) -> str:

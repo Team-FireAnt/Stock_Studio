@@ -47,10 +47,12 @@ class Lines:
 class LineTable:
     """한 시각의 선. 필요한 회사만 그때 만들고 기억해 둔다."""
 
+    live_rows_type: type[LiveRows] = LiveRows
+
     def __init__(self, graph: Graph, at: int) -> None:
         self._graph = graph
         self.at = at
-        self._live_rows = LiveRows(graph.relations, at)
+        self._live_rows = self.live_rows_type(graph.relations, at)
         self._read_rules()
         shape = (len(graph.companies), self.width)
         self.targets = np.full(shape, NOTHING, np.int32)

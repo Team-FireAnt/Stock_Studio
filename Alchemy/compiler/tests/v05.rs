@@ -161,3 +161,63 @@ fn leader_previous_close_has_its_own_input_even_without_a_current_close() {
         "E_NAME"
     );
 }
+
+#[test]
+fn relative_change_precedence_units_and_history() {
+    for expr in [
+        "close + 1원 vs open * 2 >= 3%",
+        "volume vs volume[1] >= 100%",
+        "close vs open == open vs close",
+    ] {
+        let source = format!("on candle(1m) {{ signal rise = {expr} }}");
+        alchemy_compiler::validate(&source).unwrap();
+        assert_eq!(compile(&source).unwrap_err().code, "E_UNSUPPORTED");
+    }
+    let err = compile("on candle(1m) { x = close vs volume }").unwrap_err();
+    assert_eq!(err.code, "E_UNIT");
+    assert!(err.message.contains("close vs open"));
+    assert_eq!(
+        compile("on candle(1m) { x = close vs open vs high }")
+            .unwrap_err()
+            .code,
+        "E_SYNTAX"
+    );
+    assert_eq!(
+        compile("on candle(1m) { x = close vs last.close >= 3 }")
+            .unwrap_err()
+            .code,
+        "E_UNIT"
+    );
+    assert_eq!(
+        compile("on candle(1m) { x = leader.close vs leader.last.close }")
+            .unwrap_err()
+            .code,
+        "E_LEADER"
+    );
+    for base in ["0원", "-5원", "open", "close[1]"] {
+        let source = format!("on candle(1m) {{ draw(close vs {base}) }}");
+        assert_eq!(compile(&source).unwrap_err().code, "E_UNSUPPORTED");
+    }
+}
+
+#[test]
+fn supported_changes_round_trip_in_the_existing_module_format() {
+    for (expr, opcode) in [
+        ("(close vs last.close)[1]", "change_from_prev_close_pct"),
+        (
+            "leader.close vs leader.last.close",
+            "leader.change_from_prev_close_pct",
+        ),
+        ("close vs 100원", "DIV "),
+    ] {
+        let source = format!("leader = \"990010\"\non candle(1m) {{ draw({expr}) }}");
+        let compiled = compile(&source).unwrap();
+        let text = compiled.module.to_text();
+        assert!(text.contains(opcode), "{text}");
+        assert_eq!(alchemy_module::Module::load(&text).unwrap().to_text(), text);
+        if expr.starts_with("leader") {
+            let columns = compiled.module.required_columns();
+            assert!(columns.contains("leader.close") && columns.contains("leader.prev_day_close"));
+        }
+    }
+}

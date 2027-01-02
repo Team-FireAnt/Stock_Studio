@@ -31,7 +31,7 @@ pub enum ExprKind<'a> {
     History(ExprId, ExprId),
     Negate(ExprId),
     Not(ExprId),
-    Binary(BinaryOp, ExprId, ExprId),
+    Binary(Infix, ExprId, ExprId),
 }
 
 pub enum Statement<'a> {
@@ -69,24 +69,33 @@ pub mod priority {
     pub const LOWEST: u8 = 1;
     pub const NOT: u8 = 3;
     pub const COMPARE: u8 = 4;
-    pub const NEGATE: u8 = 7;
-    pub const HIGHEST: u8 = 8;
+    pub const RELATIVE: u8 = 5;
+    pub const NEGATE: u8 = 8;
+    pub const HIGHEST: u8 = 9;
 }
 
-pub fn find_operator(kind: TokenKind) -> Option<(u8, BinaryOp)> {
-    Some(match kind {
-        TokenKind::Or => (1, BinaryOp::Or),
-        TokenKind::And => (2, BinaryOp::And),
-        TokenKind::Equal => (priority::COMPARE, BinaryOp::Eq),
-        TokenKind::NotEqual => (priority::COMPARE, BinaryOp::Ne),
-        TokenKind::Less => (priority::COMPARE, BinaryOp::Lt),
-        TokenKind::LessEqual => (priority::COMPARE, BinaryOp::Le),
-        TokenKind::Greater => (priority::COMPARE, BinaryOp::Gt),
-        TokenKind::GreaterEqual => (priority::COMPARE, BinaryOp::Ge),
-        TokenKind::Plus => (5, BinaryOp::Add),
-        TokenKind::Minus => (5, BinaryOp::Sub),
-        TokenKind::Star => (6, BinaryOp::Mul),
-        TokenKind::Slash => (6, BinaryOp::Div),
+/// 소스 연산자와 모듈의 계산 명령은 일대일로 대응하지 않는다.
+#[derive(Debug, Clone, Copy)]
+pub enum Infix {
+    Binary(BinaryOp),
+    Relative,
+}
+
+pub fn find_operator(token: &Token<'_>) -> Option<(u8, Infix)> {
+    Some(match token.kind {
+        TokenKind::Name if token.text == "vs" => (priority::RELATIVE, Infix::Relative),
+        TokenKind::Or => (1, Infix::Binary(BinaryOp::Or)),
+        TokenKind::And => (2, Infix::Binary(BinaryOp::And)),
+        TokenKind::Equal => (priority::COMPARE, Infix::Binary(BinaryOp::Eq)),
+        TokenKind::NotEqual => (priority::COMPARE, Infix::Binary(BinaryOp::Ne)),
+        TokenKind::Less => (priority::COMPARE, Infix::Binary(BinaryOp::Lt)),
+        TokenKind::LessEqual => (priority::COMPARE, Infix::Binary(BinaryOp::Le)),
+        TokenKind::Greater => (priority::COMPARE, Infix::Binary(BinaryOp::Gt)),
+        TokenKind::GreaterEqual => (priority::COMPARE, Infix::Binary(BinaryOp::Ge)),
+        TokenKind::Plus => (6, Infix::Binary(BinaryOp::Add)),
+        TokenKind::Minus => (6, Infix::Binary(BinaryOp::Sub)),
+        TokenKind::Star => (7, Infix::Binary(BinaryOp::Mul)),
+        TokenKind::Slash => (7, Infix::Binary(BinaryOp::Div)),
         _ => return None,
     })
 }
@@ -398,13 +407,18 @@ impl<'a> Parser<'a> {
             ));
         }
         let mut left = self.operand(minimum, depth)?;
-        let mut is_compared = false;
+        let mut previous = None;
         while let Some((priority, op)) =
-            find_operator(self.lookahead.kind).filter(|(priority, _)| *priority >= minimum)
+            find_operator(&self.lookahead).filter(|(priority, _)| *priority >= minimum)
         {
             let token = self.take()?;
-            let is_comparison = priority == priority::COMPARE;
-            if is_comparison && is_compared {
+            if priority == priority::RELATIVE && previous == Some(priority) {
+                return Err(token.error(
+                    "E_SYNTAX",
+                    "vs는 연달아 쓸 수 없습니다. 비교 기준을 하나만 적으세요.",
+                ));
+            }
+            if priority == priority::COMPARE && previous == Some(priority) {
                 return Err(token.error(
                     "E_SYNTAX",
                     "비교는 잇달아 쓸 수 없습니다. a < b and b < c처럼 and로 나누세요.",
@@ -413,7 +427,7 @@ impl<'a> Parser<'a> {
             let right = self.expression(priority + 1, depth + 1)?;
             let span = self.span(left).to(self.span(right));
             left = self.push(token, span, ExprKind::Binary(op, left, right));
-            is_compared = is_comparison;
+            previous = Some(priority);
         }
         Ok(left)
     }

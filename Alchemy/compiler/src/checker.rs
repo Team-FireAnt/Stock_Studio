@@ -6,13 +6,13 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use alchemy_module::fixed::{self, SCALE};
 use alchemy_module::limits::{MAX_DEPTH, MAX_INDICATORS, MIN_STDEV_WINDOW};
-use alchemy_module::{BinaryOp, Kind, Module, Node, StrategyKind, WindowOp};
+use alchemy_module::{BinaryOp, Field, Kind, Module, Node, StrategyKind, WindowOp};
 
 use crate::diagnostic::{Diagnostic, Result};
 use crate::lexer::{Token, TokenKind};
 use crate::literal::{read_number, read_text};
 use crate::names::{find_window, is_function, is_statement, suggest_function, suggest_name};
-use crate::parser::{Expr, ExprId, ExprKind, Program};
+use crate::parser::{Expr, ExprId, ExprKind, Infix, Program};
 use crate::types::{combine, explain_mismatch};
 
 /// 식 하나를 확인한 결과.
@@ -150,7 +150,10 @@ impl<'p, 'a> Checker<'p, 'a> {
                 }
                 Ok(self.push(Node::Not(value.node), Kind::Bool, value.is_series, None))
             }
-            ExprKind::Binary(op, left, right) => {
+            ExprKind::Binary(Infix::Relative, left, right) => {
+                self.relative(token, *left, *right, depth)
+            }
+            ExprKind::Binary(Infix::Binary(op), left, right) => {
                 let left = self.check_nested(*left, depth)?;
                 let right = self.check_nested(*right, depth)?;
                 self.binary(token, *op, left, right)
@@ -244,6 +247,62 @@ impl<'p, 'a> Checker<'p, 'a> {
             ));
         }
         Ok(self.push(Node::Lag(value.node, count), value.kind, true, None))
+    }
+
+    fn relative(
+        &mut self,
+        token: &Token<'_>,
+        left: ExprId,
+        right: ExprId,
+        depth: usize,
+    ) -> Result<Value> {
+        // 전일 대비는 기존 모듈의 전용 계산을 사용한다. 반올림과 결측 처리를 그대로 유지한다.
+        let expression = |id: ExprId| &self.expressions[id].kind;
+        if let (ExprKind::Name(a), ExprKind::Name(b)) = (expression(left), expression(right)) {
+            let field = match (a.as_ref(), b.as_ref()) {
+                ("close", "last.close") => Some(Field::ChangePct),
+                ("leader.close", "leader.last.close") => Some(Field::LeaderChangePct),
+                _ => None,
+            };
+            if let Some(field) = field {
+                if field.is_leader() && self.module.leader.is_none() {
+                    return Err(self.error_at(left, "E_LEADER", "기준 종목을 먼저 선언하세요."));
+                }
+                return Ok(self.push(Node::Field(field), Kind::Ratio, true, None));
+            }
+        }
+        let a = self.check_nested(left, depth)?;
+        let b = self.check_nested(right, depth)?;
+        let Some(unit @ (Kind::Price | Kind::Money | Kind::Quantity | Kind::Krw)) =
+            combine(BinaryOp::Sub, a.kind, b.kind)
+        else {
+            return Err(token.error("E_UNIT", format!(
+                "vs의 왼쪽은 {}, 오른쪽은 {}입니다. close vs open처럼 같은 종류의 가격, 수량 또는 거래대금을 비교하세요.",
+                a.kind.name(), b.kind.name()
+            )));
+        };
+        // 일반 나눗셈은 0을 만나면 오류다. 양수로 증명되는 기준값만 기존 뺄셈과 나눗셈으로 내보낸다.
+        if !b.fixed.is_some_and(|value| value > 0) {
+            self.unavailable.get_or_insert_with(|| {
+                token.error(
+                    "E_UNSUPPORTED",
+                    "이 vs 식은 0 이하의 기준값을 모름으로 처리하는 모듈이 필요합니다.",
+                )
+            });
+        }
+        let series = a.is_series || b.is_series;
+        let difference = self.push(
+            Node::Binary(BinaryOp::Sub, a.node, b.node),
+            unit,
+            series,
+            None,
+        );
+        Ok(self.push(
+            Node::Binary(BinaryOp::Div, difference.node, b.node),
+            Kind::Ratio,
+            series,
+            None,
+        ))
     }
 
     fn binary(

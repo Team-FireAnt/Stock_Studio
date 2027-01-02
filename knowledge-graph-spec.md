@@ -99,7 +99,7 @@ ClickHouse (틱, 호가, 봉, 지수) ──▶ 같이 움직임, 테마 평균,
 
 ### 표 [시작]
 
-표는 25개다. 모든 표의 시각은 시간대를 함께 저장한다. 번호로 다른 표를 가리킬 때는 **가리키는 줄이 반드시 있어야 한다.** 없으면 저장하지 않는다. 관계의 종류를 더해도 표를 늘리지 않고 `지식.relations`의 `kind_id`만 다르게 적는다.
+표는 26개다. 모든 표의 시각은 시간대를 함께 저장한다. 번호로 다른 표를 가리킬 때는 **가리키는 줄이 반드시 있어야 한다.** 없으면 저장하지 않는다. 관계의 종류를 더해도 표를 늘리지 않고 `지식.relations`의 `kind_id`만 다르게 적는다.
 
 **원본.** 수집기만 쓴다.
 
@@ -111,6 +111,7 @@ ClickHouse (틱, 호가, 봉, 지수) ──▶ 같이 움직임, 테마 평균,
 | `원본.holders` | disclosure_id, report(`최대주주`/`타법인 출자`/`대량보유`), reporter_code, holder_name(가진 쪽), target_name(그 회사), relation(본인, 친인척 등), percent, as_of | `원본.disclosures` |
 | `원본.theme_members` | day, theme_code, theme_name, stock, source | |
 | `원본.earnings` | receipt_no(정기보고서의 접수번호), statement(`CFS` 연결/`OFS` 개별), company_code, year, report(보고서 코드), accounts(DART가 준 매출액, 영업이익 등), received_at | |
+| `원본.major_reports` | receipt_no(접수번호), api(DART의 API 이름. 유상증자 결정은 `piicDecsn`), company_code, answer(DART가 준 답 그대로), received_at | |
 
 **점.** 무엇이 있나.
 
@@ -819,7 +820,7 @@ AI의 답과 어떤 AI였는지 저장하고, 같은 질문은 다시 묻지 않
 | 16 | `/graph/changes`를 끝까지 적용한 모습이 그 시각의 `/graph`와 같다 |
 | 17 | 파라미터를 바꿔도 바꾸기 전 날짜의 답은 그대로다 |
 | 18 | 공급 관계가 지금 시스템의 답과 같다. 다르면 이유를 줄마다 적는다 |
-| 19 | 25개 표에서 번호로 가리키는 줄이 모두 있다 |
+| 19 | 26개 표에서 번호로 가리키는 줄이 모두 있다 |
 | 20 | 11.4의 목표를 100배 자료로 재고 결과를 적는다 |
 | 21 | 회사가 없는 전쟁 기사 둘이 한 사건으로 묶이고, 다음 사건과 이슈로 이어진다 |
 | 22 | 201,812,345,678원 공시와 "2,018억 원" 기사가 묶이고, 21조와 9조 3천억은 묶이지 않는다 |

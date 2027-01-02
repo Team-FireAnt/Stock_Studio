@@ -1,4 +1,4 @@
--- 원본 표. 수집기만 쓴다. 실적은 06-earnings.sql에 있다.
+-- 원본 표. 수집기만 쓴다. 실적은 06-earnings.sql, 주요사항보고서는 07-major-reports.sql에 있다.
 -- source의 'sample'은 지어낸 시험 자료다. 진짜 자료와 섞이지 않게 따로 적는다.
 
 CREATE TABLE IF NOT EXISTS 원본.articles (

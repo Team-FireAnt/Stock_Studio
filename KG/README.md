@@ -62,7 +62,7 @@ cd KG
 
 ## 된 것
 
-- 표 25개(`../DB/postgres/kg/`), 지어낸 자료 넣기, 처음부터 다시 짓기, 실시간으로 읽어 넣기
+- 표 26개(`../DB/postgres/kg/`), 지어낸 자료 넣기, 처음부터 다시 짓기, 실시간으로 읽어 넣기
 - 공시의 표 읽기(첫 계약, 정정, 해지, 모르는 상대, 비공개 상대), 기사에서 사건과 이슈 만들기, AI 답의 검사
 - 관계 여섯 가지, 관심도, 파급력, 연관 점수, 자료가 있는 기간
 - 그래프 서버: `/relations`, `/relations/history`, `/themes/members`, `/companies/{code}/themes`, `/graph`, `/graph/changes`, `/graph/live`, `/graph/impact`, `/health`, TCP의 `SUPPLIERS`와 `CUSTOMERS`

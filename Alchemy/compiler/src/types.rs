@@ -13,17 +13,16 @@ pub fn combine(op: BinaryOp, left: Kind, right: Kind) -> Option<Kind> {
     };
     let (a, b) = (adapt(left, right), adapt(right, left));
     let is_same = a == b;
-    let is_ratio_and_number = matches!((a, b), (Number, Ratio) | (Ratio, Number));
     let has_unit = |kind: Kind| matches!(kind, Price | Money | Quantity | Krw);
     match op {
         BinaryOp::And | BinaryOp::Or => (is_same && a == Bool).then_some(Bool),
         BinaryOp::Eq | BinaryOp::Ne => {
             let is_equatable = is_same && !matches!(a, Event | Stock | StockSet);
-            (is_equatable || is_ratio_and_number).then_some(Bool)
+            is_equatable.then_some(Bool)
         }
         BinaryOp::Lt | BinaryOp::Le | BinaryOp::Gt | BinaryOp::Ge => {
             let is_ordered = is_same && (a.is_numeric() || a == Timestamp);
-            (is_ordered || is_ratio_and_number).then_some(Bool)
+            is_ordered.then_some(Bool)
         }
         BinaryOp::Add | BinaryOp::Sub => (is_same && a.is_numeric()).then_some(a),
         BinaryOp::Mul => match (a, b) {
@@ -121,7 +120,7 @@ mod tests {
             (BinaryOp::Div, Number, Price, None),
             (BinaryOp::Div, Number, Number, Some(Number)),
             (BinaryOp::Div, Ratio, Ratio, None),
-            (BinaryOp::Eq, Ratio, Number, Some(Bool)),
+            (BinaryOp::Eq, Ratio, Number, None),
             (BinaryOp::Eq, Text, Text, Some(Bool)),
             (BinaryOp::Ne, Bool, Bool, Some(Bool)),
             (BinaryOp::Eq, Stock, Stock, None),

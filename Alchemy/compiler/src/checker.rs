@@ -226,7 +226,24 @@ impl<'p, 'a> Checker<'p, 'a> {
         left: Value,
         right: Value,
     ) -> Result<Value> {
-        let kind = combine(op, left.kind, right.kind).ok_or_else(|| {
+        // 비율 비교에서만 컴파일 시 확인한 무단위 0을 0%와 같이 본다.
+        let comparison_kind = |value: Value, other: Kind| {
+            if op.is_comparison()
+                && other == Kind::Ratio
+                && value.kind == Kind::Number
+                && value.fixed == Some(0)
+            {
+                Kind::Ratio
+            } else {
+                value.kind
+            }
+        };
+        let kind = combine(
+            op,
+            comparison_kind(left, right.kind),
+            comparison_kind(right, left.kind),
+        )
+        .ok_or_else(|| {
             token.error(
                 "E_UNIT",
                 explain_mismatch(&token.text, op, left.kind, right.kind),

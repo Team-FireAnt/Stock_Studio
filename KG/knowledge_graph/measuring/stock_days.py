@@ -26,6 +26,14 @@ from knowledge_graph.prices.market_moves import (
 
 
 @dataclass(frozen=True)
+class StockRow:
+    """소식 하나를 잴 때 쓰는 것. 칸은 회사의 자리이고 뜻은 `StockDays`와 같다."""
+
+    big_moves: np.ndarray
+    bundles: np.ndarray
+
+
+@dataclass(frozen=True)
 class StockDays:
     """줄은 거래일, 칸은 회사의 자리다.
 
@@ -36,6 +44,20 @@ class StockDays:
     days: tuple[date, ...]
     big_moves: np.ndarray
     bundles: np.ndarray
+
+    def pick_row(self, days: np.ndarray) -> StockRow:
+        """`days`는 회사마다 잴 날이다.
+
+        서로 다른 날에 잰 회사끼리 견주지 않게 묶음을 날마다 나눈다.
+        """
+        everyone = np.arange(len(days))
+        bundles = self.bundles[days, everyone]
+        count = max(0, int(bundles.max())) + 1
+        apart = bundles + (days - days.min()) * count
+        return StockRow(
+            big_moves=self.big_moves[days, everyone],
+            bundles=np.where(bundles < 0, bundles, apart),
+        )
 
 
 def create_stock_days(

@@ -27,11 +27,13 @@ from knowledge_graph.storage.experiment_rows import Experiment
 
 # 이 구간에만 있는 한계
 EXAM_LIMITS = (
-    "2025~2026년의 다른 숫자(공시한 회사 자신의 움직임)는 합격선을 정할 때 "
-    "이미 봤다. 이어진 회사의 숫자는 보지 않았다. 2027년 자료가 쌓이면 한 번 "
-    "더 확인한다",
-    "2025년 3월부터 하루 봉의 종가는 20:00의 값인데 하루를 15:30에서 갈랐다. "
-    "15:30 뒤의 공시로 그날 저녁에 움직인 것은 세지 못했다",
+    "이 구간의 다른 숫자를 이미 봤다. 공시한 회사 자신의 움직임은 합격선을 "
+    "정할 때, 2026년 공급계약 공시 뒤 고객사의 움직임(1분~3거래일, 314건)은 "
+    "파급력의 기간을 정할 때 봤다. 2027년 자료가 쌓이면 한 번 더 확인한다",
+    "2025-03-04부터 2025-03-31까지의 날이 걸린 사건은 세지 않았다. 저녁 거래가 "
+    "종가에 든 종목이 그사이에 차츰 늘었는데, 종목마다 언제부터인지 모른다",
+    "2025-04-01부터는 그 종목들이 모두 들어 있다고 보았다. 더 늦게 들어간 "
+    "종목은 그 전까지 15:30 뒤에 낸 공시를 하루 일찍 세었다",
 )
 
 
@@ -49,11 +51,18 @@ def take_real_exam(materials: Materials, proposal: Experiment) -> RealExam:
     """보기 전에 제안까지 끝나 있어야 한다. 보고 나서 고르면 시험이 아니다."""
     if materials.is_made_up:
         raise GraphError("real exam: expected real data but got made-up data")
+    if not materials.evening_codes:
+        raise GraphError(
+            "real exam: expected stocks that traded before 09:00 in "
+            "candles_minute but found none. without them the day of evening "
+            "news is unknown"
+        )
     parameters = materials.parameters
     now = {name: getattr(parameters, name) for name in LEARNED_NAMES}
     learned = {**now, **proposal.values["values"]}
     results = measure_kinds(
         materials.records,
+        materials.old_records,
         REAL_PERIOD,
         UNSEEN_KINDS,
         parameters.confidence_width,

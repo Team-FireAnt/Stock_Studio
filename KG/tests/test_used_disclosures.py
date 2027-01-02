@@ -8,7 +8,7 @@ from knowledge_graph.clock import now
 from knowledge_graph.source_rows import Holder
 from knowledge_graph.sources.source_store import save_holders
 from knowledge_graph.storage.source_reader import (
-    read_filed_times,
+    read_filings,
     read_used_disclosures,
 )
 
@@ -65,6 +65,5 @@ def test_v4_unused_kind_is_not_own_news(kit: BuildKit) -> None:
     kit.receive_disclosure(INSIDER_TITLE, code=first)
     kit.receive_disclosure(INSIDER_TITLE, code=second)
     kit.receive_disclosure(CONTRACT_TITLE, code=second)
-    (filed,) = read_filed_times(kit.connection, moment)
-    assert filed.company_code == second
-    assert len(filed.moments) == 1
+    (filing,) = read_filings(kit.connection, moment)
+    assert filing.company_code == second

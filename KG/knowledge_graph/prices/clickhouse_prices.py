@@ -1,6 +1,6 @@
 """ClickHouse의 하루 봉과 상장 주식 수를 읽는다 (검증 4).
 
-`candles_day`와 `stock_info`는 시세 쪽이 채운다. 표가 아직 없으면 자료가 없는
+`candles_day`, `candles_minute`, `stock_info`는 시세 쪽이 채운다. 표가 아직 없으면 자료가 없는
 것으로 답해, 받는 쪽이 0이 아니라 "모름"이라고 하게 한다.
 """
 
@@ -36,6 +36,11 @@ class ClickhousePrices:
         """지금의 주식 수다. 그날의 주식 수는 시세 쪽에도 없다."""
         rows = np.frombuffer(self._ask(_SHARES_QUERY, {}), _SHARES_ROW)
         return {code.decode(): shares for code, shares in rows.tolist()}
+
+    def read_evening_codes(self) -> frozenset[str]:
+        """KRX는 9시 전에 열지 않아서, 그때 거래된 것은 넥스트레이드의 것이다."""
+        rows = np.frombuffer(self._ask(_EVENING_QUERY, {}), _EVENING_ROW)
+        return frozenset(code.decode() for (code,) in rows.tolist())
 
     def _ask(self, query: str, parameters: dict[str, str]) -> bytes:
         settings = self._settings
@@ -91,6 +96,17 @@ WHERE listed_shares > 0
 FORMAT RowBinary
 """
 _SHARES_ROW = np.dtype([("code", "S12"), ("listed_shares", "<i8")])
+# KRX가 저녁 장을 열기 바로 앞의 두 주. 1분봉이 처음 있는 2026년 1월부터 모두
+# 보아도 같은 종목이다(2027-01-02 확인).
+_EVENING_QUERY = """
+SELECT DISTINCT toFixedString(code, 12)
+FROM candles_minute
+WHERE time >= toDateTime('2026-09-01 00:00:00', 'Asia/Seoul')
+  AND time < toDateTime('2026-09-14 00:00:00', 'Asia/Seoul')
+  AND toHour(time, 'Asia/Seoul') < 9 AND volume > 0
+FORMAT RowBinary
+"""
+_EVENING_ROW = np.dtype([("code", "S12")])
 _NO_TABLE = "UNKNOWN_TABLE"
 
 

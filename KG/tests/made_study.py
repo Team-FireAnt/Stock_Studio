@@ -1,7 +1,7 @@
 """DB 없이, 재는 데 쓰는 것을 통째로 만든다. 모두 지어낸 것이다."""
 
 from collections.abc import Mapping, Sequence
-from dataclasses import astuple, dataclass, fields
+from dataclasses import astuple, dataclass, fields, replace
 from datetime import date
 from types import MappingProxyType
 from typing import Any
@@ -11,16 +11,18 @@ from made_graph import MadeLine, create_graph, create_rows
 
 from knowledge_graph.graph.graph import MENTIONED, NOTHING, SUBJECT, Graph
 from knowledge_graph.graph.kind_history import KindRow
+from knowledge_graph.measuring.day_closes import DayCloses
 from knowledge_graph.measuring.materials import Materials
 from knowledge_graph.measuring.news_days import NewsDays
 from knowledge_graph.measuring.outside_answers import OutsidePicks
 from knowledge_graph.measuring.relation_gap import Records
 from knowledge_graph.measuring.stock_days import StockDays
 from knowledge_graph.measuring.supply_scale import SupplyLine
+from knowledge_graph.moments import HOUR
 from knowledge_graph.parameters import Parameters
 from knowledge_graph.prices.market_moves import MarketMoves
 from knowledge_graph.storage.graph_rows import GraphRows, TableRows
-from knowledge_graph.trading_calendar import find_regular_close
+from knowledge_graph.trading_calendar import find_day_close, find_regular_close
 
 # ---------------------------------------------------------------------------
 # 공개: 다른 모듈이 가져다 쓴다. 모양을 바꾸려면 팀과 먼저 정한다.
@@ -45,6 +47,38 @@ def parse_moves(rows: Sequence[str]) -> np.ndarray:
     return np.array([[values[letter] for letter in row] for row in rows])
 
 
+def create_made_news(
+    days: Sequence[date],
+    has_disclosed: np.ndarray,
+    has_news: np.ndarray | None = None,
+) -> NewsDays:
+    """`has_news`를 빼면 공시를 낸 날에만 소식이 있던 것이다.
+
+    모두 저녁에도 거래할 수 있고, 공시는 정규장이 끝나기 1시간 전에 냈다.
+    """
+    closes = create_made_closes(days, np.ones(has_disclosed.shape, bool))
+    return NewsDays(
+        closes,
+        has_disclosed,
+        has_disclosed if has_news is None else has_news,
+        {
+            (day, company): int(closes.regular[day]) - HOUR
+            for day, company in np.argwhere(has_disclosed).tolist()
+        },
+    )
+
+
+def create_made_closes(
+    days: Sequence[date], has_evening: np.ndarray
+) -> DayCloses:
+    return DayCloses(
+        regular=np.array([find_regular_close(day) for day in days]),
+        latest=np.array([find_day_close(day) for day in days]),
+        has_evening=has_evening,
+        is_unclear=np.zeros(len(days), bool),
+    )
+
+
 def create_materials(
     days: Sequence[date],
     big_moves: np.ndarray,
@@ -66,19 +100,21 @@ def create_materials(
     rows = create_study_rows(lines, events, company_count=shape[1])
     graph = Graph()
     graph.load(rows)
-    return Materials(
-        records=Records(
-            graph=graph,
-            stock_days=StockDays(
-                tuple(days), big_moves, np.zeros(shape, np.int32)
-            ),
-            news_days=NewsDays(has_disclosed, has_disclosed),
+    records = Records(
+        graph=graph,
+        stock_days=StockDays(
+            tuple(days), big_moves, np.zeros(shape, np.int32)
         ),
+        news_days=create_made_news(days, has_disclosed),
+    )
+    return Materials(
+        records=records,
+        old_records=replace(records, is_old_rule=True),
         moves=MarketMoves(tuple(days), big_moves, big_moves, traded_values),
         rows=rows,
         supply_lines=supply_lines,
         parameters=parameters,
-        at=find_regular_close(days[-1]),
+        at=find_day_close(days[-1]),
         is_made_up=True,
         outside=outside,
     )

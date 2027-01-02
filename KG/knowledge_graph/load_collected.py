@@ -51,7 +51,7 @@ from knowledge_graph.storage.change_writer import read_last_change
 from knowledge_graph.storage.company_rows import read_listed_companies
 from knowledge_graph.storage.database import connect_database, create_tables
 from knowledge_graph.storage.parameter_rows import read_parameters
-from knowledge_graph.storage.source_reader import find_other_source
+from knowledge_graph.storage.source_reader import has_sample
 
 # ---------------------------------------------------------------------------
 # 공개: 다른 모듈이 가져다 쓴다. 모양을 바꾸려면 팀과 먼저 정한다.
@@ -70,7 +70,7 @@ def load_collected(
     if not data.disclosures:
         raise GraphError("collected folder: expected disclosures but got none")
     create_tables(connection)
-    _check_collected_only(connection)
+    _check_no_sample(connection)
     # 그래프를 지을 때 이름이 같은 비상장사를 가려내는 데 쓴다
     unlisted_file.parent.mkdir(parents=True, exist_ok=True)
     unlisted_file.write_text("\n".join(data.unlisted_names), encoding="utf-8")
@@ -103,11 +103,11 @@ def main() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _check_collected_only(connection: Connection) -> None:
-    other = find_other_source(connection, COLLECTED_SOURCE)
-    if other is not None:
+def _check_no_sample(connection: Connection) -> None:
+    """수집기가 바로 넣은 기사와 테마는 진짜라서 함께 있어도 된다."""
+    if has_sample(connection):
         raise GraphError(
-            f"원본: expected only {COLLECTED_SOURCE!r} rows but got {other!r}. "
+            "원본: expected only real rows but got 'sample'. "
             "real data must not be mixed with the sample"
         )
 

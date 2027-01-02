@@ -63,9 +63,9 @@ from knowledge_graph.storage.coverage_rows import CoverageVersion
 from knowledge_graph.storage.known_times import KnownTimes
 from knowledge_graph.storage.source_reader import (
     read_articles,
-    read_disclosures,
     read_holders,
     read_theme_members,
+    read_used_disclosures,
 )
 
 # ---------------------------------------------------------------------------
@@ -193,7 +193,7 @@ class Timeline:
         holders: dict[str, list[Holder]] = {}
         for holder in read_holders(self._workspace.connection):
             holders.setdefault(holder.disclosure_id, []).append(holder)
-        for disclosure in read_disclosures(self._workspace.connection):
+        for disclosure in read_used_disclosures(self._workspace.connection):
             for read, at in self._find_disclosure_reads(disclosure, known):
                 run = partial(self._add_disclosure, read, at)
                 yield TimelineItem(at, _DISCLOSURES, run)

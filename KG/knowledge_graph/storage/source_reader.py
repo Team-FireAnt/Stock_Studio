@@ -8,6 +8,7 @@ from typing import Any
 from psycopg import Connection
 from psycopg.rows import dict_row
 
+from knowledge_graph.disclosures.titles import parse_title
 from knowledge_graph.moments import convert_datetime, convert_moment
 from knowledge_graph.source_rows import (
     Article,
@@ -31,15 +32,19 @@ class FiledTimes:
 
 
 def read_filed_times(connection: Connection, first: int) -> list[FiledTimes]:
-    """`first`부터 나온 공시의 시각만. 종류를 가리지 않는다."""
+    """`first`부터 나온, 사건으로 만드는 종류의 공시의 시각만.
+
+    임원 지분 보고처럼 늘 나오는 것까지 세면 거의 모든 회사에 소식이 있는
+    것이 된다.
+    """
     rows = connection.execute(
         "SELECT company_code, "
         "array_agg((extract(epoch FROM published_at) * 1000000)::bigint "
         "ORDER BY published_at, id), "
         "array_agg(time_known ORDER BY published_at, id) "
-        "FROM 원본.disclosures WHERE published_at >= %s "
+        "FROM 원본.disclosures WHERE published_at >= %s AND title = ANY(%s) "
         "GROUP BY company_code ORDER BY company_code",
-        [convert_moment(first)],
+        [convert_moment(first), _find_used_titles(connection)],
     ).fetchall()
     return [
         FiledTimes(code, tuple(moments), tuple(is_time_known))
@@ -64,6 +69,21 @@ def read_disclosures(
         ids,
     )
     return [create_disclosure(row) for row in rows]
+
+
+def read_used_disclosures(connection: Connection) -> list[Disclosure]:
+    """그래프를 짓는 데 쓰는 것만. 사건으로 만드는 종류와 지분 보고서다.
+
+    `원본`에는 쓰지 않는 종류가 훨씬 많아서 모두 읽으면 오래 걸린다.
+    """
+    rows = connection.execute(
+        "SELECT d.id FROM 원본.disclosures d WHERE d.title = ANY(%s) "
+        "OR EXISTS ("
+        "  SELECT FROM 원본.holders h WHERE h.disclosure_id = d.id"
+        ")",
+        [_find_used_titles(connection)],
+    ).fetchall()
+    return read_disclosures(connection, [row[0] for row in rows])
 
 
 def read_articles(
@@ -135,14 +155,22 @@ def find_other_source(connection: Connection, source: str) -> str | None:
     return None if row is None else row[0]
 
 
-def has_only_sample(connection: Connection) -> bool:
-    """지어낸 시험 자료만 들어 있는가. 비어 있으면 거짓이다."""
+def has_sample(connection: Connection) -> bool:
+    """지어낸 시험 자료가 하나라도 들어 있는가."""
     row = connection.execute(
         "SELECT EXISTS (SELECT FROM 원본.disclosures WHERE source = 'sample') "
-        "OR EXISTS (SELECT FROM 원본.articles WHERE source = 'sample')"
+        "OR EXISTS (SELECT FROM 원본.articles WHERE source = 'sample') "
+        "OR EXISTS (SELECT FROM 원본.theme_members WHERE source = 'sample')"
     ).fetchone()
-    has_sample = row is not None and row[0]
-    return has_sample and find_other_source(connection, "sample") is None
+    return row is not None and row[0]
+
+
+def has_only_sample(connection: Connection) -> bool:
+    """지어낸 시험 자료만 들어 있는가. 비어 있으면 거짓이다."""
+    return (
+        has_sample(connection)
+        and find_other_source(connection, "sample") is None
+    )
 
 
 def create_disclosure(row: Mapping[str, Any]) -> Disclosure:
@@ -166,6 +194,14 @@ def create_disclosure(row: Mapping[str, Any]) -> Disclosure:
 # ---------------------------------------------------------------------------
 # 도우미: 이 파일 안에서만 쓴다. 이름 앞에 _를 붙인다.
 # ---------------------------------------------------------------------------
+
+
+def _find_used_titles(connection: Connection) -> list[str]:
+    """종류를 정하는 규칙은 제목을 읽는 코드에만 둔다."""
+    rows = connection.execute(
+        "SELECT DISTINCT title FROM 원본.disclosures"
+    ).fetchall()
+    return [title for (title,) in rows if parse_title(title) is not None]
 
 
 def _read_rows(

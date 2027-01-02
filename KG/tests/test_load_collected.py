@@ -18,8 +18,14 @@ from knowledge_graph.moments import (
     parse_moment,
 )
 from knowledge_graph.prices.daily_prices import FixedPrices
+from knowledge_graph.source_rows import Article, Disclosure, ThemeMember
 from knowledge_graph.sources.collected_folder import read_collected_folder
 from knowledge_graph.sources.sample_source import read_sample
+from knowledge_graph.sources.source_store import (
+    save_articles,
+    save_disclosures,
+    save_theme_members,
+)
 from knowledge_graph.storage.database import connect_database
 
 # ---------------------------------------------------------------------------
@@ -89,6 +95,21 @@ def test_v6_collected_contracts_become_relations(
     assert names.read_text(encoding="utf-8").splitlines()[1] == "가상상사"
 
 
+def test_real_rows_of_other_collectors_do_not_stop_it(
+    empty_url: str, clock: MovableClock, tmp_path: Path
+) -> None:
+    """수집기가 기사, 테마, 다른 공시를 먼저 넣었어도 공급 관계는 같다."""
+    clock.set(TAKEN_AT)
+    data = read_collected_folder(_write_folder(tmp_path))
+    names = tmp_path / "unlisted_names.txt"
+    with connect_database(empty_url) as connection:
+        load_collected(connection, data, FixedPrices(), names)
+        before = _read_relations(connection)
+        _save_other_rows(connection)
+        assert load_collected(connection, data, FixedPrices(), names) == 0
+        assert _read_relations(connection) == before
+
+
 def test_collected_is_never_mixed_with_sample(
     empty_url: str, clock: MovableClock, tmp_path: Path
 ) -> None:
@@ -155,6 +176,43 @@ def _write_folder(path: Path) -> Path:
     return folder
 
 
+def _save_other_rows(connection: Connection) -> None:
+    article = Article(
+        source="naver",
+        source_id="https://example.com/1",
+        published_at=RECEIVED_AT,
+        received_at=RECEIVED_AT,
+        title="가상소재, 새 공장 짓는다",
+        summary=None,
+        press=None,
+        link=None,
+        codes=(),
+        is_live=False,
+    )
+    member = ThemeMember(
+        day=date(2026, 6, 5),
+        theme_code="T1",
+        theme_name="가상 테마",
+        stock="990010",
+        source="ls",
+        received_at=RECEIVED_AT,
+    )
+    report = Disclosure(
+        id="20260605000009",
+        source="dart",
+        company_code="990010",
+        title="임원ㆍ주요주주특정증권등소유상황보고서",
+        published_at=LISTED_AT,
+        received_at=RECEIVED_AT,
+        fields=None,
+        link="https://example.com/2",
+        is_live=False,
+    )
+    save_articles(connection, [article])
+    save_theme_members(connection, [member])
+    save_disclosures(connection, [report])
+
+
 def _create_company(
     name: str, code: str, market: str, name_en: str = ""
 ) -> dict[str, Any]:
@@ -191,8 +249,10 @@ def _write_lines(path: Path, rows: list[dict[str, Any]]) -> None:
 
 
 def _read_relations(connection: Connection) -> list[tuple]:
+    """회사와 회사를 이은 것만. 테마는 회사로 가는 선이 아니다."""
     return connection.execute(
         "SELECT c.code, (r.ends_at AT TIME ZONE 'Asia/Seoul')::date, "
         "r.known_at AT TIME ZONE 'Asia/Seoul' FROM 지식.relations r "
-        "JOIN 지식.companies c ON c.id = r.from_company_id ORDER BY r.seq"
+        "JOIN 지식.companies c ON c.id = r.from_company_id "
+        "WHERE r.to_company_id IS NOT NULL ORDER BY r.seq"
     ).fetchall()

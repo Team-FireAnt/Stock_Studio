@@ -321,6 +321,27 @@ fn the_command_answers_with_its_exit_code() {
         assert_eq!(run(&["check", "--json", "-"], Some(content)), expected);
     }
 
+    // 검사 가능한 소스라도 모듈에 없는 동작을 내보내거나 기존 출력 파일을 덮어쓰면 안 된다.
+    for text in [
+        "on candle(1m) { draw(volume vs volume[1]) }",
+        "leader = \"990010\"\non candle(1m) { draw(leader.last.close) }",
+    ] {
+        let json = check(text);
+        assert!(json.contains(r#""ok":true"#), "{json}");
+        assert!(json.contains("field_unavailable"), "{json}");
+        assert_eq!(
+            run(&["check", "--json", "-"], Some(text)),
+            (Some(0), json + "\n", String::new())
+        );
+        assert_eq!(run(&["check", "-"], Some(text)).0, Some(0));
+        for args in [&["disasm", "-"][..], &["compile", "-", "-o", &output]] {
+            let (code, stdout, stderr) = run(args, Some(text));
+            assert_eq!((code, stdout.as_str()), (Some(1), ""));
+            assert!(stderr.contains("E_UNSUPPORTED"), "{stderr}");
+            assert_eq!(fs::read_to_string(&output).unwrap(), "앞에 있던 것");
+        }
+    }
+
     // 컴파일에 실패하면 앞에 저장한 모듈을 지우지 않는다.
     assert_eq!(run(&["compile", &bad, "-o", &output], None).0, Some(1));
     assert_eq!(fs::read_to_string(&output).unwrap(), "앞에 있던 것");

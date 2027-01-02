@@ -16,12 +16,7 @@ from pathlib import Path
 from psycopg import Connection
 
 from knowledge_graph.errors import GraphError
-from knowledge_graph.moments import (
-    KST,
-    convert_datetime,
-    find_day,
-    find_day_start,
-)
+from knowledge_graph.moments import KST, convert_datetime, find_day
 from knowledge_graph.settings import load_environment, read_database_url
 from knowledge_graph.sources.source_store import save_filed_times
 from knowledge_graph.storage.database import connect_database, update_tables
@@ -45,7 +40,7 @@ class ListedTimes:
 
 @dataclass(frozen=True)
 class TimeCounts:
-    """`missing`은 그날 목록을 받았는데 나온 시각을 모르는 공시다.
+    """`missing`은 접수일의 목록을 받았는데 나온 시각을 못 찾은 공시다.
 
     `compared`는 찾은 것 가운데, 나중에 받았는데도 시각을 알던 공시다. 처음
     넣을 때는 KIND의 시각과 견준 것이 된다.
@@ -113,17 +108,11 @@ def main() -> None:
 def _correct_time(
     item: FiledDisclosure, listed: ListedTimes
 ) -> FiledDisclosure:
-    """못 찾았으면 날짜만 안다. 실시간으로 받은 때는 우리가 본 것이라 둔다."""
+    """못 찾았으면 알던 대로 둔다. KIND의 시각이나 우리가 받은 때일 수 있다."""
     moment = _find_moment(item, listed)
-    if moment is not None:
-        return replace(item, published_at=moment, is_time_known=True)
-    if item.is_live or item.accepted_on not in listed.days:
+    if moment is None:
         return item
-    return replace(
-        item,
-        published_at=find_day_start(item.accepted_on),
-        is_time_known=False,
-    )
+    return replace(item, published_at=moment, is_time_known=True)
 
 
 def _find_moment(item: FiledDisclosure, listed: ListedTimes) -> int | None:

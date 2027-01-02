@@ -125,19 +125,21 @@ def test_v1_listed_time_replaces_what_was_known(kit: BuildKit) -> None:
     assert _read_times(kit) == after
 
 
-def test_v1_unlisted_disclosure_keeps_only_its_day(kit: BuildKit) -> None:
-    """다른 곳에서 받은 시각도 남기지 않는다. 우리가 바로 받은 때는 둔다."""
+def test_v1_unlisted_disclosure_keeps_what_was_known(kit: BuildKit) -> None:
+    """다른 곳에서 받은 시각도, 우리가 바로 받은 때도 그대로 둔다."""
     moment = parse_moment("2026-06-05T14:33:00+09:00")
     unlisted = _receive(kit, moment, True)
     live = kit.receive_disclosure(CONTRACT_TITLE, published_at=moment).id
+    only_day = _receive(kit, FRIDAY_START, False)
     unasked = _receive(kit, moment - DAY, True)
     counts = load_times(
         kit.connection, ListedTimes(frozenset({FRIDAY}), {}), is_check=False
     )
-    assert (counts.found, counts.missing, counts.unasked) == (0, 2, 1)
+    assert (counts.found, counts.missing, counts.unasked) == (0, 3, 1)
     assert _read_times(kit) == {
-        unlisted: (FRIDAY_START, False),
+        unlisted: (moment, True),
         live: (moment, True),
+        only_day: (FRIDAY_START, False),
         unasked: (moment - DAY, True),
     }
 
@@ -147,17 +149,21 @@ def test_v1_day_of_list_may_differ_from_received_day(kit: BuildKit) -> None:
     evening = parse_moment("2026-06-04T18:52:00+09:00")
     attached = parse_moment("2026-06-08T11:21:00+09:00")
     late = _receive(kit, FRIDAY_START, False)
-    changed = _receive(kit, FRIDAY_START, False, f"[첨부추가]{CONTRACT_TITLE}")
+    title = f"[첨부추가]{CONTRACT_TITLE}"
+    changed = _receive(kit, FRIDAY_START, False, title)
+    known = parse_moment("2026-06-05T14:10:00+09:00")
+    changed_known = _receive(kit, known, True, title)
     times = ListedTimes(
         frozenset({THURSDAY, FRIDAY, MONDAY}),
-        {late: evening, changed: attached},
+        {late: evening, changed: attached, changed_known: attached},
     )
     for _ in range(2):
         counts = load_times(kit.connection, times, is_check=False)
-        assert (counts.found, counts.missing) == (1, 1)
+        assert (counts.found, counts.missing) == (1, 2)
         assert _read_times(kit) == {
             late: (evening, True),
             changed: (FRIDAY_START, False),
+            changed_known: (known, True),
         }
 
 

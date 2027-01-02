@@ -258,7 +258,7 @@ impl<'a> Parser<'a> {
         self.expect_with(TokenKind::LeftBrace, ADVICE)?;
         self.skip_lines()?;
         let (mut stop_loss, mut max_buys) = (None, None);
-        while !self.is_next(TokenKind::RightBrace) || stop_loss.is_none() {
+        while !self.is_next(TokenKind::RightBrace) {
             let name = self.expect_with(TokenKind::Name, ADVICE)?;
             let setting = match name.text.as_ref() {
                 "stop_loss" => &mut stop_loss,
@@ -282,9 +282,10 @@ impl<'a> Parser<'a> {
             }
             self.skip_lines()?;
         }
+        let stop_loss = stop_loss.ok_or_else(|| self.lookahead.error("E_SYNTAX", ADVICE))?;
         self.expect_with(TokenKind::RightBrace, ADVICE)?;
         self.skip_lines()?;
-        Ok(stop_loss.map(|stop_loss| Guard {
+        Ok(Some(Guard {
             token,
             stop_loss,
             max_buys,

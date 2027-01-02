@@ -323,6 +323,28 @@ fn a_limit_order_takes_a_price_and_minutes() {
 }
 
 #[test]
+fn max_buys_does_not_replace_stop_loss() {
+    // 닫는 중괄호 앞에 줄바꿈이 없어도 guard 전체를 무시하지 않는다.
+    for settings in [" max_buys = 3 ", "\n    max_buys = 3\n"] {
+        let source = format!("guard {{{settings}}}\n{}", in_block("draw(close)"));
+        let problem = error(&source);
+        assert_eq!(problem.code, "E_SYNTAX");
+        assert!(problem.message.contains("stop_loss"));
+    }
+    for name in ["max_buys", "signal max_buys"] {
+        assert_eq!(error_code(&in_block(&format!("{name} = true"))), "E_NAME");
+    }
+    for limit in [1, 10] {
+        let source = format!(
+            "trade\nguard {{ max_buys = {limit}\n stop_loss = 3% }}\non candle(1m) {{\n    if close > open {{ buy(1주) }}\n    if my.ratio >= 3% {{ sell(half) }}\n}}"
+        );
+        let module = compiled(&source).module;
+        assert_eq!(module.max_buys, limit);
+        assert_eq!(Module::load(&module.to_text()).unwrap(), module);
+    }
+}
+
+#[test]
 fn max_buys_sets_how_many_times_a_stock_is_bought() {
     let with_guard = |guard: &str| {
         format!(

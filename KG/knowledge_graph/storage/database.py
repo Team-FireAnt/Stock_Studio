@@ -14,7 +14,7 @@ from knowledge_graph.settings import SQL_FOLDER
 
 
 # DB/postgres/kg에 맨 나중에 더한 칸. 이것이 있으면 앞의 것도 모두 있다.
-LAST_COLUMN = ("지식", "relation_kinds", "approved_by")
+LAST_COLUMN = ("원본", "earnings", "received_at")
 
 
 def connect_database(url: str) -> Connection:

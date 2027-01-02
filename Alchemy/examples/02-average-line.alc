@@ -1,6 +1,5 @@
-// 평균선 그리기
-// 3봉 평균을 선으로 그려요
+chart
 on candle(1m) {
     average = sma(close, 3)
-    plot(average, "파랑")
+    draw(average, "blue")
 }

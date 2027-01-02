@@ -248,14 +248,10 @@ fn every_example_passes_and_matches_the_list() {
         let source = fs::read_to_string(examples().join(file)).unwrap();
         let compiled = compile(&source).unwrap_or_else(|error| panic!("{file}: {error:?}"));
         assert_eq!(compiled.module.kind.name(), read("kind"), "{file}");
-        // 서버는 주석 두 줄에서 이름과 설명을 읽는다. 목록과 같아야 어느 쪽을 써도 같은 화면이 나온다.
-        let mut comments = source.lines().map(|line| line.strip_prefix("// "));
-        assert_eq!(comments.next().flatten(), Some(read("name")), "{file}");
-        assert_eq!(
-            comments.next().flatten(),
-            Some(read("description")),
-            "{file}"
-        );
+        // 이름과 설명은 소스 바깥의 목록에 둔다. 소스의 첫 줄은 실행 종류다.
+        assert_eq!(source.lines().next(), Some(read("kind")), "{file}");
+        assert!(!read("name").is_empty());
+        assert!(!read("description").is_empty());
         listed.push(file.to_owned());
     }
     let mut files = fs::read_dir(examples())

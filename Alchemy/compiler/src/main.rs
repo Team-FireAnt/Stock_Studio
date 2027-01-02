@@ -4,7 +4,7 @@ use std::fs;
 use std::io::{self, Read, Write};
 use std::process::ExitCode;
 
-use alchemy_compiler::{compile, write_check, Compiled};
+use alchemy_compiler::{compile, validate, write_source_check, Compiled};
 use alchemy_module::json::JsonWriter;
 
 const USAGE: &str = "사용법:
@@ -19,7 +19,11 @@ fn main() -> ExitCode {
     let arguments = arguments.iter().map(String::as_str).collect::<Vec<_>>();
     let answer = match arguments[..] {
         ["check", "--json", source] | ["check", source, "--json"] => check_json(source),
-        ["check", source] if source != "--json" => compile_file(source).map(|_| "OK\n".into()),
+        ["check", source] if source != "--json" => read_source(source).and_then(|text| {
+            validate(&text)
+                .map(|_| "OK\n".into())
+                .map_err(|error| format!("{source}:{error}"))
+        }),
         ["disasm", source] => compile_file(source).map(|compiled| compiled.module.to_text().into()),
         ["compile", source, "-o" | "--output", output]
         | ["compile", "-o" | "--output", output, source] => save(source, output),
@@ -83,15 +87,16 @@ fn save(source: &str, output: &str) -> Result<Answer, String> {
 
 /// 검사에 걸린 소스도 결과는 표준 출력에 JSON으로 나간다. 종료 코드만 1이다.
 fn check_json(path: &str) -> Result<Answer, String> {
-    let result = compile(&read_source(path)?);
+    let source = read_source(path)?;
     let mut writer = JsonWriter::new();
-    write_check(&mut writer, &result);
+    let valid = write_source_check(&mut writer, &source);
     writer.end_line();
     Ok(Answer {
         text: writer.into_string(),
-        code: match result {
-            Ok(_) => ExitCode::SUCCESS,
-            Err(_) => ExitCode::FAILURE,
+        code: if valid {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
         },
     })
 }

@@ -91,6 +91,7 @@ pub fn suggest_name(name: &str) -> String {
     let names = Field::ALL
         .iter()
         .filter_map(|field| crate::source_fields::source_name(*field))
+        .chain(["leader.last.close"])
         .filter(|name| name.starts_with(&prefix))
         .collect::<Vec<_>>();
     if names.is_empty() {

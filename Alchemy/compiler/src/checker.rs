@@ -29,6 +29,8 @@ pub struct Value {
 pub struct Checker<'p, 'a> {
     pub expressions: &'p [Expr<'a>],
     pub module: Module,
+    pub unavailable: Option<Diagnostic>,
+    pub leader_previous: bool,
     /// 노드마다의 종류. `module.nodes`와 순서가 같다.
     pub kinds: Vec<Kind>,
     /// 노드를 처음 만든 식. 변수에 담은 조건도 원래 식으로 보여 주려고 둔다.
@@ -41,6 +43,8 @@ impl<'p, 'a> Checker<'p, 'a> {
     pub fn new(program: &'p Program<'a>, kind: StrategyKind, minutes: u16) -> Self {
         Self {
             expressions: &program.expressions,
+            unavailable: None,
+            leader_previous: false,
             module: Module {
                 version: 1,
                 kind,
@@ -177,6 +181,23 @@ impl<'p, 'a> Checker<'p, 'a> {
                 "E_NAME",
                 format!("신호는 다른 식에서 읽을 수 없습니다: {name}. 조건을 변수에 먼저 담고 그 변수를 쓰세요."),
             ));
+        }
+        if name == "leader.last.close" {
+            if self.module.leader.is_none() {
+                return Err(token.error(
+                    "E_LEADER",
+                    "leader.last.close를 읽으려면 먼저 기준 종목을 선언하세요.",
+                ));
+            }
+            self.leader_previous = true;
+            self.unavailable.get_or_insert_with(|| {
+                token.error(
+                    "E_UNSUPPORTED",
+                    "현재 모듈에서 leader.last.close를 단독으로 읽을 수 없습니다.",
+                )
+            });
+            // 타입 검사와 이력 계산에만 필요한 자리다. 상수로 접지 않으며 compile에서 내보내지 않는다.
+            return Ok(self.push(Node::Number(0), Kind::Price, true, None));
         }
         let Some(field) = crate::source_fields::find(name) else {
             let message = if is_function(name) || is_statement(name) {

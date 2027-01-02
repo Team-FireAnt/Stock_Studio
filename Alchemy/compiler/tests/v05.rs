@@ -139,3 +139,25 @@ fn korean_units_do_not_allow_korean_source_text() {
         }
     }
 }
+
+#[test]
+fn leader_previous_close_has_its_own_input_even_without_a_current_close() {
+    let source = "leader = \"990010\"\non candle(1m) { draw(leader.last.close) }";
+    let report = alchemy_compiler::check(source);
+    assert!(report.contains(r#""ok":true"#));
+    assert!(
+        report.contains(r#""required_fields":["bar_close_time","leader.prev_day_close"]"#),
+        "{report}"
+    );
+    assert!(report.contains(r#""requirements":{"leader":true"#));
+    assert!(report.contains(r#""mode":"browser","reason":"field_unavailable""#));
+    assert_eq!(compile(source).unwrap_err().code, "E_UNSUPPORTED");
+    let missing = "on candle(1m) { draw(leader.last.close) }";
+    assert_eq!(compile(missing).unwrap_err().code, "E_LEADER");
+    assert_eq!(
+        compile(&source.replace("leader.last.close", "leader.prev_day_close"))
+            .unwrap_err()
+            .code,
+        "E_NAME"
+    );
+}

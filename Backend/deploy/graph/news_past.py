@@ -3,17 +3,23 @@
 네이버는 검색어마다 1,000건까지만 준다. 최신순만 받으면 큰 회사는 며칠 치뿐이라, 관련 높은 순으로도 한 번 더 받는다.
 낱말을 적으면 "삼성전자 수주"처럼 회사 이름에 붙여 찾는다. 그래프 담당이 정한 낱말은 on_a.sh에 있다(1/2).
 이미 있는 기사는 다시 넣지 않는다. 여러 번 돌려도 된다.
+
+    python news_past.py --refill    ClickHouse에 못 넣어 spool/에 내려 둔 기사를 다시 넣기
+
+news_articles는 달마다 나눠 저장하고, ClickHouse는 한 번에 100달까지만 받는다. 그래서 해마다 나눠 넣는다.
 """
 
 import asyncio
+import json
 import logging
 import sys
 from datetime import UTC, datetime, timedelta, timezone
+from itertools import groupby
 
 from news_collector.collector import REQUEST_GAP, article_row
 from news_collector.config import load_settings
 from news_collector.naver import PAGE, STARTS, URL, Article, NaverError, NaverNews, QuotaExceeded, parse_items
-from news_collector.writer import ARTICLES, Writer
+from news_collector.writer import _TS_IDX, ARTICLES, Writer
 
 log = logging.getLogger("news_past")
 KST = timezone(timedelta(hours=9))
@@ -44,6 +50,30 @@ async def search(naver: NaverNews, query: str, sort: str, start: int) -> list[Ar
     raise NaverError(f"{query}: {reason}")
 
 
+async def insert(writer: Writer, rows: list[tuple], spool: bool = True) -> bool:
+    """첫 칸이 기사가 나온 때다."""
+    rows = sorted(rows, key=lambda row: row[0])
+    done = [await writer.insert(ARTICLES, list(year), spool=spool) for _, year in groupby(rows, key=lambda row: row[0].year)]
+    return all(done)
+
+
+async def refill() -> None:
+    settings = load_settings()
+    writer = Writer(settings)
+    files = sorted(settings.spool_dir.glob(f"{ARTICLES}-*.jsonl"))
+    total = 0
+    for path in files:
+        rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        for row in rows:
+            for place in _TS_IDX[ARTICLES]:
+                row[place] = datetime.fromisoformat(row[place])
+        if not await insert(writer, rows, spool=False):
+            raise SystemExit(f"멈춤: {path.name}을 넣지 못했어요. 파일은 그대로 있어요.")
+        path.unlink()
+        total += len(rows)
+    log.info("=== 파일 %d개, %d건을 다시 넣었어요", len(files), total)
+
+
 async def main(words: list[str]) -> None:
     settings = load_settings()
     naver, writer = NaverNews(settings), Writer(settings)
@@ -60,7 +90,7 @@ async def main(words: list[str]) -> None:
                         break
             stored = await writer.existing_links(list(found.values()))
             new = sorted((item for item in found.values() if item.link not in stored), key=lambda item: (item.pub_ts, item.link))
-            if new and not await writer.insert(ARTICLES, [article_row(item, datetime.now(UTC)) for item in new]):
+            if new and not await insert(writer, [article_row(item, datetime.now(UTC)) for item in new]):
                 log.warning("ClickHouse에 넣지 못해 파일로 뒀어요. 밤 23:40에 다시 넣어요")
             saved += len(new)
             oldest = min((item.pub_ts for item in found.values()), default=None)
@@ -77,4 +107,4 @@ async def main(words: list[str]) -> None:
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%m-%d %H:%M:%S")
     logging.getLogger("httpx").setLevel(logging.WARNING)
-    asyncio.run(main(sys.argv[1:]))
+    asyncio.run(refill() if sys.argv[1:] == ["--refill"] else main(sys.argv[1:]))

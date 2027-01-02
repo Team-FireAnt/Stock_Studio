@@ -111,7 +111,7 @@ fn only_current_calls_are_supported() {
 
 #[test]
 fn korean_units_do_not_allow_korean_names_or_strings() {
-    for input in ["10주", "8만원", "1.5억", "2천주", "1m"] {
+    for input in ["10주", "8만원", "1.5억원", "2천주", "1m"] {
         compile(&format!("on candle(1m) {{ ma_20 = {input} }}")).unwrap();
     }
     for line in [

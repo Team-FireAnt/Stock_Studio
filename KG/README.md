@@ -20,11 +20,13 @@ cd KG
 | `python -m knowledge_graph.rebuild` | 코드를 새로 받았거나 규칙, 계산법을 고친 뒤. `load_sample`은 코드만 바뀐 것을 모르고 "already up to date"라고 한다 |
 | `python -m knowledge_graph.rebuild --companies 파일` | 새로 상장했거나 이름을 바꾼 회사를 넣을 때. 파일은 `[{"code": "990070", "name": "가상전지", "name_en": null, "market": "KOSDAQ"}]` 모양이다 |
 | `python -m knowledge_graph.load_collected 폴더` | 수집기가 모아 둔 진짜 공급계약 공시를 빈 DB에 넣을 때. 폴더는 ClickHouse가 있는 서버에서 `deploy/export_collected.sh 공시시각파일 > collected.tar.gz`로 꺼내 푼 것이다. 4만여 건에 30분쯤 걸린다. 주가를 읽을 ClickHouse가 없으면 `--without-prices`를 붙인다 |
+| `python -m knowledge_graph.fetch_times var/dart_times --first 2026-01-01` | DART의 공시 목록에서 나온 시각을 받을 때. 어제까지를 늦은 날부터 받고, 하루에 3초쯤 걸린다. 멈추면 같은 명령을 다시 친다. DB는 쓰지 않는다. **두 개를 한꺼번에 돌리지 않는다** |
+| `python -m knowledge_graph.load_times var/dart_times --check` | 받은 시각을 `원본`의 쓰는 종류 공시에 넣기 전에 세어 볼 때. `--check`를 빼면 넣는다. 그 뒤에 `rebuild`를 돌려야 그래프에 쓰인다 |
 | `python -m knowledge_graph.rebuild --ask` | 답이 없는 기사까지 Claude에게 물을 때. **물은 만큼 돈이 든다** |
 
 서버에서는 `Dockerfile`로 이미지를 만들어 돌린다. `var/`는 볼륨으로 이어 둔다. 거기 있는 `unlisted_names.txt`가 없으면 이름이 같은 비상장사를 가려내지 못한다.
 
-LS, DART, 네이버를 받는 자리는 있지만 꺼져 있고, 부르는 코드는 없다(명세 15절의 확인 1, 2). `ANTHROPIC_API_KEY`가 없으면 기사는 읽지 않고 기다린다.
+LS, DART, 네이버를 받는 자리는 있지만 꺼져 있고, 부르는 코드는 공시의 나온 시각을 받는 `fetch_times`뿐이다(명세 15절의 확인 1, 2). `ANTHROPIC_API_KEY`가 없으면 기사는 읽지 않고 기다린다.
 
 ## 사람이 보고 고르는 법
 

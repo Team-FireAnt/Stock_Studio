@@ -12,6 +12,7 @@ from knowledge_graph.moments import convert_moment
 from knowledge_graph.source_rows import (
     Article,
     Disclosure,
+    FiledDisclosure,
     Holder,
     ThemeMember,
 )
@@ -47,6 +48,26 @@ def save_disclosures(
         return sum(
             _save_disclosure(connection, disclosure)
             for disclosure in disclosures
+        )
+
+
+def save_filed_times(
+    connection: Connection, disclosures: Sequence[FiledDisclosure]
+) -> None:
+    """공시가 나온 시각만 고쳐 적는다."""
+    with connection.transaction(), connection.cursor() as cursor:
+        cursor.execute(
+            "CREATE TEMP TABLE filed_times (id text PRIMARY KEY, "
+            "published_at timestamptz, time_known boolean) ON COMMIT DROP"
+        )
+        with cursor.copy("COPY filed_times FROM STDIN") as copy:
+            for item in disclosures:
+                moment = convert_moment(item.published_at)
+                copy.write_row((item.id, moment, item.is_time_known))
+        cursor.execute(
+            "UPDATE 원본.disclosures AS old SET "
+            "published_at = new.published_at, time_known = new.time_known "
+            "FROM filed_times AS new WHERE old.id = new.id"
         )
 
 

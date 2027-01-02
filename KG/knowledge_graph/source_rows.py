@@ -54,6 +54,16 @@ class Disclosure:
 
 
 @dataclass(frozen=True)
+class FiledDisclosure:
+    """공시 하나가 나온 때. 시각을 모르면 `published_at`은 그날 0시다."""
+
+    id: str
+    published_at: int
+    is_time_known: bool
+    is_live: bool
+
+
+@dataclass(frozen=True)
 class Holder:
     """지분 보고서의 한 줄. 가진 쪽과 그 회사를 뒤집지 않는다."""
 

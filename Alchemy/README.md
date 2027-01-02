@@ -64,6 +64,18 @@ target/release/alchemy-vm examples/06-buy-with-stop-loss.alc bars.tsv
 
 `--stream --external-fills`로 켜면 VM은 체결을 흉내 내지 않고 하려는 주문(`intents`)만 낸다. 체결, 시장 체결가, 보유는 봉 사이에 JSON 줄로 넣는다. 줄의 모양은 `docs/interfaces.md` 5장에 있고, 거기에 없는 칸은 `결정-기록.md` 4번에 있다.
 
+봉이 끝나기 전에도 사고팔게 하려면 체결이 올 때마다 만들어지는 봉을 넣는다. 넣지 않으면 봉이 끝날 때만 판단한다. 이 줄의 모양은 서버와 아직 정하지 않았다.
+
+```jsonc
+// row는 첫 줄의 열 이름에 맞춘 봉 한 줄이다. 마감 시각은 그 봉이 끝날 때이고, t는 마지막 체결의 시각이다
+{"type": "forming", "row": "1798416120\t990010\t9900\t10010\t9900\t10010", "t": 1798416072}
+```
+
+- 지표에는 끝난 봉만 쌓는다. 한 봉에서 한 번 사고 한 번 판다. 거절된 주문도 그 봉에서는 다시 내지 않는다.
+- 손절은 이것으로 하지 않는다. 같은 체결을 `tick`으로 먼저 넣는다.
+- 그 봉보다 앞의 끝난 봉을 먼저 넣는다. 빠졌으면 지표가 한 봉 늦은 값으로 계산된다.
+- 답에 `intents`도 `unfilled`도 없으면 VM의 상태가 그대로다. 되살릴 때 쓸 기록에는 그런 줄을 빼도 된다.
+
 ### 브라우저에서
 
 ```js
@@ -78,7 +90,7 @@ alchemy.evaluate({ source, code, bars: [bars] });   // 선, 표식, 마지막 �
 ## 시험
 
 ```bash
-cargo test --locked                       # Rust 시험 165개
+cargo test --locked                       # Rust 시험 174개
 node --test browser/alchemy.test.js       # 브라우저 시험 25개. ./build.sh 다음에 돌린다
 cargo clippy --workspace --all-targets    # 경고가 없어야 한다
 cargo fmt --all --check
@@ -98,6 +110,7 @@ cargo fmt --all --check
 | 5.1, 5.7, 6.2, 13.9의 표, V01·V03·V04·V06, E01~E07, X01, X13의 정량 주문, A-01, A-04~A-07 | `vm/tests/execution.rs` |
 | 지정가: X04, X14, X23, T-08 | `vm/tests/limits.rs` |
 | 손절과 장중 실행: 8.3의 표, X12, X15, X19의 마지막, S-04, T-02, T-03 | `vm/tests/stops.rs` |
+| 만들어지는 봉으로 사고팔기(명세에 없다) | `vm/tests/forming.rs` |
 | 차트 전략과 매매 기록: X19, X21, I02 | `vm/tests/chart.rs` |
 | 회사 관계: G01, G03, X05의 관계 부분, S-02 | `vm/tests/relations.rs` |
 | G02 | `vm/src/assemble.rs` |

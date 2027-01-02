@@ -72,6 +72,14 @@ pub enum When {
     Moment(i64),
 }
 
+impl When {
+    pub fn time(self) -> i64 {
+        match self {
+            Self::Bar(time) | Self::Moment(time) => time,
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct UnfilledOrder {
     pub order: Order,

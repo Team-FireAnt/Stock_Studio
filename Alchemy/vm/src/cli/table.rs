@@ -54,6 +54,13 @@ struct Stock {
     last_time: i64,
 }
 
+/// 표의 한 줄. 어느 종목의 자리인지는 아직 찾지 않았다.
+struct Row<'l> {
+    code: &'l [u8],
+    bar: Bar,
+    relations: [Option<&'l [u8]>; 2],
+}
+
 /// 관계는 날마다 거의 바뀌지 않는다. 앞줄과 같은 글자면 다시 읽지 않는다.
 #[derive(Default)]
 struct Relation {
@@ -153,10 +160,31 @@ impl Table {
 
     /// 한 줄을 봉으로 바꾸고, 그 종목의 자리와 함께 준다.
     pub fn read(&mut self, line: &[u8], runner: &mut Runner) -> Result<(usize, Bar), RowError> {
+        let row = self.read_row(line, runner)?;
+        let stock = self.find_stock(row.code, row.bar.close_time, runner)?;
+        let bar = self.fill_relations(row, runner.code(stock))?;
+        Ok((stock, bar))
+    }
+
+    /// 만들어지는 봉을 읽는다. 끝난 봉의 순서에는 넣지 않는다. 봉을 받은 적이 없는 종목이면 `None`이다.
+    pub fn read_forming(
+        &mut self,
+        line: &[u8],
+        runner: &mut Runner,
+    ) -> Result<Option<(usize, Bar)>, RowError> {
+        let row = self.read_row(line, runner)?;
+        let Some(stock) = self.stocks.get(row.code).map(|stock| stock.index) else {
+            return Ok(None);
+        };
+        let bar = self.fill_relations(row, runner.code(stock))?;
+        Ok(Some((stock, bar)))
+    }
+
+    fn read_row<'l>(&mut self, line: &'l [u8], runner: &mut Runner) -> Result<Row<'l>, RowError> {
         let mut bar = Bar::new(0, 0);
         let mut close_time = None;
-        let mut code: &[u8] = b"";
-        let mut relations: [Option<&[u8]>; 2] = [None; 2];
+        let mut code: &'l [u8] = b"";
+        let mut relations: [Option<&'l [u8]>; 2] = [None; 2];
         let mut texts = line.split(|byte| *byte == b'\t');
         for cell in &self.cells {
             let Some(text) = texts.next() else {
@@ -210,15 +238,23 @@ impl Table {
         {
             return Err(RowError::Broken("봉 길이가 전략 주기와 다릅니다.".into()));
         }
-        let stock = self.find_stock(code, close_time, runner)?;
-        for (index, text) in relations.iter().enumerate() {
+        Ok(Row {
+            code,
+            bar,
+            relations,
+        })
+    }
+
+    fn fill_relations(&mut self, row: Row<'_>, stock: &str) -> Result<Bar, String> {
+        let mut bar = row.bar;
+        for (index, text) in row.relations.iter().enumerate() {
             if let Some(text) = text {
                 let column = [Column::LeaderSuppliers, Column::LeaderCustomers][index];
-                let packed = self.relations[index].read(column, text, runner.code(stock))?;
+                let packed = self.relations[index].read(column, text, stock)?;
                 bar.set(column, packed);
             }
         }
-        Ok((stock, bar))
+        Ok(bar)
     }
 
     fn check_fixed(&mut self, bar: &Bar) -> Result<(), String> {

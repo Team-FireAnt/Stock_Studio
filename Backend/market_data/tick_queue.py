@@ -107,13 +107,16 @@ async def last_id(client: redis.asyncio.Redis, stream: str) -> str | None:
 
 
 async def trim(client: redis.asyncio.Redis, config: Config) -> None:
-    """2시간 또는 정해 둔 건수 가운데 먼저 닿는 쪽에서 오래된 것부터 지운다."""
+    """2시간 또는 정해 둔 건수 가운데 먼저 닿는 쪽에서 오래된 것부터 지운다.
+
+    Redis는 한 번에 만 건쯤만 지운다. 지울 것이 없을 때까지 나눠 불러서, 그 사이에 다른 요청도 받게 한다.
+    """
     oldest = id_at(clock.now() - config.queue_keep_seconds)
-    async with client.pipeline(transaction=False) as pipeline:
-        for stream in (config.trade_stream, config.fill_stream):
-            pipeline.xtrim(stream, minid=oldest, approximate=True)
-        pipeline.xtrim(config.trade_stream, maxlen=config.queue_max_entries, approximate=True)
-        await pipeline.execute()
+    for stream in (config.trade_stream, config.fill_stream):
+        while await client.xtrim(stream, minid=oldest, approximate=True):
+            pass
+    while await client.xtrim(config.trade_stream, maxlen=config.queue_max_entries, approximate=True):
+        pass
 
 
 async def ensure_group(client: redis.asyncio.Redis, stream: str, group: str) -> None:

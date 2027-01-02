@@ -47,10 +47,10 @@ class QueueSender:
         next_send = loop.time()
         while True:
             try:
+                await self._trim_sometimes()  # 큐가 꽉 차면 지워야 다시 들어간다. 그래서 보내기보다 먼저 한다
                 if self.is_down or self.file.exists():
                     await self._recover()
                 await self.send()
-                await self._trim_sometimes()
             except tick_queue.UNAVAILABLE as error:
                 if not self.is_down:
                     log.error("queue is not available: %s. keeping trades in memory", type(error).__name__)

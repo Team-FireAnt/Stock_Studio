@@ -13,6 +13,7 @@ from knowledge_graph.moments import convert_datetime, convert_moment
 from knowledge_graph.source_rows import (
     Article,
     Disclosure,
+    FiledDisclosure,
     Holder,
     ThemeMember,
 )
@@ -50,6 +51,17 @@ def read_filed_times(connection: Connection, first: int) -> list[FiledTimes]:
         FiledTimes(code, tuple(moments), tuple(is_time_known))
         for code, moments, is_time_known in rows
     ]
+
+
+def read_used_times(connection: Connection) -> list[FiledDisclosure]:
+    """사건으로 만드는 종류의 공시만. 접수번호의 차례다."""
+    rows = connection.execute(
+        "SELECT id, (extract(epoch FROM published_at) * 1000000)::bigint, "
+        "time_known, live FROM 원본.disclosures "
+        "WHERE title = ANY(%s) ORDER BY id",
+        [_find_used_titles(connection)],
+    ).fetchall()
+    return [FiledDisclosure(*row) for row in rows]
 
 
 def read_disclosures(

@@ -134,6 +134,7 @@ class BuildKit:
         code: str = COMPANIES[0].code,
         published_at: int | None = None,
         is_live: bool = True,
+        is_time_known: bool = True,
     ) -> Disclosure:
         """표가 None이면 제목만 뜬 것이다."""
         self._count += 1
@@ -148,6 +149,7 @@ class BuildKit:
             fields=None if fields is None else tuple(fields.items()),
             link=f"https://example.com/disclosures/{self._count}",
             is_live=is_live,
+            is_time_known=is_time_known,
         )
         save_disclosures(self.connection, [disclosure])
         return disclosure

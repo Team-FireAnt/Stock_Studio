@@ -90,7 +90,7 @@ alchemy.evaluate({ source, code, bars: [bars] });   // 선, 표식, 마지막 �
 ## 시험
 
 ```bash
-cargo test --locked                       # Rust 시험 185개
+cargo test --locked                       # Rust 시험 218개
 node --test browser/alchemy.test.js       # 브라우저 시험 27개. ./build.sh 다음에 돌린다
 cargo clippy --workspace --all-targets    # 경고가 없어야 한다
 cargo fmt --all --check
@@ -110,7 +110,7 @@ cargo fmt --all --check
 | AI 설명서의 코드가 모두 맞는지 | `compiler/tests/guide.rs` |
 | 5.1, 5.7, 6.2, 13.9의 표, V01·V03·V04·V06, E01\~E07, X01, X13의 정량 주문, A-01, A-04\~A-07 | `vm/tests/execution.rs` |
 | 지정가: X04, X14, X23, T-08 | `vm/tests/limits.rs` |
-| 손절과 장중 실행: 8.3의 표, X06, X12, X15, X19의 마지막, S-04, T-02, T-03 | `vm/tests/stops.rs` |
+| 손절과 장중 실행: 8.3의 표, X06, X12, X15, X19의 마지막, X25, X26, S-04, T-02, T-03 | `vm/tests/stops.rs` |
 | 나눠 사기: 7.3의 표, X03 | `vm/tests/buys.rs` |
 | 만들어지는 봉으로 사고팔기: 명세 8.5, X27, X28, X29 | `vm/tests/forming.rs` |
 | 차트 전략과 매매 기록: X19, X21, I02 | `vm/tests/chart.rs` |

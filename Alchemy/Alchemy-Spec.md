@@ -12,7 +12,7 @@
 
 | 문서 판본 | 날짜 | 변경 내용 |
 | --- | --- | --- |
-| **v0.6** | 2027-01-02 | [실시간 매수·매도의 틱 판단, 분할 매수, 실행 중 0 나눗셈](#v06)을 정했다. 셋 다 VM에 구현했다([#201](https://github.com/Team-FireAnt/Stock_Studio/pull/201)). |
+| **v0.6** | 2027-01-02 | 매매 설정을 한 줄씩 선언하도록 `guard` 블록을 없앴다. 기존 소스는 `guard`와 바깥 중괄호를 빼고 설정만 남긴다. 매수 시 손절은 계속 필수다. [실시간 매수·매도의 틱 판단, 분할 매수, 실행 중 0 나눗셈](#v06)을 정했다. 셋 다 VM에 구현했다([#201](https://github.com/Team-FireAnt/Stock_Studio/pull/201)). |
 | v0.5 | 2027-01-02 | [단일 문법과 비율 검사, 편집기, 기준 종목, 관계 갱신, 모의 손절](#v05)을 정했다. 계약 사건은 그래프 연동 규격이 정해질 때까지 보류한다. |
 | v0.4 | 2027-01-01 | [영문 표기와 한글 단위](#source-language)로 통일했다. [종목명 검색](#stock-names)은 편집기에서 처리하고, 한글 변수·신호·관계명과 한글 문자열을 새 소스에서 제외했다. |
 | v0.3 | 2027-01-01 | [문법 대조표](#syntax-diff), [변화율](#change-ratio), 종목명 직접 참조안과 [편집기 자동완성](#s15)을 통합했다. 종목명 직접 참조안은 v0.4에서 철회했다. |
@@ -28,7 +28,7 @@
 | 영역 | 이번 결정 | 확인할 사례 |
 | --- | --- | --- |
 | [틱 판단](#tick-orders) | 켜 둔 매매 전략의 매수와 매도도 틱마다 판단할 수 있다. 켤 때 사용자가 고른다. 문법은 그대로다. [#202](https://github.com/Team-FireAnt/Stock_Studio/issues/202) | X27~X29 |
-| [분할 매수](#max-buys) | `guard`에 `max_buys = 3`처럼 적는다. 적지 않으면 1이다. [#203](https://github.com/Team-FireAnt/Stock_Studio/issues/203) | X03 |
+| [분할 매수](#max-buys) | `on` 앞에 `max_buys = 3`처럼 적는다. 적지 않으면 1이다. [#203](https://github.com/Team-FireAnt/Stock_Studio/issues/203) | X03 |
 | [0 나눗셈](#s11) | 실행 중 0으로 나누면 그 값만 모름이다. 전략과 손절은 계속된다. [#204](https://github.com/Team-FireAnt/Stock_Studio/issues/204) | X06 |
 | [지표 길이](#s13) | 컴파일러와 VM에서 각 지표의 기간과 `[n]`을 최대 10,000봉으로 제한한다. 준비 봉도 최대 10,000봉이다. [#181](https://github.com/Team-FireAnt/Stock_Studio/issues/181) | X10, X22 |
 | [식별자](#source-language) | 이름은 영문자로 시작한다. 밑줄은 두 번째 글자부터 쓸 수 있다. | LEX-27 |
@@ -113,7 +113,7 @@ Alchemy는 한 전략을 확정 봉마다 평가하고 신호·차트·주문 �
 | R17 개수 제한 | 서버 검증값과 공유 실행 슬롯 존재 | **미정**. 종목 수, 같은 코드 중복 허용, 종류별 실행 수, 백테스트 동시성 모두 부하·계좌 모델로 재검토 [13장](#s13) | 서버·기획 |
 | R18 실행 오류 | 실행 중 0 나눗셈은 모름 | **결정** 고정 0은 거절, 동적 0은 모름. 호환성 구분 필요 [11장](#s11) | 언어·VM |
 | R19 지정가 | 주문은 수량만 받고 다음 봉 시가에 모의 체결 | **결정** `buy(10주, close, 5m)`. 가격을 빼면 시장가, 시간을 빼면 그날 장 종료까지. 백테스트는 봉 모형, 장중 모의는 호가 모형 [07장](#s07) | 언어·VM·주문·웹 |
-| R20 기준 종목 | 실행 요청의 `leader`로 받음 | **결정** `guard`와 `on` 앞에서 `leader`를 한 번만 선언한다. 종목명은 [R25](#stock-names)에 따라 코드로 확정한다. 실행 요청의 `leader`는 없앤다. | 언어·웹·서버 |
+| R20 기준 종목 | 실행 요청의 `leader`로 받음 | **결정** 매매 설정과 `on` 앞에서 `leader`를 한 번만 선언한다. 종목명은 [R25](#stock-names)에 따라 코드로 확정한다. 실행 요청의 `leader`는 없앤다. | 언어·웹·서버 |
 | R21 매매 기록 | 차트 전략은 체결을 읽을 수 없음 | **결정** `fill.buy_shares` `fill.sell_shares` `fill.buy_price` `fill.sell_price`. 차트 전략에서만 사용. 실행 요청의 `orders`로 입력 [03장](#s03) · [10장](#s10) | 언어·VM·웹 |
 | R22 준비 봉 | 검사 결과에 `warmup_bars`와 `warmup_capped`를 제공 | **결정** 식의 안쪽부터 더하는 규칙. EMA 4n, RSI 8n, 상한 10,000봉. [05장](#s05) | 컴파일러·VM·웹·서버 |
 | R23 검사 결과 | 웹 명세와 칸 이름이 다름 | **결정** 칸 이름은 이 문서를 따른다. 웹에 필요한 칸을 더한다 [04장](#s04) · [10장](#s10) | 컴파일러·웹 |
@@ -175,7 +175,7 @@ Alchemy는 한 전략을 확정 봉마다 평가하고 신호·차트·주문 �
 ### 3.1 처음 읽는 전략
 
 ```alchemy
-guard { stop_loss = 3% }
+stop_loss = 3%
 
 on candle(1m) {
     average = sma(close[1], 3)
@@ -216,8 +216,8 @@ on candle(1m) {
 | --- | --- | --- |
 | 소스 | UTF-8, 시작 BOM 제거, CRLF와 CR을 LF로 통일 | 줄과 칸은 1부터 센다 |
 | 식별자 | 첫 글자는 영문자, 이후에는 영문자·숫자·밑줄만 허용한다. 대소문자를 구분한다. | `avg_close`, `avg_3` 허용. `Close`는 `close`와 다르다 |
-| 키워드 9개 | `on` `signal` `and` `or` `not` `true` `false` `if` `guard` | 이름 전체가 일치할 때만 키워드 |
-| 재정의 금지 | 키워드, 필드, 함수, 출력·주문 이름, `leader` `market` `fill` `bar_close` `candle` `stop_loss` 및 `half` `all` `vs` `my` `last` `day` `bar` | 변수명과 신호명 모두에 적용한다. 선언 위치와 충돌 이유를 표시하고 다른 이름을 안내한다. |
+| 키워드 8개 | `on` `signal` `and` `or` `not` `true` `false` `if` | 이름 전체가 일치할 때만 키워드 |
+| 재정의 금지 | 키워드, 필드, 함수, 출력·주문 이름, `leader` `market` `fill` `bar_close` `candle` `stop_loss` `max_buys` 및 `half` `all` `vs` `my` `last` `day` `bar` | 변수명과 신호명 모두에 적용한다. 선언 위치와 충돌 이유를 표시하고 다른 이름을 안내한다. |
 | 주석과 공백 | 문자열 밖 `//`부터 줄 끝까지 주석. 공백과 탭 허용. 괄호 `()` 및 `[]` 안의 줄바꿈은 무시 | 중괄호 안의 여러 문장은 줄바꿈으로 구분한다 |
 | 숫자 | 정수부는 0 또는 0으로 시작하지 않는 십진수. 소수점 앞뒤에 숫자 필요. 부호는 별도 연산 | `0.5` 허용. `.5`, `1.`, `1e3`, `1_000`, `005930` 거절 |
 | 문자열 | 한 줄 큰따옴표, 이스케이프는 `\"`와 `\\`만 허용 | 종목은 `"005930"`처럼 문자열로 비교한다 |
@@ -241,11 +241,10 @@ on candle(1m) {
 아래 EBNF는 파싱 후 문장 위치 검사까지 통과하는 주요 구조다. 큰따옴표는 소스의 고정 글자, 대괄호는 선택, 중괄호는 반복이다. NL은 의미 있는 줄바꿈 하나 이상이다. 빈 줄은 블록 앞뒤에도 허용한다.
 
 ```ebnf
-program    = [NL], [kind, NL], [leaderdecl, NL], [guard, [NL]], "on", handler, "(", duration, ")", block, [NL] ;
+program    = [NL], [kind, NL], [leaderdecl, NL], {setting, NL}, "on", handler, "(", duration, ")", block, [NL] ;
 kind       = "chart" | "trade" ;
 leaderdecl = "leader", "=", string ;
 handler    = "candle" | "bar_close" ;
-guard      = "guard", "{", [NL], setting, {NL, setting}, [NL], "}" ;
 setting    = "stop_loss", "=", expr | "max_buys", "=", expr ;
 block      = "{", [NL], [stmt, {NL, stmt}, [NL]], "}" ;
 stmt       = name, "=", expr | "signal", name, "=", expr
@@ -270,7 +269,7 @@ literal    = numberWithOptionalUnit | string | "true" | "false" ;
 ```
 
 - `name`은 식별자, `string`은 문자열, `duration`은 1~65,535분 리터럴이다. `numberWithOptionalUnit`은 위 단위가 붙을 수 있는 숫자다. `on candle(1m)`과 `on bar_close(1m)`은 같은 동작이다. 새 예시는 AI 가이드에 맞춰 전자를 사용한다.
-- 파일당 핸들러 하나, 앞에 선택적 guard 하나만 둔다. `guard`에는 `stop_loss`가 꼭 있어야 하고 `max_buys`는 선택이다. 순서는 상관없고 같은 설정은 한 번만 적는다. `on tick`, 반복문, 사용자 함수 선언, `else`, 중첩 `if`는 없다.
+- 파일당 핸들러는 하나다. 매매 설정은 `on` 앞에 한 줄씩 적는다. `buy`나 `max_buys`를 쓰면 `stop_loss`가 필요하다. 순서는 상관없고 같은 설정은 한 번만 적는다. `on tick`, 반복문, 사용자 함수 선언, `else`, 중첩 `if`는 없다.
 - 이름은 한 번만 정의하며 앞서 선언한 변수만 참조한다. 변수는 봉마다 다시 계산된다. `signal`은 이름 있는 출력이며 다른 식에 넣을 변수로 등록되지 않는다. 같은 조건을 재사용하려면 위 예시처럼 변수에 먼저 담는다.
 - 결합이 강한 순서는 이력 첨자, 단항 마이너스, 곱셈·나눗셈, 덧셈·뺄셈, `vs`, 비교, `not`, `and`, `or`다. 이항 연산은 같은 우선순위에서 왼쪽부터다. `a < b < c`는 거절하고 `a < b and b < c`로 적는다.
 - `[0]`은 현재 값, `[1]`은 직전 입력 봉 값이다. 오프셋은 0~10,000의 Number 정수 상수다. 음수·동적 수량·상수 자체에 대한 이력·사건 자체의 이력은 거절한다. `(close - open)[1]`은 가능하다.
@@ -373,7 +372,7 @@ n은 봉 수를 나타내는 단위 없는 정수 상수다. 범위는 1~10,000�
 | `mark(condition, label [, color [, shape]] [, price])` | Bool 시계열이 참일 때만 표식. 마지막 가격은 Price 또는 Krw. 색과 모양을 생략하고 가격만 추가 가능 |
 | `line(x [, color])` | 고정값. 가격 영역에서는 Krw, 별도 패널에서는 고정 숫자 등 허용. 첫 입력 봉에 한 번 출력 |
 | `panel("RSI") { … }` | 비어 있지 않은 제목. 내부에는 draw 또는 line 한 개 이상 |
-| `guard { stop_loss = 3% }` | 0% 초과 30% 이하의 고정 비율. 어디든 buy가 있으면 필수 |
+| `stop_loss = 3%` | 0% 초과 30% 이하의 고정 비율. 어디든 buy가 있으면 필수 |
 | `if condition { buy(10주) }` | Bool 조건. 고정 정수 1~10,000주 |
 | `if condition { sell(half) }` | 고정 정수 1~10,000주 또는 수량 시계열. 주문 시 수량을 정하고 보유량을 넘지 않는다 |
 
@@ -421,7 +420,7 @@ on candle(5m) {
 | `sma(close, 20)`, `2 * close` | 허용 | 각각 봉 개수와 배수다 |
 | `sma(close, 20m)` | E_UNIT | 20분과 20봉을 구분한다 |
 | `my.ratio >= 3` | `E_UNIT` | [비율 비교](#ratios)에는 `3%`처럼 단위를 적는다. |
-| `guard { stop_loss = 3 }` | E_GUARD | 손절은 `3%`와 같이 비율 상수로 쓴다 |
+| `stop_loss = 3` | E_GUARD | 손절은 `3%`와 같이 비율 상수로 쓴다 |
 
 1원·10원·100원·1000원·1천원·1만원·100만원·1억·1억원은 표현할 수 있다. `1십원`, `1백원`, `십만원`, `1억 5천만원`은 현행 문법이 아니다. 10만원과 1.5억원으로 입력할 수 있어 한글 수사 전체를 파싱하는 기능의 우선순위는 낮게 제안한다. 수량 배수도 계산 뒤 정수 주여야 한다.
 
@@ -432,11 +431,10 @@ on candle(5m) {
 아래는 v0.2 당시의 확장 초안이다. 실제 허용 구문은 3.3을 따른다. `6c9c62e`에는 프로그램 종류(R08), 표준편차(R11), 지정가(R19), 코드로 지정한 기준 종목(R20), 매매 기록(R21), 분할 매수(R14)가 구현돼 있다. `buy_max`(R15), 계약 사건(R07)은 미구현이다. 종목명 검색과 코드 삽입은 [R25](#stock-names)를 따른다.
 
 ```ebnf
-program    = [NL], [kind, NL], [leaderdecl, NL], [guard, [NL]],
+program    = [NL], [kind, NL], [leaderdecl, NL], {setting, NL},
              "on", handler, "(", duration, ")", block, [NL] ;
 kind       = "chart" | "trade" ;
 leaderdecl = "leader", "=", string ;
-guard      = "guard", "{", [NL], setting, {NL, setting}, [NL], "}" ;
 setting    = "stop_loss", "=", expr | "max_buys", "=", expr ;
 order      = ("buy" | "sell"), "(", expr, [",", price, [",", duration]], ")"
            | "buy_max", "(", ")" ;
@@ -448,14 +446,14 @@ price      = expr ;
 ```alchemy
 trade
 leader = "990010"
-guard { stop_loss = 3% }
+stop_loss = 3%
 on candle(5m) {
     is_supplier = has(leader.suppliers, stock)
     if is_supplier and (leader.close vs leader.last.close) >= 3% { buy(10주) }
 }
 ```
 
-- `on` 앞, `guard` 앞에 한 번만 적는다. 오른쪽은 직접 쓴 문자열 하나다. 식이나 변수는 받지 않는다.
+- 매매 설정과 `on` 앞에 한 번만 적는다. 오른쪽은 직접 쓴 문자열 하나다. 식이나 변수는 받지 않는다.
 - 문자열에는 종목 코드 또는 종목명을 적는다. 코드를 직접 입력하면 컴파일러는 형식을 검사하고 실제 종목의 존재 여부는 종목 목록을 가진 호출자가 확인한다.
 - 종목명을 입력하면 [R25](#stock-names)에 따라 호출자가 제공한 종목 목록에서 코드 하나를 확정한다.
 - `leader.code`는 확정된 코드다. 선언 없이 `leader.*`를 쓰면 `E_LEADER`다. 잘못된 코드나 종목을 확정할 수 없는 이름에는 원문의 큰따옴표를 포함한 문자열 위치에 `E_LEADER`를 표시한다.
@@ -493,7 +491,7 @@ on candle(1m) {
 
 - `stdev(x, N)`은 값을 돌려주는 함수다. `buy_max()`는 if 안에서만 허용하는 주문 동작이다. 이름 충돌, 인자 위치, 수량과 금액의 분기는 컴파일러에서 처리한다.
 - 계약 사건은 [9.2](#s09)의 보류 항목이다. 현재의 `within`에 계약 사건을 넣을 수 없다.
-- guard의 항목은 순서에 관계없이 각 한 번만 허용한다. 매수 방법이 무엇이든 손절이 없으면 E_GUARD다. 새 옵션을 생략한 기존 소스·저장 모듈은 종전 동작을 보존한다.
+- `stop_loss`와 `max_buys`는 순서에 관계없이 각 한 번만 허용한다. 매수 방법이 무엇이든 손절이 없으면 E_GUARD다. 새 옵션을 생략한 기존 소스·저장 모듈은 종전 동작을 보존한다.
 
 <a id="syntax-new"></a>
 
@@ -503,7 +501,7 @@ on candle(1m) {
 
 ```alchemy
 trade
-guard { stop_loss = 3% }
+stop_loss = 3%
 
 on candle(1m) {
     average = sma(close[1], 3)
@@ -681,7 +679,7 @@ on candle(1m) {
 }
 ```
 
-1. `leader`는 `guard`와 `on` 앞에 한 번만 선언한다. 오른쪽에 종목 코드나 종목명을 큰따옴표로 감싸 적는다. 코드는 첫 글자가 숫자이고 나머지 다섯 글자가 숫자 또는 영문 대문자다. 잘못된 코드 형태의 입력은 종목명으로 다시 해석하지 않는다.
+1. `leader`는 매매 설정과 `on` 앞에 한 번만 선언한다. 오른쪽에 종목 코드나 종목명을 큰따옴표로 감싸 적는다. 코드는 첫 글자가 숫자이고 나머지 다섯 글자가 숫자 또는 영문 대문자다. 잘못된 코드 형태의 입력은 종목명으로 다시 해석하지 않는다.
 2. 종목명은 양쪽 공백을 제거한 뒤 영문 ASCII 대소문자를 구분하지 않고 전체 이름을 비교한다. 내부 공백은 유지한다. 이름이 일치한 행이 여러 개라도 코드가 같으면 한 종목으로 본다. 서로 다른 코드가 하나만 남을 때 확정한다.
    - 목록이 없거나 일치하는 종목이 없으면 원문의 큰따옴표를 포함한 문자열에 `E_LEADER`를 표시하고 코드를 직접 입력하도록 안내한다.
    - 부분 일치만 있거나 동명 종목의 코드가 여럿이어도 같은 위치에 `E_LEADER`를 표시한다. 후보가 하나뿐인 부분 일치도 자동 선택하지 않는다. 편집기는 이름·시장·코드를 보여 주고 사용자가 선택한 코드만 넣는다.
@@ -693,8 +691,8 @@ on candle(1m) {
 
 | 구분 | 규칙 |
 |---|---|
-| 기본 구조 | `chart` 또는 `trade` → 선택적 `leader` → 필요한 경우 `guard` → `on candle(1m) { … }` 순서다. 종류를 생략하면 기존 방식으로 추론한다. `on bar_close(1m)`도 허용한다. |
-| 핵심 키워드 | `on`, `signal`, `and`, `or`, `not`, `true`, `false`, `if`, `guard`를 유지한다. `vs`는 추가 연산자, `all`과 `half`는 매도 수량 표현이다. |
+| 기본 구조 | `chart` 또는 `trade` → 선택적 `leader` → 필요한 경우 `stop_loss`와 `max_buys` → `on candle(1m) { … }` 순서다. 종류를 생략하면 기존 방식으로 추론한다. `on bar_close(1m)`도 허용한다. |
+| 핵심 키워드 | `on`, `signal`, `and`, `or`, `not`, `true`, `false`, `if`를 쓴다. `vs`는 추가 연산자, `all`과 `half`는 매도 수량 표현이다. |
 | 주기 | 프로그램당 실행 블록 하나와 주기 하나를 쓴다. 서비스 백테스트는 1·5·15·30·60분, 실시간 매매는 1분을 지원한다. |
 | 이름과 식 | [영문 식별자](#source-language), 대소문자 구분, `//` 주석, 한 번만 정의하는 `=`, 비교하는 `==`, 과거 참조 `[n]`을 유지한다. 세미콜론은 쓰지 않는다. |
 | 단위 | `10주`, `8만원`, `1.5억`, `3%`, `5m`처럼 붙여 쓴다. 봉 개수는 `sma(close, 20)`처럼 단위 없는 정수다. |
@@ -719,7 +717,7 @@ on candle(1m) {
 
 ```alchemy
 trade
-guard { stop_loss = 3% }
+stop_loss = 3%
 
 on candle(1m) {
     fast = sma(close, 5)
@@ -753,7 +751,7 @@ on candle(1m) {
 | 단계 | 처리 | 결과와 실패 경계 |
 | --- | --- | --- |
 | 정규화·렉싱 | BOM·줄바꿈 처리, 식별자 정규화, 괄호 짝과 위치 기록 | 토큰과 시작 위치. 잘못된 문자·단위·짝에서 진단 |
-| 파싱 | 연산자 우선순위와 문장 구조를 검사한다 | Program에 주기, guard, 문장 목록, 식 배열을 저장. 식은 ExprId로 참조 |
+| 파싱 | 연산자 우선순위와 문장 구조를 검사한다 | Program에 주기, 매매 설정, 문장 목록, 식 배열을 저장. 식은 ExprId로 참조 |
 | 이름·타입 검사 | 선언 순서대로 필드·지역 변수·함수 이름 해석. 수치 종류, 시계열 여부, 알려진 상수 검사 | Typed에 노드 번호, 종류, 시계열 여부, 선택적 고정값을 기록 |
 | 명령 생성 | 같은 식 순회 중 자식 노드부터 추가. 변수는 이미 만든 번호를 재사용 | 순방향 노드 배열, 순서 있는 출력, 이력 깊이, 설명 라벨 |
 | 전달·저장 | 메모리에서 직접 넘기거나 텍스트로 저장 후 다시 읽기 | 실행 상태는 파일에 포함되지 않는다 |
@@ -807,7 +805,7 @@ LABEL 6 WON x636c6f7365203e207072696f725f6176675f636c6f7365
 
 | 순서 | 레코드 | 의미 |
 | --- | --- | --- |
-| 처음 | `ALCHEMY 1 minutes guard` | 형식 버전 1, 주기 1\~65,535분, 손절 0\~300,000. 0은 미설정, 30,000은 3% |
+| 처음 | `ALCHEMY 1 minutes stop_loss` | 형식 버전 1, 주기 1\~65,535분, 손절 0\~300,000. 0은 미설정, 30,000은 3% |
 | 다음 | 계산 노드 0개 이상 | 한 줄에 명령 하나. 지금 줄보다 앞선 노드만 참조 |
 | 경계 | `OUTPUTS` | 한 줄 전체가 이 값이어야 한다. 생략 불가 |
 | 이후 | 출력 명령과 선택적인 `LABEL` | 출력은 순서 보존. 라벨은 노드별 설명 정보 |
@@ -864,7 +862,7 @@ LABEL 6 WON x636c6f7365203e207072696f725f6176675f636c6f7365
 | `PLOT nameS v [colorS panelS]` | 봉마다 점을 낸다. 선택 인자 둘은 함께 생략한다 |
 | `MARKER test labelS colorS shapeS [p]` | 참인 봉에 표식. p는 가격 노드 |
 | `HLINE v colorS panelS` | 엔진의 첫 입력 봉에 기준선 한 번 |
-| `BUY test amount` | 참이면 고정 수량의 매수 예약을 시도한다. guard 필요 |
+| `BUY test amount` | 참이면 고정 수량의 매수 예약을 시도한다. `stop_loss` 필요 |
 | `SELL test amount` | 참이면 고정 수량 매도 예약을 시도한다 |
 | `SELL_EXPR test q` | 참이면 현재 봉에서 q를 평가해 매도 수량을 정한다 |
 
@@ -916,7 +914,7 @@ amount는 고정소수점 변환 전의 정수 주 수다. `SELL 5 2`는 두 주
 
 | 형식 | 검증 및 효과 |
 | --- | --- |
-| `ALCHEMY 2 kind minutes guard max_buys` | `kind`는 `chart` 또는 `trade`. `guard`는 버전 1과 같은 단위, `max_buys`는 1~10. 버전 1은 `max_buys`를 1로 읽고 `kind`를 4.10 규칙으로 정한다 |
+| `ALCHEMY 2 kind minutes stop_loss max_buys` | `kind`는 `chart` 또는 `trade`. `stop_loss`는 버전 1과 같은 단위, `max_buys`는 1~10. 버전 1은 `max_buys`를 1로 읽고 `kind`를 4.10 규칙으로 정한다 |
 | `STDEV a n` | a는 가격·수량 시계열 노드, n은 2 이상. 지표 한 개로 계산 |
 | `BUY_AMOUNT test won` | test는 조건 노드, won은 양의 정수 원 즉시값. NUM의 백만 배 정수와 구분 |
 | `BUY_MAX test` | 가용 현금 방식. 무제한 현금 모드는 준비 단계에서 거절 |
@@ -936,14 +934,14 @@ amount는 고정소수점 변환 전의 정수 주 수다. `SELL 5 2`는 두 주
 | --- | --- | --- |
 | `chart` | `chart` | 지표와 그림, 신호만 계산한다 |
 | `trade` | `trade` | 그림과 신호에 더해 주문, 체결, 계좌까지 계산한다 |
-| **적지 않음 (기존 코드, 버전 1 모듈)** | 자동 | `buy`, `sell`, `guard`, `my` 중 하나라도 쓰면 `trade`, 아니면 `chart` |
+| **적지 않음 (기존 코드, 버전 1 모듈)** | 자동 | `buy`, `sell`, `stop_loss`, `max_buys`, `my` 중 하나라도 쓰면 `trade`, 아니면 `chart` |
 | **문법·타입 검사 실패** | `null` | 오류 표시. 실행·공유 불가 |
 
 | VM 기능 | 차트 전략 | 매매 전략 |
 | --- | --- | --- |
 | **변수, 지표, 관계·사건 조건** | 계산한다 | 계산한다. 같은 코드를 쓴다 |
 | `signal`, `draw`, `mark`, `line`, `panel` | 출력한다 | 출력한다 |
-| `buy`, `sell`, `guard`, `my` | 검사에서 `E_KIND`로 거절한다 | 사용한다. 매수에는 손절이 필요하다 |
+| `buy`, `sell`, `stop_loss`, `max_buys`, `my` | 검사에서 `E_KIND`로 거절한다 | 사용한다. 매수에는 손절이 필요하다 |
 | `fill.*` 매매 기록 · 결정 R21 | 읽는다. 요청의 `orders`를 봉에 맞춘다 | 검사에서 `E_KIND`로 거절한다 |
 | **대기 주문, 체결, 손절, 계좌** | 만들지 않는다. 현금 설정도 필요 없다 | [5장](#s05)의 규칙으로 계산한다 |
 | **증권사 주문 요청** | `execution=broker`면 시작을 거절한다 | [12장](#s12)의 규칙을 따른다 |
@@ -1015,7 +1013,7 @@ amount는 고정소수점 변환 전의 정수 주 수다. `SELL 5 2`는 두 주
 `alchemy/examples/stop_loss.alc`와 `seven-bars.tsv`를 바탕으로 한 손계산이다. 현금 제한과 거래 비용이 없는 경우다.
 
 ```alchemy
-guard { stop_loss = 3% }
+stop_loss = 3%
 on candle(1m) {
     if close > sma(close[1], 3) { buy(10주) }
 }
@@ -1279,7 +1277,7 @@ on candle(5m) {
 
 ### 7.2 가용 현금만큼 매수하기 · R15
 
-일반 값 함수가 아닌 전용 주문 동작 `buy_max()`를 권장한다. 수량은 다른 종목의 체결과 예약금에 따라 달라지므로 컴파일러가 고정할 수 없다. 차트 전략에서 사용하면 `E_KIND`로 거절한다. 매매 전략은 `guard`가 필요하다.
+일반 값 함수가 아닌 전용 주문 동작 `buy_max()`를 권장한다. 수량은 다른 종목의 체결과 예약금에 따라 달라지므로 컴파일러가 고정할 수 없다. 차트 전략에서 사용하면 `E_KIND`로 거절한다. 매수하려면 `stop_loss`가 필요하다.
 
 - 가용 현금 C는 이미 예약된 금액을 제외한 주문 가능액이다. 동일 금액을 두 번 빼지 않는다. 초기 현금 또는 계좌 한도가 없는 모드에서는 이 주문을 실행하지 않는다.
 - 모의 시장가에서는 **의도는 마감 때, 수량은 다음 체결 후보 시가 P를 받을 때** 결정하는 안이다. 미래 시가를 이전 조건이나 디버거 값에 넣지 않는다. `q × P + floor(q × P × fee_pct / 100) ≤ C`를 만족하는 최대 정수 q를 구해 수량 한도와 남은 계좌 한도를 함께 적용한다.
@@ -1691,7 +1689,7 @@ bar_open_time	bar_close_time	open	high	low	close	volume	traded_value	prev_day_cl
   "ok": false, "interval": null,
   "errors": [{
     "line": 2, "column": 23, "type": "E_GUARD",
-    "message": "매수에는 guard { stop_loss = 3% }가 필요합니다."
+    "message": "사는 코드에는 손절이 필요합니다. on 앞에 stop_loss = 3%처럼 적으세요."
   }]
 }
 ```
@@ -1719,7 +1717,7 @@ bar_open_time	bar_close_time	open	high	low	close	volume	traded_value	prev_day_cl
 | `E_RANGE` | 상수 연산의 수치 범위 초과 | 수치와 배수 확인 |
 | `E_RUN` | 입력 열·시각·모듈·실행 계산 실패 등 | message에 있는 원인과 입력 행 확인 |
 | `E_KIND` | 차트 전략에서 주문·손절·보유 상태 사용. 매매 전략에서 `fill.*` 사용 · R21 | 해당 줄을 지우거나 맨 위의 종류를 바꾼다 |
-| `E_LEADER` | 기준 종목 선언 누락·중복, 잘못된 코드, 종목명을 하나의 코드로 확정할 수 없음 · R20, R25 | `guard`와 `on` 앞에 한 번만 선언하고 종목이 불분명하면 `leader = "005930"`처럼 코드를 직접 적는다 |
+| `E_LEADER` | 기준 종목 선언 누락·중복, 잘못된 코드, 종목명을 하나의 코드로 확정할 수 없음 · R20, R25 | 매매 설정과 `on` 앞에 한 번만 선언하고 종목이 불분명하면 `leader = "005930"`처럼 코드를 직접 적는다 |
 
 시세 서버의 요청 본문 검증 실패(422), 접근 실패(403), 실행 충돌(409), 없는 실행(404), 외부 데이터 실패(502), 시간 초과(504)는 별도 HTTP 처리 대상이다. HTTP 200이어도 전략 검사 결과의 ok가 false일 수 있다.
 
@@ -1923,7 +1921,7 @@ request_id는 실행 ID, 종목, 원인 종류, 원인 고유번호, 해당 입�
 | L02 | `close + 1주`, `close + 1원` | 각각 E_UNIT, 유효한 가격식 |
 | L03 | `sma(close, 5m)`, `sma(close, 0)` | E_UNIT과 E_WINDOW를 구분 |
 | L04 | `close[-1]`, `close[0]`, 첫 봉 `close[1]` | E_HISTORY, 현재 종가, Missing |
-| L05 | 매수에 guard 없음, 30%, 31% | E_GUARD, 통과, E_GUARD |
+| L05 | 매수에 stop_loss 없음, 30%, 31% | E_GUARD, 통과, E_GUARD |
 | L06 | BOM·CRLF가 있는 영문 소스와 분해형·조합형 한글 식별자 | BOM과 줄바꿈은 정리한다. 한글 식별자은 두 형태 모두 원문 위치와 함께 거절한다. |
 | V01 | first_signal 예제 5봉 | 앞 세 평균은 null, 4봉 101, 5봉 102. above_avg_close는 4봉에서만 발생 |
 | V02 | 소스 직접 실행과 저장 모듈 재생 | 같은 결과와 순서. 잘린 모듈·미래 노드 참조·알 수 없는 명령은 거절 |
@@ -1990,7 +1988,7 @@ p95는 전체 관측값의 95%가 그 이하인 지점이다. 장비, 빌드, �
 N=3 평균선의 직전 값을 비교한다. 3% 손절, 초과하면 5주 매수, 미만이면 2주 매도, 비용 0, 첫 봉은 1번뿐이다. 추가 매수 없이 실행하는 회귀 시험이다.
 
 ```alchemy
-guard { stop_loss = 3% }
+stop_loss = 3%
 on candle(1m) {
     moving = sma(close, 3)
     average = moving[1]
@@ -2125,7 +2123,7 @@ on candle(1m) {
 
 | 영역 | 경로 | 함께 맞출 사항 |
 | --- | --- | --- |
-| 언어 | `alchemy/vm/src/compiler/lexer.rs`, `parser.rs`, `mod.rs` | 단위·guard·호출 인자, 함수와 오류, 자원 검사 |
+| 언어 | `alchemy/vm/src/compiler/lexer.rs`, `parser.rs`, `mod.rs` | 단위·매매 설정·호출 인자, 함수와 오류, 자원 검사 |
 | 모듈·실행 | `alchemy/vm/src/module.rs`, `engine.rs`, `account.rs`, `replay.rs` | .albc, 노드·주문·상태와 공유 계좌 |
 | 입력·보고 | 같은 폴더의 `bars.rs`, `graph.rs`, `halts.rs`, `event.rs`, `report.rs` | 필수 열, 거래정지, 그래프 시점, 조건·실행 보고 |
 | 호출 경계 | 같은 폴더의 `main.rs`, `browser.rs`, `wasm.rs` 및 `alchemy/browser/alchemy.d.ts` | CLI와 브라우저 계약, 배포된 WASM 판본 |
@@ -2239,7 +2237,7 @@ AST 직접 평가에 비해 명령 규약과 로더의 유지 비용이 생긴�
 ```alchemy
 trade
 leader = "990010"
-guard { stop_loss = 3% }
+stop_loss = 3%
 on candle(5m) {
     mid = sma(close, 20)
     upper = mid + 2 * stdev(close, 20)
@@ -2343,7 +2341,7 @@ d│
 
 - **자동 표시**　첫 글자, 점 또는 인자 입력을 시작할 때 연다. 한글 조합 중 Enter는 글자 확정에 먼저 사용하고, 조합 중인 글자를 자동완성으로 덮어쓰지 않는다.
 - **수동 표시**　`Ctrl+Space` 또는 편집기의 ‘문법 보기’로 연다. ‘전체 문법’에서 검색어를 비우면 키워드, 필드, 함수, 출력, 주문, 단위와 연산자를 모두 찾아볼 수 있다.
-- **문맥**　현재 위치에 넣을 수 있는 항목을 먼저 보여 준다. `guard` 안에는 `stop_loss`, `if` 안에는 주문, `panel` 안에는 선 그리기를 제안한다. `chart`의 주문과 `trade`의 `fill`처럼 사용할 수 없는 항목은 전체 목록에서 이유를 표시하고 삽입을 막는다.
+- **문맥**　현재 위치에 넣을 수 있는 항목을 먼저 보여 준다. `on` 앞에는 `stop_loss`와 `max_buys`, `if` 안에는 주문, `panel` 안에는 선 그리기를 제안한다. `chart`의 주문과 `trade`의 `fill`처럼 사용할 수 없는 항목은 전체 목록에서 이유를 표시하고 삽입을 막는다.
 - **검색**　영문 이름, 한글 설명과 검색어, 앞에서 선언한 변수를 찾는다. 예를 들어 ‘전일종가’, ‘전날 종가’, ‘전 거래일 종가’ 모두 `last.close`를 찾는다. 정확히 일치한 이름과 접두사 일치를 우선한다.
 - **선택**　↑·↓로 이동하고 Enter·Tab 또는 클릭으로 삽입한다. Esc를 누르면 원문 그대로 닫힌다. 아무 항목도 확정하지 않으면 입력한 글자를 유지한다.
 - **상세 도움말**　선택한 행 옆 또는 아래에 호출 모양, 인자 단위, 예제 한 개를 표시한다. `sma(close, 20)`의 20은 봉 개수다. 함수 입력 중에는 현재 인자를 강조하고 이미 쓴 단어 위에 마우스를 올리면 같은 설명을 보여 준다.

@@ -29,7 +29,7 @@ fn in_block(line: &str) -> String {
 
 /// 손절이 있는 전략 안에 한 줄을 넣는다.
 fn in_trade(line: &str) -> String {
-    format!("guard {{ stop_loss = 3% }}\n{}", in_block(line))
+    format!("stop_loss = 3%\n{}", in_block(line))
 }
 
 #[test]
@@ -168,7 +168,7 @@ fn minute_arguments_are_independent_of_the_bar_limit() {
 fn buying_needs_a_stop_loss_within_the_limit() {
     // L05, S-01
     let with_stop_loss = |stop_loss: &str| {
-        let guard = format!("guard {{ stop_loss = {stop_loss} }}\n");
+        let guard = format!("stop_loss = {stop_loss}\n");
         format!("{guard}{}", in_block("if close > open { buy(1주) }"))
     };
     let without = in_block("if close > open { buy(1주) }");
@@ -340,7 +340,7 @@ fn the_kind_follows_the_code_and_not_the_comments() {
     let mixed = in_block("draw(close)\n    if close < open { sell(1주) }");
     assert_eq!(kind(&mixed), StrategyKind::Trade);
     assert_eq!(
-        kind("guard { stop_loss = 3% }\non candle(1m) {\n    draw(close)\n}\n"),
+        kind("stop_loss = 3%\non candle(1m) {\n    draw(close)\n}\n"),
         StrategyKind::Trade
     );
     assert_eq!(kind(&in_block("draw(my.shares)")), StrategyKind::Trade);
@@ -359,7 +359,7 @@ fn the_kind_follows_the_code_and_not_the_comments() {
         named("chart", &in_block("draw(my.shares)")),
         named(
             "chart",
-            "guard { stop_loss = 3% }\non candle(1m) {\n    draw(close)\n}\n",
+            "stop_loss = 3%\non candle(1m) {\n    draw(close)\n}\n",
         ),
     ] {
         assert_eq!(error_code(&source), "E_KIND", "{source}");
@@ -389,9 +389,9 @@ fn a_leader_is_declared_once_with_a_stock_code() {
 
     // 순서는 종류, 기준 종목, 손절이다.
     compiled(&format!(
-        "trade\nleader = \"990010\"\nguard {{ stop_loss = 3% }}\n{body}"
+        "trade\nleader = \"990010\"\nstop_loss = 3%\n{body}"
     ));
-    let late = format!("guard {{ stop_loss = 3% }}\nleader = \"990010\"\n{body}");
+    let late = format!("stop_loss = 3%\nleader = \"990010\"\n{body}");
     assert_eq!(error_code(&late), "E_LEADER");
     assert_eq!(error_code(&in_block("leader = \"990010\"")), "E_NAME");
 }
@@ -455,20 +455,43 @@ fn a_limit_order_takes_a_price_and_minutes() {
 }
 
 #[test]
+fn settings_are_top_level_and_guard_is_a_regular_name() {
+    let body = in_block("if close > open { buy(1주) }");
+    let source =
+        format!("trade\nleader = \"990010\"\nstop_loss = 3% // 손절\n\nmax_buys = 2\n{body}");
+    let module = compiled(&source).module;
+    assert_eq!(module.max_buys, 2);
+    assert_eq!(module.stop_loss, Some(30_000));
+    let old = error(&format!("guard {{ stop_loss = 3% }}\n{body}"));
+    assert_eq!(old.code, "E_SYNTAX");
+    assert!(old.message.contains("stop_loss"));
+    let missing = error(&body);
+    assert_eq!(missing.code, "E_GUARD");
+    assert!(missing.message.contains("stop_loss = 3%"));
+    assert!(!missing.message.contains("guard"));
+    compiled(&in_block("guard = close > open\n    signal rising = guard"));
+    compiled(&in_block("if close < open { sell(1주) }"));
+}
+
+#[test]
 fn max_buys_does_not_replace_stop_loss() {
-    // 닫는 중괄호 앞에 줄바꿈이 없어도 guard 전체를 무시하지 않는다.
     for settings in [" max_buys = 3 ", "\n    max_buys = 3\n"] {
-        let source = format!("guard {{{settings}}}\n{}", in_block("draw(close)"));
+        let source = format!("{settings}\n{}", in_block("draw(close)"));
         let problem = error(&source);
         assert_eq!(problem.code, "E_SYNTAX");
         assert!(problem.message.contains("stop_loss"));
     }
-    for name in ["max_buys", "signal max_buys"] {
+    for name in [
+        "max_buys",
+        "signal max_buys",
+        "stop_loss",
+        "signal stop_loss",
+    ] {
         assert_eq!(error_code(&in_block(&format!("{name} = true"))), "E_NAME");
     }
     for limit in [1, 10] {
         let source = format!(
-            "trade\nguard {{ max_buys = {limit}\n stop_loss = 3% }}\non candle(1m) {{\n    if close > open {{ buy(1주) }}\n    if my.ratio >= 3% {{ sell(half) }}\n}}"
+            "trade\nmax_buys = {limit}\nstop_loss = 3%\non candle(1m) {{\n    if close > open {{ buy(1주) }}\n    if my.ratio >= 3% {{ sell(half) }}\n}}"
         );
         let module = compiled(&source).module;
         assert_eq!(module.max_buys, limit);
@@ -478,24 +501,20 @@ fn max_buys_does_not_replace_stop_loss() {
 
 #[test]
 fn max_buys_sets_how_many_times_a_stock_is_bought() {
-    let with_guard = |guard: &str| {
-        format!(
-            "guard {{{guard}}}\n{}",
-            in_block("if close > open { buy(1주) }")
-        )
-    };
+    let with_settings =
+        |guard: &str| format!("{guard}\n{}", in_block("if close > open { buy(1주) }"));
     for guard in [
         "\n    stop_loss = 3%\n    max_buys = 3\n",
         "\n    max_buys = 1 + 2\n    stop_loss = 3%\n",
     ] {
-        let module = compile(&with_guard(guard)).unwrap().module;
+        let module = compile(&with_settings(guard)).unwrap().module;
         assert_eq!(module.max_buys, 3, "{guard}");
         // 버전 1에는 횟수를 적을 자리가 없다.
         assert!(module.to_text().starts_with("ALCHEMY 2 trade 1 30000 3\n"));
         assert_eq!(Module::load(&module.to_text()).unwrap(), module);
     }
     // 적지 않으면 예전 코드와 모듈까지 같다.
-    let module = compile(&with_guard(" stop_loss = 3% ")).unwrap().module;
+    let module = compile(&with_settings(" stop_loss = 3% ")).unwrap().module;
     assert_eq!((module.version, module.max_buys), (1, 1));
 
     for (guard, code) in [
@@ -509,8 +528,9 @@ fn max_buys_sets_how_many_times_a_stock_is_bought() {
         ),
         ("\n    max_buys = 2\n", "E_SYNTAX"),
         (" stop_loss = 3% max_buys = 2 ", "E_SYNTAX"),
+        ("stop_loss = 3%\nstop_loss = 2%", "E_GUARD"),
     ] {
-        assert_eq!(error_code(&with_guard(guard)), code, "{guard}");
+        assert_eq!(error_code(&with_settings(guard)), code, "{guard}");
     }
 }
 

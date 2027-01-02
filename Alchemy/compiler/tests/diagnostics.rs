@@ -30,8 +30,7 @@ fn every_mistake_is_reported_at_its_own_place() {
 #[test]
 fn a_message_tells_how_to_fix_the_problem() {
     // 코드와 자리만으로는 고칠 수 없는 것들. 문장에 고친 모습이나 쓸 수 있는 것이 들어 있어야 한다.
-    let block =
-        |line: &str| format!("guard {{ stop_loss = 3% }}\non candle(1m) {{\n    {line}\n}}\n");
+    let block = |line: &str| format!("stop_loss = 3%\non candle(1m) {{\n    {line}\n}}\n");
     for (line, needed) in [
         ("x = close > 80000", "원을 붙여"),
         ("x = volume > 1000", "주를 붙여"),

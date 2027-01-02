@@ -19,7 +19,7 @@
 
 ```alchemy
 trade
-guard { stop_loss = 3% }
+stop_loss = 3%
 
 on candle(1m) {
     average = sma(close, 20) // 최근 20봉의 평균 종가
@@ -45,10 +45,10 @@ on candle(1m) {
 }
 ```
 
-- 순서는 `trade` 또는 `chart`, `leader`(필요할 때), `guard`(살 때), `on`이다. 첫 줄은 빼도 되지만 새로 쓸 때는 적는다.
+- 순서는 `trade` 또는 `chart`, `leader`(필요할 때), 매매 설정(매수 시 `stop_loss` 필수), `on`이다. 첫 줄은 빼도 되지만 새로 쓸 때는 적는다.
 - `on candle(1m)`은 1분봉을 쓴다. 주기는 파일에 하나만 분으로 적는다. 백테스트는 `1m` `5m` `15m` `30m` `60m`에서 봉이 끝날 때 판단한다.
 - 장중 매매는 `1m`을 쓴다. 매수·매도를 틱마다 판단할지 봉이 끝날 때 판단할지는 실행할 때 고른다. 둘 다 `on candle(1m)`으로 적는다. 틱마다 판단해도 `close[1]`은 직전 확정 봉의 종가다.
-- `guard`에는 `stop_loss`가 꼭 필요하다. `guard { stop_loss = 3% }`처럼 0% 초과 30% 이하로 적는다. 장중 손절은 매수·매도의 판단 시점과 관계없이 틱마다 확인한다. 손절을 `if`로 또 적지 않는다.
+- 매수할 때는 `on` 앞에 손절을 한 줄로 적는다. `stop_loss = 3%`처럼 0% 초과 30% 이하로 적는다. 장중 손절은 매수·매도의 판단 시점과 관계없이 틱마다 확인한다. 손절을 `if`로 또 적지 않는다.
 - `if` 안에는 `buy`와 `sell`만 쓴다. `else`는 없으니 반대 조건을 `if`로 하나 더 쓴다. `if` 안에 `if`를 넣지 않는다.
 - 이름은 한 번만 정하고, 정한 뒤에만 쓴다. 이름은 영문자로 시작하고, 그 뒤에는 영문자·숫자·밑줄을 쓴다. `price`와 `ma_20`은 가능하고 `_price`와 `_`는 쓸 수 없다. 값의 이름이나 함수 이름과 같으면 안 된다. `half`, `all`, `vs`, `my`, `last`, `day`, `bar`, `stop_loss`, `max_buys`도 변수와 신호 이름으로 쓸 수 없다.
 - 한 줄에 문장 하나를 쓴다. 줄 끝에 `;`를 붙이지 않는다.
@@ -144,14 +144,12 @@ on candle(1m) {
 | 500,000원 미만 | 500원 |
 | 500,000원 이상 | 1,000원 |
 
-가진 종목을 더 사려면 `guard`에 `max_buys`를 적는다. 아래는 10주씩 세 번까지 산다.
+가진 종목을 더 사려면 `on` 앞에 `stop_loss`와 `max_buys`를 한 줄씩 적는다. 아래는 10주씩 세 번까지 산다.
 
 ```alchemy
 trade
-guard {
-    stop_loss = 3%
-    max_buys = 3
-}
+stop_loss = 3%
+max_buys = 3
 
 on candle(1m) {
     if cross_up(close, sma(close, 20)) { buy(10주) }
@@ -169,7 +167,7 @@ on candle(1m) {
 ```alchemy
 trade
 leader = "990010"
-guard { stop_loss = 3% }
+stop_loss = 3%
 
 on candle(1m) {
     is_supplier = has(leader.suppliers, stock)
@@ -215,7 +213,7 @@ on candle(1m) {
 
 ```alchemy
 trade
-guard { stop_loss = 3% }
+stop_loss = 3%
 
 on candle(1m) {
     breakout = cross_up(close, sma(close, 20))
@@ -228,7 +226,7 @@ on candle(1m) {
 
 ```alchemy
 trade
-guard { stop_loss = 3% }
+stop_loss = 3%
 
 on candle(1m) {
     if close > highest(high[1], 20) and volume >= sma(volume[1], 20) * 2 {
@@ -241,7 +239,7 @@ on candle(1m) {
 
 ```alchemy
 trade
-guard { stop_loss = 2% }
+stop_loss = 2%
 
 on candle(1m) {
     rise = close vs last.close
@@ -254,7 +252,7 @@ on candle(1m) {
 
 ```alchemy
 trade
-guard { stop_loss = 3% }
+stop_loss = 3%
 
 on candle(1m) {
     average = sma(close, 20)
@@ -267,7 +265,7 @@ on candle(1m) {
 
 ```alchemy
 trade
-guard { stop_loss = 4% }
+stop_loss = 4%
 
 on candle(1m) {
     rsi14 = rsi(close, 14)

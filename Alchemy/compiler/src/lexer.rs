@@ -22,7 +22,6 @@ pub enum TokenKind {
     True,
     False,
     If,
-    Guard,
     LeftParen,
     RightParen,
     LeftBracket,
@@ -90,7 +89,6 @@ pub fn find_keyword(name: &str) -> Option<TokenKind> {
         "true" => TokenKind::True,
         "false" => TokenKind::False,
         "if" => TokenKind::If,
-        "guard" => TokenKind::Guard,
         _ => return None,
     })
 }

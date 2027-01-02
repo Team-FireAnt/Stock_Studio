@@ -6,7 +6,7 @@ use alchemy_vm::halts::Halts;
 use common::{only, replay_with, table, try_replay, Scratch, OPEN};
 
 const HEADER: &str = "stock.ticker\tts\tstate\n";
-const STRATEGY: &str = "guard { stop_loss = 3% }
+const STRATEGY: &str = "stop_loss = 3%
 on candle(1m) {
     if close > open { buy(5주) }
 }

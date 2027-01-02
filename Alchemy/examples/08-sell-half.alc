@@ -1,5 +1,5 @@
 trade
-guard { stop_loss = 3% }
+stop_loss = 3%
 
 on candle(1m) {
     average = sma(close[1], 3)

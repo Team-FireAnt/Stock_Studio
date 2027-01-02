@@ -14,7 +14,7 @@ export function definitions(source: string): Map<string, string> {
   const lines = source.split("\n");
   for (let index = 0; index < lines.length; index += 1) {
     const start = /^[ \t]*([\p{L}_][\p{L}\p{N}_]*)[ \t]*=(?!=)/u.exec(lines[index]);
-    if (!start || start[1] === "leader" || start[1] === "stop_loss") continue;
+    if (!start || start[1] === "leader" || start[1] === "stop_loss" || start[1] === "max_buys") continue;
     let text = "", open = 0;
     let line = lines[index].slice(start[0].length);
     for (;;) {

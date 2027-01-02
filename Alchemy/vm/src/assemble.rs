@@ -377,8 +377,8 @@ mod tests {
     /// 줄마다 하나를 그리는 전략의 봉을 만드는 것.
     fn assembler(fields: &[&str], interval: &str) -> Assembler {
         let lines = fields.iter().enumerate();
-        let lines =
-            lines.map(|(index, field)| format!("    값{index} = {field}\n    plot(값{index})\n"));
+        let lines = lines
+            .map(|(index, field)| format!("    input{index} = {field}\n    draw(input{index})\n"));
         let source = format!(
             "chart\nleader = \"990010\"\non candle(1m) {{\n{}}}\n",
             lines.collect::<String>()
@@ -434,7 +434,7 @@ mod tests {
 
     #[test]
     fn a_day_starts_at_midnight_in_korea() {
-        let day = assembler(&["day_open", "day_high", "day_low", "day_volume"], "1m");
+        let day = assembler(&["day.open", "day.high", "day.low", "day.volume"], "1m");
         let candles = [
             ("2026-12-28T09:01", Some(5)),
             ("2026-12-28T09:02", Some(3)),
@@ -489,7 +489,7 @@ mod tests {
         ];
         // 하루보다 긴 봉은 마지막 거래일의 20시에 끝난 것으로 온다.
         let count = |interval: &str, times: &[&str]| {
-            let mut assembler = assembler(&["fill.buy_shares"], interval);
+            let mut assembler = assembler(&["fill.buy_qty"], interval);
             assembler.set_trades(trades.clone());
             let candles = times.iter().map(|time| (*time, None)).collect::<Vec<_>>();
             read(&assembler, &candles, &columns)
@@ -528,7 +528,7 @@ mod tests {
 
     #[test]
     fn a_tick_holds_the_trades_since_the_tick_before() {
-        let mut ticks = assembler(&["fill.buy_shares"], "tick");
+        let mut ticks = assembler(&["fill.buy_qty"], "tick");
         ticks.set_trades(vec![
             trade("2026-12-28T09:01", Side::Buy, 1, 100),
             trade("2026-12-28T09:02", Side::Buy, 2, 100),
@@ -548,7 +548,7 @@ mod tests {
     #[test]
     fn only_what_was_known_when_the_bar_closed_is_used() {
         // G02와 A-04. 같은 때 알게 된 것은 쓰고, 1초라도 뒤에 알게 된 것은 다음 봉부터 쓴다.
-        let mut related = assembler(&["leader.close", "stock_count(leader.suppliers)"], "1m");
+        let mut related = assembler(&["leader.close", "count(leader.suppliers)"], "1m");
         let close = at("2026-12-28T09:02");
         let snapshot = |known_at: i64, count: usize| RelationSnapshot {
             known_at,
@@ -607,7 +607,7 @@ mod tests {
 
     #[test]
     fn records_too_large_to_add_are_unknown() {
-        let mut large = assembler(&["fill.buy_shares"], "1m");
+        let mut large = assembler(&["fill.buy_qty"], "1m");
         let time = "2026-12-28T09:01";
         large.set_trades(vec![trade(time, Side::Buy, i64::MAX, i64::MAX); 3]);
         let counted = read(

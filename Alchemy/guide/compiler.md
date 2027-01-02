@@ -62,7 +62,7 @@ cargo run --locked -p alchemy-compiler -- resolve --stocks examples/leader-by-na
 
 ## 분할 매수 설정
 
-`guard`에는 `stop_loss`가 필요하다. `max_buys`를 생략하면 1회다. 두 설정은 순서에 관계없이 한 줄에 하나씩 쓴다. `max_buys`는 단위 없는 정수 상수 1~10만 허용한다. 중복되거나 범위를 벗어나면 `E_GUARD`가 난다.
+매수할 때는 `on` 앞에 `stop_loss = 3%`처럼 적는다. 이전 `guard { … }` 블록에서는 바깥 중괄호와 `guard`를 지우고 설정만 남긴다. `max_buys`를 생략하면 1회다. 두 설정은 순서에 관계없이 한 줄에 하나씩 쓴다. `max_buys`는 단위 없는 정수 상수 1~10만 허용한다. 중복되거나 범위를 벗어나면 `E_GUARD`가 난다.
 
 1분봉 매매 전략에서 손절 3%와 `max_buys = 3`을 설정하면 `disasm`의 첫 줄은 `ALCHEMY 2 trade 1 30000 3`이다. 마지막 수가 매수 횟수 한도다. 장중 판단 시점은 실행할 때 정하므로 소스에 `on tick`을 추가하지 않는다.
 

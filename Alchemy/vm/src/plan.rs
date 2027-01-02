@@ -315,7 +315,7 @@ mod tests {
     #[test]
     fn repeated_expressions_are_calculated_once() {
         let plan = plan(
-            "on candle(1m) {\nplot(sma(close, 20))\nplot(sma(close, 20) + 1원)\nsignal up = close > sma(close, 20)\n}",
+            "on candle(1m) {\ndraw(sma(close, 20))\ndraw(sma(close, 20) + 1원)\nsignal up = close > sma(close, 20)\n}",
         );
         assert_eq!(plan.windows.len(), 1);
         assert_eq!(plan.histories.len(), 1);
@@ -324,22 +324,25 @@ mod tests {
 
     #[test]
     fn looking_back_stops_at_the_limit() {
-        let load = |expression: &str| {
-            let source = format!("on candle(1m) {{\nplot({expression})\n}}");
-            Plan::new(alchemy_compiler::compile(&source).unwrap().module)
-        };
-        for fits in ["sma(close, 10000)", "close[10000]"] {
-            assert!(load(fits).is_ok(), "{fits}");
-        }
-        for too_long in ["sma(close, 10001)", "close[10001]"] {
-            let error = load(too_long).err().unwrap();
+        for expression in ["sma(close, 10000)", "close[10000]"] {
+            let source = format!("on candle(1m) {{\ndraw({expression})\n}}");
+            let mut module = alchemy_compiler::compile(&source).unwrap().module;
+            assert!(Plan::new(module.clone()).is_ok(), "{expression}");
+
+            // 컴파일러가 10001봉을 거절하므로, 외부에서 받은 모듈의 한도도 따로 확인한다.
+            for node in &mut module.nodes {
+                if let Node::Window(_, _, bars) | Node::Lag(_, bars) = node {
+                    *bars = 10001;
+                }
+            }
+            let error = Plan::new(module).err().unwrap();
             assert!(error.contains("10000봉까지만"), "{error}");
         }
     }
 
     #[test]
     fn one_history_serves_every_reader() {
-        let plan = plan("on candle(1m) {\nplot(close[7])\nplot(close[2])\nplot(sma(close, 5))\n}");
+        let plan = plan("on candle(1m) {\ndraw(close[7])\ndraw(close[2])\ndraw(sma(close, 5))\n}");
         assert_eq!(plan.histories.len(), 1);
         assert_eq!(plan.histories[0].depth, 7);
     }

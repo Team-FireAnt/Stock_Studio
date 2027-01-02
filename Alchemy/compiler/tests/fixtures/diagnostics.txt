@@ -5,36 +5,36 @@ on candle(1m) {
 }
 
 === 02
-1:21-1:23 E_GUARD
-guard { stop_loss = 0% }
+1:13-1:15 E_GUARD
+stop_loss = 0%
 on candle(1m) {
 
 }
 
 === 03
-1:21-1:25 E_GUARD
-guard { stop_loss = 100% }
+1:13-1:17 E_GUARD
+stop_loss = 100%
 on candle(1m) {
 
 }
 
 === 04
-1:21-1:26 E_GUARD
-guard { stop_loss = close }
+1:13-1:18 E_GUARD
+stop_loss = close
 on candle(1m) {
 
 }
 
 === 05
-1:9-1:13 E_GUARD
-guard { loss = 3% }
+1:1-1:5 E_SYNTAX
+loss = 3%
 on candle(1m) {
 
 }
 
 === 06
 3:23-3:31 E_UNIT
-guard { stop_loss = 3% }
+stop_loss = 3%
 on candle(1m) {
     if close > open { buy(10원) }
 }

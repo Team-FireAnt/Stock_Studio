@@ -673,8 +673,8 @@ async def test_strategies_go_on_when_the_focus_cannot_be_written(free: Person, e
 
 
 async def test_what_cannot_be_turned_on(free: Person, services: Services) -> None:
-    chart = await free.post("/api/strategies", {"name": "차트", "source": "on candle(1m) { plot(close) }"})
-    refused = await free.post("/api/live", request(chart["id"], "on candle(1m) { plot(close) }"), 409)
+    chart = await free.post("/api/strategies", {"name": "차트", "source": "on candle(1m) { draw(close) }"})
+    refused = await free.post("/api/live", request(chart["id"], "on candle(1m) { draw(close) }"), 409)
     assert refused["error"]["code"] == "chart_strategy"
     assert "먼저 저장" in (await free.post("/api/live", request(None, CODE), 422))["error"]["message"]
     saved = await free.post("/api/strategies", {"name": "매매", "source": CODE})

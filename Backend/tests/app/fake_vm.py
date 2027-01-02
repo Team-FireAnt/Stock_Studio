@@ -69,7 +69,7 @@ def decide(rules: list[list[str]], t: int, close: int, held: int) -> dict | None
             return {"side": "buy", "shares": int(rule[2]), "reason": "strategy", "limit_price": limit, "conditions": [condition]}
         if rule[0] == "sell" and rule[1] == clock_of(t) and held:
             shares = held if rule[2] == "all" else min(held, int(rule[2]))
-            conditions = [{"text": "position.return_pct >= 1%", "left": 1.4, "right": 1, "unit": "%", "passed": True}] if rule[-1] == "gain" else []
+            conditions = [{"text": "my.ratio >= 1%", "left": 1.4, "right": 1, "unit": "%", "passed": True}] if rule[-1] == "gain" else []
             limit = int(rule[4]) if len(rule) > 4 else None
             return {"side": "sell", "shares": shares, "reason": "strategy", "limit_price": limit, "conditions": conditions}
     return None

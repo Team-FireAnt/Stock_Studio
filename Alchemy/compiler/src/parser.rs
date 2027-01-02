@@ -188,8 +188,8 @@ impl<'a> Parser<'a> {
         self.skip_lines()?;
         let kind = self.kind_line()?;
         let leader = self.leader_line(stocks)?;
-        let guard = self.guard_block()?;
-        self.reject_misplaced_header(leader.is_some(), guard.is_some())?;
+        let guard = self.trading_settings()?;
+        self.reject_misplaced_header(leader.is_some())?;
         self.expect_with(
             TokenKind::On,
             "전략은 on candle(1m) { … } 블록 안에 적습니다.",
@@ -258,41 +258,34 @@ impl<'a> Parser<'a> {
         }))
     }
 
-    fn guard_block(&mut self) -> Result<Option<Guard<'a>>> {
-        const ADVICE: &str = "손절은 guard { stop_loss = 3% }처럼 적습니다.";
-        let Some(token) = self.accept(TokenKind::Guard)? else {
+    fn trading_settings(&mut self) -> Result<Option<Guard<'a>>> {
+        if !self.is_next_name("stop_loss") && !self.is_next_name("max_buys") {
             return Ok(None);
-        };
-        self.expect_with(TokenKind::LeftBrace, ADVICE)?;
-        self.skip_lines()?;
+        }
+        let token = self.lookahead.clone();
         let (mut stop_loss, mut max_buys) = (None, None);
-        while !self.is_next(TokenKind::RightBrace) {
-            let name = self.expect_with(TokenKind::Name, ADVICE)?;
-            let setting = match name.text.as_ref() {
+        loop {
+            let setting = match self.lookahead.text.as_ref() {
                 "stop_loss" => &mut stop_loss,
                 "max_buys" => &mut max_buys,
-                other => return Err(name.error("E_GUARD", explain_setting(other))),
+                _ => break,
             };
+            let name = self.take()?;
             if setting.is_some() {
                 let reason = format!("{}는 한 번만 적습니다. 이 줄을 지우세요.", name.text);
                 return Err(name.error("E_GUARD", reason));
             }
-            self.expect_with(TokenKind::Assign, ADVICE)?;
+            self.expect_with(TokenKind::Assign, "설정은 stop_loss = 3%처럼 적으세요.")?;
             *setting = Some(self.expression(priority::LOWEST, 0)?);
-            if self.is_next(TokenKind::Name) {
-                self.expect_with(
-                    TokenKind::NewLine,
-                    "guard의 설정은 한 줄에 하나씩 적습니다.",
-                )?;
-            }
-            if !self.is_next(TokenKind::NewLine) {
-                break;
-            }
+            self.expect_with(TokenKind::NewLine, "매매 설정은 한 줄에 하나씩 적으세요.")?;
             self.skip_lines()?;
         }
-        let stop_loss = stop_loss.ok_or_else(|| self.lookahead.error("E_SYNTAX", ADVICE))?;
-        self.expect_with(TokenKind::RightBrace, ADVICE)?;
-        self.skip_lines()?;
+        let stop_loss = stop_loss.ok_or_else(|| {
+            token.error(
+                "E_SYNTAX",
+                "max_buys를 쓰면 on 앞에 stop_loss = 3%처럼 손절도 적으세요.",
+            )
+        })?;
         Ok(Some(Guard {
             token,
             stop_loss,
@@ -301,21 +294,24 @@ impl<'a> Parser<'a> {
     }
 
     /// `on` 앞의 줄을 순서대로 읽고도 남았으면 순서가 틀렸거나 두 번 적은 것이다.
-    fn reject_misplaced_header(&self, has_leader: bool, has_guard: bool) -> Result<()> {
+    fn reject_misplaced_header(&self, has_leader: bool) -> Result<()> {
         let token = &self.lookahead;
         if self.is_next_name("leader") {
             let message = if has_leader {
                 "기준 종목은 한 번만 적습니다. 이 줄을 지우세요."
             } else {
-                "leader 줄은 guard보다 앞에 적으세요."
+                "leader 줄은 stop_loss와 max_buys보다 앞에 적으세요."
             };
             return Err(token.error("E_LEADER", message));
         }
         if self.is_next_name("chart") || self.is_next_name("trade") {
             return Err(token.error("E_SYNTAX", "chart와 trade는 맨 첫 줄에 한 번만 적습니다."));
         }
-        if self.is_next(TokenKind::Guard) && has_guard {
-            return Err(token.error("E_SYNTAX", "guard는 한 번만 적습니다. 이 블록을 지우세요."));
+        if self.is_next_name("guard") {
+            return Err(token.error(
+                "E_SYNTAX",
+                "guard와 중괄호를 빼고 on 앞에 stop_loss와 max_buys를 한 줄씩 적으세요.",
+            ));
         }
         Ok(())
     }
@@ -515,10 +511,4 @@ impl<'a> Parser<'a> {
         let span = token.span;
         Ok(self.push(token, span, ExprKind::Name(path)))
     }
-}
-
-fn explain_setting(name: &str) -> String {
-    format!(
-        "guard에는 stop_loss와 max_buys만 적을 수 있습니다: {name}. guard {{ stop_loss = 3% }}처럼 적으세요."
-    )
 }

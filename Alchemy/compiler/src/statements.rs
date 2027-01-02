@@ -226,7 +226,7 @@ impl<'p, 'a> Checker<'p, 'a> {
             return Err(self.error_from(
                 id,
                 "E_GUARD",
-                "사는 코드에는 손절이 필요합니다. on 앞에 guard { stop_loss = 3% }를 적으세요.",
+                "사는 코드에는 손절이 필요합니다. on 앞에 stop_loss = 3%처럼 적으세요.",
             ));
         }
         let limit = price.map(|price| self.limit(price, minutes)).transpose()?;

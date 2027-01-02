@@ -19,10 +19,10 @@ from knowledge_graph.moments import count_seconds, parse_moment
 
 VM = Path(__file__).parents[2] / "Alchemy/target/release/alchemy-vm"
 STRATEGY = """leader = "990170"
-guard { stop_loss = 3% }
+stop_loss = 3%
 on candle(1m) {
-    signal customer = contains_stock(leader.customers, stock)
-    signal stranger = not contains_stock(leader.customers, stock)
+    signal customer = has(leader.customers, stock)
+    signal stranger = not has(leader.customers, stock)
 }
 """
 UNKNOWN = count_seconds(parse_moment("2025-06-02T09:00:00+09:00"))

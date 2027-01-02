@@ -7,7 +7,7 @@ use common::{
     table, values,
 };
 
-const BUY_ABOVE_AVERAGE: &str = "guard { stop_loss = 3% }
+const BUY_ABOVE_AVERAGE: &str = "stop_loss = 3%
 on candle(1m) {
     if close > sma(close[1], 3) { buy(10주) }
 }
@@ -15,7 +15,7 @@ on candle(1m) {
 
 /// 손절이 있는 전략 안에 줄을 넣는다.
 fn trade(lines: &str) -> String {
-    format!("guard {{ stop_loss = 30% }}\non candle(1m) {{\n    {lines}\n}}\n")
+    format!("stop_loss = 30%\non candle(1m) {{\n    {lines}\n}}\n")
 }
 
 #[test]
@@ -48,11 +48,11 @@ fn a_stop_loss_fills_at_the_next_open() {
 #[test]
 fn ordinary_sales_and_a_stop_loss_share_one_position() {
     // 명세 13.9의 9봉.
-    let source = "guard { stop_loss = 3% }
+    let source = "stop_loss = 3%
 on candle(1m) {
     moving = sma(close, 3)
     average = moving[1]
-    plot(average)
+    draw(average)
     if close > average { buy(5주) }
     if close < average { sell(2주) }
 }
@@ -132,7 +132,7 @@ fn the_average_of_the_bars_before_drives_one_signal() {
     let source = "on bar_close(1m) {
     prior_avg_close = sma(close[1], 3)
     signal above_avg_close = close > prior_avg_close
-    plot(prior_avg_close)
+    draw(prior_avg_close)
 }
 ";
     let lines = replay(source, &closes(&[100, 102, 101, 103, 102]));
@@ -150,16 +150,16 @@ fn a_shared_variable_moves_an_indicator_once_a_bar() {
     for expression in ["ema(close, 3)", "rsi(close, 3)"] {
         let shared = format!(
             "on candle(1m) {{
-    값 = {expression}
-    signal 하나 = 값 > 값[1]
-    signal 둘 = 값 < 값[1]
-    panel(\"칸\") {{ plot(값) }}
-    panel(\"칸\") {{ plot({expression}) }}
+    sample = {expression}
+    signal rising = sample > sample[1]
+    signal falling = sample < sample[1]
+    panel(\"Panel\") {{ draw(sample) }}
+    panel(\"Panel\") {{ draw({expression}) }}
 }}
 "
         );
         let lines = replay(&shared, &bars);
-        assert_eq!(plot(&lines, "값"), values(expression, &bars));
+        assert_eq!(plot(&lines, "sample"), values(expression, &bars));
     }
 }
 
@@ -202,19 +202,19 @@ fn indicators_wait_until_they_have_enough_bars() {
 fn the_bollinger_band_matches_the_table() {
     // 명세 6.2의 표와 X01.
     let source = "on candle(1m) {
-    가운데 = sma(close, 3)
-    편차 = stdev(close, 3)
-    위 = 가운데 + 2 * 편차
-    아래 = 가운데 - 2 * 편차
-    plot(가운데)
-    plot(편차)
-    plot(위)
-    plot(아래)
+    middle = sma(close, 3)
+    spread = stdev(close, 3)
+    upper = middle + 2 * spread
+    lower = middle - 2 * spread
+    draw(middle)
+    draw(spread)
+    draw(upper)
+    draw(lower)
 }
 ";
     let last = |rows: &[&str]| {
         let lines = replay(source, &table("bar_close_time close", rows));
-        ["가운데", "편차", "위", "아래"].map(|name| plot(&lines, name).pop().unwrap())
+        ["middle", "spread", "upper", "lower"].map(|name| plot(&lines, name).pop().unwrap())
     };
     assert_eq!(last(&["1 100", "2 102"]), ["null"; 4]);
     assert_eq!(
@@ -284,8 +284,8 @@ fn half_of_five_shares_is_two() {
     // E02
     let source = trade(
         "if close == 101원 { buy(5주) }
-    if close == 105원 { sell(position.shares / 2) }
-    if close == 106원 { sell(position.shares) }",
+    if close == 105원 { sell(half) }
+    if close == 106원 { sell(all) }",
     );
     let bars = closes(&[100, 101, 102, 105, 103, 106, 104]);
     assert_eq!(
@@ -325,7 +325,7 @@ fn a_carried_buy_is_dropped_and_a_carried_sale_fills() {
     // E04. 1441분은 다음 날 09:01에 끝나는 첫 봉이다.
     let source = trade(
         "if close == 101원 { buy(10주) }
-    if close == 105원 { sell(position.shares) }",
+    if close == 105원 { sell(all) }",
     );
     let rows = |first: &str| {
         let header = "bar_close_time open high low close";
@@ -484,7 +484,7 @@ fn an_event_exactly_at_the_edge_is_too_old() {
 fn a_short_circuit_hides_only_the_right_side() {
     let bars = open_close(&[(100, 101), (100, 100), (100, 102)]);
     assert_eq!(
-        hits("close > open and 100원 / (close - open) > 40", &bars),
+        hits("close > open and 100원 / (close - open) > 4000%", &bars),
         ["1", "3"]
     );
     // 가리지 않은 범위 초과는 결과를 지어내지 않고 멈춘다.
@@ -501,10 +501,10 @@ fn dividing_by_zero_is_unknown_and_the_rest_goes_on() {
     let ratio = "100원 / (close - open)";
     assert_eq!(values(ratio, &bars), ["50", "null", "25", "20"]);
     // 모름은 거짓이 아니다. 뒤집어도 참이 되지 않는다.
-    assert_eq!(hits(&format!("{ratio} > 1"), &bars), ["1", "3", "4"]);
-    assert!(hits(&format!("not ({ratio} > 1)"), &bars).is_empty());
+    assert_eq!(hits(&format!("{ratio} > 100%"), &bars), ["1", "3", "4"]);
+    assert!(hits(&format!("not ({ratio} > 100%)"), &bars).is_empty());
     assert_eq!(
-        hits(&format!("{ratio} > 1 or close == 100원"), &bars),
+        hits(&format!("{ratio} > 100% or close == 100원"), &bars),
         ["1", "2", "3", "4"]
     );
     // 지표는 값이 빠진 봉 다음부터 다시 모은다. 다른 지표는 그대로 이어진다.
@@ -521,7 +521,7 @@ fn dividing_by_zero_is_unknown_and_the_rest_goes_on() {
 #[test]
 fn cash_and_shares_always_add_up() {
     // A-01, A-07. 지어낸 가격으로 많이 사고판 뒤, 오간 돈을 모두 더하면 남은 현금과 같다.
-    let source = "guard { stop_loss = 2% }
+    let source = "stop_loss = 2%
 on candle(1m) {
     if close > sma(close[1], 3) { buy(7주) }
     if close < sma(close[1], 3) { sell(5주) }

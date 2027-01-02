@@ -10,7 +10,7 @@ from tests.app.conftest import FakeClock, Person, Site
 from tests.app.standins import CHIP, SHIP, GraphServer
 
 BUY = "on candle(1m) { if close > open { buy(1주) } }"
-CHART = "on candle(1m) { plot close }"
+CHART = "on candle(1m) { draw(close) }"
 
 
 async def test_new_strategies_come_first_and_can_be_moved(me: Person) -> None:
@@ -176,7 +176,7 @@ async def test_writing_too_fast_is_slowed_down(me: Person) -> None:
 
 
 async def test_examples_that_do_not_pass_are_hidden(services: Services, tmp_path: Path) -> None:
-    (tmp_path / "01-a.alc").write_text("// 이름\n// 설명 하나\n// 설명 둘\non candle(1m) { plot close }\n", encoding="utf-8")
+    (tmp_path / "01-a.alc").write_text("// 이름\n// 설명 하나\n// 설명 둘\non candle(1m) { draw(close) }\n", encoding="utf-8")
     (tmp_path / "02-b.alc").write_text("// 틀린 것\n틀린\n", encoding="utf-8")
     found = await strategies.examples(services.alchemy, tmp_path)
     assert [(example.id, example.name, example.description, example.kind) for example in found] == [("01-a", "이름", "설명 하나 설명 둘", "chart")]

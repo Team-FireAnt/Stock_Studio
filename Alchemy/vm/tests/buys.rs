@@ -10,14 +10,12 @@ const EXTERNAL: [&str; 1] = ["--external-fills"];
 /// 9,000원을 넘으면 언제나 10주를 사려 하고, 11,000원이면 5주, 12,000원이면 모두 판다.
 fn buy_in_parts(max_buys: u32) -> String {
     format!(
-        "guard {{
-    stop_loss = 3%
-    max_buys = {max_buys}
-}}
+        "stop_loss = 3%
+max_buys = {max_buys}
 on candle(1m) {{
     if close > 9000원 and close < 11000원 {{ buy(10주) }}
     if close == 11000원 {{ sell(5주) }}
-    if close == 12000원 {{ sell(position.shares) }}
+    if close == 12000원 {{ sell(all) }}
 }}
 "
     )

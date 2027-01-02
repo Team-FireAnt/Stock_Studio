@@ -6,9 +6,8 @@ import re
 
 _HIDDEN = re.compile(r'//[^\n]*|"(?:[^"\\\n]|\\.)*"')
 _HANDLER = re.compile(r"\bon\s+(?:candle|bar_close)\s*\(\s*(\d+)m\s*\)\s*\{")
-_GUARD = re.compile(r"\bguard\s*\{")
-_STOP_LOSS = re.compile(r"\bstop_loss\s*=\s*([^\s}]+)")
-_TAKE_PROFIT = re.compile(r"\bif\s+position\.return_pct\s*>=?\s*(\d+(?:\.\d+)?%)\s*\{\s*sell\s*\(\s*position\.shares\s*\)\s*\}")
+_STOP_LOSS = re.compile(r"^[ \t]*stop_loss[ \t]*=[ \t]*(\S[^\r\n]*?)\s*$", re.MULTILINE)
+_TAKE_PROFIT = re.compile(r"\bif\s+my\.ratio\s*>=?\s*(\d+(?:\.\d+)?%)\s*\{\s*sell\s*\(\s*all\s*\)\s*\}")
 _NAME = re.compile(r"[^\W\d]\w*")
 
 EMPTY = "on candle(1m) {\n}\n"
@@ -82,11 +81,11 @@ def with_stop_loss(source: str, pct: str) -> str:
     found = _HANDLER.search(_code_only(source))
     if found is None:
         raise CannotEdit
-    return f"{source[: found.start()]}guard {{ stop_loss = {pct} }}\n\n{source[found.start() :]}"
+    return f"{source[: found.start()]}stop_loss = {pct}\n\n{source[found.start() :]}"
 
 
 def take_profit(source: str) -> str | None:
-    """`if position.return_pct >= 3% { sell(position.shares) }`의 3%. 이런 줄이 하나일 때만 답한다."""
+    """`if my.ratio >= 3% { sell(all) }`의 3%. 이런 줄이 하나일 때만 답한다."""
     found = list(_TAKE_PROFIT.finditer(_code_only(source)))
     return found[0][1] if len(found) == 1 else None
 
@@ -96,7 +95,7 @@ def with_take_profit(source: str, pct: str) -> str:
     if len(found) == 1:
         start, end = found[0].span(1)
         return source[:start] + pct + source[end:]
-    return add_line(source, f"if position.return_pct >= {pct} {{ sell(position.shares) }}")
+    return add_line(source, f"if my.ratio >= {pct} {{ sell(all) }}")
 
 
 def with_order(source: str, condition: str, order: str) -> str:
@@ -121,10 +120,8 @@ def unused_name(source: str, name: str) -> str:
 
 def _stop_loss_place(source: str) -> tuple[int, int] | None:
     code = _code_only(source)
-    guard = _GUARD.search(code)
-    if guard is None:
-        return None
-    found = _STOP_LOSS.search(code, guard.end(), _closing(code, guard.end()))
+    handler = _HANDLER.search(code)
+    found = _STOP_LOSS.search(code, 0, handler.start() if handler else len(code))
     return found.span(1) if found else None
 
 

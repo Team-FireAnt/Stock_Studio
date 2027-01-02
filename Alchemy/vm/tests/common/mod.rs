@@ -175,13 +175,13 @@ pub fn plot(lines: &[String], name: &str) -> Vec<String> {
 
 /// 식 하나를 봉마다 계산한다.
 pub fn values(expression: &str, bars: &str) -> Vec<String> {
-    let source = format!("on candle(1m) {{\n    값 = {expression}\n    plot(값)\n}}\n");
-    plot(&replay(&source, bars), "값")
+    let source = format!("on candle(1m) {{\n    sample = {expression}\n    draw(sample)\n}}\n");
+    plot(&replay(&source, bars), "sample")
 }
 
 /// 조건이 맞은 봉의 번호.
 pub fn hits(test: &str, bars: &str) -> Vec<String> {
-    let source = format!("on candle(1m) {{\n    signal 맞음 = {test}\n}}\n");
+    let source = format!("on candle(1m) {{\n    signal matches = {test}\n}}\n");
     let lines = only(&replay(&source, bars), &["signal"]);
     let numbers = lines.iter().filter_map(|line| line.split(' ').next());
     numbers.map(str::to_owned).collect()

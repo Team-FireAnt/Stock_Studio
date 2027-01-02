@@ -89,12 +89,12 @@ describe("문장", () => {
 
 describe("조건", () => {
   const card = (kind: string, text: string, value = "3"): ConditionCard => ({ kind, text, values: [{ text: value, unit: "%", line: 1, column: 1, end_line: 1, end_column: 2 }] });
-  const cards = [card("stop_loss", "손절"), card("buy", "close > sma(close, 20)"), card("buy", "volume > 100"), card("sell", "position.return_pct >= 5%")];
+  const cards = [card("stop_loss", "손절"), card("buy", "close > sma(close, 20)"), card("buy", "volume > 100"), card("sell", "my.ratio >= 5%")];
 
   const source = "average = sma(close, 20)";
 
   it("카드와 견주어 사는 조건과 파는 조건을 가른다. 변수를 쓴 코드는 글이 달라도 된다", () => {
-    const judged = judgedConditions([condition("close > average"), condition("volume > 100", false), condition("position.return_pct >= 5%", null)], cards, [], source);
+    const judged = judgedConditions([condition("close > average"), condition("volume > 100", false), condition("my.ratio >= 5%", null)], cards, [], source);
     expect(judged.map((item) => [item.side, item.passed, item.stored])).toEqual([["buy", true, false], ["buy", false, false], ["sell", null, false]]);
   });
 
@@ -108,7 +108,7 @@ describe("조건", () => {
 
   it("주문을 낸 봉에서는 저장된 값이 계산한 값을 이긴다", () => {
     const stored = order("buy", 1, 2, { conditions: [condition("close > average", true, 9), condition("volume > 100", true, 8)] });
-    const judged = judgedConditions([condition("close > average", false), condition("volume > 100", false), condition("position.return_pct >= 5%", false)], cards, [stored], source);
+    const judged = judgedConditions([condition("close > average", false), condition("volume > 100", false), condition("my.ratio >= 5%", false)], cards, [stored], source);
     expect(judged.map((item) => [item.left, item.passed, item.stored])).toEqual([[9, true, true], [8, true, true], [1, false, false]]);
   });
 
@@ -119,7 +119,7 @@ describe("조건", () => {
   });
 
   it("계산하지 못했어도 저장된 값은 보여 주고, 손절 주문은 조건으로 치지 않는다", () => {
-    const stored = order("sell", 1, 2, { conditions: [condition("position.return_pct >= 5%")] });
+    const stored = order("sell", 1, 2, { conditions: [condition("my.ratio >= 5%")] });
     expect(judgedConditions(null, cards, [stored], source)).toMatchObject([{ side: "sell", stored: true }]);
     expect(judgedConditions(null, cards, [{ ...stored, reason: "stop_loss" }], source)).toEqual([]);
   });

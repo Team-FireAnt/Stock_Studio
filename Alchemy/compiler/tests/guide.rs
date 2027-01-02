@@ -27,7 +27,7 @@ fn codes(text: &str) -> Vec<&str> {
 
 /// 문장 하나를 매매 전략에 넣는다.
 fn trade(statement: &str) -> String {
-    format!("trade\nguard {{ stop_loss = 3% }}\non candle(1m) {{\n    {statement}\n}}\n")
+    format!("trade\nstop_loss = 3%\non candle(1m) {{\n    {statement}\n}}\n")
 }
 
 #[test]

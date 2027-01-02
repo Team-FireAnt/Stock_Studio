@@ -67,6 +67,10 @@ _COLORS = {
 }  # fmt: skip
 _NO_COLORS = ("분홍", "핑크", "갈", "하늘", "남", "흰", "하얀", "연두")
 _COLOR = rf"(?:(?P<color>{'|'.join([*_COLORS, *_NO_COLORS])})(?:색|빛)?(?: ?(?:점|선|동그라미|표식))?(?:으로|로|의|을|를)? ?)"
+_CODE_COLOR = {
+    "빨강": "red", "주황": "orange", "노랑": "yellow", "초록": "green",
+    "파랑": "blue", "보라": "purple", "회색": "gray", "검정": "black",
+}
 _SHOWN_COLOR = {"빨강": "빨간", "노랑": "노란", "파랑": "파란", "검정": "검은"}
 
 _BARS = r"(?:(?:바로 )?(?:앞|지난|최근|직전)(?:의)? ?)?(?P<n>\d[\d,]*)(?P<unit>봉|분봉|분|거래일|일|주일|주|개월|달|년)(?: ?(?:간|동안|짜리))?(?:의)? ?"
@@ -160,19 +164,19 @@ def _volume(found: re.Match[str], minutes: int) -> _Condition:
     return _Condition(
         f"volume {'>=' if is_least else '>'} sma(volume[1], {bars}) * {times}",
         f"거래량이 앞 {bars}봉 평균의 {times}배{' 이상이' if is_least else '를 넘'}", "면" if is_least else "으면",
-        f"거래량_{times.replace('.', '_')}배", f"거래량 {times}배",
+        f"volume_{times.replace('.', '_')}x", f"Volume {times}x",
         note="" if found["n"] else f"평소의 거래량은 앞 {bars}봉의 평균으로 봤어요.",
     )  # fmt: skip
 
 
 def _highest(found: re.Match[str], minutes: int) -> _Condition:
     bars = _bars(found, minutes)
-    return _Condition(f"close > highest(high[1], {bars})", f"종가가 앞 {bars}봉의 최고가를 넘", "으면", f"최고가_{bars}봉_돌파", f"{bars}봉 최고가 돌파", "up")
+    return _Condition(f"close > highest(high[1], {bars})", f"종가가 앞 {bars}봉의 최고가를 넘", "으면", f"high_{bars}_breakout", f"{bars} bar high breakout", "up")
 
 
 def _lowest(found: re.Match[str], minutes: int) -> _Condition:
     bars = _bars(found, minutes)
-    return _Condition(f"close < lowest(low[1], {bars})", f"종가가 앞 {bars}봉의 최저가를 깨", "면", f"최저가_{bars}봉_이탈", f"{bars}봉 최저가 이탈", "down")
+    return _Condition(f"close < lowest(low[1], {bars})", f"종가가 앞 {bars}봉의 최저가를 깨", "면", f"low_{bars}_breakdown", f"{bars} bar low breakdown", "down")
 
 
 def _compare(found: re.Match[str], value: tuple[str, str], limit: tuple[str, str], name: str, label: str, note: str = "") -> _Condition:
@@ -190,17 +194,17 @@ def _compare(found: re.Match[str], value: tuple[str, str], limit: tuple[str, str
     else:
         condition = f"{code}[1] {opposite} {limit_code} and {code} {sign} {limit_code}"
         compared, ending = {(True, True): (" 이상으로 올라서", "면"), (False, True): (" 이하로 내려가", "면"), (True, False): (" 위로 올라서", "면"), (False, False): (" 아래로 내려가", "면")}[is_up, has_equal]
-    place = "위" if is_up else "아래"
+    place = "above" if is_up else "below"
     return _Condition(condition, f"{words} {limit_words}{compared}", ending, f"{name}_{place}", f"{label} {place}", "up" if is_up else "down", note)
 
 
 def _average(found: re.Match[str], minutes: int) -> _Condition:
     bars = _bars(found, minutes)
-    condition = _compare(found, ("close", "종가가"), (f"sma(close, {bars})", f"{bars}봉 평균"), f"평균_{bars}봉", f"{bars}봉 평균")
+    condition = _compare(found, ("close", "종가가"), (f"sma(close, {bars})", f"{bars}봉 평균"), f"sma_{bars}", f"SMA {bars}")
     if found["is_above"] or found["is_below"]:
         return condition
     # 평균도 봉마다 달라지므로, 앞 봉은 앞 봉의 평균과 견줘야 한다.
-    return replace(condition, code=f"crosses_{'above' if condition.side == 'up' else 'below'}(close, sma(close, {bars}))")
+    return replace(condition, code=f"cross_{condition.side}(close, sma(close, {bars}))")
 
 
 def _two_averages(found: re.Match[str], minutes: int) -> _Condition:
@@ -210,9 +214,9 @@ def _two_averages(found: re.Match[str], minutes: int) -> _Condition:
     if "크로스" in found[0]:  # 골든·데드 크로스는 늘 짧은 평균이 움직이는 쪽이다
         first, second = sorted((first, second))
     return _Condition(
-        f"crosses_{'below' if is_down else 'above'}(sma(close, {first}), sma(close, {second}))",
+        f"cross_{'down' if is_down else 'up'}(sma(close, {first}), sma(close, {second}))",
         f"{first}봉 평균이 {second}봉 평균 {'아래로 내려가' if is_down else '위로 올라서'}", "면",
-        f"평균_{first}봉이_{second}봉_{'아래' if is_down else '위'}", f"{first}봉 평균이 {second}봉 평균 {'아래' if is_down else '위'}", "down" if is_down else "up",
+        f"sma_{first}_{second}_{'down' if is_down else 'up'}", f"SMA {first} crosses {'below' if is_down else 'above'} SMA {second}", "down" if is_down else "up",
     )  # fmt: skip
 
 
@@ -228,27 +232,27 @@ def _price(found: re.Match[str], minutes: int) -> _Condition:
     if won < 1:
         raise _Reply("가격은 1원 이상이어야 하니 다시 말해 주세요.")
     if not found["touches"]:
-        return _compare(found, ("close", "종가가"), (f"{won}원", f"{won:,}원"), f"가격_{won}원", f"{won:,}원")
+        return _compare(found, ("close", "종가가"), (f"{won}원", f"{won:,}원"), f"price_{won}", f"Price {won:,}")
     # "8만원이 되면"은 어느 쪽에서 오는지 모른다. 건너뛰어 지나간 것도 닿은 것으로 본다.
     rises, falls = f"close[1] < {won}원 and high >= {won}원", f"close[1] > {won}원 and low <= {won}원"
     if re.search("오르|올라", found["touches"]):
-        return _Condition(rises, f"가격이 {won:,}원까지 오르", "면", f"가격_{won}원까지_상승", f"{won:,}원까지 상승", "up")
+        return _Condition(rises, f"가격이 {won:,}원까지 오르", "면", f"rise_to_{won}", f"Rise to {won:,}", "up")
     if re.search("내리|내려|떨어", found["touches"]):
-        return _Condition(falls, f"가격이 {won:,}원까지 떨어지", "면", f"가격_{won}원까지_하락", f"{won:,}원까지 하락", "down")
-    return _Condition(f"({rises}) or ({falls})", f"가격이 {won:,}원에 닿", "으면", f"가격_{won}원_도달", f"{won:,}원 도달")
+        return _Condition(falls, f"가격이 {won:,}원까지 떨어지", "면", f"fall_to_{won}", f"Fall to {won:,}", "down")
+    return _Condition(f"({rises}) or ({falls})", f"가격이 {won:,}원에 닿", "으면", f"touch_{won}", f"Touch {won:,}")
 
 
 def _since_yesterday(found: re.Match[str], minutes: int) -> _Condition:
     pct, is_down = _plain(found["pct"]), _has(found, "down")
-    field, limit = "change_from_prev_close_pct", f"-{pct}%" if is_down else f"{pct}%"
+    field, limit = "(close vs last.close)", f"-{pct}%" if is_down else f"{pct}%"
     code = f"{field}[1] > {limit} and {field} <= {limit}" if is_down else f"{field}[1] < {limit} and {field} >= {limit}"
     return _Condition(code, f"전일 종가보다 {pct}% {'떨어지' if is_down else '오르'}", "면",
-                      f"전일보다_{pct.replace('.', '_')}퍼센트_{'하락' if is_down else '상승'}", f"전일보다 {pct}% {'하락' if is_down else '상승'}", "down" if is_down else "up")  # fmt: skip
+                      f"daily_{pct.replace('.', '_')}_{'down' if is_down else 'up'}", f"Daily {'drop' if is_down else 'rise'} {pct}%", "down" if is_down else "up")  # fmt: skip
 
 
 def _since_bought(found: re.Match[str], minutes: int) -> _Condition:
     pct, is_down = _plain(found["pct"]), _has(found, "down")
-    code = f"position.return_pct <= -{pct}%" if is_down else f"position.return_pct >= {pct}%"
+    code = f"my.ratio <= -{pct}%" if is_down else f"my.ratio >= {pct}%"
     return _Condition(code, f"산 가격보다 {pct}% {'떨어지' if is_down else '오르'}", "면", "", "", pct=f"-{pct}%" if is_down else f"{pct}%")
 
 
@@ -304,7 +308,7 @@ def _join(left: _Condition, right: _Condition, *, is_or: bool) -> _Condition:
     parts = [f"({part.code})" if needs_marks in part.code else part.code for part in (left, right)]
     return _Condition(
         f" {'or' if is_or else 'and'} ".join(parts), f"{left.words}{'거나' if is_or else '고'} {right.words}", right.ending,
-        f"{left.name}_{right.name}", f"{left.label}{' 또는 ' if is_or else ', '}{right.label}", left.side if left.side == right.side else "", " ".join(dict.fromkeys(filter(None, (left.note, right.note)))),
+        f"{left.name}_{right.name}", f"{left.label}{' or ' if is_or else ', '}{right.label}", left.side if left.side == right.side else "", " ".join(dict.fromkeys(filter(None, (left.note, right.note)))),
     )  # fmt: skip
 
 
@@ -345,12 +349,12 @@ _ACTIONS: list[tuple[str, re.Pattern[str]]] = [
 
 # 그릴 것: 말, 코드, 기본 색, 설명. {n}은 봉 수, {won}은 가격이다.
 _LINES = [
-    (re.compile(rf"{_BARS}(?:지수 ?(?:이동 ?)?평균선?|ema)"), 'plot(ema(close, {n}), "{color}")', "파랑", "{n}봉 지수 이동평균을 {shown} 선으로 그리게 했어요."),
-    (re.compile(rf"{_BARS}{_AVERAGE}"), 'plot(sma(close, {n}), "{color}")', "파랑", "{n}봉 평균을 {shown} 선으로 그리게 했어요."),
-    (re.compile(rf"{_BARS}(?:최고가|최고점|고점)(?: ?선)?"), 'plot(highest(high[1], {n}), "{color}")', "빨강", "앞 {n}봉의 최고가를 {shown} 선으로 그리게 했어요."),
-    (re.compile(rf"{_BARS}(?:최저가|최저점|저점)(?: ?선)?"), 'plot(lowest(low[1], {n}), "{color}")', "파랑", "앞 {n}봉의 최저가를 {shown} 선으로 그리게 했어요."),
-    (re.compile(r"rsi(?: ?선)?"), 'panel("RSI") {{\n    plot(rsi(close, 14), "{color}")\n    hline(70, "빨강")\n    hline(30, "파랑")\n}}', "보라", "차트 아래 칸에 14봉 RSI와 70, 30 기준선을 그리게 했어요."),
-    (re.compile(_WON), 'hline({won}원, "{color}")', "회색", "{won:,}원에 {shown} 가로선을 긋게 했어요."),
+    (re.compile(rf"{_BARS}(?:지수 ?(?:이동 ?)?평균선?|ema)"), 'draw(ema(close, {n}), "{color}")', "파랑", "{n}봉 지수 이동평균을 {shown} 선으로 그리게 했어요."),
+    (re.compile(rf"{_BARS}{_AVERAGE}"), 'draw(sma(close, {n}), "{color}")', "파랑", "{n}봉 평균을 {shown} 선으로 그리게 했어요."),
+    (re.compile(rf"{_BARS}(?:최고가|최고점|고점)(?: ?선)?"), 'draw(highest(high[1], {n}), "{color}")', "빨강", "앞 {n}봉의 최고가를 {shown} 선으로 그리게 했어요."),
+    (re.compile(rf"{_BARS}(?:최저가|최저점|저점)(?: ?선)?"), 'draw(lowest(low[1], {n}), "{color}")', "파랑", "앞 {n}봉의 최저가를 {shown} 선으로 그리게 했어요."),
+    (re.compile(r"rsi(?: ?선)?"), 'panel("RSI") {{\n    draw(rsi(close, 14), "{color}")\n    line(70, "red")\n    line(30, "blue")\n}}', "보라", "차트 아래 칸에 14봉 RSI와 70, 30 기준선을 그리게 했어요."),
+    (re.compile(_WON), 'line({won}원, "{color}")', "회색", "{won:,}원에 {shown} 가로선을 긋게 했어요."),
 ]  # fmt: skip
 
 
@@ -404,7 +408,7 @@ def _read_line(text: str, minutes: int, color: str) -> tuple[str, str]:
         if match := pattern.search(text):
             _refuse_unknown(f"{text[: match.start()]} {text[match.end() :]}", text)
             color = color or usual_color
-            values = {"color": color, "shown": _SHOWN_COLOR.get(color, color)}
+            values = {"color": _CODE_COLOR[color], "shown": _SHOWN_COLOR.get(color, color)}
             if _has(match, "n"):
                 values["n"] = _bars(match, minutes)
             if _has(match, "won"):
@@ -511,7 +515,7 @@ def _alert(step: _Step, source: str) -> tuple[str, str]:
     return editing.add_line(source, f"signal {editing.unused_name(source, condition.name)} = {condition.code}"), sentence
 
 
-_SHAPES = {"up": ("빨강", "위", "위 화살표를"), "down": ("파랑", "아래", "아래 화살표를"), "": ("노랑", "원", "점을")}
+_SHAPES = {"up": ("빨강", "up", "위 화살표를"), "down": ("파랑", "down", "아래 화살표를"), "": ("노랑", "circle", "점을")}
 
 
 def _mark(step: _Step, source: str) -> tuple[str, str]:
@@ -521,7 +525,7 @@ def _mark(step: _Step, source: str) -> tuple[str, str]:
     sentence = f"{condition.when} 그 봉에 {_SHOWN_COLOR.get(color, color)} {shown} 찍게 했어요."
     if step.kind == "paint":
         sentence += " 구간을 통째로 칠하는 문법은 아직 없어서 봉마다 표시해요."
-    return editing.add_new_line(source, f'marker({condition.code}, "{condition.label}", "{color}", "{shape}")'), sentence
+    return editing.add_new_line(source, f'mark({condition.code}, "{condition.label}", "{_CODE_COLOR[color]}", "{shape}")'), sentence
 
 
 def _draw(step: _Step, source: str) -> tuple[str, str]:
@@ -540,8 +544,8 @@ def _sell(step: _Step, source: str) -> tuple[str, str]:
     if condition.pct and step.amount == "all":
         return _take_profit(condition.pct, source)
     if step.amount == "all":
-        return editing.with_order(source, condition.code, "sell(position.shares)"), f"{condition.when} 가진 것을 전부 팔게 했어요."
-    amount, shown = ("position.shares / 2", "가진 것의 절반을") if step.amount == "half" else (f"{step.amount}주", f"{step.amount}주를")
+        return editing.with_order(source, condition.code, "sell(all)"), f"{condition.when} 가진 것을 전부 팔게 했어요."
+    amount, shown = ("half", "가진 것의 절반을") if step.amount == "half" else (f"{step.amount}주", f"{step.amount}주를")
     sentence = f"{condition.when} {shown} 팔게 했어요. 조건이 이어지면 봉마다 되풀이해서 팔아요."
     return editing.with_order(source, condition.code, f"sell({amount})"), sentence
 

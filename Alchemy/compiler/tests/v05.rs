@@ -57,8 +57,7 @@ fn sell_shortcuts_only_replace_the_quantity() {
             };
             assert_eq!(plan(short), plan(expanded));
         }
-        let buy =
-            format!("guard {{ stop_loss = 3% }}\non candle(1m) {{ if true {{ buy({short}) }} }}");
+        let buy = format!("stop_loss = 3%\non candle(1m) {{ if true {{ buy({short}) }} }}");
         assert_eq!(compile(&buy).unwrap_err().code, "E_UNIT");
     }
 }

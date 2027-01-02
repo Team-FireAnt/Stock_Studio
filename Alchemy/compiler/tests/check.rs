@@ -55,7 +55,7 @@ fn the_result_has_the_shape_of_the_spec() {
 #[test]
 fn what_the_code_reads_is_listed() {
     let source = "leader = \"990010\"
-guard { stop_loss = 3% }
+stop_loss = 3%
 on candle(1m) {
     if has(leader.suppliers, stock) and leader.close > leader.close[1] { buy(1주) }
     if close < last.close { sell(my.shares) }
@@ -163,7 +163,7 @@ fn warm_up_bars_follow_the_table() {
 
 #[test]
 fn cards_unfold_variables_and_point_at_their_numbers() {
-    let source = "guard { stop_loss = 3% }
+    let source = "stop_loss = 3%
 on candle(1m) {
     ma = sma(close[1], 20)
     busy = volume > sma(volume, 5) * 1.5
@@ -211,7 +211,7 @@ on candle(1m) {
 
 #[test]
 fn replacing_a_number_in_place_changes_only_that_number() {
-    let source = "guard { stop_loss = 3% }\non candle(1m) {\n    threshold = 1.5만원\n    if close > threshold { buy(10주) }\n}\n";
+    let source = "stop_loss = 3%\non candle(1m) {\n    threshold = 1.5만원\n    if close > threshold { buy(10주) }\n}\n";
     let card = cards(source).remove(0);
     let value = &card.values[0];
     assert_eq!((slice(source, value), value.unit.as_str()), ("1.5", "만원"));

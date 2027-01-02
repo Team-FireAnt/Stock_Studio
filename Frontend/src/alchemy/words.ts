@@ -21,10 +21,13 @@ const keyword = (name: string, form: string, help: string, snippet?: string): Wo
 
 export const WORDS: Word[] = [
   keyword("on", "on candle(1m) { … }", "봉이 끝날 때마다 안의 문장을 차례로 계산해요.", "on candle(#{1m}) {\n    #{}\n}"),
-  keyword("guard", "guard { stop_loss = 3% }", "손절을 적어요. 사는 규칙이 있으면 꼭 있어야 하고, 30%까지 쓸 수 있어요.", "guard { stop_loss = #{3%} }"),
+  keyword("stop_loss", "stop_loss = 3%", "매수하려면 on 앞에 0% 초과 30% 이하의 손절률을 적어요.", "stop_loss = #{3%}"),
+  keyword("max_buys", "max_buys = 3", "처음 사는 주문을 포함해 몇 번까지 살지 1부터 10까지 적어요. 생략하면 한 번만 사요.", "max_buys = #{3}"),
   keyword("leader", "leader = \"종목\"", "기준 종목을 정해요. on 앞에 한 줄로 적어요. 회사 이름으로 적으면 종목 코드로 바꿔 저장해요.", "leader = \"#{}\""),
-  keyword("if", "if 조건 { buy(10주) }", "조건이 맞는 봉에서만 안의 주문을 내요.", "if #{조건} {\n        #{}\n    }"),
-  keyword("signal", "signal 이름 = 조건", "조건이 맞은 봉에 이름을 남겨요. 다른 식에서 쓸 수는 없어요.", "signal #{이름} = #{조건}"),
+  keyword("all", "sell(all)", "가진 주식을 모두 팔아요."),
+  keyword("half", "sell(half)", "가진 주식의 절반을 팔아요."),
+  keyword("if", "if 조건 { buy(10주) }", "조건이 맞는 봉에서만 안의 주문을 내요.", "if #{close > open} {\n        #{}\n    }"),
+  keyword("signal", "signal 이름 = 조건", "조건이 맞은 봉에 이름을 남겨요. 다른 식에서 쓸 수는 없어요.", "signal #{up} = #{close > open}"),
   keyword("and", "조건 and 조건", "둘 다 맞아야 맞아요."),
   keyword("or", "조건 or 조건", "하나만 맞아도 맞아요."),
   keyword("not", "not 조건", "조건을 뒤집어요."),
@@ -36,19 +39,19 @@ export const WORDS: Word[] = [
   field("high", "가격", "이번 봉의 고가예요."),
   field("low", "가격", "이번 봉의 저가예요."),
   field("volume", "수량", "이번 봉의 거래량이에요."),
-  field("traded_value", "금액", "이번 봉의 거래대금이에요."),
-  field("prev_day_close", "가격", "전 거래일의 종가예요."),
+  field("value", "금액", "이번 봉의 거래대금이에요."),
+  field("last.close", "가격", "전 거래일의 종가예요."),
   field("reference_price", "가격", "따로 받은 기준가격이에요. 주는 곳이 없으면 모름이에요."),
-  field("day_open", "가격", "오늘의 시가예요."),
-  field("day_high", "가격", "오늘 이 봉까지의 고가예요."),
-  field("day_low", "가격", "오늘 이 봉까지의 저가예요."),
-  field("day_volume", "수량", "오늘 이 봉까지 쌓인 거래량이에요."),
-  field("day_traded_value", "금액", "오늘 이 봉까지 쌓인 거래대금이에요."),
-  field("change_from_prev_close_pct", "비율", "전일 종가보다 얼마나 오르내렸는지예요. 3%처럼 %와 견줘요."),
-  field("bar_open_time", "시각", "봉이 시작한 시각이에요."),
-  field("bar_close_time", "시각", "봉이 끝난 시각이에요."),
+  field("day.open", "가격", "오늘의 시가예요."),
+  field("day.high", "가격", "오늘 이 봉까지의 고가예요."),
+  field("day.low", "가격", "오늘 이 봉까지의 저가예요."),
+  field("day.volume", "수량", "오늘 이 봉까지 쌓인 거래량이에요."),
+  field("day.value", "금액", "오늘 이 봉까지 쌓인 거래대금이에요."),
+  keyword("vs", "close vs last.close", "오른쪽 값에 비해 왼쪽 값이 얼마나 바뀌었는지 비율로 구해요."),
+  field("bar.start", "시각", "봉이 시작한 시각이에요."),
+  field("bar.end", "시각", "봉이 끝난 시각이에요."),
   field("stock", "종목", "지금 계산하는 종목이에요."),
-  field("stock.ticker", "글자", "지금 계산하는 종목의 코드예요."),
+  field("stock.code", "글자", "지금 계산하는 종목의 코드예요."),
   field("stock.exchange", "글자", "종목이 거래되는 곳이에요."),
   field("stock.vi.active", "조건", "VI가 걸려 있는지예요."),
   field("stock.vi.started", "사건", "VI가 걸린 일이에요. within(stock.vi.started, 5m)처럼 써요."),
@@ -57,16 +60,16 @@ export const WORDS: Word[] = [
   field("market.sidecar.started", "사건", "사이드카가 걸린 일이에요."),
   field("market.sidecar.ended", "사건", "사이드카가 풀린 일이에요."),
   field("market.sidecar.direction", "글자", "사이드카의 방향이에요."),
-  field("leader.ticker", "글자", "기준 종목의 코드예요."),
+  field("leader.code", "글자", "기준 종목의 코드예요."),
   field("leader.close", "가격", "기준 종목의 종가예요."),
-  field("leader.change_from_prev_close_pct", "비율", "기준 종목이 전일 종가보다 얼마나 오르내렸는지예요."),
+  field("leader.last.close", "가격", "기준 종목의 전 거래일 종가예요. leader.close vs leader.last.close로 등락률을 구해요."),
   field("leader.suppliers", "종목 묶음", "기준 종목에 납품하는 회사들이에요. 공시에서 그때까지 알려진 관계만 봐요."),
   field("leader.customers", "종목 묶음", "기준 종목이 납품하는 회사들이에요. 공시에서 그때까지 알려진 관계만 봐요."),
-  field("position.shares", "수량", "가진 수량이에요. 없으면 0주예요.", "trade"),
-  field("position.avg_entry_price", "가격", "평균 매수가예요. 가진 것이 없으면 모름이에요.", "trade"),
-  field("position.return_pct", "비율", "비용을 빼기 전의 수익률이에요. 가진 것이 없으면 모름이에요.", "trade"),
-  field("fill.buy_shares", "수량", "켜 둔 매매 전략이 이번 봉에 산 수량이에요. 차트 전략에서만 써요.", "chart"),
-  field("fill.sell_shares", "수량", "켜 둔 매매 전략이 이번 봉에 판 수량이에요. 차트 전략에서만 써요.", "chart"),
+  field("my.shares", "수량", "가진 수량이에요. 없으면 0주예요.", "trade"),
+  field("my.avg_price", "가격", "평균 매수가예요. 가진 것이 없으면 모름이에요.", "trade"),
+  field("my.ratio", "비율", "비용을 빼기 전의 수익률이에요. 가진 것이 없으면 모름이에요.", "trade"),
+  field("fill.buy_qty", "수량", "켜 둔 매매 전략이 이번 봉에 산 수량이에요. 차트 전략에서만 써요.", "chart"),
+  field("fill.sell_qty", "수량", "켜 둔 매매 전략이 이번 봉에 판 수량이에요. 차트 전략에서만 써요.", "chart"),
   field("fill.buy_price", "가격", "켜 둔 매매 전략이 이번 봉에 산 가격이에요. 차트 전략에서만 써요.", "chart"),
   field("fill.sell_price", "가격", "켜 둔 매매 전략이 이번 봉에 판 가격이에요. 차트 전략에서만 써요.", "chart"),
 
@@ -76,23 +79,23 @@ export const WORDS: Word[] = [
   func("stdev", "stdev(값, 봉 수)", "값이 평균에서 얼마나 흩어져 있는지예요. 볼린저밴드의 윗선은 sma(close, 20) + 2 * stdev(close, 20)이에요.", "stdev(#{close}, #{20})"),
   func("highest", "highest(값, 봉 수)", "이번 봉까지 가장 높은 값이에요. 앞의 20봉만 보려면 highest(high[1], 20)이에요.", "highest(#{high[1]}, #{20})"),
   func("lowest", "lowest(값, 봉 수)", "이번 봉까지 가장 낮은 값이에요.", "lowest(#{low[1]}, #{20})"),
-  func("crosses_above", "crosses_above(값, 값)", "앞의 값이 뒤의 값을 위로 넘은 봉에서만 맞아요.", "crosses_above(#{빠른선}, #{느린선})"),
-  func("crosses_below", "crosses_below(값, 값)", "앞의 값이 뒤의 값 아래로 내려간 봉에서만 맞아요.", "crosses_below(#{빠른선}, #{느린선})"),
+  func("cross_up", "cross_up(값, 값)", "앞의 값이 뒤의 값을 위로 넘은 봉에서만 맞아요.", "cross_up(#{sma(close, 5)}, #{sma(close, 20)})"),
+  func("cross_down", "cross_down(값, 값)", "앞의 값이 뒤의 값 아래로 내려간 봉에서만 맞아요.", "cross_down(#{sma(close, 5)}, #{sma(close, 20)})"),
   func("within", "within(사건, 5m)", "그 사건이 정한 시간 안에 있었는지예요.", "within(#{stock.vi.started}, #{5m})"),
-  func("contains_stock", "contains_stock(종목 묶음, stock)", "지금 종목이 묶음에 들어 있는지예요.", "contains_stock(#{leader.suppliers}, stock)"),
-  func("stock_count", "stock_count(종목 묶음)", "묶음에 든 종목의 수예요.", "stock_count(#{leader.suppliers})"),
+  func("has", "has(종목 묶음, stock)", "지금 종목이 묶음에 들어 있는지예요.", "has(#{leader.suppliers}, stock)"),
+  func("count", "count(종목 묶음)", "묶음에 든 종목의 수예요.", "count(#{leader.suppliers})"),
 
-  output("plot", "plot(값, \"색\")", "값을 차트에 선으로 그려요.", "plot(#{값}, \"#{파랑}\")"),
-  output("marker", "marker(조건, \"글자\", \"색\", \"모양\", 가격)", "조건이 맞은 봉에 표시를 찍어요. 색, 모양, 가격은 빼도 돼요.", "marker(#{조건}, \"#{표시}\", \"#{노랑}\", \"#{원}\")"),
-  output("hline", "hline(값, \"색\")", "정해진 값에 가로선을 그어요.", "hline(#{70}, \"#{회색}\")"),
+  output("draw", "draw(값, \"색\")", "값을 차트에 선으로 그려요.", "draw(#{close}, \"#{blue}\")"),
+  output("mark", "mark(조건, \"글자\", \"색\", \"모양\", 가격)", "조건이 맞은 봉에 표시를 찍어요. 색, 모양, 가격은 빼도 돼요.", "mark(#{close > open}, \"#{Up}\", \"#{yellow}\", \"#{circle}\")"),
+  output("line", "line(값, \"색\")", "정해진 값에 가로선을 그어요.", "line(#{80000원}, \"#{gray}\")"),
   output("panel", "panel(\"제목\") { … }", "차트 아래에 칸을 따로 만들어 그려요.", "panel(\"#{RSI}\") {\n        #{}\n    }"),
-  output("buy", "buy(10주) · buy(10주, close, 5m)", "주문을 내요. 가격을 적으면 지정가, 시간까지 적으면 그동안만 기다려요. 이미 가진 종목은 더 사지 않아요.", "buy(#{10주})", "trade"),
-  output("sell", "sell(position.shares)", "가진 주식을 팔아요. 가진 것보다 많이 팔지 않아요.", "sell(#{position.shares})", "trade"),
+  output("buy", "buy(10주) · buy(10주, close, 5m)", "주문을 내요. 가격을 적으면 지정가, 시간까지 적으면 그동안만 기다려요. 추가 매수는 max_buys로 정해요.", "buy(#{10주})", "trade"),
+  output("sell", "sell(all) · sell(half)", "가진 주식을 팔아요. 가진 것보다 많이 팔지 않아요.", "sell(#{all})", "trade"),
 ];
 
 export const WORD_BY_NAME = new Map(WORDS.map((word) => [word.name, word]));
-export const COLORS = ["빨강", "주황", "노랑", "초록", "파랑", "보라", "회색", "검정"];
-export const SHAPES = ["원", "별", "위", "아래"];
+export const COLORS = ["red", "orange", "yellow", "green", "blue", "purple", "gray", "black"];
+export const SHAPES = ["circle", "star", "up", "down"];
 
 // ---------------------------------------------------------------- 색칠
 
@@ -103,7 +106,7 @@ const KEYWORDS = new Set([...WORDS.filter((word) => word.kind === "keyword").map
 const FUNCTIONS = new Set([...WORDS.filter((word) => word.kind === "function").map((word) => word.name), "candle", "bar_close"]);
 const OUTPUTS = new Set(WORDS.filter((word) => word.kind === "output").map((word) => word.name));
 const FIELDS = new Set(WORDS.filter((word) => word.kind === "field").map((word) => word.name));
-const FIELD_ROOTS = new Set(["leader", "position", "stock", "market", "fill"]);
+const FIELD_ROOTS = new Set(["leader", "my", "day", "bar", "last", "stock", "market", "fill"]);
 const UNIT = /(?:%|KRW|shares|m(?![\p{L}\p{N}_])|(?:천만|천|만|억)?(?:원|주)|천만|천|만|억)/uy;
 const NUMBER = /\d+(?:\.\d+)?/y;
 const NAME = /[\p{L}_][\p{L}\p{N}\p{M}_]*/uy;

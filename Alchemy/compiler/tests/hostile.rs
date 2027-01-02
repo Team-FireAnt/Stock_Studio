@@ -6,7 +6,7 @@ use alchemy_module::Module;
 
 const SOURCE: &str = "trade
 leader = \"990010\"
-guard { stop_loss = 3% }
+stop_loss = 3%
 on candle(1m) {
     avg = sma(close[1], 20) // previous bars
     busy = volume > sma(volume, 5) * 1.5
@@ -190,9 +190,8 @@ fn a_variable_used_many_times_does_not_blow_up() {
             "    v{index} = v{before} and v{before} or v{before}\n"
         ));
     }
-    let source = format!(
-        "guard {{ stop_loss = 3% }}\non candle(1m) {{\n{lines}    if v199 {{ buy(1주) }}\n}}\n"
-    );
+    let source =
+        format!("stop_loss = 3%\non candle(1m) {{\n{lines}    if v199 {{ buy(1주) }}\n}}\n");
     let text = check(&source);
     assert!(text.len() < 1_000_000, "{}", text.len());
     assert!(Json::parse(&text).is_ok());

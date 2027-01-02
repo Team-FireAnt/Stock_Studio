@@ -169,7 +169,7 @@ impl<'a> Lexer<'a> {
             }
             '"' => self.text(),
             '0'..='9' => self.number(),
-            _ if first == '_' || first.is_ascii_alphabetic() => Ok(self.name()),
+            _ if first.is_ascii_alphabetic() => Ok(self.name()),
             _ => {
                 let Some((kind, width)) = find_symbol(source) else {
                     let token = self.take(TokenKind::End, first.len_utf8());
@@ -355,6 +355,7 @@ impl<'a> Lexer<'a> {
 
 fn explain_unknown(character: char) -> String {
     let advice = match character {
+        '_' => return "이름은 영문자로 시작하세요. 밑줄(_)은 두 번째 글자부터 쓸 수 있습니다.".into(),
         '&' => "두 조건을 모두 볼 때는 and를 쓰세요.",
         '|' => "둘 가운데 하나만 볼 때는 or를 쓰세요.",
         '!' => "조건을 뒤집을 때는 not을, 다른지 볼 때는 !=를 쓰세요.",
@@ -370,7 +371,7 @@ fn explain_unknown(character: char) -> String {
         '÷' => "나누기는 /로 적으세요.",
         '₩' | '￦' => "금액은 10000원처럼 뒤에 원을 붙이세요.",
         _ if character.is_alphabetic() => {
-            "이름은 영문, 숫자, 밑줄로 쓰세요. 한글은 숫자 뒤의 단위와 배수에만 쓸 수 있습니다."
+            "이름은 영문자로 시작하고 그 뒤에는 영문자, 숫자, 밑줄을 쓰세요. 한글은 숫자 뒤의 단위와 배수에만 쓸 수 있습니다."
         }
         _ => "지우거나 쓸 수 있는 기호로 바꾸세요.",
     };

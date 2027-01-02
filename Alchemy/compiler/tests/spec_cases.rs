@@ -185,6 +185,36 @@ fn buying_needs_a_stop_loss_within_the_limit() {
 }
 
 #[test]
+fn names_must_start_with_an_ascii_letter() {
+    // LEX-27. 밑줄로 시작하면 이름 전체가 아니라 첫 글자만 가리킨다.
+    for line in [
+        "_price = close",
+        "_ = true",
+        "signal _ready = true",
+        "draw(_ma20)",
+        "x = my._shares",
+        "x = _sma(close, 20)",
+    ] {
+        let issue = error(&in_block(line));
+        let column = 5 + line.find('_').unwrap();
+        assert_eq!(issue.code, "E_LEX", "{line}");
+        assert_eq!(
+            (issue.span.start.line, issue.span.start.column),
+            (2, column)
+        );
+        assert_eq!(
+            (issue.span.end.line, issue.span.end.column),
+            (2, column + 1)
+        );
+        assert!(issue.message.contains("영문자"), "{line}");
+    }
+    compiled(&in_block(
+        "Avg_20 = sma(close, 20)\nsignal ready_ = close > Avg_20",
+    ));
+    compiled(&in_block(r#"mark(close > open, "_price") // _note"#));
+}
+
+#[test]
 fn non_ascii_names_fail_at_the_source_character() {
     let decomposed = "\u{1111}\u{1167}\u{11bc}\u{1100}\u{1172}\u{11ab}";
     for name in [decomposed, "평균", "avg가격"] {

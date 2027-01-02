@@ -3,6 +3,7 @@
 //! 계산(`evaluate`)과 기억(`advance`)을 나눈다. 계산만 하면 상태가 바뀌지 않으므로, 만들어지는 봉을 몇 번이고 다시 볼 수 있다.
 
 use alchemy_module::fixed::{self, change_ratio, MathError, MathResult, SCALE};
+use alchemy_module::time::kst_day;
 use alchemy_module::BinaryOp;
 
 use crate::account::Holding;
@@ -55,6 +56,9 @@ pub struct Calculator {
     histories: Vec<History>,
     windows: Vec<Window>,
     withins: Vec<Within>,
+    memories: Vec<Option<i64>>,
+    /// 마지막으로 기억한 봉의 날.
+    day: Option<i64>,
 }
 
 impl Calculator {
@@ -75,6 +79,12 @@ impl Calculator {
                 .iter()
                 .map(|within| Within::new(within.minutes))
                 .collect(),
+            memories: plan
+                .memories
+                .iter()
+                .map(|memory| Some(memory.start))
+                .collect(),
+            day: None,
         }
     }
 
@@ -89,7 +99,7 @@ impl Calculator {
         cells.clear();
         let mut has_failed = false;
         for step in &plan.steps {
-            let cell = self.calculate(step, bar, holding, cells);
+            let cell = self.calculate(plan, step, bar, holding, cells);
             has_failed |= matches!(cell, Cell::Failed(_));
             cells.push(cell);
         }
@@ -121,11 +131,25 @@ impl Calculator {
         for (history, spec) in self.histories.iter_mut().zip(&plan.histories) {
             grown += history.push(cells[spec.input].known());
         }
+        for (memory, spec) in self.memories.iter_mut().zip(&plan.memories) {
+            *memory = match spec.next {
+                Some(next) => cells[next].known(),
+                None => Some(spec.start),
+            };
+        }
+        self.day = Some(kst_day(bar.open_time));
         grown
     }
 
     #[inline]
-    fn calculate(&self, step: &Step, bar: &Bar, holding: &Holding, cells: &[Cell]) -> Cell {
+    fn calculate(
+        &self,
+        plan: &Plan,
+        step: &Step,
+        bar: &Bar,
+        holding: &Holding,
+        cells: &[Cell],
+    ) -> Cell {
         match *step {
             Step::Constant(value) => Cell::Known(value),
             Step::Input(column) => bar.get(column).into(),
@@ -144,6 +168,23 @@ impl Calculator {
                 event => self.withins[within]
                     .peek(event.known(), bar.open_time, bar.close_time)
                     .into(),
+            },
+            Step::Memory(slot) => {
+                let memory = &plan.memories[slot];
+                if memory.is_daily && self.day != Some(kst_day(bar.open_time)) {
+                    return Cell::Known(memory.start);
+                }
+                self.memories[slot].into()
+            }
+            // 조건을 모르는 봉에서는 `if`처럼 아무것도 하지 않는다.
+            Step::Assign {
+                test,
+                value,
+                before,
+            } => match cells[test] {
+                Cell::Failed(error) => Cell::Failed(error),
+                test if test.is_true() => cells[value],
+                _ => cells[before],
             },
             Step::CloseTime => Cell::Known(bar.close_time),
             Step::Change { value, base } => match (bar.get(value), bar.get(base)) {

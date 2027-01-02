@@ -2,6 +2,8 @@
 
 /// 지표 노드(이동창, 교차, WITHIN)의 최대 개수.
 pub const MAX_INDICATORS: usize = 100;
+/// 전략 하나가 기억하는 값의 최대 개수.
+pub const MAX_MEMORIES: usize = 100;
 /// 한 번에 주문할 수 있는 고정 수량.
 pub const MAX_ORDER_SHARES: i64 = 10_000;
 /// 손절의 최댓값 30%. 비율은 백만 배 한 정수다.

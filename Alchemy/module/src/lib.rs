@@ -12,7 +12,7 @@ pub mod time;
 
 pub use field::Field;
 pub use plan::{
-    BinaryOp, Class, Kind, Label, Limit, Module, Node, Order, Output, Quantity, Side, StrategyKind,
-    Unit, WindowOp,
+    BinaryOp, Class, Kind, Label, Limit, Module, Node, Order, Output, Quantity, Side, Start,
+    StrategyKind, Unit, WindowOp,
 };
 pub use text::is_stock_code;

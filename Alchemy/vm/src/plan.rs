@@ -4,7 +4,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-use alchemy_module::{BinaryOp, Field, Module, Node, Output, WindowOp};
+use alchemy_module::{BinaryOp, Field, Module, Node, Output, Start, WindowOp};
 
 use crate::bar::{Column, Texts};
 
@@ -47,6 +47,13 @@ pub enum Step {
         now: [usize; 2],
         before: [usize; 2],
     },
+    /// 앞의 봉까지 기억한 값. 번호는 `Plan::memories`의 자리다.
+    Memory(usize),
+    Assign {
+        test: usize,
+        value: usize,
+        before: usize,
+    },
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -71,6 +78,15 @@ pub struct WithinSpec {
     pub minutes: u16,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct MemorySpec {
+    /// 처음 값. 참과 거짓은 1과 0이다.
+    pub start: i64,
+    pub is_daily: bool,
+    /// 봉이 끝나면 적을 값의 자리. 없으면 처음 값이 그대로 남는다.
+    pub next: Option<usize>,
+}
+
 #[derive(Debug)]
 pub struct Plan {
     pub module: Module,
@@ -80,6 +96,7 @@ pub struct Plan {
     pub(crate) histories: Vec<HistorySpec>,
     pub(crate) windows: Vec<WindowSpec>,
     pub(crate) withins: Vec<WithinSpec>,
+    pub(crate) memories: Vec<MemorySpec>,
     /// 조건에 가려지지 않고 봉마다 계산하는 자리. 여기서 난 오류는 숨길 수 없다(명세 5.3).
     pub(crate) always: Vec<usize>,
     /// 코드에 적힌 글자의 번호. 실행할 때마다 이것을 복사해 이어 쓴다.
@@ -106,13 +123,20 @@ impl Plan {
             step_of.push(step);
         }
         let mut always = builder.always;
+        let mut memories = builder.memories;
         for output in &module.outputs {
+            if let Output::Remember { memory, value } = output {
+                if let Step::Memory(slot) = builder.steps[step_of[*memory]] {
+                    memories[slot].next = Some(step_of[*value]);
+                }
+            }
             always.extend(match output {
                 Output::Eval(node)
                 | Output::Plot { node, .. }
                 | Output::Hline { node, .. }
                 | Output::Signal { test: node, .. }
-                | Output::Marker { test: node, .. } => Some(step_of[*node]),
+                | Output::Marker { test: node, .. }
+                | Output::Remember { value: node, .. } => Some(step_of[*node]),
                 // 주문의 조건은 주문할 수 있는 봉에서만 본다.
                 Output::Order(_) => None,
             });
@@ -124,6 +148,7 @@ impl Plan {
             histories: builder.histories,
             windows: builder.windows,
             withins: builder.withins,
+            memories,
             always: always.into_iter().collect(),
             texts: builder.texts,
             step_of,
@@ -157,6 +182,7 @@ struct Builder {
     history_of: HashMap<usize, usize>,
     windows: Vec<WindowSpec>,
     withins: Vec<WithinSpec>,
+    memories: Vec<MemorySpec>,
     always: BTreeSet<usize>,
     texts: Texts,
 }
@@ -197,6 +223,28 @@ impl Builder {
                     before: [self.remember(left, 1), self.remember(right, 1)],
                 }
             }
+            Node::Memory {
+                start, is_daily, ..
+            } => {
+                self.memories.push(MemorySpec {
+                    start: match start {
+                        Start::Number(value) => value,
+                        Start::Flag(value) => i64::from(value),
+                    },
+                    is_daily,
+                    next: None,
+                });
+                Step::Memory(self.memories.len() - 1)
+            }
+            Node::Assign {
+                test,
+                value,
+                before,
+            } => Step::Assign {
+                test,
+                value,
+                before,
+            },
         };
         self.steps.push(step);
         self.steps.len() - 1

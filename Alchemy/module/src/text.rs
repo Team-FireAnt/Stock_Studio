@@ -9,10 +9,12 @@ use std::fmt::Write;
 use std::str::FromStr;
 
 use crate::field::Field;
-use crate::limits::{MAX_BUYS, MAX_INDICATORS, MAX_ORDER_SHARES, MAX_STOP_LOSS, MIN_STDEV_WINDOW};
+use crate::limits::{
+    MAX_BUYS, MAX_INDICATORS, MAX_MEMORIES, MAX_ORDER_SHARES, MAX_STOP_LOSS, MIN_STDEV_WINDOW,
+};
 use crate::plan::{
-    BinaryOp, Class, Label, Limit, Module, Node, Order, Output, Quantity, Side, StrategyKind, Unit,
-    WindowOp,
+    BinaryOp, Class, Label, Limit, Module, Node, Order, Output, Quantity, Side, Start,
+    StrategyKind, Unit, WindowOp,
 };
 
 type Result<T> = std::result::Result<T, String>;
@@ -129,6 +131,22 @@ fn write_node(text: &mut String, node: &Node) -> std::fmt::Result {
         Node::Within(event, minutes) => writeln!(text, "WITHIN {event} {minutes}"),
         Node::Cross(true, a, b) => writeln!(text, "CROSSES_ABOVE {a} {b}"),
         Node::Cross(false, a, b) => writeln!(text, "CROSSES_BELOW {a} {b}"),
+        Node::Memory {
+            slot,
+            start,
+            is_daily,
+        } => {
+            let span = if *is_daily { "DAY" } else { "RUN" };
+            match start {
+                Start::Number(value) => writeln!(text, "MEMORY {slot} {span} NUM {value}"),
+                Start::Flag(value) => writeln!(text, "MEMORY {slot} {span} FLAG {value}"),
+            }
+        }
+        Node::Assign {
+            test,
+            value,
+            before,
+        } => writeln!(text, "ASSIGN {test} {value} {before}"),
     }
 }
 
@@ -165,6 +183,7 @@ fn write_output(text: &mut String, output: &Output) -> std::fmt::Result {
         Output::Hline { node, color, panel } => {
             writeln!(text, "HLINE {node} {} {}", encode(color), encode(panel))
         }
+        Output::Remember { memory, value } => writeln!(text, "REMEMBER {memory} {value}"),
         Output::Order(order) => {
             let test = order.test;
             match (order.side, order.quantity) {
@@ -436,6 +455,19 @@ impl Loader {
                 Node::Cross(op == "CROSSES_ABOVE", self.number(a)?, self.number(b)?),
                 Class::Bool,
             ),
+            ["MEMORY", slot, span, kind, start] => self.read_memory(slot, span, kind, start)?,
+            ["ASSIGN", test, value, before] => {
+                let (before, class) = self.reference(before)?;
+                if !matches!(class, Class::Number | Class::Bool) {
+                    return Err(format!("{}은 기억할 수 없습니다.", name_class(class)));
+                }
+                let node = Node::Assign {
+                    test: self.test(test)?,
+                    value: self.operand(value, class)?,
+                    before,
+                };
+                (node, class)
+            }
             [op, a, b] => match (value_of(&WINDOW_NAMES, op), value_of(&BINARY_NAMES, op)) {
                 (Some(op), _) => (self.read_window(op, a, b)?, Class::Number),
                 (_, Some(op)) => self.read_binary(op, a, b)?,
@@ -449,6 +481,46 @@ impl Loader {
             return Err(format!("지표는 {MAX_INDICATORS}개까지 쓸 수 있습니다."));
         }
         Ok(())
+    }
+
+    fn read_memory(
+        &self,
+        slot: &str,
+        span: &str,
+        kind: &str,
+        start: &str,
+    ) -> Result<(Node, Class)> {
+        if self.module.version == 1 {
+            return Err("버전 1 모듈에는 MEMORY가 없습니다.".into());
+        }
+        let slot = parse::<usize>(slot)?;
+        let nodes = self.module.nodes.iter();
+        let count = nodes
+            .filter(|node| matches!(node, Node::Memory { .. }))
+            .count();
+        if slot != count {
+            return Err(format!("기억의 번호는 나온 차례여야 합니다: {slot}"));
+        }
+        if count == MAX_MEMORIES {
+            return Err(format!("값은 {MAX_MEMORIES}개까지 기억할 수 있습니다."));
+        }
+        let is_daily = match span {
+            "RUN" => false,
+            "DAY" => true,
+            _ => return Err(format!("기억하는 동안은 RUN 또는 DAY입니다: {span}")),
+        };
+        let start = match (kind, start) {
+            ("NUM", value) => Start::Number(parse(value)?),
+            ("FLAG", "true") => Start::Flag(true),
+            ("FLAG", "false") => Start::Flag(false),
+            _ => return Err(format!("올바르지 않은 처음 값: {kind} {start}")),
+        };
+        let node = Node::Memory {
+            slot,
+            start,
+            is_daily,
+        };
+        Ok((node, start.class()))
     }
 
     fn read_window(&self, op: WindowOp, input: &str, size: &str) -> Result<Node> {
@@ -534,6 +606,7 @@ impl Loader {
                 color: decode(color)?,
                 panel: decode(panel)?,
             },
+            ["REMEMBER", memory, value] => self.read_remember(memory, value)?,
             [op @ ("BUY" | "SELL" | "SELL_EXPR"), test, amount, ref limit @ ..] => {
                 self.read_order(op, test, amount, limit)?
             }
@@ -541,6 +614,21 @@ impl Loader {
         };
         self.module.outputs.push(output);
         Ok(())
+    }
+
+    fn read_remember(&self, memory: &str, value: &str) -> Result<Output> {
+        let (memory, class) = self.reference(memory)?;
+        if !matches!(self.module.nodes[memory], Node::Memory { .. }) {
+            return Err(format!("{memory}번 노드는 기억이 아닙니다."));
+        }
+        let is_same = |output: &Output| matches!(output, Output::Remember { memory: known, .. } if *known == memory);
+        if self.module.outputs.iter().any(is_same) {
+            return Err(format!("{memory}번 기억에 두 번 적습니다."));
+        }
+        Ok(Output::Remember {
+            memory,
+            value: self.operand(value, class)?,
+        })
     }
 
     fn read_marker(&self, words: [&str; 4], price: Option<&str>) -> Result<Output> {
@@ -618,6 +706,8 @@ LT 3 4
 OUTPUTS
 ";
 
+    const COUNT: &str = "MEMORY 0 RUN NUM 0";
+
     #[test]
     fn same_operand_means_shares_or_a_node() {
         let text = format!("{HEADER}BUY 5 5\nSELL 5 2\nSELL_EXPR 5 2\n");
@@ -659,10 +749,42 @@ END
     }
 
     #[test]
+    fn memories_are_saved_as_they_are() {
+        let text = "ALCHEMY 2 chart 1 0 1
+MEMORY 0 RUN NUM -5000000
+MEMORY 1 DAY FLAG false
+NUM 1000000
+ADD 0 2
+ASSIGN 1 3 0
+NOT 1
+OUTPUTS
+REMEMBER 0 4
+REMEMBER 1 5
+END
+";
+        let module = Module::load(text).unwrap();
+        assert_eq!(module.to_text(), text);
+        assert!(module.needs_version_2());
+        assert_eq!(
+            [4, 1].map(|node| module.class(node)),
+            [Class::Number, Class::Bool]
+        );
+    }
+
+    #[test]
     fn broken_modules_are_rejected_with_a_reason() {
         let node =
             |line: &str| format!("ALCHEMY 1 1 0\nFIELD close\nFIELD stock\n{line}\nOUTPUTS\n");
         let output = |line: &str| format!("{HEADER}{line}\n");
+        let memory = |node: &str, output: &str| {
+            let lines = [
+                "ALCHEMY 2 chart 1 0 1\nFIELD close\nFLAG true\nFIELD stock",
+                node,
+            ];
+            let lines = lines.into_iter().chain(["OUTPUTS", output, "END"]);
+            let lines = lines.filter(|line| !line.is_empty()).collect::<Vec<_>>();
+            lines.join("\n") + "\n"
+        };
         let cases = [
             ("", "Alchemy 모듈이 아닙니다"),
             ("ALCHEMY 3 1 0\nOUTPUTS\n", "모르는 모듈 버전"),
@@ -701,6 +823,19 @@ END
             (&node("TEXT xzz"), "16진수"),
             (&node("TEXT x한"), "16진수"),
             (&node("TEXT xff"), "UTF-8"),
+            (&node("MEMORY 0 RUN NUM 0"), "버전 1"),
+            (&memory("MEMORY 1 RUN NUM 0", ""), "나온 차례"),
+            (&memory("MEMORY 0 WEEK NUM 0", ""), "RUN 또는 DAY"),
+            (&memory("MEMORY 0 RUN FLAG 0", ""), "처음 값"),
+            (&memory("ASSIGN 0 0 0", ""), "참·거짓"),
+            (&memory("ASSIGN 1 1 0", ""), "수이 필요"),
+            (&memory("ASSIGN 1 2 2", ""), "기억할 수 없습니다"),
+            (&memory("", "REMEMBER 0 0"), "기억이 아닙니다"),
+            (&memory(COUNT, "REMEMBER 3 1"), "수이 필요"),
+            (
+                &memory(COUNT, "REMEMBER 3 0\nREMEMBER 3 0"),
+                "두 번 적습니다",
+            ),
             (&output("SELL_EXPR 5 6"), "아직 나오지 않은 노드"),
             (&output("SELL_EXPR 5 5"), "참·거짓"),
             (&output("SELL_EXPR 5"), "올바르지 않은 출력"),
@@ -729,6 +864,14 @@ END
         };
         assert!(Module::load(&windows(MAX_INDICATORS)).is_ok());
         let error = Module::load(&windows(MAX_INDICATORS + 1)).unwrap_err();
+        assert!(error.contains("100개"), "{error}");
+        let memories = |count: usize| {
+            let lines = (0..count).map(|slot| format!("MEMORY {slot} RUN NUM 0\n"));
+            let lines = lines.collect::<String>();
+            format!("ALCHEMY 2 chart 1 0 1\n{lines}OUTPUTS\nEND\n")
+        };
+        assert!(Module::load(&memories(MAX_MEMORIES)).is_ok());
+        let error = Module::load(&memories(MAX_MEMORIES + 1)).unwrap_err();
         assert!(error.contains("100개"), "{error}");
     }
 

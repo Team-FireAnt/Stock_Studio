@@ -174,6 +174,22 @@ pub enum WindowOp {
     Stdev,
 }
 
+/// 기억하는 값의 처음. 이 봉까지 아무것도 적지 않았으면 이것을 읽는다.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Start {
+    Number(i64),
+    Flag(bool),
+}
+
+impl Start {
+    pub fn class(self) -> Class {
+        match self {
+            Self::Number(_) => Class::Number,
+            Self::Flag(_) => Class::Bool,
+        }
+    }
+}
+
 /// 계산 명령. `usize`는 앞선 노드의 번호이고, `u16`은 봉 수나 분 수다.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Node {
@@ -191,6 +207,20 @@ pub enum Node {
     Within(usize, u16),
     /// 참이면 위로, 거짓이면 아래로 뚫는지 본다.
     Cross(bool, usize, usize),
+    /// 앞의 봉까지 기억한 값. 이 봉에서 새로 적을 값은 `Output::Remember`가 정한다.
+    Memory {
+        /// 0부터 나온 차례로 매긴 번호. 처음 값이 같아도 서로 다른 기억이다.
+        slot: usize,
+        start: Start,
+        /// 참이면 날이 바뀔 때 처음 값으로 돌아간다.
+        is_daily: bool,
+    },
+    /// 조건이 참이면 새 값, 거짓이거나 모르면 앞의 값.
+    Assign {
+        test: usize,
+        value: usize,
+        before: usize,
+    },
 }
 
 impl Node {
@@ -211,7 +241,20 @@ impl Node {
     /// 가리키는 노드의 번호를 모두 바꾼 같은 명령.
     pub fn map_operands(&self, map: impl Fn(usize) -> usize) -> Self {
         match self {
-            Self::Number(_) | Self::Flag(_) | Self::Text(_) | Self::Field(_) => self.clone(),
+            Self::Number(_)
+            | Self::Flag(_)
+            | Self::Text(_)
+            | Self::Field(_)
+            | Self::Memory { .. } => self.clone(),
+            Self::Assign {
+                test,
+                value,
+                before,
+            } => Self::Assign {
+                test: map(*test),
+                value: map(*value),
+                before: map(*before),
+            },
             Self::ContainsStock(set, stock) => Self::ContainsStock(map(*set), map(*stock)),
             Self::StockCount(set) => Self::StockCount(map(*set)),
             Self::Negate(input) => Self::Negate(map(*input)),
@@ -224,17 +267,26 @@ impl Node {
         }
     }
 
-    pub fn operands(&self) -> [Option<usize>; 2] {
+    pub fn operands(&self) -> [Option<usize>; 3] {
         match *self {
-            Self::Number(_) | Self::Flag(_) | Self::Text(_) | Self::Field(_) => [None, None],
+            Self::Number(_)
+            | Self::Flag(_)
+            | Self::Text(_)
+            | Self::Field(_)
+            | Self::Memory { .. } => [None, None, None],
+            Self::Assign {
+                test,
+                value,
+                before,
+            } => [Some(test), Some(value), Some(before)],
             Self::StockCount(a)
             | Self::Negate(a)
             | Self::Not(a)
             | Self::Lag(a, _)
             | Self::Window(_, a, _)
-            | Self::Within(a, _) => [Some(a), None],
+            | Self::Within(a, _) => [Some(a), None, None],
             Self::ContainsStock(a, b) | Self::Binary(_, a, b) | Self::Cross(_, a, b) => {
-                [Some(a), Some(b)]
+                [Some(a), Some(b), None]
             }
         }
     }
@@ -293,6 +345,11 @@ pub enum Output {
         panel: String,
     },
     Order(Order),
+    /// 봉이 끝나면 `memory`에 `value`를 적어 다음 봉에 넘긴다.
+    Remember {
+        memory: usize,
+        value: usize,
+    },
 }
 
 /// 노드를 화면에 보여 줄 단위와 원래 식.
@@ -331,12 +388,13 @@ impl Module {
     pub fn class(&self, mut node: usize) -> Class {
         loop {
             return match &self.nodes[node] {
-                Node::Lag(input, _) => {
+                Node::Lag(input, _) | Node::Assign { value: input, .. } => {
                     node = *input;
                     continue;
                 }
                 Node::Field(field) => field.kind().class(),
                 Node::Text(_) => Class::Text,
+                Node::Memory { start, .. } => start.class(),
                 Node::Number(_) | Node::Negate(_) | Node::StockCount(_) | Node::Window(..) => {
                     Class::Number
                 }
@@ -380,7 +438,9 @@ impl Module {
             || self.max_buys > 1
             || self.orders().any(|order| order.limit.is_some())
             || self.nodes.iter().any(|node| match node {
-                Node::Window(WindowOp::Stdev, ..) => true,
+                Node::Window(WindowOp::Stdev, ..) | Node::Memory { .. } | Node::Assign { .. } => {
+                    true
+                }
                 Node::Field(field) => field.is_fill() || field.is_leader(),
                 _ => false,
             })

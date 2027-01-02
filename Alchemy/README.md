@@ -8,7 +8,7 @@
 | `target/release/alchemy-vm` | 백테스트와 켜 둔 매매 전략 |
 | `browser/alchemy.js`, `browser/alchemy.wasm` | 화면의 편집기, 차트, 디버거. 위의 둘과 같은 Rust 코드다 |
 
-[실행 가능한 문법](guide/ai-guide.md)과 [구현 예정인 v0.3 변경 사항](Alchemy-Spec.md#versions)을 구분해 읽는다.
+[컴파일러 읽기](guide/compiler.md)에서 v0.5 소스 검사와 모듈 생성 범위를 확인한다. 전략을 작성할 때는 [예제와 작성 가이드](guide/ai-guide.md)를 참고한다.
 
 ## 만들기
 

@@ -28,16 +28,20 @@ pub struct Trading {
     pub waiting: Option<Order>,
     /// 손절하려고 거둬 달라고 한 주문. 거뒀다는 답이 오기 전에는 더 체결될 수 있다.
     pub(crate) closing: Option<Order>,
-    /// 거둬지면 낼 손절.
-    planned_stop: Option<StopPlan>,
+    /// 밖에서 체결하는 실행에서 끝나지 않은 손절. 가격이 회복돼도 지우지 않는다(명세 8.4).
+    /// 가진 것을 모두 팔고 거두던 주문도 끝나야 지운다. 그 주문이 늦게 체결되면 그것까지 팔아야 한다.
+    unfinished_stop: Option<StopPlan>,
     session: Option<Session>,
     pub(crate) last_close: Option<i64>,
+    /// 지금까지 들어온 봉, 시장 체결, 주문 소식의 시각 가운데 가장 늦은 것.
+    /// 체결 통지는 늦게 올 수 있어서, 통지에 적힌 체결 시각은 이보다 앞설 수 있다.
+    latest_time: i64,
     /// 마지막 봉의 시작과 끝.
     pub(crate) last_bar: Option<(i64, i64)>,
     /// 봉이 끝나기 전에 손절한 시각. 그 시각이 든 봉이 끝날 때까지 다시 사지 않는다.
     stopped_at: Option<i64>,
-    /// 손절 주문이 거절됐다. 봉이 끝날 때 다시 판단한다.
-    was_stop_refused: bool,
+    /// 손절 주문이 거절된 시각. 그 뒤에 끝나는 봉에서 다시 낸다.
+    stop_refused_at: Option<i64>,
     /// 봉이 끝나기 전에 이미 사거나 팔기로 한 봉.
     decided: Decided,
     trades: TradeOrder,
@@ -77,6 +81,18 @@ pub(crate) struct Money {
 }
 
 impl Trading {
+    fn see(&mut self, time: i64) {
+        self.latest_time = self.latest_time.max(time);
+    }
+
+    /// 지금 내는 주문의 때. 늦게 온 소식에 답하더라도 이미 지난 시각으로 되돌아가지 않는다.
+    fn order_moment(&self, when: When) -> When {
+        match when.time() < self.latest_time {
+            true => When::Moment(self.latest_time),
+            false => when,
+        }
+    }
+
     /// 밖에서 알려 준 보유로 바꾼다.
     pub(crate) fn set_holding(&mut self, holding: Holding, max_buys: u32) {
         self.buys = match (holding.shares, self.buys) {
@@ -86,6 +102,9 @@ impl Trading {
             (_, known) => known,
         };
         self.holding = holding;
+        if self.holding.shares == 0 && self.closing.is_none() {
+            self.unfinished_stop = None;
+        }
     }
 }
 
@@ -119,6 +138,7 @@ impl Turn<'_> {
         is_traced: bool,
     ) -> Result<(), String> {
         self.view.events.clear();
+        self.trading.see(bar.close_time);
         let is_first_bar = self.trading.last_bar.is_none();
         let is_session_start = self.enter_session(bar);
         let is_trading = self.is_trading();
@@ -368,7 +388,18 @@ impl Turn<'_> {
 
     /// 종가로 손절을 판단한다. 손절해야 하면 참이고, 이 봉에서는 일반 주문을 내지 않는다.
     fn stop_at_close(&mut self, bar: &Bar) -> Result<bool, String> {
-        self.trading.was_stop_refused = false;
+        if self.trading.unfinished_stop.is_some() {
+            // 거절되기 전에 끝난 봉이 늦게 왔다. 이미 지난 봉으로 다시 내지 않는다.
+            // 봉이 끝난 바로 그 시각의 거절도 다음 봉에 든다.
+            let is_late = self.trading.stop_refused_at >= Some(bar.close_time);
+            if is_late {
+                return Ok(true);
+            }
+            self.trading.stop_refused_at = None;
+            self.continue_stop(When::Bar(bar.close_time));
+            return Ok(true);
+        }
+        self.trading.stop_refused_at = None;
         let close = bar.get(Column::Close);
         if !self.reaches_stop(close)? {
             return Ok(false);
@@ -404,47 +435,75 @@ impl Turn<'_> {
     }
 
     /// 가진 것을 모두 판다. 기다리던 일반 주문이 있으면 그것부터 거둔다. 이미 손절하는 중이면 다시 내지 않는다.
-    fn begin_stop(&mut self, plan: StopPlan) {
-        let is_external = self.settings.execution == Execution::External;
-        match self.trading.waiting.take() {
-            Some(order) if order.reason == Reason::StopLoss => {
-                self.trading.waiting = Some(order);
-                return;
-            }
-            Some(order) if is_external => {
+    fn begin_stop(&mut self, mut plan: StopPlan) {
+        let when = plan.when();
+        let waiting = self.trading.waiting.take();
+        if self.settings.execution == Execution::External {
+            if let Some(order) = waiting {
                 self.view
                     .events
                     .push(Event::CancelRequest(Box::new(order.clone())));
                 self.trading.closing = Some(order);
-                self.trading.planned_stop = Some(plan);
+            }
+            // 늦게 온 봉으로 손절해도 거둬 달라고 한 지금부터 한 봉을 기다린다.
+            plan.since = self.trading.order_moment(when).time();
+            self.trading.unfinished_stop = Some(plan);
+            self.continue_stop(when);
+            return;
+        }
+        match waiting {
+            Some(order) if order.reason == Reason::StopLoss => {
+                self.trading.waiting = Some(order);
                 return;
             }
             Some(order) => {
-                let when = plan.when();
                 self.give_up(order, Unfilled::Stopped, when);
             }
             None => {}
         }
-        // 거뒀다는 답이 한 봉이 지나도 오지 않으면 더 기다리지 않는다. 지금 가진 것부터 판다.
-        if let Some(earlier) = &self.trading.planned_stop {
-            let has_waited = plan.since - earlier.since >= self.plan.bar_seconds();
-            if self.trading.closing.is_some() && !has_waited {
-                return;
-            }
-        }
-        self.order_stop(plan);
+        self.order_stop(&plan, when);
     }
 
-    fn order_stop(&mut self, plan: StopPlan) {
-        self.trading.planned_stop = None;
-        if self.trading.holding.shares == 0 {
+    /// 끝나지 않은 손절을 이어서 한다. 지금 가격은 보지 않는다.
+    fn continue_stop(&mut self, when: When) {
+        // 매도가 진행 중이면 겹쳐 내지 않는다. 거절됐으면 봉이 끝날 때 다시 낸다.
+        if self.trading.waiting.is_some() || self.trading.stop_refused_at.is_some() {
             return;
+        }
+        let Some(plan) = self.trading.unfinished_stop.take() else {
+            return;
+        };
+        let when = self.trading.order_moment(when);
+        let is_closing = self.trading.closing.is_some();
+        // 거뒀다는 답은 한 봉 길이까지만 기다린다.
+        let is_due = !is_closing || when.time() - plan.since >= self.plan.bar_seconds();
+        if is_due {
+            self.order_stop(&plan, when);
+        }
+        if is_closing || self.trading.holding.shares > 0 {
+            self.trading.unfinished_stop = Some(plan);
+        }
+    }
+
+    fn order_stop(&mut self, plan: &StopPlan, when: When) {
+        // 거두던 매도가 아직 살아 있을 수 있다. 그 주문이 팔 수량까지 내면 가진 것보다 많이 판다.
+        let already_selling = match &self.trading.closing {
+            Some(order) if order.side == Side::Sell => order.remaining(),
+            _ => 0,
+        };
+        let shares = self.trading.holding.shares - already_selling;
+        if shares < 1 {
+            return;
+        }
+        // 봉이 끝나기 전에 팔면 그 봉에서는 다시 사지 않는다.
+        if let When::Moment(time) = when {
+            self.trading.stopped_at = Some(time);
         }
         let mut order = self.create_order(
             Side::Sell,
-            self.trading.holding.shares,
+            shares,
             Reason::StopLoss,
-            plan.since,
+            when.time(),
             plan.signal_price,
             vec![plan.condition],
         );
@@ -516,7 +575,9 @@ impl Turn<'_> {
             Quantity::Node(node) => self.read(node)?.map_or(0, |value| value / SCALE),
         };
         let held = self.trading.holding.shares;
-        let is_busy = self.trading.waiting.is_some() || self.trading.closing.is_some();
+        let is_busy = self.trading.waiting.is_some()
+            || self.trading.closing.is_some()
+            || self.trading.unfinished_stop.is_some();
         let (is_possible, shares) = match order.side {
             Side::Buy => (
                 held == 0 || self.trading.buys < self.plan.module.max_buys,
@@ -696,6 +757,7 @@ impl Turn<'_> {
         if !self.trading.trades.accept(trade) {
             return Handled::Rejected("이미 처리했거나 더 앞선 체결입니다.");
         }
+        self.trading.see(trade.time);
         let is_simulated = self.settings.execution == Execution::Simulated;
         if is_simulated && self.fill_with_trade(trade) {
             // 산 뒤에 오는 체결부터 손절을 판단한다.
@@ -736,6 +798,10 @@ impl Turn<'_> {
     }
 
     fn stop_with_trade(&mut self, trade: &Trade) {
+        if self.trading.unfinished_stop.is_some() {
+            self.continue_stop(When::Moment(trade.time));
+            return;
+        }
         let (Some(stop_loss), Some(entry)) =
             (self.plan.module.stop_loss, self.trading.holding.entry_price)
         else {
@@ -744,7 +810,7 @@ impl Turn<'_> {
         let is_reached = i128::from(trade.price) * i128::from(SCALE)
             <= i128::from(entry) * i128::from(SCALE - stop_loss);
         // 거절된 손절을 체결마다 다시 내지 않는다. 봉이 끝날 때 한 번 더 판단한다.
-        if !is_reached || self.trading.was_stop_refused || self.trading.planned_stop.is_some() {
+        if !is_reached || self.trading.stop_refused_at.is_some() {
             return;
         }
         self.trading.stopped_at = Some(trade.time);
@@ -826,7 +892,10 @@ impl Turn<'_> {
                 }
             }
             OrderUpdate::Closed { reason } => {
-                self.trading.was_stop_refused |= order.reason == Reason::StopLoss;
+                // 일부라도 팔렸으면 남은 것을 바로 다시 낸다. 하나도 안 팔렸으면 거절을 되풀이하지 않게 기다린다.
+                if order.reason == Reason::StopLoss && order.filled == 0 {
+                    self.trading.stop_refused_at = Some(time);
+                }
                 self.view
                     .events
                     .push(Event::Unfilled(Box::new(UnfilledOrder {
@@ -837,12 +906,9 @@ impl Turn<'_> {
                     })));
             }
         }
-        // 거두던 주문이 끝났으면 미뤄 둔 손절을 지금 가진 수량으로 낸다.
-        if self.trading.waiting.is_none() && self.trading.closing.is_none() {
-            if let Some(plan) = self.trading.planned_stop.take() {
-                self.order_stop(plan);
-            }
-        }
+        self.trading.see(time);
+        // 거두던 주문이나 앞선 매도가 끝났으면 지금 가진 수량을 판다.
+        self.continue_stop(When::Moment(time));
         Handled::Done
     }
 }

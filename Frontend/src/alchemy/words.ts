@@ -107,7 +107,7 @@ const FUNCTIONS = new Set([...WORDS.filter((word) => word.kind === "function").m
 const OUTPUTS = new Set(WORDS.filter((word) => word.kind === "output").map((word) => word.name));
 const FIELDS = new Set(WORDS.filter((word) => word.kind === "field").map((word) => word.name));
 const FIELD_ROOTS = new Set(["leader", "my", "day", "bar", "last", "stock", "market", "fill"]);
-const UNIT = /(?:%|KRW|shares|m(?![\p{L}\p{N}_])|(?:천만|천|만|억)?(?:원|주)|천만|천|만|억)/uy;
+const UNIT = /(?:%|KRW|shares|m(?![\p{L}\p{N}_])|(?:천만|천|만|억)?[원주])/uy;
 const NUMBER = /\d+(?:\.\d+)?/y;
 const NAME = /[\p{L}_][\p{L}\p{N}\p{M}_]*/uy;
 

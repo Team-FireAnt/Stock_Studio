@@ -87,6 +87,17 @@ test("검사 결과의 칸은 명세 4.10과 같다", () => {
   });
 });
 
+test("한글 배수에는 금액과 수량을 구별하는 단위가 필요하다", () => {
+  const error = onlyError(vm.check(chart("signal a = close > 3만")));
+  assert.equal(error.type, "E_LITERAL");
+  assert.match(error.message, /3만원/);
+  assert.match(error.message, /3만주/);
+  const result = vm.check("stop_loss = 3%\n" + chart("if close > 3만원 and volume > 3만주 { buy(1주) }"));
+  assert.deepEqual(result.errors, []);
+  const units = result.cards.flatMap((card) => card.values.map((value) => value.unit));
+  assert.deepEqual(units, ["만원", "만주", "%"]);
+});
+
 test("카드의 자리로 소스의 숫자를 바꿀 수 있다", () => {
   const source = [
     "// 한글과 😀 이모지도 한 칸으로 센다", `leader = "${LEADER}"`, "stop_loss = 3%", "on candle(1m) {",

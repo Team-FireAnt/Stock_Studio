@@ -9,7 +9,10 @@ export function loadAlchemy(wasm: ArrayBuffer | Uint8Array | WebAssembly.Module)
  * 메모리가 모자라 VM이 멈췄거나 이어받던 계산이 사라졌을 때만 던진다. VM은 스스로 다시 띄우므로 이어서 불러도 된다.
  */
 export interface Alchemy {
-  /** 코드를 검사한다. 매수가 있으면 on 앞에 stop_loss = 3%처럼 한 줄로 선언한다. 봉은 필요 없다. */
+  /**
+   * 봉 없이 코드를 검사한다. 매수가 있으면 on 앞에 stop_loss = 3%처럼 한 줄로 선언한다.
+   * 천·만·천만·억 뒤에는 3만원, 3만주처럼 원이나 주를 붙인다. 빠지면 E_LITERAL을 반환한다.
+   */
   check(source: string): CheckResult;
   /** 끝난 봉으로 계좌까지 계산한다. 서버의 백테스트와 같은 규칙이다. */
   run(request: RunRequest): Report;

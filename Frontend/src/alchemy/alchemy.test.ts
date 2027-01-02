@@ -20,8 +20,13 @@ describe("코드 색칠", () => {
     expect(kinds('leader = "990050"')).toEqual([["leader", "keyword"], ["=", "sign"], ['"990050"', "string"]]);
   });
   it("단위가 여러 글자여도 한 낱말이다", () => {
-    for (const unit of ["%", "원", "KRW", "주", "shares", "m", "천원", "만", "천만원", "억", "만주"]) {
+    for (const unit of ["%", "원", "KRW", "주", "shares", "m", "천원", "천주", "만원", "만주", "천만원", "천만주", "억원", "억주"]) {
       expect(kinds(`x > 3${unit}`).slice(-2)).toEqual([["3", "number"], [unit, "unit"]]);
+    }
+  });
+  it("원이나 주가 빠진 한글 배수는 단위로 색칠하지 않는다", () => {
+    for (const text of ["5천", "3만", "5천만", "1.5억", "3만 원"]) {
+      expect(kinds(text).map(([, kind]) => kind)).not.toContain("unit");
     }
   });
   it("한 줄을 빠짐없이 덮는다", () => {

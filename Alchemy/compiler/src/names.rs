@@ -32,14 +32,13 @@ pub fn is_statement(name: &str) -> bool {
 
 pub fn is_reserved(name: &str) -> bool {
     find_keyword(name).is_some()
-        || Field::find(name).is_some()
+        || crate::source_fields::find(name).is_some()
         || is_function(name)
         || is_statement(name)
         || matches!(
             name,
             "leader"
                 | "market"
-                | "position"
                 | "fill"
                 | "bar_close"
                 | "candle"
@@ -94,11 +93,11 @@ pub fn suggest_name(name: &str) -> String {
     let prefix = format!("{group}.");
     let names = Field::ALL
         .iter()
-        .map(|field| field.name())
+        .filter_map(|field| crate::source_fields::source_name(*field))
         .filter(|name| name.starts_with(&prefix))
         .collect::<Vec<_>>();
     if names.is_empty() {
-        return "점으로 이은 이름은 position.shares처럼 정해진 것만 쓸 수 있습니다.".into();
+        return "점으로 이은 이름은 my.shares처럼 정해진 것만 쓸 수 있습니다.".into();
     }
     format!("쓸 수 있는 이름: {}", names.join(", "))
 }
@@ -120,7 +119,7 @@ pub fn suggest_function(name: &str) -> &'static str {
             "볼린저밴드는 sma(close, 20) + 2 * stdev(close, 20)처럼 직접 적으세요."
         }
         "macd" => "MACD는 ema(close, 12) - ema(close, 26)처럼 직접 적으세요.",
-        "vwap" => "VWAP은 day_traded_value / day_volume으로 적으세요.",
+        "vwap" => "VWAP은 day.value / day.volume으로 적으세요.",
         "std" | "stddev" => "표준편차는 stdev(close, 20)으로 적으세요.",
         "max" | "min" => "최고가와 최저가는 highest(high, 20), lowest(low, 20)으로 적으세요.",
         _ => {
@@ -147,7 +146,7 @@ mod tests {
             "buy",
             "leader",
             "market",
-            "position",
+            "my",
             "fill",
             "bar_close",
             "candle",

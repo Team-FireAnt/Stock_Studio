@@ -19,7 +19,7 @@ on candle(1m) {
         hline(-70)
     }
     if 돌파 and contains_stock(leader.suppliers, stock) { buy(10주, close, 5m) }
-    if within(stock.vi.started, 10m) { sell(position.shares / 2) }
+    if within(stock.vi.started, 10m) { sell(my.shares / 2) }
 }
 ";
 

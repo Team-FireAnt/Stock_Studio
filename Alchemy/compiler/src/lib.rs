@@ -10,6 +10,7 @@ mod literal;
 mod names;
 mod parser;
 mod report;
+mod source_fields;
 mod source_text;
 mod statements;
 mod types;
@@ -18,7 +19,7 @@ mod warmup;
 use std::borrow::Cow;
 
 use alchemy_module::fixed::SCALE;
-use alchemy_module::{Field, Kind, Module, StrategyKind};
+use alchemy_module::{Kind, Module, StrategyKind};
 
 pub use cards::{Card, CardKind, CardValue};
 pub use diagnostic::{Diagnostic, Position, Span};
@@ -97,7 +98,7 @@ fn decide_kind(program: &Program<'_>) -> Result<StrategyKind> {
             let ExprKind::Name(name) = &expression.kind else {
                 return None;
             };
-            Some((Field::find(name)?, &expression.token))
+            Some((source_fields::find(name)?, &expression.token))
         })
     };
     let orders = program.expressions.iter().filter_map(|expression| {
@@ -126,7 +127,7 @@ fn decide_kind(program: &Program<'_>) -> Result<StrategyKind> {
         )),
         (StrategyKind::Trade, _, Some(token)) => Err(token.error(
             "E_KIND",
-            "매매 기록(fill)은 차트 전략에서만 읽을 수 있습니다. 이 전략의 보유는 position.shares로 읽거나, 그리는 코드를 따로 chart 전략으로 나누세요.",
+            "매매 기록(fill)은 차트 전략에서만 읽을 수 있습니다. 이 전략의 보유는 my.shares로 읽거나, 그리는 코드를 따로 chart 전략으로 나누세요.",
         )),
         _ => Ok(kind),
     }

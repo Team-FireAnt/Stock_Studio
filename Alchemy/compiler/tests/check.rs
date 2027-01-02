@@ -58,7 +58,7 @@ fn what_the_code_reads_is_listed() {
 guard { stop_loss = 3% }
 on candle(1m) {
     if contains_stock(leader.suppliers, stock) and leader.close > leader.close[1] { buy(1주) }
-    if close < prev_day_close { sell(position.shares) }
+    if close < last.close { sell(my.shares) }
 }
 ";
     let text = check(source);
@@ -132,7 +132,7 @@ fn warm_up_bars_follow_the_table() {
         let source = format!("on candle({minutes}m) {{\n    signal x = {test}\n}}\n");
         assert_eq!(compile(&source).unwrap().warmup.bars, bars, "{test}");
     }
-    for expression in ["prev_day_close", "day_traded_value / day_volume"] {
+    for expression in ["last.close", "day.value / day.volume"] {
         let source = format!("on candle(1m) {{\n    plot({expression})\n}}\n");
         assert!(
             compile(&source).unwrap().warmup.from_day_start,
@@ -148,7 +148,7 @@ on candle(1m) {
     평균 = sma(close[1], 20)
     많음 = volume > sma(volume, 5) * 1.5
     if close > 평균 and 많음 { buy(10주) }
-    if rsi(close, 14) > 70 or close < 80000KRW { sell(position.shares) }
+    if rsi(close, 14) > 70 or close < 80000KRW { sell(my.shares) }
     if within(stock.vi.started, 5m) and volume > 100shares { sell(1주) }
 }
 ";

@@ -45,7 +45,7 @@ fn ratio_compares_only_with_a_ratio_or_proven_zero() {
 
 #[test]
 fn sell_shortcuts_only_replace_the_quantity() {
-    for (short, expanded) in [("all", "position.shares"), ("half", "position.shares / 2")] {
+    for (short, expanded) in [("all", "my.shares"), ("half", "my.shares / 2")] {
         for limit in ["", ", close", ", close, 5m"] {
             let plan = |qty: &str| {
                 compile(&format!(
@@ -61,4 +61,31 @@ fn sell_shortcuts_only_replace_the_quantity() {
             format!("guard {{ stop_loss = 3% }}\non candle(1m) {{ if true {{ buy({short}) }} }}");
         assert_eq!(compile(&buy).unwrap_err().code, "E_UNIT");
     }
+}
+
+#[test]
+fn source_fields_are_distinct_from_wire_names() {
+    let fields = |expr: &str| {
+        compile(&format!(
+            "leader = \"990010\"\non candle(1m) {{ x = {expr} }}"
+        ))
+        .map(|c| c.module.required_columns())
+    };
+    for (expr, column) in [
+        ("last.close", "prev_day_close"),
+        ("value", "traded_value"),
+        ("day.value", "day_traded_value"),
+        ("stock.code", "stock.ticker"),
+    ] {
+        assert!(fields(expr).unwrap().contains(column));
+        assert_eq!(fields(column).unwrap_err().code, "E_NAME");
+    }
+    assert_eq!(
+        compile("on candle(1m) { value = close }").unwrap_err().code,
+        "E_NAME"
+    );
+    assert_eq!(
+        fields("change_from_prev_close_pct").unwrap_err().code,
+        "E_NAME"
+    );
 }

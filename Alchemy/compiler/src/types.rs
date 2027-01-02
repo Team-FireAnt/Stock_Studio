@@ -83,7 +83,7 @@ fn advise(op: BinaryOp, left: Kind, right: Kind) -> &'static str {
         return "가격은 한 주의 값이고 총액은 거래한 금액 전체입니다. 총액을 수량으로 나누면 가격이 됩니다.";
     }
     if has(Kind::Ratio) && (is_won(left) || is_won(right)) {
-        return "가격이 얼마나 움직였는지는 (close - open) / open이나 change_from_prev_close_pct 같은 비율로 견주세요.";
+        return "가격이 얼마나 움직였는지는 (close - open) / open이나 close vs last.close 같은 비율로 견주세요.";
     }
     "단위가 같은 값끼리 계산하세요."
 }

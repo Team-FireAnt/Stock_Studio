@@ -80,10 +80,10 @@ fn units_that_do_not_fit_are_refused() {
         ("x = close > volume", "E_UNIT"),
         ("x = close * close", "E_UNIT"),
         ("x = close > 100", "E_UNIT"),
-        ("x = close + open > traded_value", "E_UNIT"),
+        ("x = close + open > value", "E_UNIT"),
         ("x = close and open", "E_UNIT"),
         ("x = true + 1", "E_UNIT"),
-        ("x = stock.ticker > \"990010\"", "E_UNIT"),
+        ("x = stock.code > \"990010\"", "E_UNIT"),
         ("x = not close", "E_TYPE"),
         ("x = -true", "E_TYPE"),
         ("signal x = stock.vi.started", "E_TYPE"),
@@ -97,12 +97,12 @@ fn units_that_do_not_fit_are_refused() {
         "x = close - open > 100원",
         "x = close / open > 1.02",
         "x = (close - open) / open > 3%",
-        "x = traded_value / volume > close",
+        "x = value / volume > close",
         "x = close > 1억원 / 10000",
         "x = volume > sma(volume, 20) * 1.5",
-        "x = change_from_prev_close_pct >= 3%",
-        "x = bar_open_time < bar_close_time",
-        "x = stock.ticker == \"990010\"",
+        "x = close vs last.close >= 3%",
+        "x = bar.start < bar.end",
+        "x = stock.code == \"990010\"",
     ] {
         compiled(&in_block(line));
     }
@@ -136,7 +136,7 @@ fn buying_needs_a_stop_loss_within_the_limit() {
         compiled(&with_stop_loss(stop_loss));
     }
     // 팔기만 하는 전략에는 없어도 된다.
-    compiled(&in_block("if close < open { sell(position.shares) }"));
+    compiled(&in_block("if close < open { sell(my.shares) }"));
 }
 
 #[test]
@@ -239,10 +239,7 @@ fn the_kind_follows_the_code_and_not_the_comments() {
         kind("guard { stop_loss = 3% }\non candle(1m) {\n    plot(close)\n}\n"),
         StrategyKind::Trade
     );
-    assert_eq!(
-        kind(&in_block("plot(position.shares)")),
-        StrategyKind::Trade
-    );
+    assert_eq!(kind(&in_block("plot(my.shares)")), StrategyKind::Trade);
     // 첫 줄에 적으면 그대로 따른다.
     let named = |name: &str, source: &str| format!("{name}\n{source}");
     assert_eq!(kind(&named("chart", &comment)), StrategyKind::Chart);
@@ -255,7 +252,7 @@ fn the_kind_follows_the_code_and_not_the_comments() {
     for source in [
         named("chart", &mixed),
         named("chart", &in_block("if false { sell(1주) }")),
-        named("chart", &in_block("plot(position.shares)")),
+        named("chart", &in_block("plot(my.shares)")),
         named(
             "chart",
             "guard { stop_loss = 3% }\non candle(1m) {\n    plot(close)\n}\n",
@@ -298,13 +295,12 @@ fn a_leader_is_declared_once_with_a_stock_code() {
 #[test]
 fn fills_are_read_only_by_a_chart() {
     // R21
-    let body =
-        in_block("marker(fill.buy_shares > 0주, \"매수\", \"빨강\", \"위\", fill.buy_price)");
+    let body = in_block("marker(fill.buy_qty > 0주, \"매수\", \"빨강\", \"위\", fill.buy_price)");
     let chart = compiled(&body);
     assert_eq!(chart.module.kind, StrategyKind::Chart);
     assert_eq!(chart.module.version, 2);
     assert_eq!(error_code(&format!("trade\n{body}")), "E_KIND");
-    let mixed = in_trade("if fill.sell_shares > 0주 { buy(1주) }");
+    let mixed = in_trade("if fill.sell_qty > 0주 { buy(1주) }");
     assert_eq!(error_code(&mixed), "E_KIND");
 }
 
@@ -315,7 +311,7 @@ fn a_limit_order_takes_a_price_and_minutes() {
         "if close > open { buy(10주, close) }",
         "if close > open { buy(10주, close - 100원, 5m) }",
         "if close > open { buy(10주, 70000원, 5m) }",
-        "if close < open { sell(position.shares / 2, high, 30m) }",
+        "if close < open { sell(my.shares / 2, high, 30m) }",
     ] {
         assert_eq!(compiled(&in_trade(line)).module.version, 2, "{line}");
     }

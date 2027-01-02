@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use alchemy_module::fixed::{self, SCALE};
 use alchemy_module::limits::{MAX_DEPTH, MAX_INDICATORS, MIN_STDEV_WINDOW};
-use alchemy_module::{BinaryOp, Field, Kind, Module, Node, StrategyKind, WindowOp};
+use alchemy_module::{BinaryOp, Kind, Module, Node, StrategyKind, WindowOp};
 
 use crate::diagnostic::{Diagnostic, Result};
 use crate::lexer::{Token, TokenKind};
@@ -178,7 +178,7 @@ impl<'p, 'a> Checker<'p, 'a> {
                 format!("신호는 다른 식에서 읽을 수 없습니다: {name}. 조건을 변수에 먼저 담고 그 변수를 쓰세요."),
             ));
         }
-        let Some(field) = Field::find(name) else {
+        let Some(field) = crate::source_fields::find(name) else {
             let message = if is_function(name) || is_statement(name) {
                 format!("함수 이름 뒤에는 괄호가 필요합니다: {name}")
             } else {

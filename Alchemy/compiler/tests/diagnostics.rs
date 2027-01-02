@@ -38,7 +38,7 @@ fn a_message_tells_how_to_fix_the_problem() {
         ("x = bollinger(close, 20)", "stdev(close, 20)"),
         ("x = macd(close)", "ema(close, 12)"),
         ("x = 평균", "평균 = …"),
-        ("x = position.profit", "position.return_pct"),
+        ("x = my.profit", "my.ratio"),
         ("x = 3 %", "3%"),
         ("x = low < close < high", "and"),
         ("x = close > open && close > low", "and"),

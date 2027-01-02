@@ -267,7 +267,7 @@ impl<'p, 'a> Checker<'p, 'a> {
                     id,
                     "E_UNIT",
                     format!(
-                        "파는 수량은 주 단위여야 합니다. sell(position.shares / 2)처럼 적으세요. 적힌 것: {}",
+                        "파는 수량은 주 단위여야 합니다. sell(my.shares / 2)처럼 적으세요. 적힌 것: {}",
                         value.kind.name()
                     ),
                 ));

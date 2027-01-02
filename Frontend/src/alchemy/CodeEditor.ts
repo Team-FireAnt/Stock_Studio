@@ -130,7 +130,7 @@ export function stringSlot(before: string): { call: string; index: number; from:
   }
   if (open < 0) return null;
   const head = before.slice(0, open);
-  const call = /\b(plot|hline|marker|panel)\s*\((?!.*\b(?:plot|hline|marker|panel)\s*\()/.exec(head);
+  const call = /\b(draw|line|mark|panel)\s*\((?!.*\b(?:draw|line|mark|panel)\s*\()/.exec(head);
   const strings = call ? (head.slice(call.index).match(/"(?:[^"\\]|\\.)*"/g)?.length ?? 0) : 0;
   return { call: call?.[1] ?? "", index: strings, from: open + 1 };
 }
@@ -158,7 +158,7 @@ async function complete(context: CompletionContext): Promise<CompletionResult | 
   }
   const slot = stringSlot(before);
   if (slot) {
-    const at = slot.call === "marker" ? slot.index : slot.call === "plot" || slot.call === "hline" ? slot.index + 1 : 0;
+    const at = slot.call === "mark" ? slot.index : slot.call === "draw" || slot.call === "line" ? slot.index + 1 : 0;
     const names = at === 1 ? COLORS : at === 2 ? SHAPES : null;
     return names && { from: line.from + slot.from, options: names.map((name) => ({ label: name, type: "constant" })) };
   }

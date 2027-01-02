@@ -55,7 +55,7 @@ fn the_result_has_the_shape_of_the_spec() {
 #[test]
 fn what_the_code_reads_is_listed() {
     let source = "leader = \"990010\"
-guard { stop_loss = 3% }
+stop_loss = 3%
 on candle(1m) {
     if has(leader.suppliers, stock) and leader.close > leader.close[1] { buy(1주) }
     if close < last.close { sell(my.shares) }
@@ -163,7 +163,7 @@ fn warm_up_bars_follow_the_table() {
 
 #[test]
 fn cards_unfold_variables_and_point_at_their_numbers() {
-    let source = "guard { stop_loss = 3% }
+    let source = "stop_loss = 3%
 on candle(1m) {
     ma = sma(close[1], 20)
     busy = volume > sma(volume, 5) * 1.5
@@ -211,7 +211,7 @@ on candle(1m) {
 
 #[test]
 fn replacing_a_number_in_place_changes_only_that_number() {
-    let source = "guard { stop_loss = 3% }\non candle(1m) {\n    threshold = 1.5만원\n    if close > threshold { buy(10주) }\n}\n";
+    let source = "stop_loss = 3%\non candle(1m) {\n    threshold = 1.5만원\n    if close > threshold { buy(10주) }\n}\n";
     let card = cards(source).remove(0);
     let value = &card.values[0];
     assert_eq!((slice(source, value), value.unit.as_str()), ("1.5", "만원"));
@@ -378,4 +378,47 @@ fn the_command_answers_with_its_exit_code() {
     assert_eq!(code, Some(1));
     assert!(stderr.contains("소스를 읽지 못했습니다"), "{stderr}");
     fs::remove_dir_all(&folder).unwrap();
+}
+
+#[test]
+fn stock_list_works_for_every_command_without_guessing() {
+    let folder = std::env::temp_dir().join(format!("alchemy-leader-{}", std::process::id()));
+    fs::create_dir_all(&folder).unwrap();
+    let file = folder.join("stocks.json");
+    let output = folder.join("leader.albc");
+    let path = file.to_str().unwrap();
+    let target = output.to_str().unwrap();
+    fs::write(&file, r#"{"stocks":[{"code":"005930","name":"삼성전자"}]}"#).unwrap();
+    let input = "leader = \"삼성전자\" // 주석을 유지한다\non candle(1m) { draw(leader.close) }\n";
+    let saved = input.replace("삼성전자", "005930");
+    let expected = compile(&saved).unwrap().module.to_text();
+    assert_eq!(
+        run(&["--stocks", path, "resolve", "-"], Some(input)),
+        (Some(0), saved, String::new())
+    );
+    assert_eq!(
+        run(&["check", "--stocks", path, "-"], Some(input)),
+        (Some(0), "OK\n".into(), String::new())
+    );
+    let (code, json, err) = run(&["check", "--json", "-", "--stocks", path], Some(input));
+    assert_eq!(code, Some(0), "{err}");
+    assert!(json.contains(r#""leader":{"code":"005930""#), "{json}");
+    assert_eq!(
+        run(&["disasm", "--stocks", path, "-"], Some(input)),
+        (Some(0), expected.clone(), String::new())
+    );
+    let args = ["compile", "--stocks", path, "-", "-o", target];
+    assert_eq!(run(&args, Some(input)).0, Some(0));
+    assert_eq!(fs::read_to_string(&output).unwrap(), expected);
+    let partial = input.replace("삼성전자", "삼성");
+    let (exit, _, err) = run(&args, Some(&partial));
+    assert_eq!(exit, Some(1));
+    assert!(err.contains("E_LEADER"), "{err}");
+    assert_eq!(fs::read_to_string(&output).unwrap(), expected);
+    fs::write(&file, "{}").unwrap();
+    assert_eq!(run(&args, Some(input)).0, Some(1));
+    assert_eq!(fs::read_to_string(&output).unwrap(), expected);
+    fs::remove_file(file).unwrap();
+    fs::remove_file(output).unwrap();
+    fs::remove_dir(folder).unwrap();
 }

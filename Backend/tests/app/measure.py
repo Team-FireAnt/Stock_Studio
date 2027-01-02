@@ -30,22 +30,22 @@ from shared import clock, settings
 _MAIL = "measure-{}@example.com"
 _AT_ONCE = 8
 # 켜 둘 전략. 오르면 한 주 사고 내리면 모두 판다. 봉마다 주문이 나와야 늦어진 시간을 잴 수 있다.
-_BUSY = """guard { stop_loss = 5% }
+_BUSY = """stop_loss = 5%
 
 on candle(1m) {
     average = sma(close, 20)
     if close > close[1] { buy(1주) }
-    if close < close[1] or crosses_below(close, average) { sell(position.shares) }
+    if close < close[1] or cross_down(close, average) { sell(all) }
 }
 """
 # 백테스트할 전략. 위의 것으로 한 해를 돌리면 사고판 것이 너무 많아 결과를 담지 못한다.
-_CALM = """guard { stop_loss = 3% }
+_CALM = """stop_loss = 3%
 
 on candle(5m) {
     fast = sma(close, 5)
     slow = sma(close, 20)
-    if crosses_above(fast, slow) { buy(10주) }
-    if crosses_below(fast, slow) { sell(position.shares) }
+    if cross_up(fast, slow) { buy(10주) }
+    if cross_down(fast, slow) { sell(all) }
 }
 """
 

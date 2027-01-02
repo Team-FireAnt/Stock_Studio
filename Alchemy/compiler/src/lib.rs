@@ -1,4 +1,4 @@
-//! Alchemy 소스를 검사하고 실행 계획으로 바꾼다. 시세나 계좌를 읽지 않으므로 같은 소스에는 언제나 같은 결과가 나온다.
+//! Alchemy 소스를 검사하고 실행 계획으로 바꾼다. 시세나 계좌를 직접 읽지 않는다. 같은 소스와 종목 목록에는 항상 같은 결과가 나온다.
 //!
 //! 소스는 `lexer` → `parser` → `checker`와 `statements`를 차례로 지난다. 첫 오류 하나에서 멈춘다.
 
@@ -13,6 +13,7 @@ mod report;
 mod source_fields;
 mod source_text;
 mod statements;
+mod stock_catalog;
 mod types;
 mod warmup;
 
@@ -25,6 +26,7 @@ pub use cards::{Card, CardKind, CardValue};
 pub use diagnostic::{Diagnostic, Position, Span};
 pub use parser::Leader;
 pub use report::{check, write_check, write_errors, write_source_check};
+pub use stock_catalog::StockCatalog;
 pub use warmup::Warmup;
 
 use checker::Checker;
@@ -53,21 +55,33 @@ struct Analysis {
 
 /// 현재 모듈에 담을 수 있는 실행 계획만 반환한다.
 pub fn compile(source: &str) -> Result<Compiled> {
-    let analysis = analyze(source)?;
-    match analysis.unavailable {
-        Some(error) => Err(error),
-        None => Ok(analysis.draft),
-    }
+    StockCatalog::default().compile(source)
 }
 
 /// 실행 환경과 관계없이 소스의 문법과 단위를 검사한다.
 pub fn validate(source: &str) -> Result<()> {
-    analyze(source).map(|_| ())
+    StockCatalog::default().validate(source)
 }
 
-fn analyze(source: &str) -> Result<Analysis> {
+impl StockCatalog {
+    /// 종목명을 코드로 확정하고 실행할 수 있는 모듈을 만든다.
+    pub fn compile(&self, source: &str) -> Result<Compiled> {
+        let analysis = analyze(source, self)?;
+        match analysis.unavailable {
+            Some(error) => Err(error),
+            None => Ok(analysis.draft),
+        }
+    }
+
+    /// 주어진 종목 목록으로 소스의 문법과 단위를 검사한다.
+    pub fn validate(&self, source: &str) -> Result<()> {
+        analyze(source, self).map(|_| ())
+    }
+}
+
+fn analyze(source: &str, stocks: &StockCatalog) -> Result<Analysis> {
     let source = normalize(source);
-    let program = parser::parse(&source)?;
+    let program = parser::parse(&source, stocks)?;
     let kind = decide_kind(&program)?;
     let minutes = read_period(&program.period)?;
     let mut checker = Checker::new(&program, kind, minutes);

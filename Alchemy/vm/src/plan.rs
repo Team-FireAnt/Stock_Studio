@@ -324,15 +324,18 @@ mod tests {
 
     #[test]
     fn looking_back_stops_at_the_limit() {
-        // 컴파일러가 먼저 막으므로, 컴파일된 모듈의 숫자를 고쳐 VM에 바로 넣는다.
-        let load = |expression: &str, bars: &str| {
-            let source = format!("on candle(1m) {{\ndraw({expression})\n}}");
-            let text = alchemy_compiler::compile(&source).unwrap().module.to_text();
-            Plan::new(Module::load(&text.replace(" 10000\n", bars)).unwrap())
-        };
         for expression in ["sma(close, 10000)", "close[10000]"] {
-            assert!(load(expression, " 10000\n").is_ok(), "{expression}");
-            let error = load(expression, " 10001\n").err().unwrap();
+            let source = format!("on candle(1m) {{\ndraw({expression})\n}}");
+            let mut module = alchemy_compiler::compile(&source).unwrap().module;
+            assert!(Plan::new(module.clone()).is_ok(), "{expression}");
+
+            // 컴파일러가 10001봉을 거절하므로, 외부에서 받은 모듈의 한도도 따로 확인한다.
+            for node in &mut module.nodes {
+                if let Node::Window(_, _, bars) | Node::Lag(_, bars) = node {
+                    *bars = 10001;
+                }
+            }
+            let error = Plan::new(module).err().unwrap();
             assert!(error.contains("10000봉까지만"), "{error}");
         }
     }

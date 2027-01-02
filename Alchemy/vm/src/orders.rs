@@ -69,7 +69,7 @@ pub struct Condition {
 pub enum ConditionSource {
     /// 코드에 적힌 조건의 노드 번호.
     Node(usize),
-    /// `guard`의 손절. 코드에 조건으로 적혀 있지 않다.
+    /// `stop_loss`로 정한 손절. 코드에 조건으로 적혀 있지 않다.
     StopLoss,
 }
 

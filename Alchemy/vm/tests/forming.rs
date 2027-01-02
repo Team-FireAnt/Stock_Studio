@@ -8,7 +8,7 @@ const HEADER: &str = "bar_close_time stock.ticker open high low close";
 const EXTERNAL: [&str; 1] = ["--external-fills"];
 
 /// 10,000원을 넘으면 사고, 10,200원을 넘으면 2주씩 판다.
-const STRATEGY: &str = "guard { stop_loss = 3% }
+const STRATEGY: &str = "stop_loss = 3%
 on candle(1m) {
     if close > 10000원 and close < 10200원 { buy(5주) }
     if close > 10200원 { sell(2주) }
@@ -109,7 +109,7 @@ fn a_rejected_order_is_not_repeated_until_the_next_bar() {
 #[test]
 fn trades_do_not_enter_the_indicators() {
     // 끝난 두 봉과 지금 가격의 평균이다. 체결이 몇 번 와도 평균에 드는 봉은 셋이다.
-    let source = "guard { stop_loss = 3% }
+    let source = "stop_loss = 3%
 on candle(1m) {
     if close > sma(close, 3) { buy(1주) }
 }
@@ -196,7 +196,7 @@ fn trades_before_the_start_do_not_order() {
 
 #[test]
 fn a_limit_order_waits_from_the_trade_that_placed_it() {
-    let source = "guard { stop_loss = 3% }
+    let source = "stop_loss = 3%
 on candle(1m) {
     if close > 10000원 { buy(5주, close, 5m) }
 }
@@ -254,7 +254,7 @@ fn rows_that_do_not_belong_to_a_forming_bar_are_refused() {
 fn a_relation_that_changes_inside_the_bar_counts_from_the_next_tick() {
     // X29. 봉이 끝날 때만 판단하면 그 봉이 끝난 뒤에야 산다.
     let source = "leader = \"990020\"
-guard { stop_loss = 3% }
+stop_loss = 3%
 on candle(1m) {
     if has(leader.suppliers, stock) { buy(5주) }
 }

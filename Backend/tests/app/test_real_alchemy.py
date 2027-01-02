@@ -26,19 +26,19 @@ pytestmark = pytest.mark.skipif(not is_ready(AlchemyClient()), reason="Alchemy/t
 
 Start = Callable[[], Awaitable[RunningTrader]]
 
-TRADE = """guard { stop_loss = 3% }
+TRADE = """stop_loss = 3%
 on candle(1m) {
     if close >= 70100원 { buy(10주) }
-    if position.return_pct >= 1% { sell(position.shares) }
+    if my.ratio >= 1% { sell(all) }
 }"""
-BROKEN = """guard { stop_loss = 3% }
+BROKEN = """stop_loss = 3%
 on candle(1m) {
     if close / (close - close) > 1 { buy(10주) }
 }"""
 SUPPLIER = f"""leader = "{SHIP}"
-guard {{ stop_loss = 3% }}
+stop_loss = 3%
 on candle(1m) {{
-    if contains_stock(leader.suppliers, stock) and leader.change_from_prev_close_pct >= 1% {{ buy(10주) }}
+    if has(leader.suppliers, stock) and leader.close vs leader.last.close >= 1% {{ buy(10주) }}
 }}"""
 
 
@@ -92,7 +92,7 @@ async def test_a_backtest_adds_up(me: Person, worker: Worker, index: None) -> No
     assert {trade["exit"] for trade in result["trades"]} <= {"take_profit", "stop_loss", "open"}
     assert "take_profit" in {trade["exit"] for trade in result["trades"]}
     assert result["condition_hits"]["bars"] == 2 * 3 * 10
-    assert [hit["text"] for hit in result["condition_hits"]["conditions"]] == ["close >= 70100원", "position.return_pct >= 1%"]
+    assert [hit["text"] for hit in result["condition_hits"]["conditions"]] == ["close >= 70100원", "my.ratio >= 1%"]
     assert result["index"]["columns"] == ["t", "change_pct"]
 
 
@@ -119,7 +119,7 @@ async def test_a_backtest_that_uses_too_much_memory_says_what_to_reduce(
     for day in DAYS:
         bar_files.write_day(day, {CHIP: make_bars(day, [70_000 + minute % 7 * 100 for minute in range(390)])}, bars)
     long = " and ".join(f"sma(close + {number}원, 700) > 0원" for number in range(1, 101))
-    greedy = f"guard {{ stop_loss = 3% }}\non candle(1m) {{\n    if {long} {{ buy(10주) }}\n}}"
+    greedy = f"stop_loss = 3%\non candle(1m) {{\n    if {long} {{ buy(10주) }}\n}}"
     with monkeypatch.context() as small:
         small.setattr(config, "VM_MEMORY_MB", 1)
         done = await run_and_read(me, worker, backtest_request(greedy))
@@ -141,7 +141,7 @@ async def test_a_live_strategy_buys_takes_profit_and_stops_out(
     first = (await wait_orders(free, bought))[0]
     assert first["conditions"] == [{"text": "close >= 70100원", "left": 70_100, "right": 70_100, "unit": "원", "passed": True}]
     live = await wait_live(free, lambda live: live["judged_t"] == t)
-    assert [lamp["text"] for lamp in live["conditions"]] == ["close >= 70100원", "position.return_pct >= 1%"]
+    assert [lamp["text"] for lamp in live["conditions"]] == ["close >= 70100원", "my.ratio >= 1%"]
 
     exchange.server.stocks[CHIP].bids = [[71_000, 100]]
     await exchange.end_minute(71_000)

@@ -22,7 +22,6 @@ pub enum TokenKind {
     True,
     False,
     If,
-    Guard,
     LeftParen,
     RightParen,
     LeftBracket,
@@ -90,7 +89,6 @@ pub fn find_keyword(name: &str) -> Option<TokenKind> {
         "true" => TokenKind::True,
         "false" => TokenKind::False,
         "if" => TokenKind::If,
-        "guard" => TokenKind::Guard,
         _ => return None,
     })
 }
@@ -153,6 +151,15 @@ impl<'a> Lexer<'a> {
     }
 
     pub fn next(&mut self) -> Result<Token<'a>> {
+        self.next_token(false)
+    }
+
+    /// `leader =` 바로 뒤의 문자열만 종목 목록으로 검사한다.
+    pub fn next_leader_value(&mut self) -> Result<Token<'a>> {
+        self.next_token(true)
+    }
+
+    fn next_token(&mut self, allow_stock_name: bool) -> Result<Token<'a>> {
         self.skip_blanks()?;
         let source = self.remaining;
         let Some(first) = source.chars().next() else {
@@ -167,9 +174,9 @@ impl<'a> Lexer<'a> {
                 };
                 Ok(token)
             }
-            '"' => self.text(),
+            '"' => self.text(allow_stock_name),
             '0'..='9' => self.number(),
-            _ if first == '_' || first.is_ascii_alphabetic() => Ok(self.name()),
+            _ if first.is_ascii_alphabetic() => Ok(self.name()),
             _ => {
                 let Some((kind, width)) = find_symbol(source) else {
                     let token = self.take(TokenKind::End, first.len_utf8());
@@ -190,9 +197,7 @@ impl<'a> Lexer<'a> {
                 self.position.column += 1;
             } else if source.starts_with("//") {
                 let width = source.find('\n').unwrap_or(source.len());
-                self.check_ascii(&source[..width])?;
-                self.position.column += width;
-                self.remaining = &source[width..];
+                self.advance(width);
             } else if self.wrapped > 0 && source.starts_with('\n') {
                 self.remaining = &source[1..];
                 self.position.line += 1;
@@ -203,8 +208,7 @@ impl<'a> Lexer<'a> {
         }
     }
 
-    // 숫자 뒤의 단위는 number에서만 읽는다. 나머지는 위반한 한 글자를 가리킨다.
-    fn check_ascii(&self, text: &str) -> Result<()> {
+    fn check_quoted_text(&self, text: &str) -> Result<()> {
         if let Some(index) = text.find(|ch: char| !ch.is_ascii_graphic() && ch != ' ') {
             let start = Position {
                 line: self.position.line,
@@ -217,7 +221,7 @@ impl<'a> Lexer<'a> {
             return Err(Diagnostic::new(
                 "E_LEX",
                 Span { start, end },
-                "문구와 주석에는 영문, 숫자, 공백과 ASCII 기호만 쓰세요.",
+                "기준 종목 이름 외에는 따옴표 안에 영문, 숫자, 공백과 ASCII 기호만 쓰세요.",
             ));
         }
         Ok(())
@@ -235,7 +239,7 @@ impl<'a> Lexer<'a> {
         Ok(self.take(TokenKind::End, 0))
     }
 
-    fn text(&mut self) -> Result<Token<'a>> {
+    fn text(&mut self, allow_stock_name: bool) -> Result<Token<'a>> {
         let source = self.remaining;
         let mut is_escaped = false;
         for (index, character) in source.char_indices().skip(1) {
@@ -251,7 +255,9 @@ impl<'a> Lexer<'a> {
                 }
                 '\\' => is_escaped = true,
                 '"' => {
-                    self.check_ascii(&source[..index])?;
+                    if !allow_stock_name {
+                        self.check_quoted_text(&source[..index])?;
+                    }
                     return Ok(self.take(TokenKind::Text, index + 1));
                 }
                 _ => {}
@@ -355,6 +361,7 @@ impl<'a> Lexer<'a> {
 
 fn explain_unknown(character: char) -> String {
     let advice = match character {
+        '_' => return "이름은 영문자로 시작하세요. 밑줄(_)은 두 번째 글자부터 쓸 수 있습니다.".into(),
         '&' => "두 조건을 모두 볼 때는 and를 쓰세요.",
         '|' => "둘 가운데 하나만 볼 때는 or를 쓰세요.",
         '!' => "조건을 뒤집을 때는 not을, 다른지 볼 때는 !=를 쓰세요.",
@@ -370,7 +377,7 @@ fn explain_unknown(character: char) -> String {
         '÷' => "나누기는 /로 적으세요.",
         '₩' | '￦' => "금액은 10000원처럼 뒤에 원을 붙이세요.",
         _ if character.is_alphabetic() => {
-            "이름은 영문, 숫자, 밑줄로 쓰세요. 한글은 숫자 뒤의 단위와 배수에만 쓸 수 있습니다."
+            "이름은 영문자로 시작하고 그 뒤에는 영문자, 숫자, 밑줄을 쓰세요. 한글은 큰따옴표로 감싼 기준 종목 이름, 주석, 숫자 뒤의 단위와 배수에 쓸 수 있습니다."
         }
         _ => "지우거나 쓸 수 있는 기호로 바꾸세요.",
     };
@@ -384,7 +391,7 @@ fn explain_unknown(character: char) -> String {
     format!("쓸 수 없는 글자입니다: {character}. {advice}")
 }
 
-fn is_invisible(character: char) -> bool {
+pub(crate) fn is_invisible(character: char) -> bool {
     matches!(
         character,
         '\u{ad}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}'

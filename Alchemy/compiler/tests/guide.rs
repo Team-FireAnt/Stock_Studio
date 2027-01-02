@@ -27,7 +27,7 @@ fn codes(text: &str) -> Vec<&str> {
 
 /// 문장 하나를 매매 전략에 넣는다.
 fn trade(statement: &str) -> String {
-    format!("trade\nguard {{ stop_loss = 3% }}\non candle(1m) {{\n    {statement}\n}}\n")
+    format!("trade\nstop_loss = 3%\non candle(1m) {{\n    {statement}\n}}\n")
 }
 
 #[test]
@@ -137,7 +137,7 @@ fn every_value_and_unit_in_the_text_is_known() {
 #[test]
 fn every_mistake_reports_the_code_in_the_table() {
     let mistakes = rows(section("틀린 예")).collect::<Vec<_>>();
-    assert_eq!(mistakes.len(), 16);
+    assert_eq!(mistakes.len(), 17);
     for row in mistakes {
         let (code, expected) = (codes(row[0])[0], codes(row[1])[0]);
         match compile(&trade(code)) {

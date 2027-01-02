@@ -9,7 +9,7 @@ const HEADER: &str = "bar_close_time stock.ticker open high low close";
 /// 2분에 끝난 봉에서 `order`를 낸다. 1분 봉은 장의 첫 봉이라 비워 둔다.
 fn orders_at_two(order: &str) -> String {
     format!(
-        "guard {{ stop_loss = 30% }}
+        "stop_loss = 30%
 on candle(1m) {{
     if close == 105원 {{ {order} }}
 }}
@@ -51,7 +51,7 @@ fn a_limit_order_fills_at_its_price_or_better() {
         ["4 fill buy 10 100"]
     );
     // 파는 쪽은 거울처럼 같다. 손절을 부르지 않는 가격에서 본다.
-    let source = "guard { stop_loss = 30% }
+    let source = "stop_loss = 30%
 on candle(1m) {
     if close == 105원 { buy(10주) }
     if close == 106원 { sell(10주, 110원) }
@@ -153,7 +153,7 @@ fn the_limit_price_is_calculated_when_the_order_is_made() {
 
 #[test]
 fn a_waiting_order_blocks_another_one() {
-    let source = "guard { stop_loss = 30% }
+    let source = "stop_loss = 30%
 on candle(1m) {
     if close > 100원 { buy(10주, 90원) }
 }

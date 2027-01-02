@@ -378,7 +378,7 @@ mod tests {
     fn assembler(fields: &[&str], interval: &str) -> Assembler {
         let lines = fields.iter().enumerate();
         let lines = lines
-            .map(|(index, field)| format!("    value{index} = {field}\n    draw(value{index})\n"));
+            .map(|(index, field)| format!("    input{index} = {field}\n    draw(input{index})\n"));
         let source = format!(
             "chart\nleader = \"990010\"\non candle(1m) {{\n{}}}\n",
             lines.collect::<String>()

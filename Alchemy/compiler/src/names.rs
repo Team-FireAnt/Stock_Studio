@@ -135,7 +135,6 @@ mod tests {
     fn fixed_names_cannot_be_redefined() {
         for name in [
             "on",
-            "guard",
             "close",
             "stock",
             "sma",
@@ -154,8 +153,7 @@ mod tests {
         ] {
             assert!(is_reserved(name), "{name}");
         }
-        // 종류 이름은 첫 줄에서만 뜻이 있어 변수로 쓸 수 있다.
-        for name in ["chart", "trade", "평균", "Close", "leader_close"] {
+        for name in ["chart", "trade", "guard", "평균", "Close", "leader_close"] {
             assert!(!is_reserved(name), "{name}");
         }
     }

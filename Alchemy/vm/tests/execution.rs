@@ -7,7 +7,7 @@ use common::{
     table, values,
 };
 
-const BUY_ABOVE_AVERAGE: &str = "guard { stop_loss = 3% }
+const BUY_ABOVE_AVERAGE: &str = "stop_loss = 3%
 on candle(1m) {
     if close > sma(close[1], 3) { buy(10주) }
 }
@@ -15,7 +15,7 @@ on candle(1m) {
 
 /// 손절이 있는 전략 안에 줄을 넣는다.
 fn trade(lines: &str) -> String {
-    format!("guard {{ stop_loss = 30% }}\non candle(1m) {{\n    {lines}\n}}\n")
+    format!("stop_loss = 30%\non candle(1m) {{\n    {lines}\n}}\n")
 }
 
 #[test]
@@ -48,7 +48,7 @@ fn a_stop_loss_fills_at_the_next_open() {
 #[test]
 fn ordinary_sales_and_a_stop_loss_share_one_position() {
     // 명세 13.9의 9봉.
-    let source = "guard { stop_loss = 3% }
+    let source = "stop_loss = 3%
 on candle(1m) {
     moving = sma(close, 3)
     average = moving[1]
@@ -150,16 +150,16 @@ fn a_shared_variable_moves_an_indicator_once_a_bar() {
     for expression in ["ema(close, 3)", "rsi(close, 3)"] {
         let shared = format!(
             "on candle(1m) {{
-    result = {expression}
-    signal one = result > result[1]
-    signal two = result < result[1]
-    panel(\"box\") {{ draw(result) }}
-    panel(\"box\") {{ draw({expression}) }}
+    sample = {expression}
+    signal rising = sample > sample[1]
+    signal falling = sample < sample[1]
+    panel(\"Panel\") {{ draw(sample) }}
+    panel(\"Panel\") {{ draw({expression}) }}
 }}
 "
         );
         let lines = replay(&shared, &bars);
-        assert_eq!(plot(&lines, "result"), values(expression, &bars));
+        assert_eq!(plot(&lines, "sample"), values(expression, &bars));
     }
 }
 
@@ -521,7 +521,7 @@ fn dividing_by_zero_is_unknown_and_the_rest_goes_on() {
 #[test]
 fn cash_and_shares_always_add_up() {
     // A-01, A-07. 지어낸 가격으로 많이 사고판 뒤, 오간 돈을 모두 더하면 남은 현금과 같다.
-    let source = "guard { stop_loss = 2% }
+    let source = "stop_loss = 2%
 on candle(1m) {
     if close > sma(close[1], 3) { buy(7주) }
     if close < sma(close[1], 3) { sell(5주) }

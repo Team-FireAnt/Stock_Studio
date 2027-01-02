@@ -21,7 +21,7 @@ from tests.app.standins import CHIP, SHIP, FakeClaude, GraphServer, MarketServer
 EMPTY = "on candle(1m) {\n    \n}\n"
 TRADE = """\
 // 내 전략 {
-guard { stop_loss = 3% }  // 손절 on candle(1m) {
+stop_loss = 3%  // 손절 on candle(1m) {
 
 on candle(1m) {
     // 사는 조건
@@ -47,29 +47,29 @@ def say(source: str, *texts: str) -> Any:
 # --- 정해 둔 말 ---
 
 UNDERSTOOD = [
-    ("거래량이 평소의 3배를 넘은 구간을 노란색으로 칠해 줘", 'marker(volume > sma(volume[1], 20) * 3, "거래량 3배", "노랑", "원")'),
-    ("거래량이 평소의 2.5 배를 넘으면 빨간색으로 표시해주세요", 'marker(volume > sma(volume[1], 20) * 2.5, "거래량 2.5배", "빨강", "원")'),
-    ("거래량이 60봉 평균의 두 배 이상이면 알려 줘", "signal 거래량_2배 = volume >= sma(volume[1], 60) * 2"),
-    ("20봉 최고가를 넘으면 알려 줘", "signal 최고가_20봉_돌파 = close > highest(high[1], 20)"),
-    ("60분 최고가를 돌파하면 신호를 보내 줘", "signal 최고가_60봉_돌파 = close > highest(high[1], 60)"),
-    ("20봉 최저가를 깨면 차트에 표시해 줘", 'marker(close < lowest(low[1], 20), "20봉 최저가 이탈", "파랑", "아래")'),
-    ("1.5% 떨어지면 팔아 줘", "guard { stop_loss = 1.5% }"),
-    ("손절은 2퍼센트로 해 줘", "guard { stop_loss = 2% }"),
-    ("3% 오르면 팔아 줘", "if position.return_pct >= 3% { sell(position.shares) }"),
-    ("산 가격보다 7% 오르면 절반만 팔아 줘", "if position.return_pct >= 7% { sell(position.shares / 2) }"),
+    ("거래량이 평소의 3배를 넘은 구간을 노란색으로 칠해 줘", 'mark(volume > sma(volume[1], 20) * 3, "Volume 3x", "yellow", "circle")'),
+    ("거래량이 평소의 2.5 배를 넘으면 빨간색으로 표시해주세요", 'mark(volume > sma(volume[1], 20) * 2.5, "Volume 2.5x", "red", "circle")'),
+    ("거래량이 60봉 평균의 두 배 이상이면 알려 줘", "signal volume_2x = volume >= sma(volume[1], 60) * 2"),
+    ("20봉 최고가를 넘으면 알려 줘", "signal high_20_breakout = close > highest(high[1], 20)"),
+    ("60분 최고가를 돌파하면 신호를 보내 줘", "signal high_60_breakout = close > highest(high[1], 60)"),
+    ("20봉 최저가를 깨면 차트에 표시해 줘", 'mark(close < lowest(low[1], 20), "20 bar low breakdown", "blue", "down")'),
+    ("1.5% 떨어지면 팔아 줘", "stop_loss = 1.5%"),
+    ("손절은 2퍼센트로 해 줘", "stop_loss = 2%"),
+    ("3% 오르면 팔아 줘", "if my.ratio >= 3% { sell(all) }"),
+    ("산 가격보다 7% 오르면 절반만 팔아 줘", "if my.ratio >= 7% { sell(half) }"),
     ("20봉 최고가를 넘으면 10주 사고 3% 떨어지면 팔아 줘", "if close > highest(high[1], 20) { buy(10주) }"),
-    ("종가가 20봉 평균보다 높으면 알려 줘", "signal 평균_20봉_위 = close > sma(close, 20)"),
-    ("종가가 20봉 평균을 넘으면 알려 줘", "signal 평균_20봉_위 = crosses_above(close, sma(close, 20))"),
-    ("5봉과 20봉 골든크로스가 나면 표시해 줘", 'marker(crosses_above(sma(close, 5), sma(close, 20)), "5봉 평균이 20봉 평균 위", "빨강", "위")'),
-    ("RSI가 30 이하로 떨어지면 알려 줘", "signal RSI_30_아래 = rsi(close, 14)[1] > 30 and rsi(close, 14) <= 30"),
-    ("8만 5천원을 넘으면 알려 줘", "signal 가격_85000원_위 = close[1] <= 85000원 and close > 85000원"),
-    ("8만원이 되면 알려 줘", "signal 가격_80000원_도달 = (close[1] < 80000원 and high >= 80000원) or (close[1] > 80000원 and low <= 80000원)"),
-    ("전일보다 3% 오르면 알려 줘", "signal 전일보다_3퍼센트_상승 = change_from_prev_close_pct[1] < 3% and change_from_prev_close_pct >= 3%"),
-    ("20봉 최고가를 넘고 거래량이 평소의 2배를 넘으면 알려 줘", "signal 최고가_20봉_돌파_거래량_2배 = close > highest(high[1], 20) and volume > sma(volume[1], 20) * 2"),
-    ("20봉 최고가를 넘거나 거래량이 평소의 2배를 넘으면 알려 줘", "signal 최고가_20봉_돌파_거래량_2배 = close > highest(high[1], 20) or volume > sma(volume[1], 20) * 2"),
-    ("20봉 평균선을 초록색으로 그려 줘", 'plot(sma(close, 20), "초록")'),
+    ("종가가 20봉 평균보다 높으면 알려 줘", "signal sma_20_above = close > sma(close, 20)"),
+    ("종가가 20봉 평균을 넘으면 알려 줘", "signal sma_20_above = cross_up(close, sma(close, 20))"),
+    ("5봉과 20봉 골든크로스가 나면 표시해 줘", 'mark(cross_up(sma(close, 5), sma(close, 20)), "SMA 5 crosses above SMA 20", "red", "up")'),
+    ("RSI가 30 이하로 떨어지면 알려 줘", "signal RSI_30_below = rsi(close, 14)[1] > 30 and rsi(close, 14) <= 30"),
+    ("8만 5천원을 넘으면 알려 줘", "signal price_85000_above = close[1] <= 85000원 and close > 85000원"),
+    ("8만원이 되면 알려 줘", "signal touch_80000 = (close[1] < 80000원 and high >= 80000원) or (close[1] > 80000원 and low <= 80000원)"),
+    ("전일보다 3% 오르면 알려 줘", "signal daily_3_up = (close vs last.close)[1] < 3% and (close vs last.close) >= 3%"),
+    ("20봉 최고가를 넘고 거래량이 평소의 2배를 넘으면 알려 줘", "signal high_20_breakout_volume_2x = close > highest(high[1], 20) and volume > sma(volume[1], 20) * 2"),
+    ("20봉 최고가를 넘거나 거래량이 평소의 2배를 넘으면 알려 줘", "signal high_20_breakout_volume_2x = close > highest(high[1], 20) or volume > sma(volume[1], 20) * 2"),
+    ("20봉 평균선을 초록색으로 그려 줘", 'draw(sma(close, 20), "green")'),
     ("RSI를 그려 줘", 'panel("RSI") {'),
-    ("8만원에 선을 그어 줘", 'hline(80000원, "회색")'),
+    ("8만원에 선을 그어 줘", 'line(80000원, "gray")'),
 ]  # fmt: skip
 
 
@@ -95,8 +95,8 @@ async def test_all_of_that_code_passes_the_real_compiler() -> None:
 def test_the_rest_of_the_code_stays() -> None:
     assert say(TRADE, "1.5% 떨어지면 팔아 줘").source == TRADE.replace("stop_loss = 3%", "stop_loss = 1.5%")
     added = say(TRADE, "3% 오르면 팔아 줘").source
-    assert added == TRADE[:-2] + "    if position.return_pct >= 3% { sell(position.shares) }\n}\n"
-    assert say(added, "5% 오르면 팔아 줘").source == added.replace("return_pct >= 3%", "return_pct >= 5%")
+    assert added == TRADE[:-2] + "    if my.ratio >= 3% { sell(all) }\n}\n"
+    assert say(added, "5% 오르면 팔아 줘").source == added.replace("ratio >= 3%", "ratio >= 5%")
     marked = say(TRADE, "20봉 최고가를 넘으면 알려 줘", "20봉 최저가를 깨면 표시해 줘").source
     assert marked.startswith(TRADE[:-2])
     assert marked.count("\n") == TRADE.count("\n") + 2
@@ -110,8 +110,8 @@ def test_same_words_twice_change_nothing() -> None:
 
 
 def test_a_used_name_gets_a_number() -> None:
-    source = "on candle(1m) {\n    거래량_3배 = volume > 100주\n}\n"
-    assert "signal 거래량_3배_2 = " in say(source, "거래량이 평소의 3배를 넘으면 알려 줘").source
+    source = "on candle(1m) {\n    volume_3x = volume > 100주\n}\n"
+    assert "signal volume_3x_2 = " in say(source, "거래량이 평소의 3배를 넘으면 알려 줘").source
 
 
 def test_buying_asks_for_what_is_missing() -> None:
@@ -120,10 +120,10 @@ def test_buying_asks_for_what_is_missing() -> None:
     assert asked.source is None
     assert "손절" in asked.reply
     answered = say(EMPTY, "20봉 최고가를 넘으면 10주 사 줘", "3%").source
-    assert "guard { stop_loss = 3% }" in answered
+    assert "stop_loss = 3%" in answered
     assert "{ buy(10주) }" in answered
     both = say(EMPTY, "20봉 최고가를 넘으면 사 줘", "10주", "2.5% 떨어지면 팔아 줘").source
-    assert "guard { stop_loss = 2.5% }" in both
+    assert "stop_loss = 2.5%" in both
     assert "{ buy(10주) }" in both
     # 손절이 이미 있는 코드에는 묻지 않고 더한다
     assert "if close > highest(high[1], 20) { buy(7주) }" in say(TRADE, "20봉 최고가를 넘으면 7주 사 줘").source
@@ -225,9 +225,9 @@ async def claude(services: Services) -> Any:
 
 
 async def test_ai_answers_with_checked_code(me: Person, claude: FakeClaude) -> None:
-    claude.answers = [{"reply": "20봉 최고가를 넘으면 신호를 내게 했어요.", "source": "on candle(1m) {\n    signal 새 = close > open\n}\n"}]
+    claude.answers = [{"reply": "20봉 최고가를 넘으면 신호를 내게 했어요.", "source": "on candle(1m) {\n    signal fresh = close > open\n}\n"}]
     answer = await talk_to(me, "", "", "앞의 말", "앞의 답", "돌파하면 알려 줘", source=TRADE)
-    assert answer == {"reply": "20봉 최고가를 넘으면 신호를 내게 했어요.", "source": "on candle(1m) {\n    signal 새 = close > open\n}\n", "mode": "ai"}
+    assert answer == {"reply": "20봉 최고가를 넘으면 신호를 내게 했어요.", "source": "on candle(1m) {\n    signal fresh = close > open\n}\n", "mode": "ai"}
     asked = claude.asked[0]
     assert asked["model"] == config.AI_MODEL
     assert [message["role"] for message in asked["messages"]] == ["user", "assistant", "user"]  # 빈 말은 보내지 않는다
@@ -256,7 +256,7 @@ async def test_the_system_prompt_never_changes(me: Person, other: Person, claude
 
 
 async def test_ai_fixes_what_the_check_found(me: Person, claude: FakeClaude) -> None:
-    good = "on candle(1m) {\n    signal 새 = close > open\n}\n"
+    good = "on candle(1m) {\n    signal fresh = close > open\n}\n"
     claude.answers = [{"reply": "만들었어요.", "source": "틀린 코드"}, {"reply": "만들었어요.", "source": good}]
     assert (await talk_to(me, "만들어 줘"))["source"] == good
     first, second = claude.asked

@@ -13,13 +13,13 @@ use common::{
 };
 
 /// 앞 3봉의 평균을 넘으면 사고 아래로 내려가면 지정가로 절반을 판다. 결과의 모든 종류가 한 번씩 나온다.
-const EVERYTHING: &str = "guard { stop_loss = 2% }
+const EVERYTHING: &str = "stop_loss = 2%
 on candle(1m) {
     average = sma(close[1], 3)
     draw(average, \"red\")
     draw(close vs last.close)
     line(10000원, \"gray\")
-    mark(cross_up(close, average), \"up\", \"yellow\", \"circle\", low)
+    mark(cross_up(close, average), \"Up\", \"yellow\", \"circle\", low)
     signal above = close > average
     if close > average { buy(7주) }
     if close < average { sell(half, close + 20원, 2m) }
@@ -169,8 +169,8 @@ fn a_saved_module_runs_like_its_source() {
     let options = ["--json", "--cash", "200000"];
     for (name, version) in [("chart\n", 2), ("", 1)] {
         let source = match version {
-            2 => "chart\non candle(1m) {\n    width = stdev(close, 5)\n    draw(width)\n    signal wide = width > 50원\n}\n",
-            _ => "guard { stop_loss = 2% }\non candle(1m) {\n    signal rising = close > open\n    if close > sma(close[1], 3) { buy(7주) }\n}\n",
+            2 => "chart\non candle(1m) {\n    spread = stdev(close, 5)\n    draw(spread)\n    signal wide = spread > 50원\n}\n",
+            _ => "stop_loss = 2%\non candle(1m) {\n    signal up = close > open\n    if close > sma(close[1], 3) { buy(7주) }\n}\n",
         };
         let text = compile(source).unwrap().module.to_text();
         assert!(
@@ -212,7 +212,7 @@ fn a_saved_module_runs_like_its_source() {
 #[test]
 fn bars_come_in_the_order_of_their_closing_times() {
     // I01
-    let source = "on candle(1m) {\n    signal exists = close > 0원\n}\n";
+    let source = "on candle(1m) {\n    signal present = close > 0원\n}\n";
     let run = |rows: &[&str], options: &[&str]| {
         try_replay(
             source,
@@ -258,7 +258,7 @@ fn bars_come_in_the_order_of_their_closing_times() {
 #[test]
 fn a_bad_row_is_named_and_never_skipped() {
     let source =
-        "on candle(1m) {\n    signal exists = close > 0원 and volume > 0주 and stock.vi.active\n}\n";
+        "on candle(1m) {\n    signal present = close > 0원 and volume > 0주 and stock.vi.active\n}\n";
     let header = "bar_close_time\tclose\tvolume\tstock.vi.active\tmemo\n";
     let time = OPEN + 60;
     let check = |bars: &str, reason: &str| {
@@ -270,7 +270,7 @@ fn a_bad_row_is_named_and_never_skipped() {
         "\u{feff}{header}{time}\t100\t3\ttrue\t아무 말\r\n{}\t\t\t\t",
         time + 60
     );
-    assert_eq!(replay(source, &good), ["1 signal exists"]);
+    assert_eq!(replay(source, &good), ["1 signal present"]);
     for (cells, reason) in [
         ("{t}\t100\t3\ttrue", "열 개수가 첫 줄과 다릅니다"),
         ("{t}\t100\t3\ttrue\t\t", "열 개수가 첫 줄과 다릅니다"),
@@ -306,14 +306,14 @@ fn a_bad_row_is_named_and_never_skipped() {
         check(bars, reason);
     }
     // 시작한 시각이 있으면 봉의 길이가 전략과 맞는지 본다.
-    let source = "on candle(5m) {\n    signal exists = close > 0원\n}\n";
+    let source = "on candle(5m) {\n    signal present = close > 0원\n}\n";
     let bars = |start: i64| {
         format!(
             "bar_open_time\tbar_close_time\tclose\n{start}\t{}\t1\n",
             OPEN + 300
         )
     };
-    assert_eq!(replay(source, &bars(OPEN)), ["1 signal exists"]);
+    assert_eq!(replay(source, &bars(OPEN)), ["1 signal present"]);
     assert!(replay_error(source, &bars(OPEN + 240), &[]).contains("봉 길이가 전략 주기와"));
 }
 
@@ -407,7 +407,7 @@ fn options_are_checked_before_anything_runs() {
 
 #[test]
 fn a_failure_is_told_where_the_result_would_be() {
-    let wrong = "on candle(1m) {\n    draw(nothing)\n}\n";
+    let wrong = "on candle(1m) {\n    draw(unknown)\n}\n";
     let output = try_replay(wrong, "", &["--json"]);
     assert_eq!((output.code, output.stderr.as_str()), (Some(1), ""));
     assert_eq!(
@@ -418,7 +418,7 @@ fn a_failure_is_told_where_the_result_would_be() {
     assert!(replay_error(wrong, "", &[]).starts_with("2:10 E_NAME "));
 
     // 돌다가 멈추면 어느 종목의 어느 봉인지 적는다. 글자 출력에는 그 앞까지가 남는다.
-    let too_big = "on candle(1m) {\n    huge = close * 900000000\n    draw(huge)\n}\n";
+    let too_big = "on candle(1m) {\n    large = close * 900000000\n    draw(large)\n}\n";
     let bars = closes(&[102, 101, 100_000, 99]);
     let output = try_replay(too_big, &bars, &[]);
     assert_eq!(output.code, Some(1));
@@ -439,9 +439,7 @@ fn a_run_that_grows_too_big_stops_by_itself() {
         .map(|step| format!("sma(close + {step}원, 10000) < 1원"))
         .collect::<Vec<_>>()
         .join(" or ");
-    let long = &format!(
-        "guard {{ stop_loss = 3% }}\non candle(1m) {{\n    if {averages} {{ buy(1주) }}\n}}\n"
-    );
+    let long = &format!("stop_loss = 3%\non candle(1m) {{\n    if {averages} {{ buy(1주) }}\n}}\n");
     let rows = 1 << 16;
     let bars = closes(&vec![10_000; rows]);
     let fits = ["--json", "--memory-limit", "64"];
@@ -456,8 +454,8 @@ fn a_run_that_grows_too_big_stops_by_itself() {
 
     // 결과가 쌓이는 것도 센다.
     let noisy = "on candle(1m) {
-    signal one = close > 0원
-    signal two = close > 0원
+    signal first = close > 0원
+    signal second = close > 0원
 }
 ";
     let output = try_replay(noisy, &bars, &["--json", "--memory-limit", "1"]);
@@ -512,7 +510,7 @@ fn progress_never_mixes_with_the_result() {
 
 #[test]
 fn orders_and_counts_start_at_the_given_time() {
-    let source = "guard { stop_loss = 30% }
+    let source = "stop_loss = 30%
 on candle(1m) {
     average = sma(close[1], 3)
     signal above = close > average
@@ -552,7 +550,7 @@ on candle(1m) {
 
 #[test]
 fn a_trace_covers_only_the_requested_bars() {
-    let source = "guard { stop_loss = 3% }
+    let source = "stop_loss = 3%
 on candle(1m) {
     if close > open and close[2] > 100원 { buy(10주) }
 }

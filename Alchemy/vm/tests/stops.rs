@@ -13,7 +13,7 @@ const SIMULATED: [&str; 2] = ["--stop-mode", "trade_tick"];
 /// 가격이 9,000원을 넘으면 언제나 사려고 한다. 다시 사는 것이 막혔는지 잘 드러난다.
 fn always_buy(shares: i64) -> String {
     format!(
-        "guard {{ stop_loss = 3% }}
+        "stop_loss = 3%
 on candle(1m) {{
     if close > 9000원 {{ buy({shares}주) }}
 }}
@@ -344,7 +344,7 @@ fn bars_that_already_passed_change_nothing_while_running() {
 
 #[test]
 fn an_intent_carries_everything_the_account_needs() {
-    let source = "guard { stop_loss = 3% }
+    let source = "stop_loss = 3%
 on candle(1m) {
     if close > 9000원 and close > open { buy(10주, close - 10원, 5m) }
 }
@@ -406,7 +406,7 @@ fn messages_that_cannot_be_read_stop_the_run() {
 #[test]
 fn the_low_of_a_bar_is_used_only_when_asked() {
     // 명세 8.1의 bar_low_estimate. 100원에 샀고 손절가는 97원이다.
-    let source = "guard { stop_loss = 3% }
+    let source = "stop_loss = 3%
 on candle(1m) {
     if close == 100원 { buy(10주) }
 }
@@ -439,7 +439,7 @@ on candle(1m) {
 
 #[test]
 fn the_default_judges_the_close_of_each_bar() {
-    let source = "guard { stop_loss = 3% }
+    let source = "stop_loss = 3%
 on candle(1m) {
     if close == 100원 { buy(10주) }
 }
@@ -474,7 +474,7 @@ fn a_chart_cannot_send_orders() {
 #[test]
 fn a_stop_loss_survives_a_division_by_zero() {
     // X06. 시가와 종가가 같은 봉에서 사는 조건은 모름이 되지만, 그 봉에서 손절은 그대로 나간다.
-    let source = "guard { stop_loss = 3% }
+    let source = "stop_loss = 3%
 on candle(1m) {
     if (high - low) / (close - open) > 100% { buy(5주) }
 }

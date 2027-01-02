@@ -8,7 +8,7 @@ use common::{at, list, only, open_close, replay, replay_json, table, OPEN};
 const LINES: &str = "    average = sma(close, 2)
     draw(average, \"red\")
     signal above = close > average
-    mark(close > average, \"up\", \"yellow\", \"star\", low)
+    mark(close > average, \"Up\", \"yellow\", \"star\", low)
     line(100원, \"#123abc\")
 ";
 
@@ -17,9 +17,8 @@ fn a_chart_draws_the_same_as_a_trade_and_never_orders() {
     // X19
     let chart = format!("chart\non candle(1m) {{\n{LINES}}}\n");
     let trade = format!(
-        "trade\nguard {{ stop_loss = 3% }}\non candle(1m) {{\n{LINES}    if COND {{ buy(10주) }}\n}}\n"
-    )
-    .replace("COND", "close > average");
+        "trade\nstop_loss = 3%\non candle(1m) {{\n{LINES}    if close > average {{ buy(10주) }}\n}}\n"
+    );
     let bars = open_close(&[(100, 100), (100, 103), (102, 101), (101, 105), (105, 106)]);
     let run = |source: &str| replay_json(source, &bars, &["--cash", "100000"]);
     let (chart, trade) = (run(&chart), run(&trade));
@@ -49,10 +48,10 @@ fn styles_become_colours_and_shapes() {
     average = sma(close, 2)
     draw(average, \"blue\")
     line(100원)
-    mark(close > open, \"up\")
-    mark(close > open, \"down\", \"red\", \"down\", high)
+    mark(close > open, \"Up\")
+    mark(close > open, \"Down\", \"red\", \"down\", high)
     spread = high - low
-    panel(\"width\") {
+    panel(\"Spread\") {
         draw(spread, \"#00ff00\")
         line(1원, \"gray\")
     }
@@ -65,13 +64,13 @@ fn styles_become_colours_and_shapes() {
             "1 plot close 101",
             "1 plot average null #1E88E5 ",
             "1 hline 100  ",
-            "1 marker up  circle",
-            "1 marker down #E53935 down 101",
-            "1 plot spread 1 #00FF00 width",
-            "1 hline 1 #757575 width",
+            "1 marker Up  circle",
+            "1 marker Down #E53935 down 101",
+            "1 plot spread 1 #00FF00 Spread",
+            "1 hline 1 #757575 Spread",
             "2 plot close 99",
             "2 plot average 100 #1E88E5 ",
-            "2 plot spread 2 #00FF00 width",
+            "2 plot spread 2 #00FF00 Spread",
         ]
     );
 }
@@ -80,7 +79,7 @@ fn styles_become_colours_and_shapes() {
 fn drawings_can_be_left_out_without_changing_the_trades() {
     // I02
     let source = format!(
-        "guard {{ stop_loss = 3% }}\non candle(1m) {{\n{LINES}    if close > average {{ buy(10주) }}\n    if close < average {{ sell(5주) }}\n}}\n"
+        "stop_loss = 3%\non candle(1m) {{\n{LINES}    if close > average {{ buy(10주) }}\n    if close < average {{ sell(5주) }}\n}}\n"
     );
     let bars = [
         (100, 100),
@@ -172,11 +171,11 @@ fn a_file_has_no_trade_records() {
     let lines = replay(source, &table("bar_close_time", &["1", "2"]));
     assert_eq!(lines, ["1 plot bought_qty null", "2 plot bought_qty null"]);
     // 표식의 가격을 몰라도 표식은 남는다. 가격 자리만 비운다.
-    let source = "on candle(1m) {\n    mark(close > open, \"up\", \"\", \"\", close[1])\n}\n";
+    let source = "on candle(1m) {\n    mark(close > open, \"Up\", \"\", \"\", close[1])\n}\n";
     let source = source.replace(", \"\", \"\"", ", \"red\", \"up\"");
     let lines = replay(&source, &open_close(&[(1, 2), (1, 2)]));
     assert_eq!(
         only(&lines, &["marker"]),
-        ["1 marker up #E53935 up null", "2 marker up #E53935 up 2"]
+        ["1 marker Up #E53935 up null", "2 marker Up #E53935 up 2"]
     );
 }

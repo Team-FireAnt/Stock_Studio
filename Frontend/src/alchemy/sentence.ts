@@ -16,16 +16,16 @@ type Node =
   | { type: "two"; sign: string; left: Node; right: Node };
 
 const NAMES: Record<string, string> = {
-  close: "종가", open: "시가", high: "고가", low: "저가", volume: "거래량", traded_value: "거래대금",
-  prev_day_close: "전일 종가", reference_price: "기준가격", day_open: "오늘 시가", day_high: "오늘 고가", day_low: "오늘 저가",
-  day_volume: "오늘 거래량", day_traded_value: "오늘 거래대금", change_from_prev_close_pct: "전일 대비 등락률",
-  bar_open_time: "봉 시작 시각", bar_close_time: "봉 마감 시각", stock: "이 종목", "stock.ticker": "이 종목의 코드", "stock.exchange": "거래되는 곳",
+  close: "종가", open: "시가", high: "고가", low: "저가", volume: "거래량", value: "거래대금",
+  "last.close": "전일 종가", reference_price: "기준가격", "day.open": "오늘 시가", "day.high": "오늘 고가", "day.low": "오늘 저가",
+  "day.volume": "오늘 거래량", "day.value": "오늘 거래대금",
+  "bar.start": "봉 시작 시각", "bar.end": "봉 마감 시각", stock: "이 종목", "stock.code": "이 종목의 코드", "stock.exchange": "거래되는 곳",
   "stock.vi.active": "VI가 걸린 상태", "stock.vi.started": "VI가 걸림", "stock.vi.ended": "VI가 풀림",
   "market.name": "시장", "market.sidecar.started": "사이드카가 걸림", "market.sidecar.ended": "사이드카가 풀림", "market.sidecar.direction": "사이드카의 방향",
-  "leader.ticker": "기준 종목의 코드", "leader.close": "기준 종목의 종가", "leader.change_from_prev_close_pct": "기준 종목의 전일 대비 등락률",
+  "leader.code": "기준 종목의 코드", "leader.close": "기준 종목의 종가", "leader.last.close": "기준 종목의 전일 종가",
   "leader.suppliers": "기준 종목의 공급사", "leader.customers": "기준 종목의 고객사",
-  "position.shares": "보유 수량", "position.avg_entry_price": "평균 매수가", "position.return_pct": "수익률",
-  "fill.buy_shares": "산 수량", "fill.sell_shares": "판 수량", "fill.buy_price": "산 가격", "fill.sell_price": "판 가격",
+  "my.shares": "보유 수량", "my.avg_price": "평균 매수가", "my.ratio": "수익률",
+  "fill.buy_qty": "산 수량", "fill.sell_qty": "판 수량", "fill.buy_price": "산 가격", "fill.sell_price": "판 가격",
   true: "늘", false: "안 함",
 };
 
@@ -72,10 +72,11 @@ class Reader {
   private and = (): Node => this.chain(this.not, "and");
   private not = (): Node => (this.take("not") ? { type: "not", of: this.not() } : this.comparison());
   private comparison = (): Node => {
-    const left = this.sum();
+    const left = this.relative();
     const sign = this.sign([">=", "<=", "==", "!=", ">", "<"]);
-    return sign ? { type: "two", sign, left, right: this.sum() } : left;
+    return sign ? { type: "two", sign, left, right: this.relative() } : left;
   };
+  private relative = (): Node => this.chain(this.sum, "vs");
   private sum = (): Node => this.chain(this.product, "+", "-");
   private product = (): Node => this.chain(this.unary, "*", "/");
   private unary = (): Node => (this.take("-") ? { type: "minus", of: this.unary() } : this.atom());
@@ -157,6 +158,7 @@ class Writer {
   private two(sign: string, left: Node, right: Node): this {
     if (sign === "and") return this.put(left).text(", 그리고 ").put(right);
     if (sign === "or") return this.put(left).text(", 또는 ").put(right);
+    if (sign === "vs") return this.group(right).text(" 대비 ").group(left).text(" 변화율");
     const math = { "+": " + ", "-": " − ", "*": " × ", "/": " ÷ " }[sign];
     if (math) return this.group(left).text(math).group(right);
     this.put(left).josa("이", "가").text(" ").put(right);
@@ -182,11 +184,11 @@ class Writer {
       case "highest": return over("최고");
       case "lowest": return over("최저");
       case "rsi": return first.type === "name" && first.name === "close" ? this.text("RSI ").put(second) : this.put(first).text("의 RSI ").put(second);
-      case "crosses_above": return this.put(first).josa("이", "가").text(" ").put(second).josa("을", "를").text(" 위로 넘는 순간");
-      case "crosses_below": return this.put(first).josa("이", "가").text(" ").put(second).text(" 아래로 내려가는 순간");
+      case "cross_up": return this.put(first).josa("이", "가").text(" ").put(second).josa("을", "를").text(" 위로 넘는 순간");
+      case "cross_down": return this.put(first).josa("이", "가").text(" ").put(second).text(" 아래로 내려가는 순간");
       case "within": return this.put(second).text(" 안에 ").put(first);
-      case "contains_stock": return this.put(second).josa("이", "가").text(" ").put(first).text("임");
-      case "stock_count": return this.put(first).text("의 수");
+      case "has": return this.put(second).josa("이", "가").text(" ").put(first).text("임");
+      case "count": return this.put(first).text("의 수");
       default:
         this.text(`${name}(`);
         items.forEach((item, index) => (index ? this.text(", ") : this).put(item));

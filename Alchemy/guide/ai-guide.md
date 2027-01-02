@@ -19,10 +19,11 @@
 
 ```alchemy
 trade
-guard { stop_loss = 3% }
+stop_loss = 3%
 
 on candle(1m) {
-    average = sma(close, 20)
+    average = sma(close, 20) // 최근 20봉의 평균 종가
+    // 거래량 > 1000주 + 종가가 SMA를 상향 돌파 → 매수
     if cross_up(close, average) and volume > 1000주 {
         buy(10주)
     }
@@ -44,13 +45,15 @@ on candle(1m) {
 }
 ```
 
-- 순서는 `trade` 또는 `chart`, `leader`(필요할 때), `guard`(살 때), `on`이다. 첫 줄은 빼도 되지만 새로 쓸 때는 적는다.
+- 순서는 `trade` 또는 `chart`, `leader`(필요할 때), 매매 설정(매수 시 `stop_loss` 필수), `on`이다. 첫 줄은 빼도 되지만 새로 쓸 때는 적는다.
 - `on candle(1m)`은 1분봉을 쓴다. 주기는 파일에 하나만 분으로 적는다. 백테스트는 `1m` `5m` `15m` `30m` `60m`에서 봉이 끝날 때 판단한다.
 - 장중 매매는 `1m`을 쓴다. 매수·매도를 틱마다 판단할지 봉이 끝날 때 판단할지는 실행할 때 고른다. 둘 다 `on candle(1m)`으로 적는다. 틱마다 판단해도 `close[1]`은 직전 확정 봉의 종가다.
-- `guard`에는 `stop_loss`가 꼭 필요하다. `guard { stop_loss = 3% }`처럼 0% 초과 30% 이하로 적는다. 장중 손절은 매수·매도의 판단 시점과 관계없이 틱마다 확인한다. 손절을 `if`로 또 적지 않는다.
+- 매수할 때는 `on` 앞에 손절을 한 줄로 적는다. `stop_loss = 3%`처럼 0% 초과 30% 이하로 적는다. 장중 손절은 매수·매도의 판단 시점과 관계없이 틱마다 확인한다. 손절을 `if`로 또 적지 않는다.
 - `if` 안에는 `buy`와 `sell`만 쓴다. `else`는 없으니 반대 조건을 `if`로 하나 더 쓴다. `if` 안에 `if`를 넣지 않는다.
-- 이름은 한 번만 정하고, 정한 뒤에만 쓴다. 이름은 영문자 또는 밑줄로 시작하고 그 뒤에 숫자도 쓸 수 있다. 한글은 숫자에 붙는 단위와 배수에만 쓴다. 주석과 따옴표 안도 영문으로 쓴다. 값의 이름이나 함수 이름과 같으면 안 된다. `half`, `all`, `vs`, `my`, `last`, `day`, `bar`, `stop_loss`, `max_buys`도 변수와 신호 이름으로 쓸 수 없다.
-- 한 줄에 문장 하나를 쓴다. `//` 뒤는 설명이다. 줄 끝에 `;`를 붙이지 않는다.
+- 이름은 한 번만 정하고, 정한 뒤에만 쓴다. 이름은 영문자로 시작하고, 그 뒤에는 영문자·숫자·밑줄을 쓴다. `price`와 `ma_20`은 가능하고 `_price`와 `_`는 쓸 수 없다. 값의 이름이나 함수 이름과 같으면 안 된다. `half`, `all`, `vs`, `my`, `last`, `day`, `bar`, `stop_loss`, `max_buys`도 변수와 신호 이름으로 쓸 수 없다.
+- 한 줄에 문장 하나를 쓴다. 줄 끝에 `;`를 붙이지 않는다.
+- 문자열 밖의 `//` 뒤에는 어떤 문자든 쓸 수 있다. 컴파일러는 줄 끝까지 건너뛴다. 주석에 적은 조건과 주문은 실행되지 않는다.
+- 주석 밖의 한글은 `10주`, `8만원` 같은 단위·배수와 `leader` 선언의 종목명에만 쓴다. 표식, 색, 패널 제목 등 나머지 문자열에는 영문, 숫자, 공백과 ASCII 기호만 쓴다.
 
 ## 값
 
@@ -141,14 +144,12 @@ on candle(1m) {
 | 500,000원 미만 | 500원 |
 | 500,000원 이상 | 1,000원 |
 
-가진 종목을 더 사려면 `guard`에 `max_buys`를 적는다. 아래는 10주씩 세 번까지 산다.
+가진 종목을 더 사려면 `on` 앞에 `stop_loss`와 `max_buys`를 한 줄씩 적는다. 아래는 10주씩 세 번까지 산다.
 
 ```alchemy
 trade
-guard {
-    stop_loss = 3%
-    max_buys = 3
-}
+stop_loss = 3%
+max_buys = 3
 
 on candle(1m) {
     if cross_up(close, sma(close, 20)) { buy(10주) }
@@ -166,7 +167,7 @@ on candle(1m) {
 ```alchemy
 trade
 leader = "990010"
-guard { stop_loss = 3% }
+stop_loss = 3%
 
 on candle(1m) {
     is_supplier = has(leader.suppliers, stock)
@@ -174,8 +175,9 @@ on candle(1m) {
 }
 ```
 
-- `leader` 오른쪽에는 여섯 글자 종목 코드가 온다. `990010`은 설명에만 쓰는 없는 종목이다.
-- 종목 코드를 기억으로 적지 않는다. 받은 코드가 없으면 묻는다. 회사 이름을 적으면 코드로 바꿔 준다는 안내를 받았으면 이름을 적는다.
+- `leader`에는 `leader = "삼성전자"`처럼 정확한 종목명이나 `leader = "005930"`처럼 여섯 글자 종목 코드를 큰따옴표 안에 적는다. 예제의 `990010`은 가상 코드다.
+- 사용자가 준 전체 종목명이 종목 목록에서 코드 하나와 일치할 때만 그 코드를 쓴다. 이름의 일부만 있거나 동명 종목이 여럿이면 시장과 코드를 보여 주고 선택을 요청한다. 목록이 없으면 코드를 묻는다. 코드를 기억으로 추정하지 않는다.
+- 저장·재생에는 이름이 확정된 코드 형태의 소스를 쓴다. `leader.공급사`는 허용하지 않는다. 관계는 영문으로 쓴다.
 - `leader.close`는 기준 종목의 종가, `leader.last.close`는 그 종목의 전 거래일 종가다. 현재 실행용 코드에서는 이 값을 따로 읽지 않는다.  `leader.close vs leader.last.close`는 전 거래일보다 오르내린 비율이다.
 - `leader.suppliers`는 기준 종목에 납품하는 회사들, `leader.customers`는 기준 종목이 납품하는 회사들이다. 방향을 바꾸지 않는다.
 - `has(leader.suppliers, stock)`은 지금 종목이 그 안에 있으면 참이다. 둘째 자리에는 언제나 `stock`을 쓴다. `count(leader.customers)`는 회사의 수다.
@@ -211,7 +213,7 @@ on candle(1m) {
 
 ```alchemy
 trade
-guard { stop_loss = 3% }
+stop_loss = 3%
 
 on candle(1m) {
     breakout = cross_up(close, sma(close, 20))
@@ -224,7 +226,7 @@ on candle(1m) {
 
 ```alchemy
 trade
-guard { stop_loss = 3% }
+stop_loss = 3%
 
 on candle(1m) {
     if close > highest(high[1], 20) and volume >= sma(volume[1], 20) * 2 {
@@ -237,7 +239,7 @@ on candle(1m) {
 
 ```alchemy
 trade
-guard { stop_loss = 2% }
+stop_loss = 2%
 
 on candle(1m) {
     rise = close vs last.close
@@ -250,7 +252,7 @@ on candle(1m) {
 
 ```alchemy
 trade
-guard { stop_loss = 3% }
+stop_loss = 3%
 
 on candle(1m) {
     average = sma(close, 20)
@@ -263,7 +265,7 @@ on candle(1m) {
 
 ```alchemy
 trade
-guard { stop_loss = 4% }
+stop_loss = 4%
 
 on candle(1m) {
     rsi14 = rsi(close, 14)
@@ -323,6 +325,7 @@ on candle(1m) {
 | `if close > open { buy(100만원) }` | `E_UNIT` | 금액으로는 살 수 없다. 몇 주를 살지 되묻는다 |
 | `if close > open { buy(10) }` | `E_UNIT` | `buy(10주)` |
 | `if close > open { draw(close) }` | `E_CALL` | `if` 안에는 `buy`와 `sell`만 쓴다. 표시는 `mark(조건, …)`로 한다 |
+| `_price = close` | `E_LEX` | `avg_price = close`처럼 영문자로 시작한다 |
 | `signal a = close > 80000` | `E_UNIT` | `80000원` |
 | `signal a = close > volume` | `E_UNIT` | 가격과 거래량은 견줄 수 없다 |
 | `signal a = cross_up(close, 80000원)` | `E_UNIT` | `close[1] <= 80000원 and close > 80000원` |

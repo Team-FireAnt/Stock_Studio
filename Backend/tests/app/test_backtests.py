@@ -158,7 +158,7 @@ async def test_code_that_cannot_run_is_refused(me: Person, services: Services) -
     refused = await me.post("/api/backtests", request("틀린 코드"), 422)
     assert refused["error"]["code"] == "bad_source"
     assert refused["check"]["errors"]
-    assert (await me.post("/api/backtests", request("plot(close)"), 422))["error"]["code"] == "chart_strategy"
+    assert (await me.post("/api/backtests", request("draw(close)"), 422))["error"]["code"] == "chart_strategy"
     three = "on candle(3m) { buy(1주) }"
     services.alchemy.answers[three] = {"interval": "3m", "unsupported_modes": [{"mode": "backtest", "reason": "interval_unavailable"}]}
     assert "봉 길이" in (await me.post("/api/backtests", request(three), 422))["error"]["message"]

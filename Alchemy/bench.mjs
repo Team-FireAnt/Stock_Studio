@@ -70,7 +70,7 @@ function timeProgram(name, source, table, options) {
 }
 
 const TRADE = `trade
-guard { stop_loss = 3% }
+stop_loss = 3%
 
 on candle(1m) {
     if close > highest(high[1], 20) and volume > sma(volume[1], 20) * 1.5 { buy(10주) }
@@ -102,7 +102,7 @@ timeProgram("1종목 97,500봉, highest(high, 5000)", LONG, one, []);
 /** 서버가 켜 둔 것처럼 열 종목의 봉을 1분치씩 넣는다. 답이 모두 올 때까지의 시간과 프로그램이 쓰는 메모리를 잰다. */
 async function timeStream(name, conditions, minutes) {
   const strategy = path.join(scratch, "strategy.alc");
-  writeFileSync(strategy, `guard { stop_loss = 3% }\non candle(1m) {\n    if ${conditions} { buy(10주) }\n}\n`);
+  writeFileSync(strategy, `stop_loss = 3%\non candle(1m) {\n    if ${conditions} { buy(10주) }\n}\n`);
   const child = spawn(path.join(here, "target/release/alchemy-vm"), [strategy, "--stream", "--external-fills", "--no-drawings"], { stdio: ["pipe", "pipe", "inherit"] });
   let waiting = 0;
   let told;
@@ -157,7 +157,7 @@ on candle(1m) {
         draw(macd)
         draw(ema(macd, 9))
     }
-    panel("거래량") {
+    panel("Volume") {
         draw(sma(volume, 20))
     }
 }

@@ -52,7 +52,7 @@ export function indicatorName(indicator: Indicator): string {
   return length === null ? label : `${label} ${indicator.length}`;
 }
 
-/** 켜 둔 지표를 코드 하나로 적는다. 선의 차례가 코드의 plot 차례와 같다. */
+/** 켜 둔 지표를 코드 하나로 적는다. 선의 차례가 코드의 draw 차례와 같다. */
 export function composeIndicators(indicators: Indicator[], intraday: boolean): IndicatorProgram {
   const lines: IndicatorLine[] = [];
   const panes: PaneSpec[] = [];
@@ -67,7 +67,7 @@ export function composeIndicators(indicators: Indicator[], intraday: boolean): I
   };
   const line = (variable: string, item: Omit<IndicatorLine, "id">) => {
     lines.push({ id: variable, ...item });
-    return `plot(${variable})`;
+    return `draw(${variable})`;
   };
   const panel = (title: string, inside: string[]) => body.push(`    panel("${title}") {`, ...inside.map((text) => `        ${text}`), "    }");
 
@@ -91,9 +91,9 @@ export function composeIndicators(indicators: Indicator[], intraday: boolean): I
         skipped.push("VWAP은 분봉에서만 그려요.");
         continue;
       }
-      body.push(`    ${line(define("day_traded_value / day_volume"), { ...price, name, color })}`);
+      body.push(`    ${line(define("day.value / day.volume"), { ...price, name, color })}`);
     } else if (kind === "volume") {
-      panel("거래량", [line(define(`sma(volume, ${length})`), { indicator: id, pane: VOLUME_PANE, unit: "주", name: "평균", color })]);
+      panel("Volume", [line(define(`sma(volume, ${length})`), { indicator: id, pane: VOLUME_PANE, unit: "주", name: "평균", color })]);
     } else if (kind === "rsi") {
       const pane = `rsi:${id}`;
       panes.push({ id: pane, title: name, weight: 0.24, range: [0, 100], format: (value) => number(value, 0) });

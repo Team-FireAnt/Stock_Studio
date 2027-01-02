@@ -12,10 +12,10 @@ const card = (text: string, values: [string, string][] = [], kind = "buy"): Cond
 describe("코드 색칠", () => {
   it("낱말의 종류를 가린다", () => {
     expect(kinds("on candle(1m) {")).toEqual([["on", "keyword"], ["candle", "function"], ["(", "sign"], ["1", "number"], ["m", "unit"], [")", "sign"], ["{", "sign"]]);
-    expect(kinds("    기준선 = sma(close[1], 20)").slice(0, 4)).toEqual([["기준선", "definition"], ["=", "sign"], ["sma", "function"], ["(", "sign"]]);
-    expect(kinds("signal breakout = 기준선")).toEqual([["signal", "keyword"], ["breakout", "definition"], ["=", "sign"], ["기준선", "name"]]);
-    expect(kinds("if leader.change_from_prev_close_pct >= 3% { buy(10주) } // 사기").map(([, kind]) => kind)).toEqual(
-      ["keyword", "field", "sign", "sign", "number", "unit", "sign", "output", "sign", "number", "unit", "sign", "sign", "comment"],
+    expect(kinds("    base = sma(close[1], 20)").slice(0, 4)).toEqual([["base", "definition"], ["=", "sign"], ["sma", "function"], ["(", "sign"]]);
+    expect(kinds("signal breakout = base")).toEqual([["signal", "keyword"], ["breakout", "definition"], ["=", "sign"], ["base", "name"]]);
+    expect(kinds("if leader.close vs leader.last.close >= 3% { buy(10주) } // 사기").map(([, kind]) => kind)).toEqual(
+      ["keyword", "field", "keyword", "field", "sign", "sign", "number", "unit", "sign", "output", "sign", "number", "unit", "sign", "sign", "comment"],
     );
     expect(kinds('leader = "990050"')).toEqual([["leader", "keyword"], ["=", "sign"], ['"990050"', "string"]]);
   });
@@ -25,12 +25,12 @@ describe("코드 색칠", () => {
     }
   });
   it("한 줄을 빠짐없이 덮는다", () => {
-    const line = '  marker(close > open, "양\\"봉", "빨강") // 끝';
+    const line = '  mark(close > open, "양\\"봉", "빨강") // 끝';
     expect(tokenizeLine(line).map((token) => token.text).join("")).toBe(line);
     expect(readToken('"닫지 않은 글', 0).end).toBe(8);
   });
   it("점으로 이어진 이름은 통째로 찾는다", () => {
-    expect(wordAt("if position.return_pct >= 5%", 15)?.text).toBe("position.return_pct");
+    expect(wordAt("if my.ratio >= 5%", 7)?.text).toBe("my.ratio");
     expect(wordAt("if x", 2)).toBeNull();
   });
   it("사전에 같은 낱말이 두 번 있지 않다", () => {
@@ -57,9 +57,10 @@ describe("조건 카드의 문장", () => {
   it.each([
     [card("close > sma(close[1], 3)", [["1", ""], ["3", ""]]), "종가가 1봉 전 종가의 3봉 평균보다 높음"],
     [card("rsi(close, 14) < 30", [["14", ""], ["30", ""]]), "RSI 14가 30보다 낮음"],
-    [card("position.return_pct >= 5%", [["5", "%"]], "sell"), "수익률이 5% 이상"],
-    [card("crosses_above(ema(close, 12), ema(close, 26))", [["12", ""], ["26", ""]]), "종가의 12봉 지수평균이 종가의 26봉 지수평균을 위로 넘는 순간"],
-    [card("contains_stock(leader.suppliers, stock)"), "이 종목이 기준 종목의 공급사임"],
+    [card("close vs last.close >= 3%", [["3", "%"]]), "전일 종가 대비 종가 변화율이 3% 이상"],
+    [card("my.ratio >= 5%", [["5", "%"]], "sell"), "수익률이 5% 이상"],
+    [card("cross_up(ema(close, 12), ema(close, 26))", [["12", ""], ["26", ""]]), "종가의 12봉 지수평균이 종가의 26봉 지수평균을 위로 넘는 순간"],
+    [card("has(leader.suppliers, stock)"), "이 종목이 기준 종목의 공급사임"],
     [card("volume > sma(volume, 20) * 1.5", [["20", ""], ["1.5", ""]]), "거래량이 거래량의 20봉 평균 × 1.5보다 높음"],
     [card("within(stock.vi.started, 5m)", [["5", "m"]]), "5m 안에 VI가 걸림"],
     [card("not (close > open) and close[2] != 1000원", [["2", ""], ["1000", "원"]]), "(종가가 시가보다 높음)가 아님, 그리고 2봉 전 종가가 1000원과 다름"],

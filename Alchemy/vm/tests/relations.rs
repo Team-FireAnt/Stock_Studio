@@ -10,13 +10,13 @@ use common::{list, only, plot, replay, replay_error, replay_with, stream, table,
 
 /// 기준 종목 990010이 오른 봉에서 990020이 공급사인지 본다.
 const STRATEGY: &str = "leader = \"990010\"
-guard { stop_loss = 3% }
+stop_loss = 3%
 on candle(1m) {
     supplier = has(leader.suppliers, stock)
     signal is_supplier = supplier
     signal not_supplier = not supplier
-    total = count(leader.suppliers)
-    draw(total)
+    num = count(leader.suppliers)
+    draw(num)
     if supplier { buy(10주) }
 }
 ";
@@ -69,7 +69,7 @@ fn an_unknown_relation_is_not_the_same_as_none() {
             "4 intent buy 10 strategy"
         ]
     );
-    assert_eq!(plot(&lines, "total"), ["null", "0", "1", "1", "null"]);
+    assert_eq!(plot(&lines, "num"), ["null", "0", "1", "1", "null"]);
 }
 
 #[test]
@@ -137,7 +137,7 @@ fn the_server_is_asked_once_for_every_closing_time() {
             "4 signal not_supplier"
         ]
     );
-    assert_eq!(plot(&lines, "total"), ["1", "1", "null", "0"]);
+    assert_eq!(plot(&lines, "num"), ["1", "1", "null", "0"]);
     // 봉이 끝난 때까지 알려진 관계만 묻는다. 두 번째 종목은 같은 답을 쓴다.
     let asked = questions.try_iter().collect::<Vec<_>>();
     let expected = [1, 2, 3].map(|minute| format!("SUPPLIERS 990010 {}", OPEN + 60 * minute));

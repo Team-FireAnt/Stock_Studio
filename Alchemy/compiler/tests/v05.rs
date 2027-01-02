@@ -57,8 +57,7 @@ fn sell_shortcuts_only_replace_the_quantity() {
             };
             assert_eq!(plan(short), plan(expanded));
         }
-        let buy =
-            format!("guard {{ stop_loss = 3% }}\non candle(1m) {{ if true {{ buy({short}) }} }}");
+        let buy = format!("stop_loss = 3%\non candle(1m) {{ if true {{ buy({short}) }} }}");
         assert_eq!(compile(&buy).unwrap_err().code, "E_UNIT");
     }
 }
@@ -111,7 +110,7 @@ fn only_current_calls_are_supported() {
 }
 
 #[test]
-fn korean_units_do_not_allow_korean_source_text() {
+fn korean_units_do_not_allow_korean_names_or_strings() {
     for input in ["10주", "8만원", "1.5억", "2천주", "1m"] {
         compile(&format!("on candle(1m) {{ ma_20 = {input} }}")).unwrap();
     }
@@ -125,7 +124,7 @@ fn korean_units_do_not_allow_korean_source_text() {
         "panel(\"가격\") { draw(close) }",
         "draw(close, \"파랑\")",
         "mark(close > open, \"10주\")",
-        "// 전일",
+        r#"mark(true, "// 전일")"#,
         "x = leader.공급사",
     ] {
         let error = compile(&format!("on candle(1m) {{\n{line}\n}}")).unwrap_err();

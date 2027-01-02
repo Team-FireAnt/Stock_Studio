@@ -164,7 +164,7 @@ async def test_what_people_made_stays(site: Site, database: db.Database, now: Fa
     now.set(TRADING_DAY, 10, 5)
     late = await site.join("늦은손님")
     names = ["가", "나", "다"]
-    made = [await late.post("/api/strategies", {"name": name, "source": "on candle(1m) { plot close }"}) for name in names]
+    made = [await late.post("/api/strategies", {"name": name, "source": "on candle(1m) { draw(close) }"}) for name in names]
     await late.put("/api/watchlist", {"codes": [SHIP, CHIP]})
     post = await late.post("/api/share", {"title": "글", "description": "", "strategy_id": made[0]["id"], "backtest_id": None})
     talks = f"/api/community/{CHIP}/posts"

@@ -65,18 +65,18 @@ def on_bar(bars, i, held, entry): 함수를 만들어. 봉이 끝날 때마다 �
 ```text
 한국 주식 1분봉 전략을 Alchemy로 써 줘. 설명 없이 코드만 줘. 아래에 없는 문법은 쓰지 마.
 
-guard { stop_loss = 3% }          // 매수가 있으면 필수, on보다 앞에
+stop_loss = 3%                    // 매수가 있으면 필수, on보다 앞에
 on candle(1m) {                   // 봉이 끝날 때마다 실행
     ma = sma(close, 20)           // 변수, 20봉 평균
-    plot(ma)                      // 차트에 선
+    draw(ma)                      // 차트에 선
     signal strong = close > ma    // 조건이 참이면 알림
-    if crosses_above(close, ma) and volume > 1만주 {
+    if cross_up(close, ma) and volume > 1만주 {
         buy(10주)                 // if 안에는 buy, sell만
     }
 }
 
-- 값: open high low close volume traded_value(그 봉의 거래대금) change_from_prev_close_pct(전일 대비 등락률)
-- 함수: sma highest lowest crosses_above crosses_below
+- 값: open high low close volume value(그 봉의 거래대금) close vs last.close(전일 대비 등락률)
+- 함수: sma highest lowest cross_up cross_down
 - close[1]은 1봉 전 값. 음수는 쓸 수 없다.
 - 단위: 5천원, 3만원, 1억, 10주, 3%. 원과 원, 주와 주끼리만 비교한다.
 - 연산: + - * / > >= < <= == != and or not
@@ -174,9 +174,9 @@ def on_bar(bars, i, held, entry):
 Alchemy
 
 ```text
-guard { stop_loss = 3% }
+stop_loss = 3%
 on candle(1m) {
-    if crosses_above(close, sma(close, 20)) {
+    if cross_up(close, sma(close, 20)) {
         buy(10주)
     }
 }
@@ -202,7 +202,7 @@ def on_bar(bars, i, held, entry):
 Alchemy
 
 ```text
-guard { stop_loss = 3% }
+stop_loss = 3%
 on candle(1m) {
     if close > sma(close, 20) {
         buy(10주)
@@ -239,7 +239,7 @@ def on_bar(bars, i, held, entry):
 Alchemy
 
 ```text
-guard { stop_loss = 3% }
+stop_loss = 3%
 on candle(1m) {
     if close > highest(high[1], 20) and volume >= sma(volume[1], 20) * 2 {
         buy(10주)
@@ -272,9 +272,9 @@ def on_bar(bars, i, held, entry):
 Alchemy
 
 ```text
-guard { stop_loss = 2% }
+stop_loss = 2%
 on candle(1m) {
-    if traded_value >= 5억 and close > close[1] {
+    if value >= 5억 and close > close[1] {
         buy(10주)
     }
 }
@@ -302,9 +302,9 @@ def on_bar(bars, i, held, entry):
 Alchemy
 
 ```text
-guard { stop_loss = 3% }
+stop_loss = 3%
 on candle(1m) {
-    if change_from_prev_close_pct >= 3% {
+    if close vs last.close >= 3% {
         buy(10주)
     }
 }
@@ -334,7 +334,7 @@ Alchemy
 
 ```text
 on candle(1m) {
-    if crosses_below(sma(close, 5), sma(close, 20)) {
+    if cross_down(sma(close, 5), sma(close, 20)) {
         sell(10주)
     }
 }
@@ -391,7 +391,7 @@ Alchemy
 
 ```text
 on candle(1m) {
-    plot(sma(close, 20))
+    draw(sma(close, 20))
 }
 ```
 
@@ -426,7 +426,7 @@ def on_bar(bars, i, held, entry):
 Alchemy
 
 ```text
-guard { stop_loss = 3% }
+stop_loss = 3%
 on candle(1m) {
     if close > close[1] and close[1] > close[2] and close[2] > close[3] {
         buy(10주)

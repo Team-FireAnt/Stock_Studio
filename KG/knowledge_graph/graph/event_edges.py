@@ -5,6 +5,7 @@
 """
 
 from collections.abc import Iterable, Iterator, Sequence
+from dataclasses import replace
 
 import numpy as np
 
@@ -25,9 +26,12 @@ from knowledge_graph.graph.edges import (
 from knowledge_graph.graph.event_lookup import (
     find_first_known,
     find_many_first_known,
+    find_related_events,
     find_scores,
+    has_current_scores,
 )
 from knowledge_graph.graph.graph import SUBJECT, Graph
+from knowledge_graph.graph.news_scores import calculate_news_scores
 from knowledge_graph.graph.versioned_table import VersionedTable
 
 # ---------------------------------------------------------------------------
@@ -54,10 +58,41 @@ def find_news_edges(
             edge for place, edge in enumerate(edges) if place not in grouped
         ],
         ISSUE_EDGE: [
-            _create_issue_edge(center, issue, members)
+            _create_scored_issue_edge(center, issue, members)
             for issue, members in issues.items()
         ],
     }
+
+
+def find_related_news(graph: Graph, center: Node, at: int) -> list[Edge]:
+    """다른 회사가 주인공이고 이 회사에 연관 점수가 있는 사건.
+
+    `news_min_score`를 넘는 것만이다. 큰 고객사라면 연관 점수가 있는 사건이
+    수천 개라서 넘지 못하는 것은 선으로 만들지도 않는다.
+    """
+    events, strengths = find_related_events(graph, center.number, at)
+    scores = calculate_news_scores(graph, events, strengths, at)
+    is_shown = scores >= graph.parameters.find(at).news_min_score
+    events = events[is_shown]
+    return [
+        Edge(
+            start=Node(EVENT, event),
+            end=center,
+            kind=RELATED_EDGE,
+            strength=strength,
+            known_at=known_at,
+            latest_at=known_at,
+            news_score=score,
+        )
+        for event, strength, score, known_at in zip(
+            events.tolist(),
+            strengths[is_shown].tolist(),
+            scores[is_shown].tolist(),
+            find_many_first_known(graph, events).tolist(),
+            strict=True,
+        )
+        if has_current_scores(graph, event, at)
+    ]
 
 
 def find_event_edges(
@@ -146,6 +181,8 @@ def _find_center_links(graph: Graph, center: Node, at: int) -> list[Edge]:
     known_places, _ = graph.events.find_many_rows("event", events, at)
     events = events[np.unique(known_places)]
     first_known = find_many_first_known(graph, events)
+    # 주인공의 연관 점수는 늘 1이다(명세 8.1)
+    scores = calculate_news_scores(graph, events, np.ones(len(events)), at)
     return [
         Edge(
             start=Node(EVENT, event),
@@ -154,9 +191,13 @@ def _find_center_links(graph: Graph, center: Node, at: int) -> list[Edge]:
             known_at=linked_at[event],
             latest_at=latest_at,
             link_rows=tuple(link_rows[event]),
+            news_score=score,
         )
-        for event, latest_at in zip(
-            events.tolist(), first_known.tolist(), strict=True
+        for event, latest_at, score in zip(
+            events.tolist(),
+            first_known.tolist(),
+            scores.tolist(),
+            strict=True,
         )
     ]
 
@@ -168,6 +209,18 @@ def _list_pairs(
     return zip(
         table[first][rows].tolist(), table[second][rows].tolist(), strict=True
     )
+
+
+def _create_scored_issue_edge(
+    center: Node, issue: int, members: Sequence[Edge]
+) -> Edge:
+    """이슈의 점수는 그 안에서 가장 큰 소식의 것이다.
+
+    기사를 모두 더하면 작은 일이 오래 이어진 이슈가 늘 앞에 온다.
+    """
+    edge = _create_issue_edge(center, issue, members)
+    scores = [member.news_score or 0.0 for member in members]
+    return replace(edge, news_score=max(scores))
 
 
 def _find_event_links(graph: Graph, event: int, at: int) -> list[Edge]:

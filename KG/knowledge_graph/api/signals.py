@@ -19,6 +19,7 @@ from knowledge_graph.graph.edges import (
     THEME_NODE,
     Node,
 )
+from knowledge_graph.graph.event_lookup import find_scores
 from knowledge_graph.graph.follower import AppliedRows
 from knowledge_graph.graph.graph import AddedRows, Graph
 
@@ -83,6 +84,7 @@ def create_signal(
     nodes = {
         *(Node(COMPANY, company) for company in applied.companies),
         *_find_written_nodes(graph, added),
+        *_find_related_nodes(graph, added, at),
         *_find_gap_nodes(graph, added.gap_companies, at),
     }
     return Signal(frozenset(nodes), last_change) if nodes else None
@@ -122,6 +124,22 @@ def _find_written_nodes(graph: Graph, added: AddedRows) -> Iterator[Node]:
         for column, kind in columns.items():
             numbers = np.unique(graph.tables[table][column][rows]).tolist()
             yield from (Node(kind, item) for item in numbers if item >= 0)
+
+
+def _find_related_nodes(
+    graph: Graph, added: AddedRows, at: int
+) -> Iterator[Node]:
+    """기사가 붙거나 점수가 바뀌면 연관된 회사의 화면도 달라진다."""
+    events = {
+        event
+        for name in ("event_sources", "event_scores")
+        for event in graph.tables[name]["event"][
+            list(added.find(name))
+        ].tolist()
+    }
+    for event in events:
+        for item in find_scores(graph, event, at):
+            yield Node(COMPANY, item.company)
 
 
 def _find_gap_nodes(

@@ -6,13 +6,12 @@ use std::path::PathBuf;
 use alchemy_module::fixed::{parse_decimal, SCALE};
 use alchemy_vm::account::Costs;
 use alchemy_vm::plan::Plan;
-use alchemy_vm::report::Report;
-use alchemy_vm::runner::{Execution, Runner, Settings, StopMode, TraceRequest};
+use alchemy_vm::runner::{Execution, Settings, StopMode, TraceRequest};
 
 const MEGABYTE: usize = 1 << 20;
 
 pub const USAGE: &str = "사용법:
-  alchemy-vm STRATEGY BARS [--json [--hits] [--progress] [--no-drawings] [--no-signals]] [--halts FILE] [공통]
+  alchemy-vm STRATEGY BARS [--json [--hits] [--after MINUTES] [--progress] [--no-drawings] [--no-signals]] [--halts FILE] [공통]
   alchemy-vm STRATEGY --stream [--external-fills] [--no-drawings] [--no-signals] [공통]
 STRATEGY는 .alc면 소스이고, 다른 이름이면 저장한 모듈이다. BARS는 끝난 봉의 TSV 파일이다.
 공통:
@@ -25,6 +24,7 @@ STRATEGY는 .alc면 소스이고, 다른 이름이면 저장한 모듈이다. BA
 파일 모드:
   --json          결과를 JSON 하나로 적는다. 없으면 탭으로 나눈 줄로 적는다
   --hits          조건마다 맞은 봉의 수를 더한다
+  --after MINUTES  신호가 맞은 뒤 이만큼 지났을 때의 수익률을 더한다. 여러 종목을 섞어 넣을 수 있다
   --progress      표준 오류에 progress 0.42처럼 적는다
   --halts FILE    거래정지 기록으로 체결되지 못한 까닭을 가린다
 장중:
@@ -63,6 +63,8 @@ pub enum Mode {
 #[derive(Clone, Copy, Default)]
 pub struct JsonOptions {
     pub hits: bool,
+    /// 신호가 맞고 몇 분 뒤의 수익률을 셈할지.
+    pub after_minutes: Option<i64>,
     pub progress: bool,
 }
 
@@ -90,6 +92,9 @@ impl Arguments {
             match name.as_str() {
                 "--json" if !is_stream => is_json = true,
                 "--hits" if !is_stream => json.hits = true,
+                "--after" if !is_stream => {
+                    json.after_minutes = Some(parse_minutes(&value("분")?)?);
+                }
                 "--progress" if !is_stream => json.progress = true,
                 // 정지 기록은 켤 때 한 번만 읽어서 장중에 생긴 정지를 알 수 없다.
                 "--halts" if !is_stream => halts = Some(PathBuf::from(value("파일 이름")?)),
@@ -125,8 +130,8 @@ impl Arguments {
                 "--no-drawings와 --no-signals는 --json이나 --stream과 함께 써야 합니다.".into(),
             );
         }
-        if (json.hits || json.progress) && !is_json {
-            return Err("--hits와 --progress는 --json과 함께 써야 합니다.".into());
+        if (json.hits || json.progress || json.after_minutes.is_some()) && !is_json {
+            return Err("--hits, --after, --progress는 --json과 함께 써야 합니다.".into());
         }
         if cash.is_none() && (fee_pct.is_some() || tax_pct.is_some()) {
             return Err("--fee와 --tax는 --cash와 함께 써야 합니다.".into());
@@ -169,10 +174,17 @@ impl Arguments {
         matches!(self.mode, Mode::Stream { is_external: true })
     }
 
+    pub fn after_minutes(&self) -> Option<i64> {
+        match self.mode {
+            Mode::File { json, .. } => json.and_then(|json| json.after_minutes),
+            Mode::Stream { .. } => None,
+        }
+    }
+
     /// 실행 하나가 서버의 메모리를 다 쓰지 못하게 한다(명세 11.1).
-    pub fn check_memory(&self, runner: &Runner, report: &Report) -> Result<(), String> {
+    pub fn check_memory(&self, used: usize) -> Result<(), String> {
         match self.memory_limit {
-            Some(limit) if runner.bytes() + report.bytes() > limit => Err(format!(
+            Some(limit) if used > limit => Err(format!(
                 "메모리를 {}MB 넘게 써서 멈췄습니다. 종목 수, 기간, 지표의 길이 가운데 하나를 줄이세요.",
                 limit / MEGABYTE
             )),
@@ -182,7 +194,7 @@ impl Arguments {
 
     /// 여러 종목의 봉을 섞어 받는지.
     pub fn allows_many_stocks(&self) -> bool {
-        self.cash.is_some() || self.is_external()
+        self.cash.is_some() || self.is_external() || self.after_minutes().is_some()
     }
 
     pub fn settings(&self, plan: &Plan) -> Settings {
@@ -227,6 +239,11 @@ fn parse_megabytes(text: &str) -> Result<usize, String> {
     limit
         .and_then(|limit| limit.checked_mul(MEGABYTE))
         .ok_or_else(|| format!("--memory-limit에는 0보다 큰 MB가 필요합니다: {text}"))
+}
+
+fn parse_minutes(text: &str) -> Result<i64, String> {
+    text.parse()
+        .map_err(|_| format!("--after에는 몇 분인지 정수로 적어야 합니다: {text}"))
 }
 
 fn parse_time(text: &str) -> Result<i64, String> {

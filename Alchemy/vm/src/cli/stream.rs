@@ -59,6 +59,7 @@ pub fn run(arguments: &Arguments, plan: Plan) -> Result<(), Failure> {
                 let options = TableOptions {
                     allows_many_stocks: arguments.allows_many_stocks(),
                     needs_code: arguments.allows_many_stocks(),
+                    needs_prices: false,
                     asks_graph: stream.relations.asks_graph(),
                 };
                 table = Some(Table::new(line, &stream.plan, &mut stream.runner, options)?);
@@ -124,7 +125,7 @@ impl Stream<'_> {
             self.report.set_equity(bar.close_time, equity);
         }
         self.arguments
-            .check_memory(&self.runner, &self.report)
+            .check_memory(self.runner.bytes() + self.report.bytes())
             .map_err(|error| at_bar(&self.runner, stock, &bar, row, &error))?;
         let conditions = match self.is_external {
             true => self.explain(),

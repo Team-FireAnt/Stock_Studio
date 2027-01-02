@@ -24,6 +24,8 @@ pub struct TableOptions {
     pub allows_many_stocks: bool,
     /// 종목마다 나누거나 거래정지를 찾으려면 종목 코드가 있어야 한다.
     pub needs_code: bool,
+    /// 전략이 쓰지 않아도 시가와 종가를 읽는다.
+    pub needs_prices: bool,
     /// 관계를 서버에 물으므로 표에서 읽지 않는다.
     pub asks_graph: bool,
 }
@@ -117,6 +119,9 @@ impl Table {
         }
         if options.needs_code {
             required.insert("stock.ticker");
+        }
+        if options.needs_prices {
+            required.extend(["open", "close"]);
         }
         if runner.settings().stop_mode == StopMode::BarLowEstimate
             && plan.module.stop_loss.is_some()

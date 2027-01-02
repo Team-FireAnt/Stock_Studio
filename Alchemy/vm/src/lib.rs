@@ -9,6 +9,7 @@ pub mod events;
 pub mod halts;
 pub mod indicators;
 pub mod orders;
+pub mod outcomes;
 pub mod plan;
 pub mod report;
 pub mod runner;

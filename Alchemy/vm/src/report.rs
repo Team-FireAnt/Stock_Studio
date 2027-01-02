@@ -14,6 +14,7 @@ use alchemy_module::{Output, StrategyKind, Unit};
 use crate::account::Holding;
 use crate::events::{Event, Fill, Trace, UnfilledOrder, When};
 use crate::orders::{Condition, ConditionSource, Order};
+use crate::outcomes::{Outcomes, Tally};
 use crate::plan::Plan;
 use crate::runner::{Execution, Runner};
 
@@ -49,6 +50,8 @@ struct Lines {
 pub struct Extras<'e> {
     /// 조건마다 맞은 봉의 수(`--hits`).
     pub hits: bool,
+    /// 신호가 맞은 뒤의 수익률(`--after`).
+    pub outcomes: Option<&'e Outcomes>,
     /// 이 종목이 기다리는 주문(명세 10.6).
     pub pending_of: Option<usize>,
     /// 이번 줄의 주문 의도와 취소 요청을 적는다(`--external-fills`).
@@ -276,6 +279,9 @@ impl Report {
         }
         if extras.hits {
             pen.hits();
+        }
+        if let Some(outcomes) = extras.outcomes {
+            pen.outcomes(outcomes);
         }
         pen.writer.end_object();
     }
@@ -631,6 +637,29 @@ impl Pen<'_, '_> {
             self.writer.end_object();
         }
         self.conditions(&order.conditions);
+    }
+
+    fn outcomes(&mut self, outcomes: &Outcomes) {
+        self.writer.key("after_signals");
+        self.writer.begin_object();
+        self.integer("minutes", outcomes.minutes());
+        self.list("signals", outcomes.signals(), |pen, signal| {
+            pen.text("name", &signal.name);
+            pen.tally(&signal.tally);
+            pen.value("median_pct", signal.median(), Unit::Percent);
+        });
+        self.writer.key("baseline");
+        self.writer.begin_object();
+        self.tally(outcomes.baseline());
+        self.writer.end_object();
+        self.writer.end_object();
+    }
+
+    fn tally(&mut self, tally: &Tally) {
+        self.integer("count", tally.count);
+        self.integer("excluded", tally.excluded);
+        self.value("mean_pct", tally.mean(), Unit::Percent);
+        self.value("rise_pct", tally.rise_ratio(), Unit::Percent);
     }
 
     fn hits(&mut self) {

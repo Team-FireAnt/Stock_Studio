@@ -60,6 +60,14 @@ target/release/alchemy-vm examples/06-buy-with-stop-loss.alc bars.tsv
 
 `--json`을 붙이면 결과가 JSON 하나로 나온다. 필요한 열은 코드마다 다르고 `check --json`의 `required_fields`에 있다. 옵션은 `alchemy-vm --help`에 있다. 끝날 때의 값은 0 성공, 1 실패, 2 사용법 오류다.
 
+### 신호가 맞은 뒤 얼마나 움직였는지 보기
+
+```bash
+target/release/alchemy-vm STRATEGY BARS --json --no-drawings --no-signals --after 10
+```
+
+`signal`마다 맞은 횟수와 10분 뒤의 평균, 가운데값, 오른 비율을 `after_signals`에 적고, 아무 때나 샀을 때(`baseline`)와 함께 보여 준다. 여러 종목의 봉을 섞어 넣을 수 있다. 세는 규칙은 명세 10.11에 있다.
+
 ### 장중에 켜 두기
 
 `--stream --external-fills`로 켜면 VM은 체결을 흉내 내지 않고 하려는 주문(`intents`)만 낸다. 체결, 시장 체결가, 보유는 봉 사이에 JSON 줄로 넣는다. 줄의 모양은 `docs/interfaces.md` 5장에 있고, 거기에 없는 칸은 `결정-기록.md` 4번에 있다.
@@ -90,7 +98,7 @@ alchemy.evaluate({ source, code, bars: [bars] });   // 선, 표식, 마지막 �
 ## 시험
 
 ```bash
-cargo test --locked                       # Rust 시험 184개
+cargo test --locked                       # Rust 시험 193개
 node --test browser/alchemy.test.js       # 브라우저 시험 26개. ./build.sh 다음에 돌린다
 cargo clippy --workspace --all-targets    # 경고가 없어야 한다
 cargo fmt --all --check
@@ -112,6 +120,7 @@ cargo fmt --all --check
 | 손절과 장중 실행: 8.3의 표, X06, X12, X15, X19의 마지막, S-04, T-02, T-03 | `vm/tests/stops.rs` |
 | 나눠 사기: 7.3의 표, X03 | `vm/tests/buys.rs` |
 | 만들어지는 봉으로 사고팔기: 명세 8.5, X27, X28 | `vm/tests/forming.rs` |
+| 신호가 맞은 뒤의 수익률: 명세 10.11, X29, X30 | `vm/tests/outcomes.rs` |
 | 차트 전략과 매매 기록: X19, X21, I02 | `vm/tests/chart.rs` |
 | 회사 관계: G01, G03, X05의 관계 부분, S-02 | `vm/tests/relations.rs` |
 | G02 | `vm/src/assemble.rs` |

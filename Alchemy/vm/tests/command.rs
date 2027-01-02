@@ -329,6 +329,15 @@ fn options_are_checked_before_anything_runs() {
         ),
         (&[missing, missing, "--hits"], "--json과 함께"),
         (&[missing, missing, "--progress"], "--json과 함께"),
+        (&[missing, missing, "--after", "5"], "--json과 함께"),
+        (
+            &[missing, missing, "--json", "--after", "잠깐"],
+            "몇 분인지 정수로",
+        ),
+        (
+            &[missing, "--stream", "--after", "5"],
+            "쓸 수 없는 옵션입니다",
+        ),
         (
             &[missing, missing, "--no-drawings"],
             "--json이나 --stream과 함께",

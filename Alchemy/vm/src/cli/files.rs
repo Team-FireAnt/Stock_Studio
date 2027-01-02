@@ -8,6 +8,7 @@ use std::sync::Arc;
 use alchemy_module::json::JsonWriter;
 use alchemy_vm::events::Event;
 use alchemy_vm::halts::Halts;
+use alchemy_vm::outcomes::Outcomes;
 use alchemy_vm::plan::Plan;
 use alchemy_vm::report::{Extras, Failure, Report};
 use alchemy_vm::runner::{Runner, View};
@@ -30,11 +31,16 @@ pub fn run(arguments: &Arguments, plan: Plan, files: &Files<'_>) -> Result<(), F
     let halts = files.halts.map(read_halts).transpose()?;
     let needs_code = arguments.allows_many_stocks() || halts.is_some();
     let mut runner = Runner::new(Arc::clone(&plan), arguments.settings(&plan), halts);
+    let mut outcomes = arguments
+        .after_minutes()
+        .map(|minutes| Outcomes::new(&plan, minutes))
+        .transpose()?;
     let mut relations = Relations::new(arguments, &plan);
     let mut input = Input::open(files.bars)?;
     let options = TableOptions {
         allows_many_stocks: arguments.allows_many_stocks(),
         needs_code,
+        needs_prices: outcomes.is_some(),
         asks_graph: relations.asks_graph(),
     };
     if !input.next()? {
@@ -54,6 +60,12 @@ pub fn run(arguments: &Arguments, plan: Plan, files: &Files<'_>) -> Result<(), F
         runner
             .push(stock, &bar, &mut view)
             .map_err(|error| at_bar(&runner, stock, &bar, input.row, &error))?;
+        if let Some(outcomes) = &mut outcomes {
+            let counts = runner.settings().allows_orders(&bar);
+            outcomes
+                .add_bar(stock, &bar, &view.cells, counts)
+                .map_err(|error| at_bar(&runner, stock, &bar, input.row, &error))?;
+        }
         let number = input.row - 1;
         if numbers.len() <= stock {
             numbers.resize(stock + 1, 0);
@@ -64,8 +76,9 @@ pub fn run(arguments: &Arguments, plan: Plan, files: &Files<'_>) -> Result<(), F
             if let Some(equity) = runner.equity() {
                 report.set_equity(bar.close_time, equity);
             }
+            let kept = outcomes.as_ref().map_or(0, Outcomes::bytes);
             arguments
-                .check_memory(&runner, report)
+                .check_memory(runner.bytes() + report.bytes() + kept)
                 .map_err(|error| at_bar(&runner, stock, &bar, input.row, &error))?;
         }
         if let Some(told) = &mut progress {
@@ -76,7 +89,15 @@ pub fn run(arguments: &Arguments, plan: Plan, files: &Files<'_>) -> Result<(), F
         let time = runner.last_close_time(stock).unwrap_or_default();
         sink.add_bar(stock, numbers[stock], time, &mut vec![event])?;
     }
-    sink.finish(&runner, files.json.unwrap_or_default())?;
+    if let Some(outcomes) = &mut outcomes {
+        outcomes.finish();
+    }
+    let extras = Extras {
+        hits: files.json.is_some_and(|json| json.hits),
+        outcomes: outcomes.as_ref(),
+        ..Extras::default()
+    };
+    sink.finish(&runner, extras)?;
     Ok(())
 }
 
@@ -178,16 +199,12 @@ impl Sink {
         }
     }
 
-    fn finish(self, runner: &Runner, json: JsonOptions) -> Result<(), String> {
+    fn finish(self, runner: &Runner, extras: Extras<'_>) -> Result<(), String> {
         match self {
             Self::Text { mut output, .. } => output.flush().map_err(cannot_write),
             Self::Json(report) => {
                 let mut output = BufWriter::new(io::stdout().lock());
                 let mut writer = JsonWriter::with_sink(&mut output);
-                let extras = Extras {
-                    hits: json.hits,
-                    ..Extras::default()
-                };
                 report.write(&mut writer, runner, extras);
                 writer.end_line();
                 writer.finish().map_err(cannot_write)

@@ -439,6 +439,78 @@ fn a_refused_stop_is_tried_again_at_the_end_of_the_bar() {
 }
 
 #[test]
+fn a_bar_that_closed_before_the_refusal_does_not_retry_the_stop() {
+    // 09:02:01에 손절하고 09:02:02에 거절된 뒤, 09:02에 끝난 봉이 늦게 온다.
+    let lines = [
+        bar(1, 10_000),
+        position(8, 10_000),
+        tick(121, 9_700, 1),
+        closed(2, 122, "rejected"),
+        bar(2, 9_600),
+        tick(123, 9_600, 2),
+        bar(3, 9_900),
+    ];
+    assert_eq!(
+        external(&always_buy(5), &lines)[2..],
+        ["2 sell 8 stop_loss", "", "", "", "3 sell 8 stop_loss"]
+    );
+}
+
+#[test]
+fn a_stop_never_sells_shares_that_another_sale_may_still_sell() {
+    // 지정가 매도를 거둬 달라고 했는데 답이 없다. 그 매도는 아직 체결될 수 있다.
+    let selling = |shares: i64| {
+        format!(
+            "stop_loss = 3%
+on candle(1m) {{
+    if close > 9000원 {{ sell({shares}주, 11000원, 60m) }}
+}}
+"
+        )
+    };
+    let started = [
+        position(10, 10_000),
+        bar(1, 10_000),
+        tick(70, 9_700, 1),
+        bar(2, 9_600),
+        bar(3, 9_600),
+    ];
+    // 10주가 모두 그 매도에 걸려 있으면 더 내지 않고, 거둬졌을 때 판다.
+    let lines = [&started[..], &[closed(1, 190, "cancelled")]].concat();
+    assert_eq!(
+        external(&selling(10), &lines),
+        [
+            "",
+            "1 sell 10 strategy",
+            "cancel 1 stop_loss",
+            "",
+            "",
+            "2 sell 10 stop_loss"
+        ]
+    );
+    // 4주만 걸려 있으면 나머지 6주를 먼저 판다. 그 4주는 그 매도가 끝난 뒤 남은 만큼만 판다.
+    let later = [
+        filled(2, 181, 6, 9_600),
+        filled(1, 182, 1, 11_000),
+        closed(1, 183, "cancelled"),
+    ];
+    let lines = [&started[..], &later].concat();
+    assert_eq!(
+        external(&selling(4), &lines),
+        [
+            "",
+            "1 sell 4 strategy",
+            "cancel 1 stop_loss",
+            "",
+            "2 sell 6 stop_loss",
+            "",
+            "",
+            "3 sell 3 stop_loss"
+        ]
+    );
+}
+
+#[test]
 fn bars_that_already_passed_change_nothing_while_running() {
     // S-04. 다시 온 봉, 더 앞선 봉, 다른 종목의 늦은 봉을 받아도 꺼지지 않고 상태도 그대로다.
     let other = |minute: i64| bar(minute, 9_900).replace("990010", "990020");

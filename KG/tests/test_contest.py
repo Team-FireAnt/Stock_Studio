@@ -42,10 +42,10 @@ from knowledge_graph.measuring.materials import Materials
 from knowledge_graph.measuring.periods import MOCK_EXAM, Period
 from knowledge_graph.measuring.supply_scale import (
     SupplyLine,
-    choose_scale,
     create_scale_graph,
     read_supply_lines,
 )
+from knowledge_graph.measuring.value_trials import choose_value
 from knowledge_graph.moments import HOUR, find_day_start
 from knowledge_graph.parameters import Parameters
 from knowledge_graph.storage.graph_rows import read_graph_rows
@@ -253,7 +253,7 @@ def test_scale_changes_only_when_better(
     now_used = 0.3 if chosen == 0.3 else 0.25
     if now_used != 0.3:
         practice, mock = {**practice, 0.25: 7}, {**mock, 0.25: 5}
-    assert choose_scale(practice, mock, now_used) == chosen
+    assert choose_value(practice, mock, now_used) == chosen
 
 
 # ---------------------------------------------------------------------------

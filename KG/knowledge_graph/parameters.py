@@ -90,12 +90,24 @@ class Parameters:
     max_hops: int = field(
         default=2, metadata={"meaning": "몇 칸까지 따라갈까"}
     )
+    max_hops_choices: Sequence[int] = field(
+        default=(1, 2),
+        metadata={"meaning": "더함. max_hops를 고를 때 해 볼 값들"},
+    )
     supply_unknown_strength: float = field(
         default=0.1,
         metadata={
             "meaning": "공시에 금액이나 매출이 없을 때 공급의 굵기",
             "most": 1.0,
             "can_be_zero": True,
+        },
+    )
+    supply_unknown_choices: Sequence[float] = field(
+        default=(0.05, 0.1, 0.2, 0.3),
+        metadata={
+            "meaning": "더함. supply_unknown_strength를 고를 때 해 볼 값들. "
+            "0은 있는 관계를 없애는 셈이라 받지 않는다",
+            "most": 1.0,
         },
     )
     mentioned_score: float = field(

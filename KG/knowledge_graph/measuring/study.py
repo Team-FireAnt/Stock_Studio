@@ -9,22 +9,18 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from knowledge_graph.building.people_choices import RelationStatus
-from knowledge_graph.graph.graph import Graph
 from knowledge_graph.measuring.contest import ContestResult
 from knowledge_graph.measuring.contest_runner import (
     HOP_DECAY,
     KIND_VALUE,
     LEARNED_NAMES,
+    MAX_HOPS,
     SUPPLY_SCALE,
+    SUPPLY_UNKNOWN,
     OutsideContest,
     compete,
     compete_outside,
-    count_contest,
     create_equal_graph,
-    create_value_graph,
-    find_linked_events,
-    list_events,
-    pick_all,
     set_equal_values,
 )
 from knowledge_graph.measuring.hop_groups import ONE_HOP, TWO_HOPS, HopFinder
@@ -45,7 +41,7 @@ from knowledge_graph.measuring.relation_gap import (
     summarize_gaps,
 )
 from knowledge_graph.measuring.study_plan import StudyPlan
-from knowledge_graph.measuring.supply_scale import choose_scale
+from knowledge_graph.measuring.value_trials import ValueTrial, try_value
 
 # ---------------------------------------------------------------------------
 # 공개: 다른 모듈이 가져다 쓴다. 모양을 바꾸려면 팀과 먼저 정한다.
@@ -62,24 +58,6 @@ class HopResult:
 
 
 @dataclass(frozen=True)
-class ScaleTrial:
-    """한 구간에서, 굵기 기준마다 맞힌 수."""
-
-    period: Period
-    event_count: int
-    hits: Mapping[float, float]
-
-
-@dataclass(frozen=True)
-class ScaleResult:
-    """`chosen`이 None이면 사건이 모자라 고르지 못한 것이다."""
-
-    practice: ScaleTrial
-    mock: ScaleTrial
-    chosen: float | None
-
-
-@dataclass(frozen=True)
 class Proposal:
     """승인을 기다리는 것. 지금 쓰는 것과 달라지는 것만 들어 있다."""
 
@@ -89,15 +67,16 @@ class Proposal:
 
 @dataclass(frozen=True)
 class Study:
-    """`learned`는 고른 세 값이다. 똑같은 값을 이기지 못했으면 버린다.
+    """`learned`는 고른 다섯 값이다. 똑같은 값을 이기지 못했으면 버린다.
 
+    `trials`는 후보를 바꿔 가며 겨뤄 고른 값들이다. 고른 차례대로다.
     `outside`가 None이면 바깥 AI와는 겨루지 않은 것이다.
     """
 
     plan: StudyPlan
     results: tuple[KindResult, ...]
     hops: HopResult
-    scales: ScaleResult
+    trials: tuple[ValueTrial, ...]
     learned: Mapping[str, Any]
     contest: ContestResult
     outside: OutsideContest | None
@@ -109,23 +88,26 @@ def run_study(materials: Materials, plan: StudyPlan) -> Study:
     results = _measure_all_kinds(materials, plan)
     statuses = {result.kind: result.status for result in results}
     hops = _measure_hops(materials, plan.practice, statuses)
-    scales = _try_scales(materials, plan, statuses)
+    equal = set_equal_values(parameters)
+    scale = try_value(materials, plan, statuses, equal, SUPPLY_SCALE)
     found = {
         KIND_VALUE: find_kind_values(results, parameters),
         HOP_DECAY: hops.decay,
-        SUPPLY_SCALE: scales.chosen,
+        SUPPLY_SCALE: scale.chosen,
     }
     # 자료가 모자라 못 정한 것은 지금 값을 그대로 쓴다
-    learned = {
+    first = {
         name: getattr(parameters, name) if value is None else value
         for name, value in found.items()
     }
+    others = _try_in_turn(materials, plan, statuses, first)
+    learned = {**first, **{trial.name: trial.settled for trial in others}}
     contest = compete(materials, plan.mock, learned, statuses)
     return Study(
         plan=plan,
         results=results,
         hops=hops,
-        scales=scales,
+        trials=(scale, *others),
         learned=learned,
         contest=contest,
         outside=compete_outside(materials, plan.mock, learned, statuses),
@@ -194,42 +176,23 @@ def _measure_hops(
     return HopResult(one_hop, two_hops, decay)
 
 
-def _try_scales(
-    materials: Materials, plan: StudyPlan, statuses: Mapping[str, str]
-) -> ScaleResult:
-    """굵기 기준만 바꿔 가며 겨룬다. 나머지는 똑같은 값이다."""
-    equal = set_equal_values(materials.parameters)
-    now = materials.parameters.supply_strength_scale
-    graphs = {
-        scale: create_value_graph(
-            materials, replace(equal, supply_strength_scale=scale), statuses
-        )
-        for scale in sorted({*equal.supply_scale_choices, now})
-    }
-    practice = _try_period(materials, plan.practice, graphs)
-    mock = _try_period(materials, plan.mock, graphs)
-    count = min(practice.event_count, mock.event_count)
-    if count < equal.benchmark_event_count:
-        return ScaleResult(practice, mock, chosen=None)
-    chosen = choose_scale(practice.hits, mock.hits, now)
-    return ScaleResult(practice, mock, chosen)
+def _try_in_turn(
+    materials: Materials,
+    plan: StudyPlan,
+    statuses: Mapping[str, str],
+    first: Mapping[str, Any],
+) -> list[ValueTrial]:
+    """먼저 정한 세 값을 쓰면서 나머지를 하나씩 고른다.
 
-
-def _try_period(
-    materials: Materials, period: Period, graphs: Mapping[float, Graph]
-) -> ScaleTrial:
-    # 기준이 가장 작을 때 선이 가장 굵어서 가장 멀리까지 이어진다
-    widest = graphs[min(graphs)]
-    events = find_linked_events(
-        materials, widest, list_events(materials, period)
-    )
-    picks = {
-        str(scale): pick_all(materials, graph, events)
-        for scale, graph in graphs.items()
-    }
-    counted = count_contest(materials, events, picks)
-    hits = {scale: counted.hits[str(scale)] for scale in graphs}
-    return ScaleTrial(period, len(events), hits)
+    뒤의 것은 앞의 것까지 정한 값으로 겨룬다.
+    """
+    base = replace(materials.parameters, **first)
+    trials = []
+    for name in (MAX_HOPS, SUPPLY_UNKNOWN):
+        trial = try_value(materials, plan, statuses, base, name)
+        trials.append(trial)
+        base = replace(base, **{name: trial.settled})
+    return trials
 
 
 def _find_new_statuses(

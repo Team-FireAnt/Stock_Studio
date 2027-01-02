@@ -43,7 +43,15 @@ from knowledge_graph.trading_calendar import find_regular_close
 KIND_VALUE = "relation_kind_value"
 HOP_DECAY = "hop_decay"
 SUPPLY_SCALE = "supply_strength_scale"
-LEARNED_NAMES = (KIND_VALUE, HOP_DECAY, SUPPLY_SCALE)
+MAX_HOPS = "max_hops"
+SUPPLY_UNKNOWN = "supply_unknown_strength"
+LEARNED_NAMES = (
+    KIND_VALUE,
+    HOP_DECAY,
+    SUPPLY_SCALE,
+    MAX_HOPS,
+    SUPPLY_UNKNOWN,
+)
 
 
 @dataclass(frozen=True)
@@ -168,7 +176,7 @@ def count_contest(
 
 
 def set_equal_values(parameters: Parameters) -> Parameters:
-    """학습하지 않은 값. 모든 관계가 1이고 나머지 둘은 시작값이다."""
+    """학습하지 않은 값. 모든 관계가 1이고 나머지 넷은 시작값이다."""
     start = Parameters()
     return replace(
         parameters, **{name: getattr(start, name) for name in LEARNED_NAMES}

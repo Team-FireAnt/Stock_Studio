@@ -127,7 +127,7 @@ def test_too_few_events_propose_no_values() -> None:
     """이겼는지 졌는지 모른다. 지금 쓰는 값을 그대로 둔다."""
     materials = _create_planted(benchmark_event_count=1_000_000)
     study = run_study(materials, _PLAN)
-    assert study.scales.chosen is None
+    assert [trial.chosen for trial in study.trials] == [None] * 3
     assert study.proposal.values == {}
     assert study.proposal.statuses
 

@@ -9,12 +9,18 @@ from dataclasses import asdict
 from typing import Any
 
 from knowledge_graph.measuring.contest import OUTSIDE, ContestResult
-from knowledge_graph.measuring.contest_runner import OutsideContest
+from knowledge_graph.measuring.contest_runner import (
+    MAX_HOPS,
+    SUPPLY_SCALE,
+    SUPPLY_UNKNOWN,
+    OutsideContest,
+)
 from knowledge_graph.measuring.kind_result import PeriodResult
 from knowledge_graph.measuring.materials import Materials
 from knowledge_graph.measuring.periods import PRACTICE, Period
 from knowledge_graph.measuring.relation_gap import GapSummary
-from knowledge_graph.measuring.study import ScaleTrial, Study
+from knowledge_graph.measuring.study import Study
+from knowledge_graph.measuring.value_trials import PeriodTrial, ValueTrial
 from knowledge_graph.parameters import MEASURING_NAMES, Parameters
 from knowledge_graph.storage.experiment_rows import Experiment
 
@@ -29,6 +35,8 @@ WHAT_SPLIT = "기간 나누기"
 WHAT_KIND = "관계의 쓸모"
 WHAT_HOPS = "한 칸과 두 칸"
 WHAT_SCALE = "공급 굵기의 기준"
+WHAT_MAX_HOPS = "몇 칸까지 따라갈까"
+WHAT_UNKNOWN = "금액을 모르는 공급의 굵기"
 WHAT_CONTEST = "겨루기"
 WHAT_OUTSIDE = "GPT와 겨루기"
 WHAT_PROPOSAL = "제안"
@@ -80,8 +88,11 @@ def create_study_experiments(
             },
         ),
         _create_hop_experiment(conditions, study),
-        _create_scale_experiment(conditions, study.scales.practice),
-        _create_scale_experiment(conditions, study.scales.mock),
+        *(
+            _create_trial_experiment(conditions, trial, part)
+            for trial in study.trials
+            for part in (trial.practice, trial.mock)
+        ),
         *create_contest_experiments(
             conditions,
             study.plan.mock,
@@ -162,6 +173,11 @@ def create_contest_experiments(
 # ---------------------------------------------------------------------------
 
 _DIGITS = 4
+_TRIAL_TITLES = {
+    SUPPLY_SCALE: WHAT_SCALE,
+    MAX_HOPS: WHAT_MAX_HOPS,
+    SUPPLY_UNKNOWN: WHAT_UNKNOWN,
+}
 
 
 def _describe_period(period: Period) -> dict[str, str]:
@@ -199,22 +215,24 @@ def _create_hop_experiment(
     )
 
 
-def _create_scale_experiment(
-    conditions: Mapping[str, Any], trial: ScaleTrial
+def _create_trial_experiment(
+    conditions: Mapping[str, Any], trial: ValueTrial, part: PeriodTrial
 ) -> Experiment:
-    """JSON의 열쇠는 글자라서 기준을 글자로 적는다."""
+    """JSON의 열쇠는 글자라서 해 본 값을 글자로 적는다."""
     return Experiment(
-        what=WHAT_SCALE,
-        period=trial.period.name,
+        what=_TRIAL_TITLES[trial.name],
+        period=part.period.name,
         values={
             **conditions,
-            "tried": list(trial.hits),
-            **_describe_period(trial.period),
+            "tried": list(part.hits),
+            "now": trial.now,
+            "others": trial.others,
+            **_describe_period(part.period),
         },
         result={
-            "hits": {str(scale): hits for scale, hits in trial.hits.items()}
+            "hits": {str(value): hits for value, hits in part.hits.items()}
         },
-        count=trial.event_count,
+        count=part.event_count,
     )
 
 

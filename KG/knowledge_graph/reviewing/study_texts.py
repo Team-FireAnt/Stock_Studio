@@ -22,9 +22,10 @@ from knowledge_graph.measuring.kind_result import (
 from knowledge_graph.measuring.periods import Period
 from knowledge_graph.measuring.real_exam import EXAM_LIMITS, RealExam
 from knowledge_graph.measuring.relation_gap import GapSummary
-from knowledge_graph.measuring.study import HopResult, ScaleResult, Study
+from knowledge_graph.measuring.study import HopResult, Study
 from knowledge_graph.measuring.study_plan import Split
 from knowledge_graph.measuring.study_records import LIMITS, NOT_DONE
+from knowledge_graph.measuring.value_trials import ValueTrial
 from knowledge_graph.parameters import Parameters
 from knowledge_graph.reviewing.text_table import format_table
 
@@ -44,7 +45,7 @@ def describe_study(study: Study, parameters: Parameters) -> list[str]:
         *_warn_about_single_pairs(study.results, parameters),
         "",
         *_describe_hops(study.hops),
-        *_describe_scales(study.scales),
+        *map(_describe_trial, study.trials),
         "",
         *_describe_contest(study.plan.mock, study.contest, study.outside),
         *_describe_choice(study, parameters),
@@ -173,16 +174,18 @@ def _describe_gap(summary: GapSummary) -> str:
     return f"{gap}({summary.count}건)"
 
 
-def _describe_scales(scales: ScaleResult) -> list[str]:
+def _describe_trial(trial: ValueTrial) -> str:
+    practice, mock = trial.practice, trial.mock
     tried = ", ".join(
-        f"{scale}: {hits:.1f}/{scales.mock.hits[scale]:.1f}"
-        for scale, hits in scales.practice.hits.items()
+        f"{value}: {hits:.1f}/{mock.hits[value]:.1f}"
+        for value, hits in practice.hits.items()
     )
-    chosen = scales.chosen or "정하지 못함(사건이 모자람)"
-    return [
-        f"supply_strength_scale: 맞힌 수(연습 {scales.practice.event_count}건"
-        f"/모의고사 {scales.mock.event_count}건) {tried} → {chosen}"
-    ]
+    unknown = "정하지 못함(사건이 모자람)"
+    chosen = unknown if trial.chosen is None else trial.chosen
+    return (
+        f"{trial.name}: 맞힌 수(연습 {practice.event_count}건"
+        f"/모의고사 {mock.event_count}건) {tried} → {chosen}"
+    )
 
 
 def _describe_contest(

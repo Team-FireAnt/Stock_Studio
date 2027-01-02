@@ -63,16 +63,3 @@ def create_scale_graph(
     graph = Graph()
     graph.load(change_strengths(rows, strengths))
     return graph
-
-
-def choose_scale(
-    practice: Mapping[float, float], mock: Mapping[float, float], now: float
-) -> float:
-    """연습에서 가장 많이 맞힌 기준. 지금 것보다 나을 때만 바꾼다.
-
-    연습에서는 더 많이 맞히고 모의고사에서도 덜 맞히지 않아야 한다. 비기면
-    지금 것에 가까운 쪽이다.
-    """
-    best = max(practice, key=lambda scale: (practice[scale], -abs(scale - now)))
-    is_better = practice[best] > practice[now] and mock[best] >= mock[now]
-    return best if is_better else now

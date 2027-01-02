@@ -1,6 +1,6 @@
 """관계의 종류마다 잰 결과와 판정(명세 7.7)."""
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 
 from knowledge_graph.kinds import KIND_CHECKING, KIND_FAILED, KIND_PASSED
@@ -12,6 +12,7 @@ from knowledge_graph.measuring.partners import (
 )
 from knowledge_graph.measuring.periods import Period
 from knowledge_graph.measuring.relation_gap import (
+    SAME_EVENT,
     GapSummary,
     Records,
     collect_event_gaps,
@@ -28,7 +29,8 @@ from knowledge_graph.parameters import Parameters
 class PeriodResult:
     """한 구간의 값. 판정은 `same_day`로만 하고 나머지는 함께 보여 준다.
 
-    `only`가 붙은 것은 관계가 그 종류 하나뿐인 짝만 센 것이다.
+    `only`가 붙은 것은 관계가 그 종류 하나뿐인 짝만, `same_event`가 붙은 것은
+    같은 사건의 상대방만 센 것이다. `old`는 예전 기준으로 센 것이다.
     """
 
     period: Period
@@ -36,6 +38,10 @@ class PeriodResult:
     next_day: GapSummary
     same_day_only: GapSummary
     next_day_only: GapSummary
+    same_day_same_event: GapSummary
+    next_day_same_event: GapSummary
+    old_same_day: GapSummary
+    old_next_day: GapSummary
 
 
 @dataclass(frozen=True)
@@ -49,7 +55,11 @@ class KindResult:
 
 
 def measure_kinds(
-    records: Records, period: Period, kinds: Iterable[str], width: float
+    records: Records,
+    old_records: Records,
+    period: Period,
+    kinds: Sequence[str],
+    width: float,
 ) -> dict[str, PeriodResult]:
     """종류마다 한 구간의 값. 달라고 한 종류만 센다."""
     names = [name for kind in kinds for name in (kind, f"{kind}{ONLY}")]
@@ -58,17 +68,23 @@ def measure_kinds(
         found = add_single_groups(find_partners(records.graph, company, at))
         return {name: found[name] for name in names if name in found}
 
-    same = collect_event_gaps(records, period, find_groups)
-    later = collect_event_gaps(records, period, find_groups, day_offset=1)
+    def measure(used: Records, day_offset: int) -> Callable[[str], GapSummary]:
+        gaps = collect_event_gaps(used, period, find_groups, day_offset)
+        return lambda name: summarize_gaps(gaps.get(name, ()), width)
+
+    same, later = measure(records, 0), measure(records, 1)
+    old_same, old_later = measure(old_records, 0), measure(old_records, 1)
     return {
         kind: PeriodResult(
             period=period,
-            same_day=summarize_gaps(same.get(kind, ()), width),
-            next_day=summarize_gaps(later.get(kind, ()), width),
-            same_day_only=summarize_gaps(same.get(f"{kind}{ONLY}", ()), width),
-            next_day_only=summarize_gaps(
-                later.get(f"{kind}{ONLY}", ()), width
-            ),
+            same_day=same(kind),
+            next_day=later(kind),
+            same_day_only=same(f"{kind}{ONLY}"),
+            next_day_only=later(f"{kind}{ONLY}"),
+            same_day_same_event=same(f"{kind}{SAME_EVENT}"),
+            next_day_same_event=later(f"{kind}{SAME_EVENT}"),
+            old_same_day=old_same(kind),
+            old_next_day=old_later(kind),
         )
         for kind in kinds
     }

@@ -8,7 +8,7 @@ from typing import Any
 from psycopg import Connection
 from psycopg.rows import dict_row
 
-from knowledge_graph.disclosures.titles import parse_title
+from knowledge_graph.disclosures.titles import DisclosureTitle, parse_title
 from knowledge_graph.moments import convert_datetime, convert_moment
 from knowledge_graph.source_rows import (
     Article,
@@ -24,32 +24,42 @@ from knowledge_graph.source_rows import (
 
 
 @dataclass(frozen=True)
-class FiledTimes:
-    """회사 하나가 공시를 낸 시각들. 몇 시인지 모르는 것은 그날 0시다."""
+class Filing:
+    """공시 하나를 낸 회사와 시각. 몇 시인지 모르면 그날 0시다."""
 
+    id: str
     company_code: str
-    moments: tuple[int, ...]
-    is_time_known: tuple[bool, ...]
+    published_at: int
+    is_time_known: bool
+    is_contract: bool
+    is_correction: bool
 
 
-def read_filed_times(connection: Connection, first: int) -> list[FiledTimes]:
-    """`first`부터 나온, 사건으로 만드는 종류의 공시의 시각만.
+def read_filings(connection: Connection, first: int) -> list[Filing]:
+    """`first`부터 나온, 사건으로 만드는 종류의 공시만.
 
     임원 지분 보고처럼 늘 나오는 것까지 세면 거의 모든 회사에 소식이 있는
     것이 된다.
     """
+    titles = _find_used_titles(connection)
     rows = connection.execute(
-        "SELECT company_code, "
-        "array_agg((extract(epoch FROM published_at) * 1000000)::bigint "
-        "ORDER BY published_at, id), "
-        "array_agg(time_known ORDER BY published_at, id) "
+        "SELECT id, company_code, "
+        "(extract(epoch FROM published_at) * 1000000)::bigint, "
+        "time_known, title "
         "FROM 원본.disclosures WHERE published_at >= %s AND title = ANY(%s) "
-        "GROUP BY company_code ORDER BY company_code",
-        [convert_moment(first), _find_used_titles(connection)],
+        "ORDER BY published_at, id",
+        [convert_moment(first), list(titles)],
     ).fetchall()
     return [
-        FiledTimes(code, tuple(moments), tuple(is_time_known))
-        for code, moments, is_time_known in rows
+        Filing(
+            id=number,
+            company_code=code,
+            published_at=moment,
+            is_time_known=is_time_known,
+            is_contract=titles[title].is_supply_contract,
+            is_correction=titles[title].is_correction,
+        )
+        for number, code, moment, is_time_known, title in rows
     ]
 
 
@@ -59,7 +69,7 @@ def read_used_times(connection: Connection) -> list[FiledDisclosure]:
         "SELECT id, (extract(epoch FROM published_at) * 1000000)::bigint, "
         "time_known, live FROM 원본.disclosures "
         "WHERE title = ANY(%s) ORDER BY id",
-        [_find_used_titles(connection)],
+        [list(_find_used_titles(connection))],
     ).fetchall()
     return [FiledDisclosure(*row) for row in rows]
 
@@ -93,7 +103,7 @@ def read_used_disclosures(connection: Connection) -> list[Disclosure]:
         "OR EXISTS ("
         "  SELECT FROM 원본.holders h WHERE h.disclosure_id = d.id"
         ")",
-        [_find_used_titles(connection)],
+        [list(_find_used_titles(connection))],
     ).fetchall()
     return read_disclosures(connection, [row[0] for row in rows])
 
@@ -208,12 +218,13 @@ def create_disclosure(row: Mapping[str, Any]) -> Disclosure:
 # ---------------------------------------------------------------------------
 
 
-def _find_used_titles(connection: Connection) -> list[str]:
+def _find_used_titles(connection: Connection) -> dict[str, DisclosureTitle]:
     """종류를 정하는 규칙은 제목을 읽는 코드에만 둔다."""
     rows = connection.execute(
         "SELECT DISTINCT title FROM 원본.disclosures"
     ).fetchall()
-    return [title for (title,) in rows if parse_title(title) is not None]
+    parsed = {title: parse_title(title) for (title,) in rows}
+    return {title: read for title, read in parsed.items() if read is not None}
 
 
 def _read_rows(

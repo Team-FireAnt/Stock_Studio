@@ -1,4 +1,4 @@
-# Alchemy v0.5 컴파일러 읽기
+# Alchemy v0.6 컴파일러 읽기
 
 문법은 [명세 3장](../Alchemy-Spec.md#s03), 소스 검사와 실행 가능 여부는 [4.10과 4.11](../Alchemy-Spec.md#compatibility), 사용 예문은 [작성 가이드](ai-guide.md)에서 확인한다.
 
@@ -32,6 +32,26 @@ cargo run --locked -p alchemy-compiler -- disasm examples/10-supplier-of-leader.
 
 동적 기준값과 기준 종목 전일 종가의 단독 참조는 검사 결과에서 세 경로에 `field_unavailable`로 표시한다. 현재 모듈에서 표현할 수 없는 식을 `compile` 또는 `disasm`에 넣으면 `E_UNSUPPORTED`와 원문 위치를 돌려준다. 기존 출력 파일은 유지한다.
 
+## v0.6에서 검사하는 한도
+
+[checker.rs](../compiler/src/checker.rs)는 [공통 한도](../module/src/limits.rs)를 사용해 각 기간과 첨자를 검사한다. [warmup.rs](../compiler/src/warmup.rs)는 검사를 통과한 식을 안쪽부터 따라가며 실행 전에 필요한 봉 수를 계산한다.
+
+| 입력 | 검사 결과 |
+|---|---|
+| `sma(close, 10000)` | 현재 봉을 포함하므로 준비 봉 9,999개 |
+| `sma(close, 10001)` | `E_WINDOW`. 기간은 1~10,000봉이고 `stdev`만 2~10,000봉이다 |
+| `close[10001]` | `E_HISTORY`. 첨자는 0~10,000이다 |
+| `sma(close[1], 10000)` | 준비 봉 10,000개. `warmup_capped`는 false |
+| `sma(close[2], 10000)` | 두 인자는 각각 유효하다. 준비 봉 10,001개가 필요해 `warmup_bars`는 10,000, `warmup_capped`는 true |
+
+`on candle`의 봉 주기, `within`의 조회 시간, 지정가 주문의 유효 시간은 분 단위다. 컴파일러는 1~65,535분을 허용한다. 실행 경로가 지원하는 주기는 `unsupported_modes`로 확인한다.
+
+## 분할 매수 설정
+
+`guard`에는 `stop_loss`가 필요하다. `max_buys`를 생략하면 1회다. 두 설정은 순서에 관계없이 한 줄에 하나씩 쓴다. `max_buys`는 단위 없는 정수 상수 1~10만 허용한다. 중복되거나 범위를 벗어나면 `E_GUARD`가 난다.
+
+1분봉 매매 전략에서 손절 3%와 `max_buys = 3`을 설정하면 `disasm`의 첫 줄은 `ALCHEMY 2 trade 1 30000 3`이다. 마지막 수가 매수 횟수 한도다. 장중 판단 시점은 실행할 때 정하므로 소스에 `on tick`을 추가하지 않는다.
+
 ## 검증
 
 ```sh
@@ -40,4 +60,4 @@ cargo clippy --locked -p alchemy-compiler --all-targets --no-deps -- -D warnings
 cargo fmt -p alchemy-compiler --check
 ```
 
-[문법 사례](../compiler/tests/v05.rs), [검사 결과와 예제 11개](../compiler/tests/check.rs), [작성 가이드 예문](../compiler/tests/guide.rs)을 따로 확인할 수 있다.
+[문법 사례](../compiler/tests/v05.rs), [봉 수와 분할 매수 경계](../compiler/tests/spec_cases.rs), [검사 결과와 예제 11개](../compiler/tests/check.rs), [작성 가이드 예문](../compiler/tests/guide.rs)을 따로 확인할 수 있다.

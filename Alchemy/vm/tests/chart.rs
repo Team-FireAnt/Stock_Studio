@@ -6,10 +6,10 @@ use alchemy_vm::browser;
 use common::{at, list, only, open_close, replay, replay_json, table, OPEN};
 
 const LINES: &str = "    average = sma(close, 2)
-    plot(average, \"빨강\")
-    signal 넘음 = close > average
-    marker(close > average, \"위\", \"노랑\", \"별\", low)
-    hline(100원, \"#123abc\")
+    draw(average, \"red\")
+    signal above = close > average
+    mark(close > average, \"up\", \"yellow\", \"star\", low)
+    line(100원, \"#123abc\")
 ";
 
 #[test]
@@ -17,9 +17,9 @@ fn a_chart_draws_the_same_as_a_trade_and_never_orders() {
     // X19
     let chart = format!("chart\non candle(1m) {{\n{LINES}}}\n");
     let trade = format!(
-        "trade\nguard {{ stop_loss = 3% }}\non candle(1m) {{\n{LINES}    if 넘을_때 {{ buy(10주) }}\n}}\n"
+        "trade\nguard {{ stop_loss = 3% }}\non candle(1m) {{\n{LINES}    if COND {{ buy(10주) }}\n}}\n"
     )
-    .replace("넘을_때", "close > average");
+    .replace("COND", "close > average");
     let bars = open_close(&[(100, 100), (100, 103), (102, 101), (101, 105), (105, 106)]);
     let run = |source: &str| replay_json(source, &bars, &["--cash", "100000"]);
     let (chart, trade) = (run(&chart), run(&trade));
@@ -45,16 +45,16 @@ fn a_chart_draws_the_same_as_a_trade_and_never_orders() {
 #[test]
 fn styles_become_colours_and_shapes() {
     let source = "on candle(1m) {
-    plot(close)
+    draw(close)
     average = sma(close, 2)
-    plot(average, \"파랑\")
-    hline(100원)
-    marker(close > open, \"위\")
-    marker(close > open, \"아래\", \"빨강\", \"아래\", high)
+    draw(average, \"blue\")
+    line(100원)
+    mark(close > open, \"up\")
+    mark(close > open, \"down\", \"red\", \"down\", high)
     spread = high - low
-    panel(\"폭\") {
-        plot(spread, \"#00ff00\")
-        hline(1원, \"회색\")
+    panel(\"width\") {
+        draw(spread, \"#00ff00\")
+        line(1원, \"gray\")
     }
 }
 ";
@@ -65,13 +65,13 @@ fn styles_become_colours_and_shapes() {
             "1 plot close 101",
             "1 plot average null #1E88E5 ",
             "1 hline 100  ",
-            "1 marker 위  circle",
-            "1 marker 아래 #E53935 down 101",
-            "1 plot spread 1 #00FF00 폭",
-            "1 hline 1 #757575 폭",
+            "1 marker up  circle",
+            "1 marker down #E53935 down 101",
+            "1 plot spread 1 #00FF00 width",
+            "1 hline 1 #757575 width",
             "2 plot close 99",
             "2 plot average 100 #1E88E5 ",
-            "2 plot spread 2 #00FF00 폭",
+            "2 plot spread 2 #00FF00 width",
         ]
     );
 }
@@ -121,10 +121,10 @@ fn drawings_can_be_left_out_without_changing_the_trades() {
 fn read_trades(orders: &str) -> Vec<f64> {
     let source = "chart
 on candle(5m) {
-    plot(fill.buy_shares)
-    plot(fill.buy_price)
-    plot(fill.sell_shares)
-    plot(fill.sell_price)
+    draw(fill.buy_qty)
+    draw(fill.buy_price)
+    draw(fill.sell_qty)
+    draw(fill.sell_price)
 }
 ";
     let source = source.replace('\n', "\\n");
@@ -168,15 +168,15 @@ fn is_same(left: &[f64], right: &[f64]) -> bool {
 #[test]
 fn a_file_has_no_trade_records() {
     // 봉 파일에는 매매 기록이 없다. 0주가 아니라 모름이다.
-    let source = "on candle(1m) {\n    기록 = fill.buy_shares\n    plot(기록)\n    signal 샀음 = 기록 > 0주\n    signal 안_샀음 = not 기록 > 0주\n}\n";
+    let source = "on candle(1m) {\n    bought_qty = fill.buy_qty\n    draw(bought_qty)\n    signal bought = bought_qty > 0주\n    signal not_bought = not bought_qty > 0주\n}\n";
     let lines = replay(source, &table("bar_close_time", &["1", "2"]));
-    assert_eq!(lines, ["1 plot 기록 null", "2 plot 기록 null"]);
+    assert_eq!(lines, ["1 plot bought_qty null", "2 plot bought_qty null"]);
     // 표식의 가격을 몰라도 표식은 남는다. 가격 자리만 비운다.
-    let source = "on candle(1m) {\n    marker(close > open, \"위\", \"\", \"\", close[1])\n}\n";
-    let source = source.replace(", \"\", \"\"", ", \"빨강\", \"위\"");
+    let source = "on candle(1m) {\n    mark(close > open, \"up\", \"\", \"\", close[1])\n}\n";
+    let source = source.replace(", \"\", \"\"", ", \"red\", \"up\"");
     let lines = replay(&source, &open_close(&[(1, 2), (1, 2)]));
     assert_eq!(
         only(&lines, &["marker"]),
-        ["1 marker 위 #E53935 up null", "2 marker 위 #E53935 up 2"]
+        ["1 marker up #E53935 up null", "2 marker up #E53935 up 2"]
     );
 }

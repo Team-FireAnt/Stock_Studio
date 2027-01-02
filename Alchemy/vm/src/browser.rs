@@ -18,11 +18,12 @@ use crate::assemble::{
     Assembler, Candle, Interval, Leader, LeaderBar, Progress, RelationSnapshot, TradeRecord,
 };
 use crate::bar::{Bar, Column};
-use crate::events::Event;
-use crate::orders::Condition;
+use crate::events::{Event, Fill, UnfilledOrder};
+use crate::orders::{Condition, Order};
 use crate::plan::Plan;
 use crate::report::{
-    write_conditions, write_failure, write_holding, write_value, Extras, Failure, Report,
+    order_type, write_conditions, write_failure, write_holding, write_money, write_value, Extras,
+    Failure, Report,
 };
 use crate::runner::{Execution, Runner, Settings, TraceRequest, View};
 use crate::turn::explain_condition;
@@ -115,14 +116,20 @@ struct Session {
 
 const STOCK: usize = 0;
 
-/// 봉 여러 개에서 나온 그림과 체결.
+/// 봉 여러 개에서 나온 그림과 주문.
 #[derive(Default)]
 struct Drawing {
     bars: usize,
     values: Vec<f64>,
     markers: Vec<(i64, usize, Option<i64>)>,
     hlines: Vec<(usize, Option<i64>)>,
-    fills: Vec<(i64, Side, i64, i64)>,
+    orders: Vec<(i64, EndedOrder)>,
+}
+
+/// 체결됐거나 체결되지 않고 끝난 주문.
+enum EndedOrder {
+    Filled(Box<Fill>),
+    Unfilled(Box<UnfilledOrder>),
 }
 
 impl Session {
@@ -275,7 +282,7 @@ impl Session {
         writer.begin_object();
         writer.key("ok");
         writer.bool(true);
-        drawing.write(&mut writer, &self.plan);
+        drawing.write(&mut writer, &self.plan, &self.code);
         writer.key("conditions");
         write_conditions(&mut writer, &self.plan, &conditions);
         writer.key("position");
@@ -316,9 +323,9 @@ impl Drawing {
                 }
                 Event::Marker { output, price } => self.markers.push((time, output, price)),
                 Event::Hline { output, value } => self.hlines.push((output, value)),
-                Event::Fill(fill) => {
-                    self.fills
-                        .push((time, fill.order.side, fill.shares, fill.price));
+                Event::Fill(fill) => self.orders.push((time, EndedOrder::Filled(fill))),
+                Event::Unfilled(unfilled) => {
+                    self.orders.push((time, EndedOrder::Unfilled(unfilled)));
                 }
                 // 화면은 차트에 그릴 것만 받는다. 신호는 조건으로 보여 준다.
                 _ => {}
@@ -326,7 +333,7 @@ impl Drawing {
         }
     }
 
-    fn write(&self, writer: &mut JsonWriter<'_>, plan: &Plan) {
+    fn write(&self, writer: &mut JsonWriter<'_>, plan: &Plan, code: &str) {
         let outputs = &plan.module.outputs;
         let text = |writer: &mut JsonWriter<'_>, name: &str, text: &str| {
             writer.key(name);
@@ -388,21 +395,83 @@ impl Drawing {
             }
         }
         writer.end_array();
-        writer.key("fills");
+        writer.key("orders");
         writer.begin_array();
-        for (time, side, shares, price) in &self.fills {
-            writer.begin_object();
-            writer.key("t");
-            writer.integer(*time);
-            text(writer, "side", side.name());
-            writer.key("shares");
-            writer.integer(*shares);
-            writer.key("price");
-            writer.scaled(*price);
-            writer.end_object();
+        for (time, ended) in &self.orders {
+            ended.write(writer, plan, code, *time);
         }
         writer.end_array();
     }
+}
+
+impl EndedOrder {
+    /// 백테스트 결과의 `orders`와 같은 모양이다(화면 명세 8.2, #169). `time`은 끝난 봉의 시각이다.
+    fn write(&self, writer: &mut JsonWriter<'_>, plan: &Plan, code: &str, time: i64) {
+        writer.begin_object();
+        writer.key("code");
+        writer.string(code);
+        match self {
+            Self::Filled(fill) => {
+                write_order_terms(writer, plan, &fill.order, fill.shares);
+                writer.key("filled_t");
+                writer.integer(time);
+                writer.key("price");
+                writer.scaled(fill.price);
+                writer.key("fee");
+                write_money(writer, Some(fill.fee));
+                writer.key("tax");
+                write_money(writer, Some(fill.tax));
+                writer.key("unfilled");
+                writer.null();
+            }
+            Self::Unfilled(unfilled) => {
+                write_order_terms(writer, plan, &unfilled.order, unfilled.order.remaining());
+                for name in ["filled_t", "price"] {
+                    writer.key(name);
+                    writer.null();
+                }
+                for name in ["fee", "tax"] {
+                    writer.key(name);
+                    writer.integer(0);
+                }
+                writer.key("unfilled");
+                writer.string(unfilled.cause.text());
+                if let Some(near) = unfilled.near {
+                    writer.key("near_prices");
+                    writer.begin_array();
+                    for price in near {
+                        writer.optional_scaled(price);
+                    }
+                    writer.end_array();
+                }
+            }
+        }
+        // 거래의 번호는 백테스트의 거래 목록에서 센다. 미리 보기에는 그 목록이 없다.
+        writer.key("trade_no");
+        writer.null();
+        writer.end_object();
+    }
+}
+
+fn write_order_terms(writer: &mut JsonWriter<'_>, plan: &Plan, order: &Order, shares: i64) {
+    writer.key("side");
+    writer.string(order.side.name());
+    writer.key("shares");
+    writer.integer(shares);
+    writer.key("reason");
+    writer.string(order.reason.name());
+    writer.key("order_type");
+    writer.string(order_type(order));
+    writer.key("limit_price");
+    writer.optional_scaled(order.limit.map(|limit| limit.price));
+    writer.key("expires_t");
+    writer.optional_integer(order.limit.map(|limit| limit.expires_at));
+    writer.key("ordered_t");
+    writer.integer(order.ordered_at);
+    writer.key("signal_price");
+    writer.optional_scaled(order.signal_price);
+    writer.key("conditions");
+    write_conditions(writer, plan, &order.conditions);
 }
 
 /// 계산하지 못했을 때의 답. 같은 모양이고 목록은 모두 비어 있다. 보유도 알 수 없다.
@@ -411,7 +480,7 @@ fn refuse(failure: &Failure) -> Answer {
     writer.begin_object();
     writer.key("ok");
     writer.bool(false);
-    for name in ["plots", "markers", "hlines", "fills", "conditions"] {
+    for name in ["plots", "markers", "hlines", "orders", "conditions"] {
         writer.key(name);
         writer.begin_array();
         writer.end_array();

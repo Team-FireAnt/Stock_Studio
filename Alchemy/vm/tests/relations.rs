@@ -12,12 +12,12 @@ use common::{list, only, plot, replay, replay_error, replay_with, stream, table,
 const STRATEGY: &str = "leader = \"990010\"
 guard { stop_loss = 3% }
 on candle(1m) {
-    공급사 = contains_stock(leader.suppliers, stock)
-    signal 공급사다 = 공급사
-    signal 공급사가_아니다 = not 공급사
-    수 = stock_count(leader.suppliers)
-    plot(수)
-    if 공급사 { buy(10주) }
+    supplier = has(leader.suppliers, stock)
+    signal is_supplier = supplier
+    signal not_supplier = not supplier
+    total = count(leader.suppliers)
+    draw(total)
+    if supplier { buy(10주) }
 }
 ";
 const HEADER: &str = "bar_close_time stock.ticker open close leader.suppliers";
@@ -63,22 +63,22 @@ fn an_unknown_relation_is_not_the_same_as_none() {
     assert_eq!(
         only(&lines, &["signal", "intent"]),
         [
-            "2 signal 공급사가_아니다",
-            "3 signal 공급사가_아니다",
-            "4 signal 공급사다",
+            "2 signal not_supplier",
+            "3 signal not_supplier",
+            "4 signal is_supplier",
             "4 intent buy 10 strategy"
         ]
     );
-    assert_eq!(plot(&lines, "수"), ["null", "0", "1", "1", "null"]);
+    assert_eq!(plot(&lines, "total"), ["null", "0", "1", "1", "null"]);
 }
 
 #[test]
 fn suppliers_and_customers_are_two_different_lists() {
     let source = "leader = \"990010\"
 on candle(1m) {
-    signal 공급사 = contains_stock(leader.suppliers, stock)
-    signal 고객사 = contains_stock(leader.customers, stock)
-    signal 둘_다 = contains_stock(leader.suppliers, stock) and contains_stock(leader.customers, stock)
+    signal supplier = has(leader.suppliers, stock)
+    signal customer = has(leader.customers, stock)
+    signal both = has(leader.suppliers, stock) and has(leader.customers, stock)
 }
 ";
     let header = "bar_close_time stock.ticker leader.suppliers leader.customers";
@@ -90,11 +90,11 @@ on candle(1m) {
     assert_eq!(
         replay(source, &table(header, &bars)),
         [
-            "1 signal 공급사",
-            "2 signal 고객사",
-            "3 signal 공급사",
-            "3 signal 고객사",
-            "3 signal 둘_다"
+            "1 signal supplier",
+            "2 signal customer",
+            "3 signal supplier",
+            "3 signal customer",
+            "3 signal both"
         ]
     );
 }
@@ -132,12 +132,12 @@ fn the_server_is_asked_once_for_every_closing_time() {
     assert_eq!(
         only(&lines, &["signal"]),
         [
-            "1 signal 공급사다",
-            "2 signal 공급사가_아니다",
-            "4 signal 공급사가_아니다"
+            "1 signal is_supplier",
+            "2 signal not_supplier",
+            "4 signal not_supplier"
         ]
     );
-    assert_eq!(plot(&lines, "수"), ["1", "1", "null", "0"]);
+    assert_eq!(plot(&lines, "total"), ["1", "1", "null", "0"]);
     // 봉이 끝난 때까지 알려진 관계만 묻는다. 두 번째 종목은 같은 답을 쓴다.
     let asked = questions.try_iter().collect::<Vec<_>>();
     let expected = [1, 2, 3].map(|minute| format!("SUPPLIERS 990010 {}", OPEN + 60 * minute));
@@ -192,7 +192,7 @@ fn a_running_strategy_keeps_its_stop_loss_without_the_server() {
         .map(|answer| list(answer, "signals", "name").join(","));
     assert_eq!(
         signals.collect::<Vec<_>>(),
-        ["공급사가_아니다", "공급사다", "", "", "공급사다"]
+        ["not_supplier", "is_supplier", "", "", "is_supplier"]
     );
     let fills = answers[1..6]
         .iter()

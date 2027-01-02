@@ -31,6 +31,7 @@
 | [분할 매수](#max-buys) | `guard`에 `max_buys = 3`처럼 적는다. 적지 않으면 1이다. [#203](https://github.com/Team-FireAnt/Stock_Studio/issues/203) | X03 |
 | [0 나눗셈](#s11) | 실행 중 0으로 나누면 그 값만 모름이다. 전략과 손절은 계속된다. [#204](https://github.com/Team-FireAnt/Stock_Studio/issues/204) | X06 |
 | [지표 길이](#s13) | 컴파일러와 VM에서 각 지표의 기간과 `[n]`을 최대 10,000봉으로 제한한다. 준비 봉도 최대 10,000봉이다. [#181](https://github.com/Team-FireAnt/Stock_Studio/issues/181) | X10, X22 |
+| [미리 보기의 주문](#preview-orders) | 브라우저 미리 보기가 체결 목록 `fills` 대신 백테스트와 같은 모양의 `orders`를 준다. [#169](https://github.com/Team-FireAnt/Stock_Studio/issues/169) | 브라우저 시험 |
 
 <a id="v05"></a>
 
@@ -1657,6 +1658,9 @@ bar_open_time	bar_close_time	open	high	low	close	volume	traded_value	prev_day_cl
 | `pending_order` | 스트림의 해당 종목이 체결을 기다릴 때만 나타나는 단일 주문. side, shares, reason 및 결정 정보 |
 
 - 결정 정보는 별도 하위 객체 없이 `ordered_at`, `signal_price`, `conditions`가 항목에 직접 붙는다. 주문 판단 시각은 ordered_at, 체결 기록 시각은 체결 대상 봉의 bar_close_time이다. 일반 시장가의 봉 모형은 시가를 쓴다. 틱 모의 손절은 [8.1](#s08)에 따라 실행별 선택과 실제 추정 여부를 구분한다. 결과 필드의 상세 형식은 언어·시세·화면이 함께 확인한다.
+<a id="preview-orders"></a>
+
+- **브라우저 미리 보기의 주문** · 화면이 쓰는 미리 보기(`evaluate`)는 위의 `fills`와 `unfilled` 대신 `orders` 하나를 준다. 한 항목의 모양은 백테스트 주문과 같다. 체결되면 `filled_t`와 `price`가 있고 `unfilled`는 null이다. 체결되지 않으면 `filled_t`와 `price`가 null이고 `unfilled`에 까닭이 있다. 아직 기다리는 주문은 적지 않는다. 시각은 모두 Unix 초다. 명령줄 `--json`의 모양은 그대로다.
 - side는 buy 또는 sell, 체결 reason은 strategy 또는 stop_loss다. 미체결 사유는 [실행 명세](#s05) 참조. 지정가(R19)를 구현하면 주문 항목에 `order_type`(market·limit), `limit_price`, 만료 시각을 더하고 미체결 사유에 `expired`와 `invalid_price`를 더한다.
 - conditions의 항목은 `text`, `left`, `right`, `unit`, `passed`다. 비교식이 아니면 좌우 값이 null일 수 있다. 미확인 조건의 passed는 null이다. position은 `shares`, `avg_entry_price`, `return_pct`다.
 - 결과 시각은 한국 시각 RFC 3339, 단위 문자열은 원·주·%·빈 문자열이다. Ratio는 % 표시 시 100배가 된다. 결측값은 JSON null이다.

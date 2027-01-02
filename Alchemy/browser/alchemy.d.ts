@@ -129,13 +129,42 @@ export interface Evaluated {
   plots: Plot[];
   markers: { t: number; label: string; color: string; shape: Shape; price: number | null }[];
   hlines: { value: number | null; color: string; panel: string; unit: Unit }[];
-  /** 매매 전략을 현금 제한 없이 돌려 본 체결. `position`을 넣었으면 비어 있다. */
-  fills: { t: number; side: Side; shares: number; price: number }[];
+  /**
+   * 매매 전략을 현금 제한 없이 돌려 보고 낸 주문. `filled_t`가 있는 것이 체결된 것이다.
+   * 아직 기다리는 주문은 체결되거나 끝난 봉에서 나온다. `position`을 넣었으면 비어 있다.
+   */
+  orders: PreviewOrder[];
   /** 마지막 봉의 조건. 넣은 봉이 없으면 비어 있다. */
   conditions: Condition[];
   /** 마지막 봉에서의 보유. 계산하지 못했으면 `null`이다. */
   position: Position | null;
   errors: AlchemyError[];
+}
+
+/** 백테스트 결과의 `orders`와 같은 모양이다. 시각은 Unix 초다. */
+export interface PreviewOrder {
+  code: string;
+  side: Side;
+  shares: number;
+  reason: "strategy" | "stop_loss";
+  order_type: "market" | "limit";
+  limit_price: number | null;
+  expires_t: number | null;
+  ordered_t: number;
+  signal_price: number | null;
+  /** 체결된 봉이 끝난 시각. 체결되지 않았으면 `null`이다. */
+  filled_t: number | null;
+  price: number | null;
+  fee: number;
+  tax: number;
+  /** 체결되지 않은 까닭. 체결됐으면 `null`이다. */
+  unfilled: string | null;
+  /** 호가에 맞지 않는 지정가일 때, 바로 아래와 위의 맞는 가격. */
+  near_prices?: [below: number | null, above: number | null];
+  /** 미리 보기에는 거래 목록이 없어 언제나 `null`이다. */
+  trade_no: null;
+  /** 주문을 낸 봉에서 본 조건의 값. */
+  conditions: Condition[];
 }
 
 export type Shape = "circle" | "star" | "up" | "down";

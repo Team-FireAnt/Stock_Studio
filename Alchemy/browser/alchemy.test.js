@@ -79,7 +79,7 @@ const chart = (body) => `on candle(1m) {\n${body}\n}`;
 // ---------------------------------------------------------------- 검사
 
 test("검사 결과의 칸은 명세 4.10과 같다", () => {
-  assert.deepEqual(vm.check("chart\non candle(5m) { plot(close) }"), {
+  assert.deepEqual(vm.check("chart\non candle(5m) { draw(close) }"), {
     ok: true, interval: "5m", errors: [], kind: "chart", required_fields: ["bar_close_time", "close"],
     requirements: { leader: false, relations: false, ticks: false, fills: false }, leader: null,
     warmup_bars: 0, warmup_capped: false, warmup_from_day_start: false, cards: [],
@@ -89,8 +89,8 @@ test("검사 결과의 칸은 명세 4.10과 같다", () => {
 
 test("카드의 자리로 소스의 숫자를 바꿀 수 있다", () => {
   const source = [
-    "// 한글과 😀 이모지도 한 칸으로 센다", `leader = "${LEADER}"`, "guard { stop_loss = 3% }", "on candle(1m) {",
-    "    평균 = sma(close[1], 20)", "    if close > 평균 * 1.5 and close > 80000KRW and within(stock.vi.started, 5m) { buy(10주) }", "}",
+    "// Korean units count as one column", `leader = "${LEADER}"`, "guard { stop_loss = 3% }", "on candle(1m) {",
+    "    average = sma(close[1], 20)", "    if close > average * 1.5 and close > 80000KRW and within(stock.vi.started, 5m) { buy(10주) }", "}",
   ].join("\n");
   const result = vm.check(source);
   assert.deepEqual(result.errors, []);
@@ -130,27 +130,27 @@ test("예제는 모두 검사를 통과하고 계산된다", () => {
 // ---------------------------------------------------------------- evaluate
 
 test("선의 값은 봉과 같은 수이고 모르는 자리는 NaN이다", () => {
-  const result = evaluate(chart(`average = sma(close[1], 3)\nplot(average, "빨강")\npanel("등락") { plot(change_from_prev_close_pct) }`), barsOf([100, 102, 101, 103, 102]));
+  const result = evaluate(chart(`average = sma(close[1], 3)\ndraw(average, "red")\npanel("change") { draw(close vs last.close) }`), barsOf([100, 102, 101, 103, 102]));
   const [average, change] = result.plots;
   assert.deepEqual({ ...average, values: null }, { name: "average", color: "#E53935", panel: "", unit: "원", values: null });
   assert.ok(average.values instanceof Float64Array);
   assert.deepEqual([...average.values], [NaN, NaN, NaN, 101, 102]);
-  assert.deepEqual([change.panel, change.unit, [...change.values]], ["등락", "%", [0, 2, 1, 3, 2]]);
+  assert.deepEqual([change.panel, change.unit, [...change.values]], ["change", "%", [0, 2, 1, 3, 2]]);
   assert.notEqual(average.values.buffer, change.values.buffer, "화면으로 넘기려면 선마다 자기 버퍼가 있어야 한다");
   assert.equal(average.values.buffer.byteLength, 5 * 8);
 });
 
 test("표식, 기준선, 마지막 봉의 조건을 준다", () => {
   const source = chart(`fast = sma(close, 2)
-    marker(crosses_above(close, fast), "위로", "노랑", "별", low)
-    marker(close < fast, "아래")
-    hline(100원, "빨강")
-    panel("RSI") { hline(70) }
+    mark(cross_up(close, fast), "up", "yellow", "star", low)
+    mark(close < fast, "down")
+    line(100원, "red")
+    panel("RSI") { line(70) }
     signal over = close >= 103원`);
   const result = evaluate(source, barsOf([100, 99, 103]));
   assert.deepEqual(result.markers, [
-    { t: OPENING + 120, label: "아래", color: "", shape: "circle", price: null },
-    { t: OPENING + 180, label: "위로", color: "#FDD835", shape: "star", price: 99 },
+    { t: OPENING + 120, label: "down", color: "", shape: "circle", price: null },
+    { t: OPENING + 180, label: "up", color: "#FDD835", shape: "star", price: 99 },
   ]);
   assert.deepEqual(result.hlines, [{ value: 100, color: "#E53935", panel: "", unit: "원" }, { value: 70, color: "", panel: "RSI", unit: "" }]);
   assert.deepEqual(result.conditions.find(({ text }) => text.startsWith("close >=")), { text: "close >= 103원", left: 103, right: 103, unit: "원", passed: true });
@@ -160,12 +160,12 @@ test("표식, 기준선, 마지막 봉의 조건을 준다", () => {
 test("칸의 순서와 모르는 칸은 상관없고, 필요한 칸이 없으면 알려 준다", () => {
   const bars = barsOf([100, 102]);
   const shuffled = { code: CODE, interval: "1m", columns: ["extra", "close", "t"], rows: bars.rows.map((row) => ["x", row[4], row[0]]) };
-  assert.deepEqual(valuesOf(evaluate(chart("plot(close)"), shuffled)), [100, 102]);
-  assert.match(onlyError(evaluate(chart("plot(volume)"), shuffled)).message, /volume/);
+  assert.deepEqual(valuesOf(evaluate(chart("draw(close)"), shuffled)), [100, 102]);
+  assert.match(onlyError(evaluate(chart("draw(volume)"), shuffled)).message, /volume/);
 });
 
 test("봉 길이는 코드와 달라도 되고 시각은 이어질 수 있다", () => {
-  const source = chart("plot(sma(close, 2))");
+  const source = chart("draw(sma(close, 2))");
   const daily = barsOf([100, 102, 104], { interval: "1d", step: DAY });
   assert.deepEqual(valuesOf(evaluate(source, daily)), [NaN, 101, 103]);
   const ticks = barsOf([100, 102, 104], { interval: "tick", step: 0 });
@@ -179,7 +179,7 @@ test("하루의 값은 한국 날짜마다 새로 셈한다", () => {
   const first = barsOf([100, 110]);
   const second = barsOf([90, 95], { from: OPENING + DAY - 3_600 });
   const bars = { ...first, rows: [...first.rows, ...second.rows] };
-  const result = evaluate(chart("plot(day_open)\nplot(day_high)\nplot(day_low)\nplot(day_volume)\nplot(day_traded_value)"), bars);
+  const result = evaluate(chart("draw(day.open)\ndraw(day.high)\ndraw(day.low)\ndraw(day.volume)\ndraw(day.value)"), bars);
   assert.deepEqual(result.plots.map((plot) => [...plot.values]), [
     [100, 100, 90, 90], [100, 110, 90, 95], [100, 100, 90, 90], [10, 20, 10, 20], [1000, 2100, 900, 1850],
   ]);
@@ -193,25 +193,46 @@ const SEVEN = barsOf([100, 102, 101, 103, 102, 99, 98]);
 
 test("매매 전략은 현금 제한 없이 미리 돌려 본다", () => {
   const result = evaluate(TRADE, SEVEN);
-  assert.deepEqual(result.fills, [
-    { t: OPENING + 300, side: "buy", shares: 10, price: 103 },
-    { t: OPENING + 420, side: "sell", shares: 10, price: 98 },
+  const market = { code: CODE, shares: 10, order_type: "market", limit_price: null, expires_t: null, fee: 0, tax: 0, unfilled: null, trade_no: null };
+  assert.deepEqual(result.orders, [
+    {
+      ...market, side: "buy", reason: "strategy", ordered_t: OPENING + 240, signal_price: 103, filled_t: OPENING + 300, price: 103,
+      conditions: [{ text: "close > sma(close[1], 3)", left: 103, right: 101, unit: "원", passed: true }],
+    },
+    {
+      ...market, side: "sell", reason: "stop_loss", ordered_t: OPENING + 360, signal_price: 99, filled_t: OPENING + 420, price: 98,
+      conditions: [{ text: "position.return_pct <= -3%", left: -3.8835, right: -3, unit: "%", passed: true }],
+    },
   ]);
   assert.deepEqual(result.position, { shares: 0, avg_entry_price: null, return_pct: null });
   const holding = evaluate(TRADE, slice(SEVEN, 0, 5)).position;
   assert.deepEqual(holding, { shares: 10, avg_entry_price: 103, return_pct: -0.9709 });
 });
 
+test("체결되지 않은 주문은 까닭과 함께 준다", () => {
+  const buyAt = (terms) => `guard { stop_loss = 3% }\non candle(1m) {\n    if close == 10000원 { buy(10주, ${terms}) }\n}`;
+  const bars = barsOf([10_100, 10_000, 10_100, 10_100, 10_100, 10_100]);
+  const [refused] = evaluate(buyAt("9995원"), bars).orders;
+  assert.deepEqual([refused.unfilled, refused.near_prices, refused.filled_t, refused.price], ["invalid_price", [9_990, 10_000], null, null]);
+  const expired = evaluate(buyAt("9900원, 2m"), bars).orders;
+  assert.deepEqual(
+    expired.map(({ unfilled, order_type, limit_price, ordered_t, expires_t, fee }) => [unfilled, order_type, limit_price, ordered_t, expires_t, fee]),
+    [["expired", "limit", 9_900, OPENING + 120, OPENING + 240, 0]],
+  );
+  // 아직 기다리는 주문은 적지 않는다.
+  assert.deepEqual(evaluate(buyAt("9900원, 2m"), slice(bars, 0, 3)).orders, []);
+});
+
 test("보유를 넣으면 그 보유로 조건만 보고 체결을 흉내 내지 않는다", () => {
-  const source = "guard { stop_loss = 3% }\non candle(1m) {\n    if close > sma(close[1], 3) { buy(10주) }\n    if position.return_pct >= 5% { sell(position.shares) }\n}";
+  const source = "guard { stop_loss = 3% }\non candle(1m) {\n    if close > sma(close[1], 3) { buy(10주) }\n    if my.ratio >= 5% { sell(all) }\n}";
   const result = evaluate(source, SEVEN, { position: { shares: 4, avg_entry_price: 90 } });
-  assert.deepEqual(result.fills, []);
+  assert.deepEqual(result.orders, []);
   assert.deepEqual(result.position, { shares: 4, avg_entry_price: 90, return_pct: 8.8889 });
-  assert.deepEqual(result.conditions.find(({ text }) => text.startsWith("position")), { text: "position.return_pct >= 5%", left: 8.8889, right: 5, unit: "%", passed: true });
+  assert.deepEqual(result.conditions.find(({ text }) => text.startsWith("my.")), { text: "my.ratio >= 5%", left: 8.8889, right: 5, unit: "%", passed: true });
 });
 
 test("기준 종목과 관계는 그때까지 알려진 것만 쓴다", () => {
-  const source = `leader = "${LEADER}"\n${chart(`plot(leader.close)\nplot(stock_count(leader.suppliers))\nsignal inside = contains_stock(leader.suppliers, stock)`)}`;
+  const source = `leader = "${LEADER}"\n${chart(`draw(leader.close)\ndraw(count(leader.suppliers))\nsignal inside = has(leader.suppliers, stock)`)}`;
   const stock = barsOf([10, 11, 12, 13]);
   const leader = barsOf([500, 600], { code: LEADER, step: 120 });
   const relations = [
@@ -229,7 +250,7 @@ test("기준 종목과 관계는 그때까지 알려진 것만 쓴다", () => {
 });
 
 test("매매 기록은 봉마다 모으고, 없음과 모름을 가린다", () => {
-  const source = chart("plot(fill.buy_shares)\nplot(fill.buy_price)\nplot(fill.sell_shares)");
+  const source = chart("draw(fill.buy_qty)\ndraw(fill.buy_price)\ndraw(fill.sell_qty)");
   const order = { code: CODE, side: "buy", shares: 10, filled_t: OPENING + 70, price: 100, reason: "strategy", unfilled: null, trade_no: 1 };
   const orders = [
     { ...order, shares: 30, filled_t: OPENING + 120, price: 104 }, order,
@@ -243,27 +264,27 @@ test("매매 기록은 봉마다 모으고, 없음과 모름을 가린다", () =
 });
 
 test("빈 봉도 계산한다", () => {
-  const result = evaluate(chart("plot(close)\nsignal up = close > open"), barsOf([]));
+  const result = evaluate(chart("draw(close)\nsignal up = close > open"), barsOf([]));
   assert.deepEqual([result.ok, valuesOf(result), result.conditions], [true, [], []]);
 });
 
 test("0으로 나눈 봉만 비우고 같이 켠 선은 모두 그린다", () => {
-  const source = chart("plot(1원 * (100원 / (close - 100원)))\nplot(close)");
+  const source = chart("draw(1원 * (100원 / (close - 100원)))\ndraw(close)");
   const result = evaluate(source, barsOf([101, 100, 102]));
   assert.deepEqual([valuesOf(result), valuesOf(result, 1)], [[100, NaN, 50], [101, 100, 102]]);
 });
 
 test("실행하다 난 오류와 코드의 오류는 던지지 않고 알려 준다", () => {
-  const huge = onlyError(evaluate(chart("plot(close * 9000000000)"), barsOf([1, 2000])));
+  const huge = onlyError(evaluate(chart("draw(close * 9000000000)"), barsOf([1, 2000])));
   assert.deepEqual([huge.type, huge.line, huge.column], ["E_RUN", null, null]);
   assert.match(huge.message, /2번째 봉.*범위/);
-  const wrong = onlyError(evaluate("on candle(1m) { plot(그런것) }", barsOf([1])));
+  const wrong = onlyError(evaluate("on candle(1m) { draw(nothing) }", barsOf([1])));
   assert.deepEqual([wrong.type, wrong.line, wrong.column], ["E_NAME", 1, 22]);
-  assert.match(onlyError(evaluate(chart(`signal a = market.name == "가"`), barsOf([1]))).message, /market\.name/);
+  assert.match(onlyError(evaluate(chart(`signal a = market.name == "A"`), barsOf([1]))).message, /market\.name/);
 });
 
 test("모양이 틀린 요청도 던지지 않는다", () => {
-  const good = { source: chart("plot(close)"), code: CODE, bars: [barsOf([1, 2])] };
+  const good = { source: chart("draw(close)"), code: CODE, bars: [barsOf([1, 2])] };
   const row = good.bars[0].rows[0];
   const withRow = (cells) => ({ ...good, bars: [{ ...good.bars[0], rows: [cells] }] });
   const broken = [
@@ -290,22 +311,22 @@ on candle(1m) {
     slow = ema(close, 26)
     middle = sma(close, 20)
     band = stdev(close, 20)
-    plot(fast) plot(slow)
-    plot(ema(fast - slow, 9))
-    plot(middle + band * 2) plot(middle - band * 2)
-    plot(rsi(close, 14)) plot(highest(high, 20)) plot(lowest(low, 20))
-    plot(sma(volume, 20)) plot(day_traded_value / day_volume) plot(leader.close)
-    marker(crosses_above(fast, slow), "교차", "노랑", "원")
-    if crosses_above(fast, slow) { buy(10주) }
-    if crosses_below(fast, slow) { sell(position.shares) }
-}`.replaceAll(") plot(", ")\n    plot(");
+    draw(fast) draw(slow)
+    draw(ema(fast - slow, 9))
+    draw(middle + band * 2) draw(middle - band * 2)
+    draw(rsi(close, 14)) draw(highest(high, 20)) draw(lowest(low, 20))
+    draw(sma(volume, 20)) draw(day.value / day.volume) draw(leader.close)
+    mark(cross_up(fast, slow), "cross", "yellow", "circle")
+    if cross_up(fast, slow) { buy(10주) }
+    if cross_down(fast, slow) { sell(all) }
+}`.replaceAll(") draw(", ")\n    draw(");
 
 test("나누어 넣어도 한 번에 넣은 것과 같다", () => {
   const stock = madeUpBars(600, 7);
   const leader = madeUpBars(700, 11, { code: LEADER, from: OPENING - 6_000 });
   const whole = evaluate(TEN, [stock, leader]);
   assert.deepEqual(whole.errors, []);
-  assert.ok(whole.fills.length > 10 && whole.markers.length > 5);
+  assert.ok(whole.orders.length > 10 && whole.markers.length > 5);
 
   // 기준 종목의 첫 200봉이 종목의 100번째 봉과 같은 때 끝난다. 그 뒤로는 앞으로 올 봉까지 미리 넣어 본다.
   const { session, result } = vm.open({ source: TEN, code: CODE, bars: [slice(stock, 0, 100), slice(leader, 0, 200)] });
@@ -324,7 +345,7 @@ test("나누어 넣어도 한 번에 넣은 것과 같다", () => {
   assert.equal(sent, 600);
   vm.close(session);
   const joined = parts.reduce((a, b) => ({
-    ...b, hlines: a.hlines, markers: [...a.markers, ...b.markers], fills: [...a.fills, ...b.fills],
+    ...b, hlines: a.hlines, markers: [...a.markers, ...b.markers], orders: [...a.orders, ...b.orders],
     plots: a.plots.map((plot, index) => ({ ...plot, values: [...plot.values, ...b.plots[index].values] })),
   }));
   assert.deepEqual(joined, plain(whole));
@@ -347,14 +368,14 @@ test("이어받던 계산이 없으면 던지고, 시작하지 못한 계산은 
   assert.equal(session, 0);
   assert.equal(onlyError(result).type, "E_SYNTAX");
   assert.equal(vm.push(session, [barsOf([1])]).ok, false);
-  const opened = vm.open({ source: chart("plot(close)"), code: CODE, bars: [barsOf([1])] });
+  const opened = vm.open({ source: chart("draw(close)"), code: CODE, bars: [barsOf([1])] });
   vm.close(opened.session);
   vm.close(opened.session);
   assert.throws(() => vm.peek(opened.session, [barsOf([1])]), /open으로 다시 시작/);
 });
 
 test("멈춘 계산은 이어 가지 않지만 다른 계산은 이어 간다", () => {
-  const source = chart("plot(close * 900000000)"); // 100,000원이면 범위를 넘는다
+  const source = chart("draw(close * 900000000)"); // 100,000원이면 범위를 넘는다
   const { session: broken } = vm.open({ source, code: CODE, bars: [barsOf([101])] });
   const { session: healthy } = vm.open({ source, code: CODE, bars: [barsOf([101])] });
   const next = (close) => [barsOf([close], { from: OPENING + 60 })];
@@ -443,14 +464,14 @@ guard { stop_loss = 0.4% }
 on candle(1m) {
     average = sma(close, 5)
     spread = stdev(close, 20)
-    plot(average, "파랑")
-    plot(average + spread)
-    plot(leader.change_from_prev_close_pct)
-    marker(close > average, "위", "노랑", "원", high)
-    hline(50000원)
-    signal inside = contains_stock(leader.suppliers, stock)
+    draw(average, "blue")
+    draw(average + spread)
+    draw(leader.close vs leader.last.close)
+    mark(close > average, "up", "yellow", "circle", high)
+    line(50000원)
+    signal inside = has(leader.suppliers, stock)
     if close > average and leader.close > leader.close[1] { buy(10주) }
-    if close < average - spread / 2 { sell(position.shares / 2, close + 200원, 3m) }
+    if close < average - spread / 2 { sell(half, close + 200원, 3m) }
 }`;
   const trace = { code: "990040", from: rfc3339(OPENING + 6_000), to: rfc3339(OPENING + 9_000) };
   const report = vm.run({ source, codes, cash: 1_200_000, fee_pct: 0.015, tax_pct: 0.2, trace, relations, candles: [leader, ...stocks].flatMap(candlesOf).reverse() });
@@ -472,11 +493,11 @@ test("차트의 값도 네이티브와 같다(A-03)", () => {
   const stock = madeUpBars(800, 41);
   stock.rows[300][4] = null;
   const source = chart(`fast = ema(close, 12)
-    plot(fast)
-    plot(rsi(close, 14))
-    plot(sma(close, 20) + stdev(close, 20) * 2)
-    plot(change_from_prev_close_pct)
-    plot(highest(high, 30))`);
+    draw(fast)
+    draw(rsi(close, 14))
+    draw(sma(close, 20) + stdev(close, 20) * 2)
+    draw(close vs last.close)
+    draw(highest(high, 30))`);
   const columns = ["bar_close_time", "high", "close", "prev_day_close"];
   const report = runNative(source, columns, stock.rows.map((row) => [row[0], row[2], row[4], row[8]]));
   const drawn = evaluate(source, stock);

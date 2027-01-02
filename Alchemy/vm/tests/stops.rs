@@ -464,7 +464,7 @@ on candle(1m) {
 #[test]
 fn a_chart_cannot_send_orders() {
     // X19의 마지막. 차트 전략을 주문하는 실행으로 켜면 시작하지 않는다.
-    let source = "chart\non candle(1m) {\n    plot(close)\n}\n";
+    let source = "chart\non candle(1m) {\n    draw(close)\n}\n";
     let output = try_stream(source, &EXTERNAL, HEADER, &[]);
     assert_eq!(output.code, Some(1));
     assert!(output.stdout.contains("차트 전략은 주문을 내지 않습니다"));
@@ -476,7 +476,7 @@ fn a_stop_loss_survives_a_division_by_zero() {
     // X06. 시가와 종가가 같은 봉에서 사는 조건은 모름이 되지만, 그 봉에서 손절은 그대로 나간다.
     let source = "guard { stop_loss = 3% }
 on candle(1m) {
-    if (high - low) / (close - open) > 1 { buy(5주) }
+    if (high - low) / (close - open) > 100% { buy(5주) }
 }
 ";
     let bought = "2 990010 10000 10100 10000 10050".to_owned();

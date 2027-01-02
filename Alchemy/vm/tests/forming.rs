@@ -249,3 +249,28 @@ fn rows_that_do_not_belong_to_a_forming_bar_are_refused() {
     assert_eq!(output.code, Some(1));
     assert!(output.stdout.contains("--external-fills"));
 }
+
+#[test]
+fn a_relation_that_changes_inside_the_bar_counts_from_the_next_tick() {
+    // X29. 봉이 끝날 때만 판단하면 그 봉이 끝난 뒤에야 산다.
+    let source = "leader = \"990020\"
+guard { stop_loss = 3% }
+on candle(1m) {
+    if contains_stock(leader.suppliers, stock) { buy(5주) }
+}
+";
+    let header = "bar_close_time stock.ticker open close leader.suppliers";
+    let lines = [
+        "1 990010 9900 9900 []".to_string(),
+        forming(65, "2 990010 9900 9900 []"),
+        forming(70, "2 990010 9900 9900 null"),
+        forming(75, r#"2 990010 9900 9900 ["990010"]"#),
+        r#"2 990010 9900 9900 ["990010"]"#.to_string(),
+    ];
+    let answers = stream(source, &EXTERNAL, header, &lines);
+    let orders = answers[1..]
+        .iter()
+        .map(|answer| list(answer, "intents", "side ordered_at").join(", "))
+        .collect::<Vec<_>>();
+    assert_eq!(orders, ["", "", "", &format!("buy {}", OPEN + 75), ""]);
+}

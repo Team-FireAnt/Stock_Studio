@@ -90,7 +90,7 @@ alchemy.evaluate({ source, code, bars: [bars] });   // 선, 표식, 마지막 �
 ## 시험
 
 ```bash
-cargo test --locked                       # Rust 시험 184개
+cargo test --locked                       # Rust 시험 185개
 node --test browser/alchemy.test.js       # 브라우저 시험 26개. ./build.sh 다음에 돌린다
 cargo clippy --workspace --all-targets    # 경고가 없어야 한다
 cargo fmt --all --check
@@ -111,7 +111,7 @@ cargo fmt --all --check
 | 지정가: X04, X14, X23, T-08 | `vm/tests/limits.rs` |
 | 손절과 장중 실행: 8.3의 표, X06, X12, X15, X19의 마지막, S-04, T-02, T-03 | `vm/tests/stops.rs` |
 | 나눠 사기: 7.3의 표, X03 | `vm/tests/buys.rs` |
-| 만들어지는 봉으로 사고팔기: 명세 8.5, X27, X28 | `vm/tests/forming.rs` |
+| 만들어지는 봉으로 사고팔기: 명세 8.5, X27, X28, X29 | `vm/tests/forming.rs` |
 | 차트 전략과 매매 기록: X19, X21, I02 | `vm/tests/chart.rs` |
 | 회사 관계: G01, G03, X05의 관계 부분, S-02 | `vm/tests/relations.rs` |
 | G02 | `vm/src/assemble.rs` |

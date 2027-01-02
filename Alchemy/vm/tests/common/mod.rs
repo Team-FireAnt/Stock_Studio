@@ -287,7 +287,10 @@ impl Random {
 /// 만들어지는 봉. `row`는 `table`의 줄과 같은 모양이고 첫 칸은 그 봉이 끝날 분이다.
 pub fn forming(second: i64, row: &str) -> String {
     let time = OPEN + second;
-    let row = table_row(row).trim_end().replace('\t', "\\t");
+    let row = table_row(row)
+        .trim_end()
+        .replace('"', "\\\"")
+        .replace('\t', "\\t");
     format!(r#"{{"type":"forming","row":"{row}","t":{time}}}"#)
 }
 

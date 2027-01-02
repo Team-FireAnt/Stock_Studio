@@ -1,0 +1,3 @@
+# include_str!로 읽는 문법 예제와 진단 표는 운영체제와 관계없이 LF로 유지한다.
+compiler/tests/fixtures/*.txt text eol=lf
+guide/*.md text eol=lf

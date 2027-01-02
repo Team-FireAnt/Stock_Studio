@@ -470,3 +470,22 @@ fn a_chart_cannot_send_orders() {
     assert!(output.stdout.contains("차트 전략은 주문을 내지 않습니다"));
     assert!(replay_error(source, "close\n100\n", &[]).contains("bar_close_time"));
 }
+
+#[test]
+fn a_stop_loss_survives_a_division_by_zero() {
+    // X06. 시가와 종가가 같은 봉에서 사는 조건은 모름이 되지만, 그 봉에서 손절은 그대로 나간다.
+    let source = "guard { stop_loss = 3% }
+on candle(1m) {
+    if (high - low) / (close - open) > 1 { buy(5주) }
+}
+";
+    let bought = "2 990010 10000 10100 10000 10050".to_owned();
+    let lines = [
+        bar(1, 10_000),
+        bought,
+        filled(1, 121, 5, 10_000),
+        bar(3, 9_600),
+    ];
+    let wanted = ["", "1 buy 5 strategy", "", "2 sell 5 stop_loss"];
+    assert_eq!(external(source, &lines), wanted);
+}

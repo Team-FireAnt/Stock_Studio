@@ -487,11 +487,35 @@ fn a_short_circuit_hides_only_the_right_side() {
         hits("close > open and 100원 / (close - open) > 40", &bars),
         ["1", "3"]
     );
-    // 가리지 않은 0 나누기는 결과를 지어내지 않고 멈춘다.
-    let source = "on candle(1m) {\n    signal x = 100원 / (close - open) > 40\n}\n";
-    let error = replay_error(source, &bars, &[]);
+    // 가리지 않은 범위 초과는 결과를 지어내지 않고 멈춘다.
+    let source = "on candle(1m) {\n    signal x = close * (close / 1원) * 900000000 > 0원\n}\n";
+    let error = replay_error(source, &closes(&[1, 1_000]), &[]);
     assert!(error.contains("입력 3행"), "{error}");
-    assert!(error.contains("0으로 나눌 수 없습니다"), "{error}");
+    assert!(error.contains("범위"), "{error}");
+}
+
+#[test]
+fn dividing_by_zero_is_unknown_and_the_rest_goes_on() {
+    // R18. 둘째 봉만 시가와 종가가 같다.
+    let bars = open_close(&[(100, 102), (100, 100), (100, 104), (100, 105)]);
+    let ratio = "100원 / (close - open)";
+    assert_eq!(values(ratio, &bars), ["50", "null", "25", "20"]);
+    // 모름은 거짓이 아니다. 뒤집어도 참이 되지 않는다.
+    assert_eq!(hits(&format!("{ratio} > 1"), &bars), ["1", "3", "4"]);
+    assert!(hits(&format!("not ({ratio} > 1)"), &bars).is_empty());
+    assert_eq!(
+        hits(&format!("{ratio} > 1 or close == 100원"), &bars),
+        ["1", "2", "3", "4"]
+    );
+    // 지표는 값이 빠진 봉 다음부터 다시 모은다. 다른 지표는 그대로 이어진다.
+    assert_eq!(
+        values(&format!("sma(close * ({ratio}), 2)"), &bars),
+        ["null", "null", "null", "2350"]
+    );
+    assert_eq!(
+        values("sma(close, 2)", &bars),
+        ["null", "101", "102", "104.5"]
+    );
 }
 
 #[test]

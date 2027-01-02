@@ -90,8 +90,8 @@ alchemy.evaluate({ source, code, bars: [bars] });   // 선, 표식, 마지막 �
 ## 시험
 
 ```bash
-cargo test --locked                       # Rust 시험 180개
-node --test browser/alchemy.test.js       # 브라우저 시험 25개. ./build.sh 다음에 돌린다
+cargo test --locked                       # Rust 시험 183개
+node --test browser/alchemy.test.js       # 브라우저 시험 26개. ./build.sh 다음에 돌린다
 cargo clippy --workspace --all-targets    # 경고가 없어야 한다
 cargo fmt --all --check
 ```
@@ -109,9 +109,9 @@ cargo fmt --all --check
 | AI 설명서의 코드가 모두 맞는지 | `compiler/tests/guide.rs` |
 | 5.1, 5.7, 6.2, 13.9의 표, V01·V03·V04·V06, E01~E07, X01, X13의 정량 주문, A-01, A-04~A-07 | `vm/tests/execution.rs` |
 | 지정가: X04, X14, X23, T-08 | `vm/tests/limits.rs` |
-| 손절과 장중 실행: 8.3의 표, X12, X15, X19의 마지막, S-04, T-02, T-03 | `vm/tests/stops.rs` |
+| 손절과 장중 실행: 8.3의 표, X06, X12, X15, X19의 마지막, S-04, T-02, T-03 | `vm/tests/stops.rs` |
 | 나눠 사기: 7.3의 표, X03 | `vm/tests/buys.rs` |
-| 만들어지는 봉으로 사고팔기(명세에 없다) | `vm/tests/forming.rs` |
+| 만들어지는 봉으로 사고팔기: 명세 8.5, X27, X28 | `vm/tests/forming.rs` |
 | 차트 전략과 매매 기록: X19, X21, I02 | `vm/tests/chart.rs` |
 | 회사 관계: G01, G03, X05의 관계 부분, S-02 | `vm/tests/relations.rs` |
 | G02 | `vm/src/assemble.rs` |
@@ -127,7 +127,6 @@ cargo fmt --all --check
 |---|---|
 | X02, X13의 `buy_max` | 금액이나 남은 현금으로 사는 것(R15)은 제안이다. 쓰면 `E_UNIT`, `E_NAME`으로 알린다 |
 | X05의 계약 부분, X18 | 계약 체결·해지(R07)는 문법과 데이터 모양이 협의 전이다. 쓰면 `E_NAME`으로 알린다 |
-| X06 | 0으로 나누면 그 식만 모름으로 보는 것(R18)은 제안이다. 지금은 까닭을 알리고 그 실행을 멈춘다 |
 | X09 | 장중에 기록을 켜고 끄는 것(R05)은 제안이다 |
 | X10 | 5,000봉 한도(R12)는 후보다. 지금 한도인 65,535봉의 경계를 시험한다 |
 | X23의 호가 모형 | 체결은 계좌가 가린다. VM은 `--external-fills`일 때 `fill_model`을 `null`로 적는다 |
@@ -211,5 +210,5 @@ guide/      AI에게 그대로 주는 설명서
 
 - 계약을 맺거나 끝낸 순간(R07)은 **필수인데 아직 없다.** 문법과 데이터 모양을 팀이 정해야 만들 수 있다.
 - VI, 사이드카, 거래소와 시장의 이름, 기준가는 언어가 알지만 우리 시세에 값이 없다. 이것을 쓰는 코드는 검사 결과의 `unsupported_modes`에 `field_unavailable`로 나온다. 직접 만든 TSV로는 돌릴 수 있다.
-- 실행하다 0으로 나누면 까닭을 알리고 그 실행이 멈춘다(R18이 정해지면 바뀐다). 예를 들어 그날의 첫 봉에 거래량이 0이면 `day_traded_value / day_volume`에서 멈춘다. 우리 시세는 거래가 없던 분의 봉을 만들지 않으므로 분봉에서는 드문 일이다.
+- 실행하다 0으로 나누면 그 값만 모름이 된다(R18). 몇 번 있었는지는 결과에 적지 않는다.
 - 하루 거래대금이 약 9조 2천억 원을 넘으면 `day_traded_value`는 모름이 된다. 수를 담는 칸의 한계다.

@@ -8,7 +8,7 @@
 | `target/release/alchemy-vm` | 백테스트와 켜 둔 매매 전략 |
 | `browser/alchemy.js`, `browser/alchemy.wasm` | 화면의 편집기, 차트, 디버거. 위의 둘과 같은 Rust 코드다 |
 
-[컴파일러 읽기](guide/compiler.md)에서 v0.6 소스 검사와 모듈 생성 범위를 확인한다. 전략을 작성할 때는 [예제와 작성 가이드](guide/ai-guide.md)를 참고한다.
+[컴파일러 읽기](guide/compiler.md)에서 v0.6 소스 검사와 모듈 생성 범위를 확인한다. 전략을 작성할 때는 [예제와 작성 가이드](guide/ai-guide.md)를 참고한다. [한글 종목명 예제](guide/compiler.md#종목명으로-기준-종목-지정하기)는 종목 목록을 받아 기준 종목을 코드로 확정하는 과정을 보여 준다.
 
 ## 만들기
 
@@ -105,6 +105,7 @@ cargo fmt --all --check
 | 4.2의 모듈, L01~L06, V05, X01의 앞부분, X03의 `max_buys` 설정, X10, X11, X20, S-01, S-05 | `compiler/tests/spec_cases.rs` |
 | 진단 44개의 코드와 줄, 칸 | `compiler/tests/diagnostics.rs` |
 | 4.10의 검사 결과, 카드의 자리, X22, 예제 11개 | `compiler/tests/check.rs` |
+| 종목명 입력과 코드 확정, 저장·재생(X20, LEX-06·07·17) | `compiler/tests/leader.rs` |
 | S-06(임의의 글자, 깊은 입력) | `compiler/tests/hostile.rs`, `module/src/text.rs` |
 | AI 설명서의 코드가 모두 맞는지 | `compiler/tests/guide.rs` |
 | 5.1, 5.7, 6.2, 13.9의 표, V01·V03·V04·V06, E01\~E07, X01, X13의 정량 주문, A-01, A-04\~A-07 | `vm/tests/execution.rs` |

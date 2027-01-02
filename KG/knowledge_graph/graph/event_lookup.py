@@ -10,6 +10,7 @@ from knowledge_graph.graph.graph import (
     SUBJECT,
     Graph,
 )
+from knowledge_graph.graph.news_scores import can_be_shown
 from knowledge_graph.kinds import STAGES
 from knowledge_graph.moments import FOREVER
 from knowledge_graph.storage.graph_rows import CHECKED_BY
@@ -138,6 +139,41 @@ def find_scores(graph: Graph, event: int, at: int) -> list[EventScore]:
     return [
         _create_score(graph, entry) for entry in range(first, first + count)
     ]
+
+
+def find_related_events(
+    graph: Graph, company: int, at: int
+) -> tuple[np.ndarray, np.ndarray]:
+    """주인공이 아닌데 연관 점수가 있는 사건과 그 점수. 사건 번호 순서다.
+
+    연관 점수가 너무 낮아 화면에 보일 수 없는 것은 뺀다. 낡은 점수는 들어
+    있으니, 쓸 것만 추린 뒤에 `has_current_scores`로 본다.
+    """
+    entries, rows = find_company_scores(graph, company)
+    relatedness = graph.scores["score"][entries]
+    is_enough = can_be_shown(graph.parameters.find(at), relatedness)
+    entries, rows = entries[is_enough], rows[is_enough]
+    is_valid = graph.score_batches.is_valid(rows, at)
+    events = graph.score_batches["event"][rows[is_valid]].astype(np.int64)
+    known, _ = graph.events.find_many_rows("event", events, at)
+    known = np.unique(known)
+    known = known[np.argsort(events[known])]
+    scores = graph.scores["score"][entries[is_valid]]
+    return events[known], scores[known]
+
+
+def find_company_scores(
+    graph: Graph, company: int
+) -> tuple[np.ndarray, np.ndarray]:
+    """주인공이 아닌 그 회사의 점수와, 그것을 셈한 묶음의 줄. 시각은 모두다.
+
+    점수는 묶음의 순서대로 이어져 있어서 따로 찾는 표를 두지 않는다.
+    """
+    scores = graph.scores
+    entries = np.flatnonzero(scores["company"] == company)
+    entries = entries[scores["rank_without_subject"][entries] > 0]
+    firsts = graph.score_batches["first"]
+    return entries, np.searchsorted(firsts, entries, side="right") - 1
 
 
 def has_current_scores(graph: Graph, event: int, at: int) -> bool:

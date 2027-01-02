@@ -38,6 +38,7 @@ from knowledge_graph.graph.surroundings import (
     is_node_known,
 )
 from knowledge_graph.moments import DAY, find_day
+from knowledge_graph.parameters import Parameters
 from knowledge_graph.scores.impact import is_day_usable
 
 # ---------------------------------------------------------------------------
@@ -150,23 +151,46 @@ def _find_answer(graph: Graph, question: GraphQuestion) -> GraphAnswer:
 def _choose_edges(
     graph: Graph, surroundings: Surroundings, question: GraphQuestion
 ) -> list[Edge]:
-    """처음에는 최근 사건만, "더 보기"면 옛 사건까지 준다."""
+    """처음에는 최근의 큰 소식만, "더 보기"면 옛것과 작은 것까지 준다."""
     parameters = graph.parameters.find(question.at)
     edges = surroundings.edges
     if question.kind is not None:
         edges = {question.kind: edges.get(question.kind, ())}
     elif question.limit is None:
-        oldest = question.at - parameters.recent_event_days * DAY
-        edges = {
-            kind: tuple(
-                edge
-                for edge in items
-                if not _is_old_story(edge, surroundings.center, oldest)
-            )
-            for kind, items in edges.items()
-        }
+        return _choose_first_edges(surroundings, parameters, question.at)
     limit = question.limit or parameters.screen_per_kind
     return choose_edges(replace(surroundings, edges=edges), limit)
+
+
+def _choose_first_edges(
+    surroundings: Surroundings, parameters: Parameters, at: int
+) -> list[Edge]:
+    """회사와 테마의 소식은 개수가 아니라 점수로 자른다. 나머지는 개수다."""
+    oldest = at - parameters.recent_event_days * DAY
+    recent = {
+        kind: tuple(
+            edge
+            for edge in items
+            if not _is_old_story(edge, surroundings.center, oldest)
+        )
+        for kind, items in surroundings.edges.items()
+    }
+    others = {
+        kind: tuple(edge for edge in items if edge.news_score is None)
+        for kind, items in recent.items()
+    }
+    big_news = [
+        edge
+        for items in recent.values()
+        for edge in items
+        if edge.news_score is not None
+        and edge.news_score >= parameters.news_min_score
+    ]
+    limit = parameters.screen_per_kind
+    return [
+        *choose_edges(replace(surroundings, edges=others), limit),
+        *big_news,
+    ]
 
 
 def _is_old_story(edge: Edge, center: Node, oldest: int) -> bool:

@@ -241,6 +241,44 @@ class Parameters:
     recent_event_days: int = field(
         default=30, metadata={"meaning": "며칠 치 사건을 먼저 보여 줄까"}
     )
+    news_relatedness_weight: float = field(
+        default=0.5,
+        metadata={
+            "meaning": "더함. 회사 화면에서 소식을 늘어놓을 때 연관 점수를 "
+            "얼마나 볼까. 나머지는 기사 수다. 재지 않은 임시 값이다. 자기 "
+            "소식은 연관 점수가 늘 1이라, 이 값이 news_min_score보다 크면 "
+            "기사 하나짜리까지 모두 나온다",
+            "most": 1.0,
+            "can_be_zero": True,
+        },
+    )
+    news_full_article_count: int = field(
+        default=50,
+        metadata={
+            "meaning": "더함. 기사가 몇 개면 가장 큰 소식으로 볼까. 진짜 "
+            "기사를 제목으로만 어림잡아 묶어 보고 정했다. AI가 읽은 뒤에 "
+            "다시 본다"
+        },
+    )
+    news_disclosure_size: float = field(
+        default=0.5,
+        metadata={
+            "meaning": "더함. 공시가 있는 사건은 기사가 적어도 소식 크기를 "
+            "얼마로 볼까",
+            "most": 1.0,
+            "can_be_zero": True,
+        },
+    )
+    news_min_score: float = field(
+        default=0.7,
+        metadata={
+            "meaning": "더함. 회사 화면에 처음 보여 줄 소식의 가장 낮은 "
+            "점수. 개수로는 자르지 않아 값을 낮추면 큰 회사의 화면이 가득 "
+            "찬다",
+            "most": 1.0,
+            "can_be_zero": True,
+        },
+    )
     debugger_days_before: int = field(
         default=30,
         metadata={"meaning": "디버거에서 거래 며칠 전부터 볼까"},

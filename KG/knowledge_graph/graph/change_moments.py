@@ -15,11 +15,14 @@ from knowledge_graph.graph.edges import (
     COMPANY,
     EVENT,
     ISSUE,
+    RELATED_EDGE,
     THEME_NODE,
     Node,
 )
+from knowledge_graph.graph.event_lookup import find_company_scores
 from knowledge_graph.graph.graph import NOTHING, SUBJECT, Graph
-from knowledge_graph.graph.surroundings import NEWS_EDGES
+from knowledge_graph.graph.news_scores import can_be_shown
+from knowledge_graph.graph.surroundings import NEWS_EDGES, list_news_kinds
 from knowledge_graph.graph.versioned_table import VersionedTable
 from knowledge_graph.kinds import SAME_CUSTOMER, SUPPLY
 from knowledge_graph.moments import FOREVER
@@ -50,8 +53,10 @@ def find_change_moments(
     if center.type in (COMPANY, THEME_NODE):
         _add_relations(graph, center, marks)
         _add_center_events(graph, center, marks)
+    if center.type == COMPANY:
+        _add_related_events(graph, center.number, marks)
     _add_events(graph, center, marks)
-    kinds = graph.relation_kinds.names
+    kinds = (*graph.relation_kinds.names, *list_news_kinds(center))
     marks.add_moments(_find_rule_moments(graph, center, first), kinds)
     return marks.create_moments()
 
@@ -167,9 +172,45 @@ def _add_center_events(graph: Graph, center: Node, marks: _Marks) -> None:
     events = np.unique(links["event"][rows])
     _, rows = graph.events.find_many_all_rows(EVENT, events)
     marks.add_periods(graph.events, rows, NEWS_EDGES)
+    # 기사가 붙으면 순서가 바뀐다
+    _, rows = graph.event_sources.find_many_all_rows(EVENT, events)
+    marks.add_periods(graph.event_sources, rows, NEWS_EDGES)
     # 이슈의 이름은 다른 회사의 사건이 들어와도 바뀔 수 있다
     rows = _find_issue_rows(graph, events)
     marks.add_periods(issues, rows, NEWS_EDGES)
+
+
+def _add_related_events(graph: Graph, company: int, marks: _Marks) -> None:
+    """연관된 소식은 점수, 이은 회사, 붙은 글이 바뀔 때 달라진다."""
+    events = _find_related_events(graph, company, marks)
+    for table in (
+        graph.events,
+        graph.event_sources,
+        graph.event_links,
+        graph.score_batches,
+    ):
+        rows = table.find_many_all_rows(EVENT, events)[1]
+        marks.add_periods(table, rows, (RELATED_EDGE,))
+        marks.add_numbers(table["known_at"][rows], table["seq"][rows])
+
+
+def _find_related_events(
+    graph: Graph, company: int, marks: _Marks
+) -> np.ndarray:
+    """그 기간에 한 번이라도 보일 수 있는 사건만."""
+    entries, rows = find_company_scores(graph, company)
+    batches = graph.score_batches
+    is_open = batches["valid_from"][rows] <= marks.last
+    is_open &= batches["valid_until"][rows] > marks.first
+    entries, rows = entries[is_open], rows[is_open]
+    starts, start = [marks.first], marks.first
+    while (start := graph.parameters.find_next_start(start)) <= marks.last:
+        starts.append(start)
+    relatedness = graph.scores["score"][entries]
+    is_shown = np.zeros(len(entries), bool)
+    for at in starts:
+        is_shown |= can_be_shown(graph.parameters.find(at), relatedness)
+    return np.unique(batches["event"][rows[is_shown]]).astype(np.int64)
 
 
 def _find_issue_rows(graph: Graph, events: np.ndarray) -> np.ndarray:

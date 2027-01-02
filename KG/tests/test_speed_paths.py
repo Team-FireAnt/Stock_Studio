@@ -254,13 +254,28 @@ def test_v20_change_log_misses_no_moment() -> None:
     드러난다.
     """
     random = np.random.default_rng(16)
-    graph = _create_narrow_graph(random)
+    # 소식이 나타났다 사라지고, 순서가 바뀌면 잘리는 것도 달라지게 한다
+    easy = {"news_min_score": 0.6, "news_full_article_count": 3}
+    graph = _create_narrow_graph(random, near_table_size=1, **easy)
     _open_coverage(graph)
     _add_events(graph)
     for at in range(2, 240):
         create = (_create_random_change, _create_event_change)[at % 2]
         graph.apply(create(random, graph, at))
     _check_change_logs(graph, 1, range(1, 280))
+
+
+def test_v20_change_log_sees_article_change_order() -> None:
+    """이은 회사는 그대로이고 글만 붙어도, 잘리던 사건이 앞으로 온다."""
+    graph = _create_narrow_graph(np.random.default_rng(17), near_table_size=1)
+    _open_coverage(graph)
+    _add_events(graph)
+    for event, at in ((0, 2), (1, 3)):
+        values = {"event": event, "company": 1, **_LINK_VALUES}
+        graph.apply(_create_event_row(graph, "event_links", at, True, values))
+    article = {"event": 0, **_choose_source(np.random.default_rng(17))}
+    graph.apply(_create_event_row(graph, "event_sources", 4, True, article))
+    _check_change_logs(graph, 1, range(1, 6))
 
 
 def test_v20_change_log_misses_no_moment_on_busy_day(kit: BuildKit) -> None:
@@ -305,6 +320,7 @@ _THEME_COUNT = 4
 _LINE_COUNT = 90
 _EVENT_COUNT = 8
 _ISSUE_COUNT = 3
+_NEWS_COMPANY_COUNT = 4
 # 표마다, 자주 바뀌지 않는 칸에 적는 값
 _EVENT_VALUES = {
     "kind": 1,
@@ -574,19 +590,40 @@ def _create_event_row(
 def _create_event_change(
     random: np.random.Generator, graph: Graph, at: int
 ) -> GraphRows:
-    """사건을 떼거나 되살리기, 회사를 잇거나 떼기, 이슈에 넣거나 빼기."""
+    """사건, 이은 회사, 이슈, 붙은 글, 연관 점수 가운데 하나가 바뀐다."""
     event = int(random.integers(_EVENT_COUNT))
-    company = int(random.integers(1, _COMPANY_COUNT + 1))
+    # 몇 곳에 몰아야 한 회사에 소식이 여럿 생겨 순서를 다툰다
+    company = int(random.integers(1, _NEWS_COMPANY_COUNT + 1))
     issue = int(random.integers(_ISSUE_COUNT))
     choices = {
         "events": _EVENT_VALUES,
         "event_links": {"company": company, **_LINK_VALUES},
         "issues": {"issue": issue, "order": event},
+        "event_sources": _choose_source(random),
+        "event_scores": {
+            "company": company,
+            "score": float(random.random()),
+            "rank": 1,
+            "rank_without_subject": 1,
+            "hops": 1,
+        },
     }
     table = list(choices)[random.integers(len(choices))]
     values = {"event": event, **choices[table]}
     is_active = bool(random.random() < 0.7)
     return _create_event_row(graph, table, at, is_active, values)
+
+
+def _choose_source(random: np.random.Generator) -> dict[str, Any]:
+    """셋 가운데 하나는 공시다. 기사는 베낀 것일 수 있다."""
+    source = int(random.integers(1, 30))
+    return {
+        "source": source,
+        "origin": int(random.integers(1, source + 1)),
+        "is_article": bool(random.random() < 0.67),
+        "published_at": 1,
+        "site": 0,
+    }
 
 
 def _check_change_logs(

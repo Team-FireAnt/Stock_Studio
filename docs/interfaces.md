@@ -419,7 +419,8 @@ interface Alchemy {
 
 - `at`, `from`, `to`는 `2026-05-20T15:30:00+09:00`과 Unix 초를 모두 읽는다. `id`나 `at`, `kind`를 읽을 수 없으면 400이다.
 - 명세 10.2의 `detail`은 `event`의 칸 이름만 보기로 적혀 있다. 나머지는 이렇게 지었다. 회사 `code`, `recent_event_count`. 이슈 `started_on`, `last_news_at`, `articles_by_day`(`[{"day": "2026-05-20", "count": 3}]`, 받지 못한 날은 `null`). 테마 `average_change`, `risen_percent`(둘 다 %), `source`.
-- `kind`와 `limit`를 빼면 둘레의 사건과 이슈는 최근 30일(`recent_event_days`)의 것만 준다. `counts`에는 옛것도 들어 있어서 화면이 몇 개가 더 있는지 안다.
+- `kind`와 `limit`를 빼면 둘레의 사건과 이슈는 최근 30일(`recent_event_days`)의 것만 준다. `counts`에는 옛것도 들어 있어서 화면이 몇 개가 더 있는지 안다. 회사와 테마의 소식은 개수가 아니라 순서 점수(`news_min_score` 이상)로 자르므로, 남은 것이 모두 옛것은 아니다.
+- 회사를 가운데 두면 다른 회사의 소식이 `kind: "related"`(사건 → 회사)로 온다. **화면 팀이 아직 확인하지 않았다.**
 - TCP 18301은 Alchemy 명세 9.1의 `SUPPLIERS 코드 시각`, `CUSTOMERS 코드 시각`에 한 줄로 답한다. `["990010"]`, `[]`, `null`.
 - 함께 움직인 기록의 가격은 ClickHouse의 일봉에서 읽는다.
 

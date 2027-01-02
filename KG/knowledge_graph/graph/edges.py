@@ -30,7 +30,8 @@ class Edge:
 
     `latest_at`은 사건이나 이슈로 가는 선이면 거기서 가장 최근 소식을 안
     시각이다. `relation_rows`와 `link_rows`로 DB에서 글자를 찾는다. `shared`는
-    둘 사이에 있는 회사(같은 고객사)다.
+    둘 사이에 있는 회사(같은 고객사)다. `news_score`는 회사나 테마의 둘레에
+    있는 소식을 늘어놓는 점수다. 바깥에는 주지 않는다.
     """
 
     start: Node
@@ -42,6 +43,7 @@ class Edge:
     relation_rows: tuple[int, ...] = ()
     link_rows: tuple[int, ...] = ()
     shared: tuple[Node, ...] = ()
+    news_score: float | None = None
 
     def find_other(self, center: Node) -> Node:
         """가운데가 아닌 쪽. 둘 다 가운데가 아니면 뒤쪽이다."""

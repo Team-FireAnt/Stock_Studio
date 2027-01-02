@@ -31,6 +31,7 @@ from knowledge_graph.graph.event_edges import (
     find_issue_edges,
     find_issue_events,
     find_news_edges,
+    find_related_news,
 )
 from knowledge_graph.graph.event_lookup import (
     find_event,
@@ -45,8 +46,14 @@ from knowledge_graph.kinds import THEME
 # 공개: 다른 모듈이 가져다 쓴다. 모양을 바꾸려면 팀과 먼저 정한다.
 # ---------------------------------------------------------------------------
 
-# 회사와 테마의 둘레에 보이는 사건과 이슈의 선
+# 회사와 테마가 주인공인 사건과 이슈의 선
 NEWS_EDGES = (SUBJECT_EDGE, ISSUE_EDGE)
+
+
+def list_news_kinds(center: Node) -> tuple[str, ...]:
+    """둘레에 보이는 소식의 종류. 연관 점수는 회사에만 있다."""
+    is_company = center.type == COMPANY
+    return (*NEWS_EDGES, RELATED_EDGE) if is_company else NEWS_EDGES
 
 
 def find_current_node(graph: Graph, node: Node, at: int) -> Node:
@@ -73,7 +80,10 @@ def find_surroundings(graph: Graph, center: Node, at: int) -> Surroundings:
     elif center.type == ISSUE:
         found, unknown = find_issue_edges(graph, center, at), set()
     else:
-        kinds = (*_list_relation_kinds(graph, center), *NEWS_EDGES)
+        kinds = (
+            *_list_relation_kinds(graph, center),
+            *list_news_kinds(center),
+        )
         found = _find_company_or_theme_edges(graph, center, at, kinds)
         unknown = _find_unknown_kinds(graph, center, kinds, at)
     edges = {
@@ -187,6 +197,8 @@ def _find_company_or_theme_edges(
     found = {name: relations.get(name, []) for name in names}
     if any(kind in kinds for kind in NEWS_EDGES):
         found |= find_news_edges(graph, center, at)
+    if RELATED_EDGE in kinds:
+        found[RELATED_EDGE] = find_related_news(graph, center, at)
     return found
 
 
@@ -204,7 +216,7 @@ def _find_unknown_kinds(
         for kind in kinds
         if not (
             has_events
-            if kind in NEWS_EDGES
+            if kind in list_news_kinds(center)
             else is_relation_known(graph, center, kind, at)
         )
     }
@@ -213,13 +225,16 @@ def _find_unknown_kinds(
 def _sort_edges(
     graph: Graph, center: Node, edges: Sequence[Edge]
 ) -> tuple[Edge, ...]:
-    """강한 것부터. 굵기가 없으면 최근 소식부터다. 늘 같은 순서여야 한다."""
+    """강한 것부터이고, 회사와 테마의 소식은 순서 점수가 높은 것부터다.
+
+    같거나 둘 다 없으면 최근 소식부터다. 늘 같은 순서여야 한다.
+    """
 
     def find_order(edge: Edge) -> tuple[float, int, int, str, int]:
         node = edge.find_other(center)
-        strength = -1.0 if edge.strength is None else edge.strength
+        value = edge.strength if edge.news_score is None else edge.news_score
         return (
-            -strength,
+            1.0 if value is None else -value,
             -(edge.latest_at or 0),
             -len(edge.shared),
             _find_code(graph, node),

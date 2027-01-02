@@ -12,9 +12,27 @@ from knowledge_graph.source_rows import Disclosure
 # 공개: 다른 모듈이 가져다 쓴다. 모양을 바꾸려면 팀과 먼저 정한다.
 # ---------------------------------------------------------------------------
 
-CONTENT_ITEM = "판매ㆍ공급계약 내용"
+# 유가증권시장과 코스닥의 서식이 달라서 같은 칸의 이름이 여럿이다. 앞의
+# 것부터 찾는다. "구분"에는 "공사수주"처럼 넓은 말만 적혀서 맨 뒤다.
+CONTENT_ITEMS = (
+    "판매ㆍ공급계약 내용",
+    "판매ㆍ공급계약 해지내용",
+    "체결계약명",
+    "해지계약명",
+    "세부내용",
+    "판매ㆍ공급계약 구분",
+    "판매ㆍ공급계약 해지구분",
+)
 DETAIL_ITEM = "세부내용"
-BUYER_ITEM = "계약상대방"
+BUYER_ITEMS = ("계약상대방", "계약상대")
+# 조건이 붙은 계약은 총액과 확정된 금액을 따로 적는다
+AMOUNT_ITEMS = (
+    "계약금액 총액(원)",
+    "계약금액(원)",
+    "확정 계약금액",
+    "해지금액(원)",
+)
+CONTRACTED_DAY_ITEMS = ("계약(수주)일자", "계약(수주)일")
 
 
 @dataclass(frozen=True)
@@ -51,13 +69,13 @@ def parse_contract(disclosure: Disclosure) -> ContractTerms:
         disclosure_id=disclosure.id,
         seller_code=disclosure.company_code,
         disclosed_on=find_day(disclosure.published_at),
-        content=table.find_text(CONTENT_ITEM),
-        buyer_text=table.find_text(BUYER_ITEM),
-        amount=_find_amount(table),
+        content=table.find_text(table.choose_name(CONTENT_ITEMS)),
+        buyer_text=table.find_text(table.choose_name(BUYER_ITEMS)),
+        amount=table.find_number(table.choose_name(AMOUNT_ITEMS)),
         # "최근 매출액"은 두 번 나온다. 앞이 파는 회사, 뒤가 사는 회사다.
         seller_revenue=table.find_number("최근 매출액(원)", 0),
         buyer_revenue=table.find_number("최근 매출액(원)", 1),
-        contracted_on=table.find_day("계약(수주)일자"),
+        contracted_on=table.find_day(table.choose_name(CONTRACTED_DAY_ITEMS)),
         starts_on=table.find_day("시작일"),
         ends_on=table.find_day("종료일"),
         corrected_days=table.find_days("정정관련 공시서류제출일"),
@@ -99,7 +117,7 @@ def find_contract_words(disclosure: Disclosure) -> tuple[str, ...]:
     details = table.find_text(DETAIL_ITEM)
     if details is not None:
         return _split_words(_DETAIL_SEPARATOR, details)
-    content = table.find_text(CONTENT_ITEM) or ""
+    content = table.find_text(table.choose_name(CONTENT_ITEMS)) or ""
     words = _split_words(_WORD_SEPARATOR, content)
     return tuple(word for word in words if word not in _COMMON_WORDS)
 
@@ -114,12 +132,6 @@ _WORD_SEPARATOR = re.compile(r"[\s,;/()]+")
 _COMMON_WORDS = frozenset(
     {"공급", "계약", "공급계약", "판매", "체결", "추가", "및", "등", "관련"}
 )
-
-
-def _find_amount(table: DisclosureTable) -> int | None:
-    """해지 공시는 항목의 이름이 다르다."""
-    amount = table.find_number("계약금액(원)")
-    return table.find_number("해지금액(원)") if amount is None else amount
 
 
 def _count_years(first: date, last: date) -> float:

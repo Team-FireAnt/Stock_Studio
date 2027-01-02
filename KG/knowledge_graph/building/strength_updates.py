@@ -34,8 +34,10 @@ def update_supply_strengths(
     kind = workspace.find_relation_kind(SUPPLY)
     live = read_live_relations(workspace.connection, kind)
     for contract in book.list_contracts():
-        is_only_buyer = len(contract.relations) == 1
-        strengths = calculate_strengths(contract.terms, scale, is_only_buyer)
+        terms = contract.terms
+        match = workspace.directory.find_all(terms.buyer_text or "")
+        is_only_buyer = len(contract.relations) == 1 and not match.has_others
+        strengths = calculate_strengths(terms, scale, is_only_buyer)
         for relation in contract.relations.values():
             last = live[relation]
             _update_strength(batch, relation, last, strengths, known_at)

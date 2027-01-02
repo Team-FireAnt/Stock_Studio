@@ -58,7 +58,7 @@ class LiveBuilder:
         prices: PriceSource,
     ) -> None:
         connection = workspace.connection
-        book = read_contract_book(connection)
+        book = read_contract_book(connection, workspace.directory)
         self._workspace = workspace
         self._builders = create_builders(workspace, book, desk)
         self._queue = queue

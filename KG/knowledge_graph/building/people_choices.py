@@ -111,7 +111,9 @@ def save_approved(
             _save_parameter(batch, name, value, choice, starts_at)
         if SUPPLY_SCALE in values:
             workspace.sync(known_at)
-            book = read_contract_book(workspace.connection)
+            book = read_contract_book(
+                workspace.connection, workspace.directory
+            )
             update_supply_strengths(workspace, batch, book, known_at)
 
 

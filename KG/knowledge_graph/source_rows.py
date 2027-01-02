@@ -6,12 +6,15 @@ from datetime import date
 
 @dataclass(frozen=True)
 class ListedCompany:
-    """상장사 목록의 한 줄. 어디서 받을지는 아직 정하지 않았다."""
+    """상장사 목록의 한 줄.
+
+    `market`은 KOSPI나 KOSDAQ이다. 코넥스나 상장이 끝난 회사면 None이다.
+    """
 
     code: str
     name: str
     name_en: str | None
-    market: str
+    market: str | None
 
 
 @dataclass(frozen=True)

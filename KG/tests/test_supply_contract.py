@@ -28,6 +28,7 @@ from knowledge_graph.kinds import SUPPLY
 from knowledge_graph.moments import find_day_start
 from knowledge_graph.parameters import Parameters
 from knowledge_graph.source_rows import Disclosure
+from knowledge_graph.storage.source_reader import read_disclosures
 
 # ---------------------------------------------------------------------------
 # 공개: 다른 모듈이 가져다 쓴다. 모양을 바꾸려면 팀과 먼저 정한다.
@@ -87,6 +88,36 @@ def test_v28_first_revenue_is_the_seller() -> None:
     terms = parse_contract(_create_disclosure(_create_two_revenues()))
     assert terms.seller_revenue == SELLER_REVENUE
     assert terms.buyer_revenue == BUYER_REVENUE
+
+
+def test_reads_form_of_main_market() -> None:
+    """유가증권시장의 서식은 항목의 이름이 다르고 앞에 번호가 붙는다."""
+    terms = parse_contract(
+        _create_disclosure(
+            {
+                "1. 판매ㆍ공급계약 구분": "공사수주",
+                "- 체결계약명": "가상 공장 짓기",
+                "확정 계약금액": "1,000",
+                "조건부 계약금액": "500",
+                "계약금액 총액(원)": "1,500",
+                "3. 계약상대": "가상전자(주)",
+                "시작일": "2026-06-01",
+                "종료일": "2027-05-31",
+                "7. 계약(수주)일": "2026-05-29",
+                "※ 관련공시": "2026-04-01 수주공시",
+            }
+        )
+    )
+    assert terms.content == "가상 공장 짓기"
+    assert terms.buyer_text == "가상전자(주)"
+    assert terms.amount == 1_500
+    assert terms.contracted_on == date(2026, 5, 29)
+    assert terms.related_days == (date(2026, 4, 1),)
+
+
+def test_reads_amount_of_termination_and_drops_fraction() -> None:
+    fields = {"계약금액(원)": "-", "해지금액(원)": "1,234,567.89"}
+    assert parse_contract(_create_disclosure(fields)).amount == 1_234_567
 
 
 def test_v28_strength_follows_side_of_receiver(kit: BuildKit) -> None:
@@ -170,6 +201,19 @@ def test_contract_with_several_buyers_links_each(kit: BuildKit) -> None:
     assert kit.fetch_rows(query) == [(None, None)] * 2
 
 
+@pytest.mark.parametrize(
+    "buyer", ["가상전자 외 2곳", "가상전자, (주)목록에없는상사"]
+)
+def test_v28_share_of_listed_buyer_is_unknown(
+    kit: BuildKit, buyer: str
+) -> None:
+    """이은 회사가 하나여도 함께 산 곳이 있으면 굵기를 모른다."""
+    kit.receive_disclosure(CONTRACT_TITLE, create_contract_fields(buyer=buyer))
+    kit.run()
+    query = "SELECT strength, strength_back FROM 지식.relations"
+    assert kit.fetch_rows(query) == [(None, None)]
+
+
 def test_contract_of_subsidiary_is_told_in_evidence(kit: BuildKit) -> None:
     title = f"{CONTRACT_TITLE}(자회사의 주요경영사항)"
     kit.receive_disclosure(title, create_contract_fields())
@@ -214,6 +258,77 @@ def test_v2_correction_of_unknown_contract_goes_to_people(
     _receive_correction(kit, buyer="가상항공")
     assert kit.fetch_value("SELECT count(*) FROM 지식.relations") == 1
     assert kit.fetch_rows("SELECT what FROM 지식.unresolved") == [("정정",)]
+
+
+def test_v2_correction_finds_closest_of_same_day(kit: BuildKit) -> None:
+    """같은 날 맺은 계약이 둘이면 사는 회사와 내용까지 견준다."""
+    for buyer in ("가상전자", "가상항공"):
+        fields = create_contract_fields(buyer=buyer)
+        kit.receive_disclosure(CONTRACT_TITLE, fields)
+        kit.run()
+    _receive_correction(kit, buyer="가상항공", **{"종료일": "2028-05-31"})
+    query = "SELECT ends_at::date FROM 지식.relations ORDER BY seq DESC LIMIT 1"
+    assert kit.fetch_value(query) == date(2028, 6, 1)
+    assert kit.fetch_value("SELECT count(*) FROM 지식.unresolved") == 0
+    assert _count_relations(kit) == 2
+
+
+def test_v2_correction_compares_with_earlier_shapes(kit: BuildKit) -> None:
+    """앞 정정이 틀리게 적은 것을 되돌리는 정정도 같은 계약이다."""
+    kit.receive_disclosure(CONTRACT_TITLE, create_contract_fields())
+    kit.run()
+    _receive_correction(kit, buyer="가상항공")
+    days = {"계약(수주)일자": "2026-05-01"}
+    _receive_correction(kit, buyer="(주)가상전자", **days)
+    assert kit.fetch_value("SELECT count(*) FROM 지식.unresolved") == 0
+
+
+def test_v2_correction_of_contract_before_our_data(kit: BuildKit) -> None:
+    """첫 공시가 우리 자료보다 오래됐으면 정정부터 계약으로 쓴다."""
+    old = {"정정관련 공시서류제출일": "2014-12-01"}
+    for end in ("2027-05-31", "2027-12-31"):
+        fields = create_contract_fields(**old, **{"종료일": end})
+        kit.receive_disclosure(CORRECTION_TITLE, fields)
+        kit.run()
+    assert kit.fetch_value("SELECT count(*) FROM 지식.unresolved") == 0
+    assert _count_relations(kit) == 1
+    query = "SELECT ends_at::date FROM 지식.relations ORDER BY seq"
+    ends = [row[0] for row in kit.fetch_rows(query)]
+    assert ends == [date(2027, 6, 1), date(2028, 1, 1)]
+
+
+def test_v2_termination_knows_other_writing_of_buyer(kit: BuildKit) -> None:
+    kit.receive_disclosure(CONTRACT_TITLE, create_contract_fields())
+    kit.run()
+    _receive_termination(kit, **{"계약상대방": "주식회사 가상 전자"})
+    query = f"SELECT count(*) FROM 지식.relations {_ENDED}"
+    assert kit.fetch_value(query) == 1
+
+
+def test_v2_book_read_again_finds_same_contract(kit: BuildKit) -> None:
+    """껐다 켜도 정정하기 전의 모습까지 기억한다."""
+    kit.receive_disclosure(CONTRACT_TITLE, create_contract_fields())
+    kit.run()
+    _receive_correction(kit, **{"종료일": "2028-05-31"})
+    kit.restart()
+    _receive_termination(kit)
+    query = f"SELECT count(*) FROM 지식.relations {_ENDED}"
+    assert kit.fetch_value(query) == 1
+
+
+def test_disclosures_of_one_day_are_read_in_order(kit: BuildKit) -> None:
+    """날짜만 알 때는 새 계약, 정정, 해지의 차례다."""
+    titles = (TERMINATION_TITLE, CORRECTION_TITLE, CONTRACT_TITLE)
+    for number, title in enumerate(titles):
+        kit.connection.execute(
+            "INSERT INTO 원본.disclosures (id, source, company_code, title, "
+            "published_at, time_known, received_at, fields, link, live) "
+            "VALUES (%s, 'sample', '990010', %s, '2026-05-01T00:00+09', "
+            "false, now(), NULL, 'https://example.com', false)",
+            [f"same-day-{number}", title],
+        )
+    read = [item.title for item in read_disclosures(kit.connection)]
+    assert read == list(reversed(titles))
 
 
 def test_v2_termination_finds_contract_by_end_day(kit: BuildKit) -> None:
@@ -278,6 +393,12 @@ def _find_line_value(lines: list[MadeLine], company: int) -> float:
     table = LineTable(create_graph(lines), 1)
     table.find_partners(company)
     return float(table.values[company, 0]) / kind_value
+
+
+def _count_relations(kit: BuildKit) -> int:
+    return kit.fetch_value(
+        "SELECT count(DISTINCT relation_id) FROM 지식.relations"
+    )
 
 
 def _receive_correction(kit: BuildKit, **changes: str) -> None:

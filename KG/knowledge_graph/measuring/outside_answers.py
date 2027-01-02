@@ -147,8 +147,8 @@ def _create_directory(companies: Sequence[Company]) -> CompanyDirectory:
             (
                 company.name,
                 company.name_en or company.name,
-                *aliases.get(company.code, ()),
             ),
+            tuple(aliases.get(company.code, ())),
         )
         for place, company in enumerate(companies)
         if company.code is not None

@@ -67,7 +67,7 @@ def measure_loading(
         view_times.append(elapsed)
     timings = [
         Timing(OTHER, "처음 켤 때, 읽은 줄을 표에 올리기", graph_times),
-        Timing(OTHER, "처음 켤 때, 선과 가까운 종목 표 만들기", view_times),
+        Timing(OTHER, "처음 켤 때, 살아 있는 선 모으기", view_times),
     ]
     return timings, LoadedGraph(graph, view, generation=1)
 
@@ -112,9 +112,7 @@ _PROCESS_FILE = Path(__file__).with_name("measure_process.py")
 
 
 def _create_view(graph: Graph, at: int) -> LiveView:
-    view = LiveView(graph, at)
-    view.prepare_all()
-    return view
+    return LiveView(graph, at)
 
 
 def _count_traced() -> float:

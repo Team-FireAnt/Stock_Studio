@@ -62,7 +62,7 @@ def main() -> None:
     print("\n명세 11.4의 목표", *list_verdicts(timings), sep="\n- ")
     print("\n답이 맞는지")
     print(f"- DB에 넣은 것과 읽은 것: {_describe_same(has_same_rows)}")
-    is_same = is_same_as_fresh(loaded)
+    is_same = is_same_as_fresh(loaded.graph, loaded.view)
     print(f"- 하나씩 고친 표와 처음부터 만든 표: {_describe_same(is_same)}")
     print(f"\n{time.monotonic() - started_at:.0f}초 걸렸다. {describe_load()}")
 
@@ -125,6 +125,8 @@ def _open_filled(url: str, rows: GraphRows) -> Iterator[None]:
 def _is_same_as_made(loaded: LoadedGraph, market: Market) -> bool:
     """관계와, 그것으로 만든 선과 표가 DB를 거치지 않은 것과 같은가."""
     made = load_graph(market.rows, market.now)
+    made.view.prepare_all()
+    loaded.view.prepare_all()
     has_same_relations = loaded.graph.relations.is_same(made.graph.relations)
     return has_same_relations and loaded.view.is_same(made.view)
 

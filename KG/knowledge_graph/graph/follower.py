@@ -34,7 +34,11 @@ class AppliedRows:
 
 @dataclass
 class LoadedGraph:
-    """답할 때 쓰는 그래프. 다시 올릴 때는 통째로 바꿔 끼운다."""
+    """답할 때 쓰는 그래프. 다시 올릴 때는 통째로 바꿔 끼운다.
+
+    `view`는 어느 회사의 선이 바뀌었는지 아는 데만 쓴다. 사건의 점수는 짓는
+    프로그램이 DB에 적어 주므로 가까운 종목 표는 만들지 않는다.
+    """
 
     graph: Graph
     view: LiveView
@@ -44,13 +48,11 @@ class LoadedGraph:
         """더한 줄이 없어도 부른다. 시간이 흘러 끝난 계약을 반영한다."""
         added = self.graph.apply(rows)
         companies = self.view.accept(added, at)
-        self.view.prepare_all()
         return AppliedRows(added, frozenset(companies))
 
     def find_differences(self, other: "LoadedGraph") -> list[str]:
-        """같은 시각의 것과 견줘 다른 것의 이름. 같으면 비어 있다."""
-        views = [] if self.view.is_same(other.view) else ["near_tables"]
-        return [*find_differences(self.graph, other.graph), *views]
+        """다른 것의 이름. 같으면 비어 있다."""
+        return find_differences(self.graph, other.graph)
 
 
 @dataclass(frozen=True)
@@ -122,6 +124,4 @@ _CHANNEL = "knowledge_graph_changes"
 def _create_loaded(rows: GraphRows, at: int, generation: int) -> LoadedGraph:
     graph = Graph()
     graph.load(rows)
-    view = LiveView(graph, at)
-    view.prepare_all()
-    return LoadedGraph(graph, view, generation)
+    return LoadedGraph(graph, LiveView(graph, at), generation)

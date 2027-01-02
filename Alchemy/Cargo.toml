@@ -10,8 +10,6 @@ publish = false
 [workspace.dependencies]
 alchemy-module = { path = "module" }
 alchemy-compiler = { path = "compiler" }
-unicode-ident = "1"
-unicode-normalization = "0.1"
 
 [profile.release]
 opt-level = 3

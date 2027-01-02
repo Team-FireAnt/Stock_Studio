@@ -109,3 +109,33 @@ fn only_current_calls_are_supported() {
     )
     .unwrap();
 }
+
+#[test]
+fn korean_units_do_not_allow_korean_source_text() {
+    for input in ["10주", "8만원", "1.5억", "2천주", "1m"] {
+        compile(&format!("on candle(1m) {{ ma_20 = {input} }}")).unwrap();
+    }
+    for line in [
+        "평균 = close",
+        "avg가격 = close",
+        "signal 평균위 = true",
+        "x = 주",
+        "x = 10 주",
+        "x = 1분",
+        "panel(\"가격\") { draw(close) }",
+        "draw(close, \"파랑\")",
+        "mark(close > open, \"10주\")",
+        "// 전일",
+        "x = leader.공급사",
+    ] {
+        let error = compile(&format!("on candle(1m) {{\n{line}\n}}")).unwrap_err();
+        assert_eq!(error.span.start.line, 2, "{line}");
+        if !line.ends_with("1분") {
+            assert_eq!(
+                error.span.start.column,
+                line.chars().position(|c| !c.is_ascii()).unwrap() + 1,
+                "{line}"
+            );
+        }
+    }
+}

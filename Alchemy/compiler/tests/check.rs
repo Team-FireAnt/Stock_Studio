@@ -38,12 +38,12 @@ fn the_result_has_the_shape_of_the_spec() {
             r#""cards":[],"unsupported_modes":[{"mode":"live","reason":"interval_unavailable"}]}"#
         )
     );
-    let broken = check("on candle(1m) {\n    x = 가격\n}\n");
+    let broken = check("on candle(1m) {\n    x = px\n}\n");
     assert_eq!(
         broken,
         concat!(
             r#"{"ok":false,"interval":null,"errors":[{"line":2,"column":9,"end_line":2,"end_column":11,"#,
-            r#""type":"E_NAME","message":"정의되지 않은 이름입니다: 가격. 쓰기 전에 가격 = … 줄로 먼저 정의하세요."}],"#,
+            r#""type":"E_NAME","message":"정의되지 않은 이름입니다: px. 쓰기 전에 px = … 줄로 먼저 정의하세요."}],"#,
             r#""kind":null,"required_fields":[],"#,
             r#""requirements":{"leader":false,"relations":false,"ticks":false,"fills":false},"#,
             r#""leader":null,"warmup_bars":0,"warmup_capped":false,"warmup_from_day_start":false,"#,
@@ -145,9 +145,9 @@ fn warm_up_bars_follow_the_table() {
 fn cards_unfold_variables_and_point_at_their_numbers() {
     let source = "guard { stop_loss = 3% }
 on candle(1m) {
-    평균 = sma(close[1], 20)
-    많음 = volume > sma(volume, 5) * 1.5
-    if close > 평균 and 많음 { buy(10주) }
+    ma = sma(close[1], 20)
+    busy = volume > sma(volume, 5) * 1.5
+    if close > ma and busy { buy(10주) }
     if rsi(close, 14) > 70 or close < 80000KRW { sell(my.shares) }
     if within(stock.vi.started, 5m) and volume > 100shares { sell(1주) }
 }
@@ -191,7 +191,7 @@ on candle(1m) {
 
 #[test]
 fn replacing_a_number_in_place_changes_only_that_number() {
-    let source = "guard { stop_loss = 3% }\non candle(1m) {\n    기준 = 1.5만원\n    if close > 기준 { buy(10주) }\n}\n";
+    let source = "guard { stop_loss = 3% }\non candle(1m) {\n    threshold = 1.5만원\n    if close > threshold { buy(10주) }\n}\n";
     let card = cards(source).remove(0);
     let value = &card.values[0];
     assert_eq!((slice(source, value), value.unit.as_str()), ("1.5", "만원"));

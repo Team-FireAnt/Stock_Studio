@@ -141,30 +141,24 @@ fn buying_needs_a_stop_loss_within_the_limit() {
 }
 
 #[test]
-fn names_are_compared_after_normalization_and_places_follow_the_source() {
-    // L06. 분해형 `평균`으로 정하고 조합형으로 읽는다.
+fn non_ascii_names_fail_at_the_source_character() {
     let decomposed = "\u{1111}\u{1167}\u{11bc}\u{1100}\u{1172}\u{11ab}";
-    let source = |name: &str| {
-        in_block(&format!(
-            "{name} = sma(close, 3)\n    signal 넘음 = close > 평균\n    draw({name})"
-        ))
-    };
-    assert_eq!(
-        module_text(&source(decomposed)),
-        module_text(&source("평균"))
-    );
-
-    // BOM과 CRLF는 줄과 칸을 바꾸지 않는다.
-    let plain = in_block("평균 = sma(close, 3)\n    x = 평균 + 1주");
+    for name in [decomposed, "평균", "avg가격"] {
+        let plain = in_block(&format!("{name} = sma(close, 3)"));
+        let windows = format!("\u{feff}{}", plain.replace('\n', "\r\n"));
+        assert_eq!(error(&plain), error(&windows));
+        let at = error(&plain);
+        assert_eq!(at.code, "E_LEX");
+        assert_eq!(
+            at.span.start.column,
+            if name.starts_with("avg") { 8 } else { 5 }
+        );
+    }
+    let plain = in_block("ma = sma(close, 3)\n    x = ma + 1주");
     let windows = format!("\u{feff}{}", plain.replace('\n', "\r\n"));
     assert_eq!(error(&plain), error(&windows));
     let start = error(&windows).span.start;
     assert_eq!((start.line, start.column), (3, 12));
-
-    // 분해형 이름 뒤의 칸은 화면에 보이는 글자가 아니라 소스에 있는 글자 수로 센다.
-    let line = format!("{decomposed} = close + 1주");
-    let place = line.chars().position(|letter| letter == '+').unwrap() + 1;
-    assert_eq!(error(&in_block(&line)).span.start.column, place + 4);
 }
 
 #[test]
@@ -230,9 +224,9 @@ fn a_standard_deviation_needs_two_bars() {
 fn the_kind_follows_the_code_and_not_the_comments() {
     // X11, R08
     let kind = |source: &str| compiled(source).module.kind;
-    let comment = in_block("draw(close) // buy(10주), sell, guard, position");
+    let comment = in_block("draw(close) // buy(10shares), sell, guard, my");
     assert_eq!(kind(&comment), StrategyKind::Chart);
-    let text = in_block("mark(close > open, \"buy(1주)\")");
+    let text = in_block("mark(close > open, \"buy(1shares)\")");
     assert_eq!(kind(&text), StrategyKind::Chart);
     let mixed = in_block("draw(close)\n    if close < open { sell(1주) }");
     assert_eq!(kind(&mixed), StrategyKind::Trade);
@@ -246,7 +240,7 @@ fn the_kind_follows_the_code_and_not_the_comments() {
     assert_eq!(kind(&named("chart", &comment)), StrategyKind::Chart);
     assert_eq!(kind(&named("trade", &comment)), StrategyKind::Trade);
     assert_eq!(
-        kind(&named("\n// 설명\ntrade", &mixed)),
+        kind(&named("\n// description\ntrade", &mixed)),
         StrategyKind::Trade
     );
 
@@ -280,7 +274,7 @@ fn a_leader_is_declared_once_with_a_stock_code() {
     assert_eq!(error_code(&body), "E_LEADER");
     let twice = format!("leader = \"990010\"\nleader = \"990020\"\n{body}");
     assert_eq!(error_code(&twice), "E_LEADER");
-    let named = error(&format!("leader = \"가상전자\"\n{body}"));
+    let named = error(&format!("leader = \"FAKE\"\n{body}"));
     assert_eq!(named.code, "E_LEADER");
     assert_eq!((named.span.start.column, named.span.end.column), (10, 16));
 
@@ -296,7 +290,7 @@ fn a_leader_is_declared_once_with_a_stock_code() {
 #[test]
 fn fills_are_read_only_by_a_chart() {
     // R21
-    let body = in_block("mark(fill.buy_qty > 0주, \"매수\", \"빨강\", \"위\", fill.buy_price)");
+    let body = in_block("mark(fill.buy_qty > 0주, \"Buy\", \"red\", \"up\", fill.buy_price)");
     let chart = compiled(&body);
     assert_eq!(chart.module.kind, StrategyKind::Chart);
     assert_eq!(chart.module.version, 2);

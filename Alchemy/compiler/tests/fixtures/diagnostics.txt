@@ -174,8 +174,8 @@ on candle(1m) {
 === 29
 3:5-3:6 E_NAME
 on candle(1m) {
-    가 = close
-    가 = open
+    a = close
+    a = open
 }
 
 === 30
@@ -239,7 +239,7 @@ on candle(0m) {
 === 40
 2:16-2:17 E_LEX
 on candle(1m) {
-    가격 = close @ 2
+    px = close @ 2
 }
 
 === 41

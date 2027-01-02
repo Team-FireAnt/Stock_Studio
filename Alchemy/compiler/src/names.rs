@@ -52,14 +52,14 @@ pub fn is_reserved(name: &str) -> bool {
 
 pub fn find_color(name: &str) -> Option<String> {
     let color = match name {
-        "빨강" | "red" => "#E53935",
-        "주황" | "orange" => "#FB8C00",
-        "노랑" | "yellow" => "#FDD835",
-        "초록" | "green" => "#43A047",
-        "파랑" | "blue" => "#1E88E5",
-        "보라" | "purple" => "#8E24AA",
-        "회색" | "gray" => "#757575",
-        "검정" | "black" => "#212121",
+        "red" => "#E53935",
+        "orange" => "#FB8C00",
+        "yellow" => "#FDD835",
+        "green" => "#43A047",
+        "blue" => "#1E88E5",
+        "purple" => "#8E24AA",
+        "gray" => "#757575",
+        "black" => "#212121",
         _ => {
             let digits = name.strip_prefix('#')?;
             let is_hex = digits.len() == 6 && digits.bytes().all(|byte| byte.is_ascii_hexdigit());
@@ -71,10 +71,10 @@ pub fn find_color(name: &str) -> Option<String> {
 
 pub fn find_shape(name: &str) -> Option<&'static str> {
     Some(match name {
-        "원" | "circle" => "circle",
-        "별" | "star" => "star",
-        "위" | "up" => "up",
-        "아래" | "down" => "down",
+        "circle" => "circle",
+        "star" => "star",
+        "up" => "up",
+        "down" => "down",
         _ => return None,
     })
 }
@@ -159,9 +159,11 @@ mod tests {
 
     #[test]
     fn colors_become_hex() {
-        assert_eq!(find_color("빨강").as_deref(), Some("#E53935"));
+        assert_eq!(find_color("red").as_deref(), Some("#E53935"));
         assert_eq!(find_color("#aabbcc").as_deref(), Some("#AABBCC"));
-        for name in ["", "분홍", "#12345", "#1234567", "#12345g", "aabbcc"] {
+        for name in [
+            "", "빨강", "pink", "#12345", "#1234567", "#12345g", "aabbcc",
+        ] {
             assert_eq!(find_color(name), None, "{name}");
         }
     }

@@ -363,7 +363,7 @@ impl<'p, 'a> Checker<'p, 'a> {
                 return Err(self.error_from(
                     id,
                     "E_CALL",
-                    "draw(값)이나 draw(값, \"빨강\")처럼 적으세요.",
+                    "draw(값)이나 draw(값, \"red\")처럼 적으세요.",
                 ));
             }
         };
@@ -397,7 +397,7 @@ impl<'p, 'a> Checker<'p, 'a> {
                 return Err(self.error_from(
                     id,
                     "E_CALL",
-                    "line(80000원)이나 line(80000원, \"회색\")처럼 적으세요.",
+                    "line(80000원)이나 line(80000원, \"gray\")처럼 적으세요.",
                 ));
             }
         };
@@ -442,7 +442,7 @@ impl<'p, 'a> Checker<'p, 'a> {
             return Err(self.error_from(
                 id,
                 "E_TYPE",
-                "mark의 첫 인자에는 cross_up(close, 평균)처럼 봉마다 달라지는 조건이 필요합니다.",
+                "mark의 첫 인자에는 cross_up(close, average)처럼 봉마다 달라지는 조건이 필요합니다.",
             ));
         }
         let label = self.text(label)?;
@@ -462,7 +462,7 @@ impl<'p, 'a> Checker<'p, 'a> {
         self.error_from(
             id,
             "E_CALL",
-            "mark(조건, \"글자\", \"색\", \"모양\", 가격) 순서로 적으세요. 색, 모양, 가격은 뺄 수 있습니다.",
+            "mark(조건, \"Breakout\", \"blue\", \"star\", 가격) 순서로 적으세요. 색, 모양, 가격은 뺄 수 있습니다.",
         )
     }
 
@@ -511,7 +511,7 @@ impl<'p, 'a> Checker<'p, 'a> {
             self.error_at(
                 id,
                 "E_COLOR",
-                "색은 빨강, 주황, 노랑, 초록, 파랑, 보라, 회색, 검정 또는 #RRGGBB로 적으세요.",
+                "색은 red, orange, yellow, green, blue, purple, gray, black 또는 #RRGGBB로 적으세요.",
             )
         })
     }
@@ -519,7 +519,11 @@ impl<'p, 'a> Checker<'p, 'a> {
     fn shape(&self, id: ExprId) -> Result<&'static str> {
         let name = self.text(id)?;
         find_shape(&name).ok_or_else(|| {
-            self.error_at(id, "E_SHAPE", "모양은 원, 별, 위, 아래 중 하나로 적으세요.")
+            self.error_at(
+                id,
+                "E_SHAPE",
+                "모양은 circle, star, up, down 중 하나로 적으세요.",
+            )
         })
     }
 

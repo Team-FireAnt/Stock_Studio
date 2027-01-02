@@ -9,12 +9,17 @@ from psycopg import Connection
 
 from knowledge_graph.errors import GraphError
 from knowledge_graph.graph.graph import Graph
-from knowledge_graph.measuring.news_days import create_news_days
+from knowledge_graph.measuring.day_closes import create_day_closes
+from knowledge_graph.measuring.news_days import (
+    create_news_days,
+    create_old_news_days,
+)
 from knowledge_graph.measuring.outside_answers import (
     OutsidePicks,
     read_outside_picks,
 )
 from knowledge_graph.measuring.relation_gap import Records
+from knowledge_graph.measuring.same_event import create_same_events
 from knowledge_graph.measuring.stock_days import (
     calculate_market_caps,
     create_stock_days,
@@ -31,9 +36,10 @@ from knowledge_graph.prices.market_moves import (
     create_market_moves,
 )
 from knowledge_graph.storage.graph_rows import GraphRows, read_graph_rows
+from knowledge_graph.storage.party_rows import read_source_parties
 from knowledge_graph.storage.source_reader import (
     has_only_sample,
-    read_filed_times,
+    read_filings,
 )
 
 # ---------------------------------------------------------------------------
@@ -45,10 +51,13 @@ from knowledge_graph.storage.source_reader import (
 class Materials:
     """`at`에 읽은 그대로다. `is_made_up`이면 지어낸 시험 자료뿐이다.
 
+    `old_records`는 예전 기준이다. 숫자를 옆에 보이는 데만 쓴다.
     `outside`는 사람이 받아 둔 바깥 AI의 답이다. 파일이 없으면 None이다.
+    `evening_codes`는 하루 봉의 종가에 넥스트레이드의 저녁 거래가 든 종목이다.
     """
 
     records: Records
+    old_records: Records
     moves: MarketMoves
     rows: GraphRows
     supply_lines: Mapping[int, SupplyLine]
@@ -56,6 +65,7 @@ class Materials:
     at: int
     is_made_up: bool
     outside: OutsidePicks | None = None
+    evening_codes: frozenset[str] = frozenset()
 
     @property
     def graph(self) -> Graph:
@@ -79,14 +89,23 @@ def read_materials(
     moves = create_market_moves(prices, companies)
     shares = source.read_listed_shares()
     market_caps = calculate_market_caps(prices, shares, companies)
-    filed_times = read_filed_times(connection, find_day_start(prices.days[0]))
+    stock_days = create_stock_days(moves, market_caps, companies, parameters)
+    filings = read_filings(connection, find_day_start(prices.days[0]))
+    evening_codes = source.read_evening_codes()
+    closes = create_day_closes(graph, prices.days, evening_codes)
+    sources = read_source_parties(connection, at)
     return Materials(
         records=Records(
-            graph=graph,
-            stock_days=create_stock_days(
-                moves, market_caps, companies, parameters
-            ),
-            news_days=create_news_days(graph, prices.days, filed_times, at),
+            graph,
+            stock_days,
+            create_news_days(graph, closes, filings, at),
+            create_same_events(graph, closes, filings, sources, at),
+        ),
+        old_records=Records(
+            graph,
+            stock_days,
+            create_old_news_days(graph, prices.days, filings, at),
+            is_old_rule=True,
         ),
         moves=moves,
         rows=rows,
@@ -95,6 +114,7 @@ def read_materials(
         at=at,
         is_made_up=has_only_sample(connection),
         outside=read_outside_picks(connection, graph, answer_file),
+        evening_codes=evening_codes,
     )
 
 

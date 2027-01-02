@@ -12,6 +12,7 @@ from made_graph import MadeLine
 from made_study import (
     FIRST_LINE,
     MadeEvent,
+    create_made_closes,
     create_materials,
     parse_moves,
 )
@@ -49,7 +50,7 @@ from knowledge_graph.measuring.supply_scale import (
 from knowledge_graph.moments import HOUR, find_day_start
 from knowledge_graph.parameters import Parameters
 from knowledge_graph.storage.graph_rows import read_graph_rows
-from knowledge_graph.trading_calendar import find_regular_close
+from knowledge_graph.trading_calendar import find_day_close
 
 # ---------------------------------------------------------------------------
 # 공개: 다른 모듈이 가져다 쓴다. 모양을 바꾸려면 팀과 먼저 정한다.
@@ -96,10 +97,10 @@ def test_v1_picks_use_only_what_was_known_at_that_moment() -> None:
 def test_events_that_cannot_be_counted_are_left_out() -> None:
     """아직 열리지 않은 장, 견줄 앞날이 없는 첫날, 출발할 곳이 없는 사건."""
     events = [
-        MadeEvent(find_regular_close(DAYS[0]) - 1, subjects=(0,)),
+        MadeEvent(find_day_close(DAYS[0]) - 1, subjects=(0,)),
         MadeEvent(FIRST, mentioned=(1,)),
         MadeEvent(SECOND, subjects=(1,)),
-        MadeEvent(find_regular_close(DAYS[3]), subjects=(2,)),
+        MadeEvent(find_day_close(DAYS[3]), subjects=(2,)),
     ]
     found = list_events(_create_materials(events), PERIOD)
     assert [(event.start.subjects, event.day) for event in found] == [((1,), 2)]
@@ -128,6 +129,44 @@ def test_unknown_move_is_not_a_hit() -> None:
     known_at = find_day_start(DAYS[3])
     materials = _create_materials([MadeEvent(known_at, subjects=(0,))])
     assert _count(materials, [(7,)], pick_count=1) == 0
+
+
+def test_evening_event_is_counted_on_the_day_of_each_company() -> None:
+    """둘째 날 17시의 사건이다. 1과 2만 저녁에 거래할 수 있다.
+
+    1은 둘째 날에, 3과 7은 셋째 날에 잰다. 3이 둘째 날에 움직인 것은 사건보다
+    먼저다. 주인공 0을 뺀 일곱 곳에서는 둘째 날의 1과 셋째 날의 6, 7이 크게
+    움직였다.
+    """
+    event = MadeEvent(FIRST + 9 * HOUR, subjects=(0,))
+    materials = _create_materials([event])
+    has_evening = np.zeros((len(DAYS), 8), bool)
+    has_evening[:, 1:3] = True
+    news_days = replace(
+        materials.records.news_days,
+        closes=create_made_closes(DAYS, has_evening),
+    )
+    records = replace(materials.records, news_days=news_days)
+    materials = replace(materials, records=records)
+    assert _count(materials, [(1, 3)], pick_count=2) == 1
+    assert _count(materials, [(7,)], pick_count=1) == 1
+    assert _count(materials, [()], pick_count=7) == pytest.approx(3)
+    day = Period(MOCK_EXAM, DAYS[0], DAYS[1])
+    assert list_events(materials, day) == []
+
+
+def test_event_on_a_day_with_unknown_closes_is_left_out() -> None:
+    """저녁 거래가 어느 회사의 종가에 들었는지 둘째 날만 모른다."""
+    events = [MadeEvent(at, subjects=(0,)) for at in (FIRST, SECOND)]
+    materials = _create_materials(events)
+    news_days = materials.records.news_days
+    is_unclear = np.array([False, True, False, False])
+    closes = replace(news_days.closes, is_unclear=is_unclear)
+    records = replace(
+        materials.records, news_days=replace(news_days, closes=closes)
+    )
+    found = list_events(replace(materials, records=records), PERIOD)
+    assert [event.day for event in found] == [2]
 
 
 def test_latest_events_with_a_linked_company_are_counted() -> None:
@@ -291,7 +330,7 @@ def _count(
     materials: Materials, picks: Sequence[tuple[int, ...]], pick_count: int
 ) -> float:
     return count_hits(
-        materials.records.stock_days,
+        materials.records,
         list_events(materials, PERIOD),
         picks,
         pick_count,

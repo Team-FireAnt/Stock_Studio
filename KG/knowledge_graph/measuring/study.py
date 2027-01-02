@@ -164,7 +164,11 @@ def _measure_group(
     parameters = materials.parameters
     practice, mock = (
         measure_kinds(
-            materials.records, period, kinds, parameters.confidence_width
+            materials.records,
+            materials.old_records,
+            period,
+            kinds,
+            parameters.confidence_width,
         )
         for period in periods
     )

@@ -51,11 +51,18 @@ def read_trading_calendar(path: Path = HOLIDAY_FILE) -> TradingCalendar:
     )
 
 
-def find_regular_close(day: date) -> int:
-    """정규장이 끝나는 시각. 그 뒤에 나온 것은 다음 거래일의 소식으로 본다.
+def find_day_close(day: date) -> int:
+    """하루 봉에 저녁 거래까지 든 종목의 종가가 정해지는 시각.
 
-    2025년 3월부터 하루 봉의 종가는 20:00의 값이라 이 시각과 어긋난다.
+    그렇지 않은 종목은 `find_regular_close`다.
     """
+    if day < _FIRST_EVENING_DAY:
+        return find_regular_close(day)
+    return find_day_start(day) + _EVENING_CLOSE
+
+
+def find_regular_close(day: date) -> int:
+    """정규장이 끝나는 시각."""
     return find_day_start(day) + _REGULAR_CLOSE
 
 
@@ -65,3 +72,6 @@ def find_regular_close(day: date) -> int:
 
 _SATURDAY = 5
 _REGULAR_CLOSE = 15 * HOUR + HOUR // 2
+_EVENING_CLOSE = 20 * HOUR
+# 하루 봉의 종가가 KRX의 종가와 달라진 첫날. 넥스트레이드가 문을 연 날이다.
+_FIRST_EVENING_DAY = date(2025, 3, 4)

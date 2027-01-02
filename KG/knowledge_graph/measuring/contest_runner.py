@@ -33,7 +33,6 @@ from knowledge_graph.measuring.supply_scale import create_scale_graph
 from knowledge_graph.measuring.trial_graph import create_trial_graph
 from knowledge_graph.moments import find_day
 from knowledge_graph.parameters import Parameters
-from knowledge_graph.trading_calendar import find_regular_close
 
 # ---------------------------------------------------------------------------
 # 공개: 다른 모듈이 가져다 쓴다. 모양을 바꾸려면 팀과 먼저 정한다.
@@ -114,11 +113,7 @@ def compete_outside(
 
 def list_events(materials: Materials, period: Period) -> list[ContestEvent]:
     return list_contest_events(
-        materials.graph,
-        materials.records.stock_days,
-        materials.moves,
-        period,
-        materials.at,
+        materials.records, materials.moves, period, materials.at
     )
 
 
@@ -159,9 +154,7 @@ def count_contest(
         event_count=len(events),
         pick_count=pick_count,
         hits={
-            name: count_hits(
-                materials.records.stock_days, events, chosen, pick_count
-            )
+            name: count_hits(materials.records, events, chosen, pick_count)
             for name, chosen in picks.items()
         },
     )
@@ -244,13 +237,13 @@ def _create_pick_finder(
     events: Sequence[ContestEvent],
     picks: Sequence[Picks],
 ) -> GroupFinder:
-    """관계를 묻는 시각은 사건이 있던 날의 앞 장이 끝나기 바로 전이다."""
-    days = materials.records.stock_days.days
+    """관계를 묻는 시각은 사건이 있던 날의 앞날이 끝나기 바로 전이다."""
+    closes = materials.records.news_days.closes
     chosen: dict[tuple[int, int], set[int]] = {}
     for event, companies in zip(events, picks, strict=True):
-        before = find_regular_close(days[event.day - 1]) - 1
         known = {company for company in companies if company >= 0}
         for subject in event.start.subjects:
+            before = closes.find_close(event.day - 1, subject) - 1
             chosen.setdefault((subject, before), set()).update(known)
 
     def find_groups(company: int, at: int) -> Groups:

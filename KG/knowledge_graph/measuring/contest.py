@@ -16,16 +16,15 @@ from knowledge_graph.graph.event_lookup import (
 )
 from knowledge_graph.graph.graph import Graph
 from knowledge_graph.graph.live_view import LiveView
-from knowledge_graph.measuring.news_days import find_sessions
 from knowledge_graph.measuring.periods import Period
-from knowledge_graph.measuring.stock_days import StockDays
+from knowledge_graph.measuring.relation_gap import Records
+from knowledge_graph.measuring.stock_days import StockRow
 from knowledge_graph.moments import find_day
 from knowledge_graph.prices.market_moves import (
     MarketMoves,
     find_traded_values,
 )
 from knowledge_graph.scores.relatedness import EventStart, calculate_related
-from knowledge_graph.trading_calendar import find_regular_close
 
 # ---------------------------------------------------------------------------
 # 공개: 다른 모듈이 가져다 쓴다. 모양을 바꾸려면 팀과 먼저 정한다.
@@ -42,7 +41,7 @@ type Picks = Sequence[int]
 
 @dataclass(frozen=True)
 class ContestEvent:
-    """`day`는 사건을 안 뒤에 처음 끝나는 정규장이 몇 번째 거래일인지다.
+    """`day`는 그 사건이 종가에 가장 먼저 들어가는 회사의 날이다.
 
     `chance`는 주인공을 뺀 아무 종목이나 골랐을 때 맞을 비율이다. 전날 거래된
     종목 가운데서 고른다.
@@ -56,27 +55,26 @@ class ContestEvent:
 
 
 def list_contest_events(
-    graph: Graph,
-    stock_days: StockDays,
-    moves: MarketMoves,
-    period: Period,
-    at: int,
+    records: Records, moves: MarketMoves, period: Period, at: int
 ) -> list[ContestEvent]:
     """그 구간에 처음 안 사건 전부. 먼저 안 것부터다.
 
     `at`까지 떼어 냈거나 다른 사건과 합친 것은 뺀다. 같은 일을 두 번 세지
-    않는다.
+    않는다. 저녁 거래가 어느 회사의 종가에 들었는지 모르는 날도 뺀다.
     """
-    days = stock_days.days
-    closes = np.array([find_regular_close(day) for day in days], np.int64)
+    graph, days = records.graph, records.stock_days.days
+    closes = records.news_days.closes
     numbers, moments = _find_first_moments(graph, at)
-    sessions = find_sessions(closes, moments)
-    is_past = (moments >= closes[0]) & (sessions < len(days))
+    sessions = closes.find_first_sessions(moments)
+    last_sessions = closes.find_last_sessions(moments)
+    is_past = (moments >= closes.latest[0]) & (last_sessions < len(days))
     order = np.lexsort((numbers, moments))
     chosen = [
         (int(numbers[i]), int(moments[i]), int(sessions[i]))
         for i in order[is_past[order]].tolist()
-        if period.first_day <= days[sessions[i]] <= period.last_day
+        if period.first_day <= days[sessions[i]]
+        and days[last_sessions[i]] <= period.last_day
+        and closes.is_clear(sessions[i], last_sessions[i])
     ]
     starts = [
         _find_start(graph, number, known_at) for number, known_at, _ in chosen
@@ -87,7 +85,9 @@ def list_contest_events(
             known_at=known_at,
             day=day,
             start=start,
-            chance=_find_chance(stock_days, moves, known_at, day, start),
+            chance=_find_chance(
+                _pick_row(records, known_at), moves, known_at, start
+            ),
         )
         for (number, known_at, day), start in zip(chosen, starts, strict=True)
         if start.subjects or start.themes
@@ -124,7 +124,7 @@ def pick_by_score(
 
 
 def count_hits(
-    stock_days: StockDays,
+    records: Records,
     events: Sequence[ContestEvent],
     picks: Sequence[Picks],
     pick_count: int,
@@ -134,11 +134,13 @@ def count_hits(
     그래야 적게 고른 쪽도 많이 고른 쪽도 유리하지 않다. 아무것도 고르지 않은
     것은 모두 아무거나 고른 것과 같다. 그날의 움직임을 모르면 틀린 것이다.
     """
+    big_moves, closes = records.stock_days.big_moves, records.news_days.closes
     total = 0.0
     for event, chosen in zip(events, picks, strict=True):
         filled = chosen[:pick_count]
-        known = [company for company in filled if company >= 0]
-        hits = int((stock_days.big_moves[event.day, known] == 1).sum())
+        known = np.array([item for item in filled if item >= 0], np.int64)
+        sessions = closes.find_sessions(event.known_at, known)
+        hits = int((big_moves[sessions, known] == 1).sum())
         total += hits + (pick_count - len(filled)) * event.chance
     return round(total, _DIGITS)
 
@@ -185,12 +187,15 @@ def _find_start(graph: Graph, event: int, at: int) -> EventStart:
     )
 
 
+def _pick_row(records: Records, known_at: int) -> StockRow:
+    """회사마다 그 사건이 종가에 처음 들어가는 날의 값."""
+    everyone = np.arange(len(records.graph.companies))
+    days = records.news_days.closes.find_sessions(known_at, everyone)
+    return records.stock_days.pick_row(days)
+
+
 def _find_chance(
-    stock_days: StockDays,
-    moves: MarketMoves,
-    known_at: int,
-    day: int,
-    start: EventStart,
+    stock_row: StockRow, moves: MarketMoves, known_at: int, start: EventStart
 ) -> float:
     """고를 수 있는 곳이 하나도 없으면 0이다."""
     row = moves.find_first_day(find_day(known_at)) - 1
@@ -199,5 +204,5 @@ def _find_chance(
     can_pick = ~np.isnan(moves.traded_values[row])
     can_pick[list(start.subjects)] = False
     count = int(can_pick.sum())
-    hits = int((stock_days.big_moves[day, can_pick] == 1).sum())
+    hits = int((stock_row.big_moves[can_pick] == 1).sum())
     return hits / count if count else 0.0

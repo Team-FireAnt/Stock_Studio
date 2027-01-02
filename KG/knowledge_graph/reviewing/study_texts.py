@@ -99,21 +99,44 @@ _HEAD = (
 def _describe_kinds(parts: Mapping[str, Sequence[PeriodResult]]) -> list[str]:
     """크게 움직인 비율. 차이가 관계 점수다."""
     rows = [
-        _create_row(kind, part)
+        row
         for kind, listed in parts.items()
         for part in listed
+        for row in _create_rows(kind, part)
     ]
     return [
         "공시한 회사가 크게 움직인 날, 이어진 회사가 크게 움직인 비율",
         *format_table([_HEAD, *rows]),
+        "판정은 이름만 적힌 줄로 한다. 같은 사건은 그날 소식이 공시한 회사의 그 "
+        "사건인 상대방이고, 판정에 넣지 않는다.",
     ]
 
 
-def _create_row(kind: str, part: PeriodResult) -> tuple[str, ...]:
-    same = part.same_day
+def _create_rows(kind: str, part: PeriodResult) -> list[tuple[str, ...]]:
+    """판정하는 줄 아래에, 따로 센 것과 예전 기준으로 센 것을 둔다."""
+    lines = (
+        (kind, part.same_day, part.next_day, part.same_day_only.gap),
+        (
+            f"{kind}(같은 사건)",
+            part.same_day_same_event,
+            part.next_day_same_event,
+            None,
+        ),
+        (f"{kind}(예전 기준)", part.old_same_day, part.old_next_day, None),
+    )
+    return [_create_row(part.period.name, *line) for line in lines]
+
+
+def _create_row(
+    period: str,
+    name: str,
+    same: GapSummary,
+    later: GapSummary,
+    only_gap: float | None,
+) -> tuple[str, ...]:
     return (
-        kind,
-        part.period.name,
+        name,
+        period,
         str(same.count),
         *map(
             _format_number,
@@ -123,8 +146,8 @@ def _create_row(kind: str, part: PeriodResult) -> tuple[str, ...]:
                 same.gap,
                 same.low,
                 same.high,
-                part.next_day.gap,
-                part.same_day_only.gap,
+                later.gap,
+                only_gap,
             ),
         ),
     )

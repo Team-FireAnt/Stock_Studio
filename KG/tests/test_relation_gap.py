@@ -2,11 +2,13 @@
 
 from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping, Sequence
+from dataclasses import replace
 from datetime import date
 
 import numpy as np
 import pytest
 from made_graph import MadeLine, create_graph
+from made_study import create_made_closes, create_made_news
 
 from knowledge_graph.graph.graph import Graph
 from knowledge_graph.graph.nodes import Company
@@ -24,7 +26,7 @@ from knowledge_graph.measuring.kind_result import (
     judge_relation,
     measure_kinds,
 )
-from knowledge_graph.measuring.news_days import NewsDays, create_news_days
+from knowledge_graph.measuring.news_days import NewsDays
 from knowledge_graph.measuring.partners import find_partners
 from knowledge_graph.measuring.periods import PRACTICE, Period
 from knowledge_graph.measuring.relation_gap import (
@@ -44,8 +46,7 @@ from knowledge_graph.moments import HOUR, find_day_start
 from knowledge_graph.parameters import Parameters
 from knowledge_graph.prices.daily_prices import DailyRow, create_daily_prices
 from knowledge_graph.prices.market_moves import MarketMoves
-from knowledge_graph.storage.source_reader import FiledTimes
-from knowledge_graph.trading_calendar import find_regular_close
+from knowledge_graph.trading_calendar import find_day_close
 
 # ---------------------------------------------------------------------------
 # 공개: 다른 모듈이 가져다 쓴다. 모양을 바꾸려면 팀과 먼저 정한다.
@@ -83,9 +84,9 @@ def test_next_day_is_counted_apart() -> None:
 @pytest.mark.parametrize(
     ("known_at", "expected"),
     [
-        (find_regular_close(DAYS[0]) - 1, (200 / 3, 0)),
-        (find_regular_close(DAYS[0]), (50, 0)),
-        (find_regular_close(DAYS[1]) + 1, (50, 25)),
+        (find_day_close(DAYS[0]) - 1, (200 / 3, 0)),
+        (find_day_close(DAYS[0]), (50, 0)),
+        (find_day_close(DAYS[1]) + 1, (50, 25)),
     ],
 )
 def test_v1_gap_uses_relations_known_before_that_day(
@@ -122,7 +123,7 @@ def test_partner_is_compared_inside_its_own_bundle() -> None:
 def test_events_are_counted_not_pairs() -> None:
     """상대가 둘이어도, 하루에 공시를 두 번 내도 사건은 하나다."""
     records = _create_records(LINES, BIG)
-    result = measure_kinds(records, PERIOD, [SUPPLY], 1.96)[SUPPLY]
+    result = measure_kinds(records, records, PERIOD, [SUPPLY], 1.96)[SUPPLY]
     assert (result.same_day.count, result.same_day.gap) == (1, 25.0)
     assert (result.next_day.count, result.next_day.gap) == (1, 0.0)
     assert result.same_day.low is None
@@ -131,7 +132,8 @@ def test_events_are_counted_not_pairs() -> None:
 def test_pairs_with_only_one_relation_are_counted_apart() -> None:
     line = MadeLine(CO_MOVEMENT, 0, 1, 0.9)
     records = _create_records((*LINES, line), BIG)
-    result = measure_kinds(records, PERIOD, [SUPPLY, CO_MOVEMENT], 1.96)
+    kinds = [SUPPLY, CO_MOVEMENT]
+    result = measure_kinds(records, records, PERIOD, kinds, 1.96)
     assert result[SUPPLY].same_day.linked_rate == 50
     assert result[SUPPLY].same_day_only.linked_rate == 0
     assert result[CO_MOVEMENT].same_day.linked_rate == 100
@@ -245,30 +247,16 @@ def test_company_without_share_count_has_no_bundle() -> None:
     np.testing.assert_array_equal(caps, [[70, np.nan, np.nan]])
 
 
-def test_news_after_close_belongs_to_next_day() -> None:
-    """몇 시인지 모르는 공시는 다음 날까지 그 회사의 소식이 있는 것으로 본다."""
-    graph = create_graph(())
-    close = find_regular_close(DAYS[1])
-    filings = [
-        FiledTimes("990000", (close - 1, close), (True, True)),
-        FiledTimes("990001", (find_day_start(DAYS[1]),), (False,)),
-        FiledTimes("990002", (find_regular_close(DAYS[3]),), (True,)),
-        FiledTimes("999999", (close,), (True,)),
-    ]
-    found = create_news_days(graph, DAYS, filings, close)
-    assert np.argwhere(found.has_disclosed).tolist() == [[1, 0], [1, 1], [2, 0]]
-    assert np.argwhere(found.has_news).tolist() == [
-        [1, 0],
-        [1, 1],
-        [2, 0],
-        [2, 1],
-    ]
-
-
 @pytest.mark.parametrize("day_offset", [0, 1])
-def test_gap_matches_a_slow_count_from_the_spec(day_offset: int) -> None:
+@pytest.mark.parametrize("is_old_rule", [False, True])
+def test_gap_matches_a_slow_count_from_the_spec(
+    day_offset: int, is_old_rule: bool
+) -> None:
     """명세를 그대로 옮긴 느린 셈과, 아무렇게나 만든 자료에서 견준다."""
-    records = _create_random_records(np.random.default_rng(7))
+    records = replace(
+        _create_random_records(np.random.default_rng(7)),
+        is_old_rule=is_old_rule,
+    )
     gaps = _list_values(_collect(records, day_offset))
     expected = _list_values(_count_slowly(records, day_offset))
     assert list(gaps) == list(expected)
@@ -305,7 +293,7 @@ def _create_records(
         stock_days=StockDays(
             DAYS, np.array(moves), np.tile(np.array(bundles), (shape[0], 1))
         ),
-        news_days=NewsDays(has_disclosed, has_news),
+        news_days=create_made_news(DAYS, has_disclosed, has_news),
     )
 
 
@@ -365,9 +353,40 @@ def _create_random_records(random: np.random.Generator) -> Records:
     return Records(
         graph=create_graph(lines, company_count, theme_count=4),
         stock_days=StockDays(days, big, random.integers(-1, 3, shape)),
-        news_days=NewsDays(
-            has_disclosed, has_disclosed | (random.random(shape) < 0.2)
+        news_days=_create_random_news(
+            random,
+            days,
+            has_disclosed,
+            has_disclosed | (random.random(shape) < 0.2),
         ),
+    )
+
+
+def _create_random_news(
+    random: np.random.Generator,
+    days: Sequence[date],
+    has_disclosed: np.ndarray,
+    has_news: np.ndarray,
+) -> NewsDays:
+    """날마다 절반쯤만 저녁에 거래할 수 있고, 공시의 절반은 17시에 나왔다.
+
+    저녁에 거래할 수 없던 날 17시의 공시는 다음 날의 것이다.
+    """
+    made = create_made_news(days, has_disclosed, has_news)
+    has_evening = random.random(has_disclosed.shape) < 0.5
+    first_filed = dict(made.first_filed)
+    for day, company in first_filed:
+        filed_on = day if has_evening[day, company] else day - 1
+        is_possible = filed_on == day or (
+            day > 1 and not has_evening[filed_on, company]
+        )
+        if is_possible and random.random() < 0.5:
+            evening = find_day_start(days[filed_on]) + 17 * HOUR
+            first_filed[day, company] = evening
+    return replace(
+        made,
+        closes=create_made_closes(days, has_evening),
+        first_filed=first_filed,
     )
 
 
@@ -401,7 +420,7 @@ def _count_slowly(
     big, filed = records.stock_days.big_moves, records.news_days.has_disclosed
     events = [
         (place, company)
-        for place in range(1, len(big) - day_offset)
+        for place in range(1, len(big))
         for company in range(big.shape[1])
         if filed[place, company] and big[place, company] == 1
     ]
@@ -415,36 +434,78 @@ def _count_slowly(
 def _count_event(
     records: Records, place: int, company: int, day_offset: int
 ) -> Iterator[tuple[str, EventGap]]:
-    days, day = records.stock_days.days, place + day_offset
-    start = find_regular_close(days[place - 1]) - 1
-    before = _list_links(records.graph, company, start)
-    after = _list_links(records.graph, company, find_regular_close(days[day]))
+    news_days, count = records.news_days, len(records.graph.companies)
+    filed_at = news_days.first_filed[place, company]
+    starts = [_find_day(news_days, filed_at, item) for item in range(count)]
+    days = [start + day_offset for start in starts]
+    if max(days) >= len(news_days.has_news):
+        return
+    opened_at = _find_end(news_days, min(starts) - 1, company) - 1
+    ended_at = find_day_close(records.stock_days.days[max(days)])
+    before = _list_links(records.graph, company, opened_at)
+    after = _list_links(records.graph, company, ended_at)
     linked = {item for _, item in (*before, *after)} | {company}
-    news = records.news_days.has_news[place : day + 1]
+    noisy = {
+        item
+        for item in range(count)
+        if news_days.has_news[starts[item] : days[item] + 1, item].any()
+    }
+    left_out = linked if records.is_old_rule else linked | noisy
     for kind in sorted({kind for kind, _ in before}):
         partners = {item for name, item in before if name == kind}
         rates = [
-            _count_pair(records.stock_days, day, partner, linked)
+            _count_pair(records.stock_days, days, partner, left_out)
             for partner in partners
-            if not news[:, partner].any()
+            if partner not in noisy
         ]
         known = [rate for rate in rates if rate is not None]
         if known:
             linked_rate, other_rate = 100 * np.mean(known, axis=0)
-            yield kind, EventGap(day, float(linked_rate), float(other_rate))
+            yield (
+                kind,
+                EventGap(
+                    place + day_offset, float(linked_rate), float(other_rate)
+                ),
+            )
+
+
+def _find_day(news_days: NewsDays, moment: int, company: int) -> int:
+    """그 시각 뒤에 그 회사의 하루가 처음 끝나는 날. 없으면 날의 수다."""
+    count = len(news_days.has_news)
+    return next(
+        (
+            day
+            for day in range(count)
+            if moment < _find_end(news_days, day, company)
+        ),
+        count,
+    )
+
+
+def _find_end(news_days: NewsDays, day: int, company: int) -> int:
+    closes = news_days.closes
+    if closes.has_evening[day, company]:
+        return int(closes.latest[day])
+    return int(closes.regular[day])
 
 
 def _count_pair(
-    stock_days: StockDays, day: int, partner: int, linked: set[int]
+    stock_days: StockDays,
+    days: Sequence[int],
+    partner: int,
+    left_out: set[int],
 ) -> tuple[float, float] | None:
-    """그 상대가 움직였는지와, 같은 묶음의 다른 회사가 움직인 비율."""
+    """그 상대가 움직였는지와, 같은 날에 잰 같은 묶음의 비율."""
+    day = days[partner]
     big, bundles = stock_days.big_moves[day], stock_days.bundles[day]
     if np.isnan(big[partner]) or bundles[partner] < 0:
         return None
     others = [
         big[item]
         for item in range(len(big))
-        if item not in linked and bundles[item] == bundles[partner]
+        if item not in left_out
+        and days[item] == day
+        and bundles[item] == bundles[partner]
     ]
     known = [value for value in others if not np.isnan(value)]
     return (big[partner], sum(known) / len(known)) if known else None

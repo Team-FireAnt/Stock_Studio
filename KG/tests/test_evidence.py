@@ -39,13 +39,13 @@ def test_v3_database_refuses_row_without_evidence(
         )
 
 
-def test_v19_has_twenty_six_tables(sample_url: str) -> None:
+def test_v19_has_twenty_seven_tables(sample_url: str) -> None:
     with connect_database(sample_url) as connection:
         rows = connection.execute(
             "SELECT schemaname, count(*) FROM pg_tables "
             "WHERE schemaname IN ('원본', '지식') GROUP BY 1"
         ).fetchall()
-    assert dict(rows) == {"원본": 7, "지식": 19}
+    assert dict(rows) == {"원본": 8, "지식": 19}
 
 
 def test_v19_every_number_column_has_foreign_key(sample_url: str) -> None:

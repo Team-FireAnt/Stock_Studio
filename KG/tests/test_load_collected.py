@@ -12,12 +12,14 @@ from psycopg import Connection
 from knowledge_graph.errors import GraphError
 from knowledge_graph.load_collected import load_collected
 from knowledge_graph.load_sample import load_sample
+from knowledge_graph.load_times import ListedTimes, load_times
 from knowledge_graph.moments import (
     convert_moment,
     find_day_start,
     parse_moment,
 )
 from knowledge_graph.prices.daily_prices import FixedPrices
+from knowledge_graph.rebuild import rebuild
 from knowledge_graph.source_rows import Article, Disclosure, ThemeMember
 from knowledge_graph.sources.collected_folder import read_collected_folder
 from knowledge_graph.sources.sample_source import read_sample
@@ -93,6 +95,32 @@ def test_v6_collected_contracts_become_relations(
     assert coverage[-1][2] == convert_moment(TAKEN_AT)
     assert all(row[0] == "dart" and not row[3] for row in coverage)
     assert names.read_text(encoding="utf-8").splitlines()[1] == "가상상사"
+
+
+def test_v1_evening_contract_is_known_from_its_accepted_day(
+    empty_url: str, clock: MovableClock, tmp_path: Path
+) -> None:
+    """금요일 저녁에 나왔고 접수일은 월요일이다. 두 번 넣어도 같다."""
+    clock.set(TAKEN_AT)
+    data = read_collected_folder(_write_folder(tmp_path))
+    evening = parse_moment("2026-05-29T18:52:00+09:00")
+    listed = ListedTimes(
+        days=frozenset({date(2026, 5, 29), date(2026, 6, 1)}),
+        moments={"20260601000001": evening},
+    )
+    names = tmp_path / "unlisted_names.txt"
+    with connect_database(empty_url) as connection:
+        load_collected(connection, data, FixedPrices(), names)
+        for _ in range(2):
+            load_times(connection, listed, is_check=False)
+            rebuild(connection, FixedPrices())
+            first = _read_relations(connection)[0]
+            assert str(first[2]) == "2026-06-01 00:01:00"
+            published_at = connection.execute(
+                "SELECT published_at FROM 원본.disclosures WHERE id = %s",
+                ["20260601000001"],
+            ).fetchone()
+            assert published_at == (convert_moment(evening),)
 
 
 def test_real_rows_of_other_collectors_do_not_stop_it(

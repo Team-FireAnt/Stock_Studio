@@ -55,9 +55,13 @@ class Disclosure:
 
 @dataclass(frozen=True)
 class FiledDisclosure:
-    """공시 하나가 나온 때. 시각을 모르면 `published_at`은 그날 0시다."""
+    """공시 하나가 나온 때. 시각을 모르면 `published_at`은 그날 0시다.
+
+    18시가 지나 낸 것은 `accepted_on`(접수일)이 나온 날보다 늦다.
+    """
 
     id: str
+    accepted_on: date
     published_at: int
     is_time_known: bool
     is_live: bool

@@ -1,6 +1,7 @@
 """언제 안 것으로 할지 정한다(명세 4절의 known_at 표) (검증 1)."""
 
 from collections.abc import Callable
+from datetime import date
 
 from knowledge_graph.building.workspace import Workspace
 from knowledge_graph.clock import now
@@ -33,8 +34,17 @@ def create_live_clock(workspace: Workspace) -> KnownClock:
     return find_known_at
 
 
-def find_disclosure_moment(disclosure: Disclosure, delay: int) -> int:
-    """나중에 받은 공시. 나온 시각을 모르면 다음 날 0시다."""
-    if disclosure.is_time_known:
-        return disclosure.published_at + delay
-    return find_day_start(find_day(disclosure.published_at + DAY))
+def find_disclosure_moment(
+    disclosure: Disclosure, accepted_on: date | None, delay: int
+) -> int:
+    """나중에 받은 공시. 나온 시각을 모르면 다음 날 0시다.
+
+    `accepted_on`은 나온 날과 다른 접수일이다. DART의 API는 접수일이 되어야
+    주므로, 실시간이었어도 그날 0시보다 먼저 알 수 없었다.
+    """
+    published_at = disclosure.published_at
+    if not disclosure.is_time_known:
+        return find_day_start(find_day(published_at + DAY))
+    if accepted_on is None:
+        return published_at + delay
+    return max(published_at, find_day_start(accepted_on)) + delay

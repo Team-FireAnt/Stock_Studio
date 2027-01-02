@@ -24,7 +24,7 @@ from knowledge_graph.moments import (
 )
 from knowledge_graph.settings import load_environment, read_database_url
 from knowledge_graph.sources.source_store import save_filed_times
-from knowledge_graph.storage.database import connect_database
+from knowledge_graph.storage.database import connect_database, update_tables
 from knowledge_graph.storage.source_reader import (
     FiledDisclosure,
     read_used_times,
@@ -97,6 +97,8 @@ def main() -> None:
     try:
         listed = read_times_folder(options.folder)
         with connect_database(read_database_url()) as connection:
+            if not options.check:
+                update_tables(connection)
             counts = load_times(connection, listed, options.check)
     except GraphError as error:
         raise SystemExit(f"load_times: {error}") from error
@@ -115,11 +117,12 @@ def _correct_time(
     moment = _find_moment(item, listed)
     if moment is not None:
         return replace(item, published_at=moment, is_time_known=True)
-    day = find_day(item.published_at)
-    if item.is_live or day not in listed.days:
+    if item.is_live or item.accepted_on not in listed.days:
         return item
     return replace(
-        item, published_at=find_day_start(day), is_time_known=False
+        item,
+        published_at=find_day_start(item.accepted_on),
+        is_time_known=False,
     )
 
 
@@ -131,7 +134,7 @@ def _find_moment(item: FiledDisclosure, listed: ListedTimes) -> int | None:
     접수일이 다음 영업일이라 목록의 날짜가 더 빠르다.
     """
     moment = listed.moments.get(item.id)
-    if moment is None or find_day(moment) > find_day(item.published_at):
+    if moment is None or find_day(moment) > item.accepted_on:
         return None
     return moment
 
@@ -146,7 +149,7 @@ def _count_times(
         if moment is not None and item.is_time_known and not item.is_live
     ]
     missing_days = [
-        find_day(item.published_at)
+        item.accepted_on
         for item, moment in zip(filed, moments, strict=True)
         if moment is None
     ]

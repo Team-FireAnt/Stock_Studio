@@ -62,6 +62,7 @@ from knowledge_graph.source_rows import (
 from knowledge_graph.storage.coverage_rows import CoverageVersion
 from knowledge_graph.storage.known_times import KnownTimes
 from knowledge_graph.storage.source_reader import (
+    read_accepted_days,
     read_articles,
     read_holders,
     read_theme_members,
@@ -112,6 +113,7 @@ class Timeline:
         self._article_delay = convert_seconds(
             parameters.past_news_delay_seconds
         )
+        self._accepted_days = read_accepted_days(workspace.connection)
 
     def create_items(
         self, starts: Sequence[CoverageStart], past: PastRecords
@@ -211,8 +213,7 @@ class Timeline:
         known: KnownTimes,
     ) -> TimelineItem:
         at = known.holders.get(
-            disclosure.id,
-            find_disclosure_moment(disclosure, self._disclosure_delay),
+            disclosure.id, self._find_past_moment(disclosure)
         )
         run = partial(save_holders, self._workspace, disclosure, holders, at)
         return TimelineItem(at, _DISCLOSURES, run)
@@ -221,16 +222,22 @@ class Timeline:
         self, disclosure: Disclosure, known: KnownTimes
     ) -> list[tuple[Disclosure, int]]:
         """실시간으로 받은 것은 제목을 안 때와 표를 읽은 때가 따로다."""
-        delay = self._disclosure_delay
         if not disclosure.is_live:
-            return [(disclosure, find_disclosure_moment(disclosure, delay))]
+            return [(disclosure, self._find_past_moment(disclosure))]
         times = known.disclosures
         title_at = times.get((disclosure.id, READ_TITLE))
         table_at = times.get((disclosure.id, READ_DISCLOSURE))
         waiting = cut_disclosure(disclosure, READ_TITLE)
         reads = [(waiting, title_at), (disclosure, table_at)]
         found = [(read, at) for read, at in reads if at is not None]
-        return found or [(disclosure, disclosure.received_at + delay)]
+        at = disclosure.received_at + self._disclosure_delay
+        return found or [(disclosure, at)]
+
+    def _find_past_moment(self, disclosure: Disclosure) -> int:
+        accepted_on = self._accepted_days.get(disclosure.id)
+        return find_disclosure_moment(
+            disclosure, accepted_on, self._disclosure_delay
+        )
 
     def _add_disclosure(self, disclosure: Disclosure, at: int) -> None:
         traded_values = find_traded_values(self._moves, find_day(at))

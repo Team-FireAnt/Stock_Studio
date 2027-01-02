@@ -190,7 +190,6 @@ impl<'a> Lexer<'a> {
                 self.position.column += 1;
             } else if source.starts_with("//") {
                 let width = source.find('\n').unwrap_or(source.len());
-                self.check_text(&source[..width], TextContext::Comment)?;
                 self.advance(width);
             } else if self.wrapped > 0 && source.starts_with('\n') {
                 self.remaining = &source[1..];
@@ -202,14 +201,8 @@ impl<'a> Lexer<'a> {
         }
     }
 
-    fn check_text(&self, text: &str, context: TextContext) -> Result<()> {
-        // 주석의 한글 뒤에서도 오류 위치는 바이트가 아닌 글자 단위다.
-        let allowed = |ch: char| {
-            ch.is_ascii_graphic()
-                || ch == ' '
-                || (matches!(context, TextContext::Comment) && is_hangul(ch))
-        };
-        if let Some(index) = text.chars().position(|ch| !allowed(ch)) {
+    fn check_quoted_text(&self, text: &str) -> Result<()> {
+        if let Some(index) = text.find(|ch: char| !ch.is_ascii_graphic() && ch != ' ') {
             let start = Position {
                 line: self.position.line,
                 column: self.position.column + index,
@@ -221,12 +214,7 @@ impl<'a> Lexer<'a> {
             return Err(Diagnostic::new(
                 "E_LEX",
                 Span { start, end },
-                match context {
-                    TextContext::Comment => {
-                        "주석에는 한글, 영문, 숫자, 공백과 ASCII 기호만 쓰세요."
-                    }
-                    TextContext::Quoted => "따옴표 안에는 영문, 숫자, 공백과 ASCII 기호만 쓰세요.",
-                },
+                "따옴표 안에는 영문, 숫자, 공백과 ASCII 기호만 쓰세요.",
             ));
         }
         Ok(())
@@ -260,7 +248,7 @@ impl<'a> Lexer<'a> {
                 }
                 '\\' => is_escaped = true,
                 '"' => {
-                    self.check_text(&source[..index], TextContext::Quoted)?;
+                    self.check_quoted_text(&source[..index])?;
                     return Ok(self.take(TokenKind::Text, index + 1));
                 }
                 _ => {}
@@ -360,26 +348,6 @@ impl<'a> Lexer<'a> {
         self.position.column += taken.chars().count();
         self.remaining = rest;
     }
-}
-
-enum TextContext {
-    Comment,
-    Quoted,
-}
-
-// 완성형 음절과 분해된 자모, 호환 자모, 확장 자모를 허용하되 채움 문자는 제외한다.
-fn is_hangul(ch: char) -> bool {
-    matches!(
-        ch,
-        '가'..='힣'
-            | '\u{1100}'..='\u{115e}'
-            | '\u{1161}'..='\u{11ff}'
-            | 'ㄱ'..='ㅣ'
-            | '\u{3165}'..='\u{318e}'
-            | '\u{a960}'..='\u{a97c}'
-            | '\u{d7b0}'..='\u{d7c6}'
-            | '\u{d7cb}'..='\u{d7fb}'
-    )
 }
 
 fn explain_unknown(character: char) -> String {

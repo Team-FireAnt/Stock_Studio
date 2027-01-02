@@ -295,39 +295,33 @@ fn a_standard_deviation_needs_two_bars() {
 }
 
 #[test]
-fn korean_and_english_comments_do_not_change_the_module() {
+fn line_comment_contents_do_not_change_the_module() {
     // LEX-16, X11. 줄 전체, 식 중간, 코드 뒤, 파일 끝의 주석을 모두 건너뛴다.
     // draw의 자동 이름에는 줄과 칸이 들어가므로 주석만 지우고 줄바꿈은 유지한다.
     let plain = "\non candle(1m) {\n    draw(close vs\n        last.close)\n}";
     let annotated = r#"// 전일 종가 대비 등락률
 on candle(1m) {
-    draw(close vs // previous close와 비교
+    draw(close vs // previous close와 비교 → 등락률 📈
         last.close) // 한글 + English, buy(10주) "매수"
 } // 끝"#;
     let expected = module_text(plain);
     assert_eq!(module_text(annotated), expected);
     assert_eq!(module_text(&annotated.replace('\n', "\r\n")), expected);
     assert_eq!(
-        module_text(&format!("{plain}// ㄱ ㅎ \u{1112}\u{1161}\u{11ab}")),
+        module_text(&format!(
+            "{plain}// café\t株価 ≥ 0% 🧪\u{200b} ㄱ ㅎ \u{1112}\u{1161}\u{11ab}"
+        )),
         expected
     );
 }
 
 #[test]
-fn errors_near_korean_comments_point_to_the_bad_character() {
+fn comment_markers_in_strings_and_errors_on_the_next_line_are_checked() {
     let quoted = error(&in_block(r#"mark(true, "// 한글")"#));
     assert_eq!(quoted.code, "E_LEX");
     assert!(quoted.message.contains("따옴표"));
 
-    let bad_comment = error(&in_block("// 한글\u{200b}"));
-    assert_eq!(bad_comment.code, "E_LEX");
-    assert_eq!(
-        (bad_comment.span.start.line, bad_comment.span.start.column),
-        (2, 10)
-    );
-    assert_eq!(bad_comment.span.end.column, 11);
-
-    let next_line = error(&in_block("// 등락률 확인\n    _price = close"));
+    let next_line = error(&in_block("// 종가 ≥ 평균 🚀\n    _price = close"));
     assert_eq!(next_line.code, "E_LEX");
     assert_eq!(
         (next_line.span.start.line, next_line.span.start.column),

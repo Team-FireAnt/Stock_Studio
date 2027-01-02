@@ -1,0 +1,8 @@
+chart
+leader = "삼성전자"
+
+on candle(1m) {
+    // 기준 종목의 전일 대비 등락률
+    rise = leader.close vs leader.last.close
+    draw(rise)
+}

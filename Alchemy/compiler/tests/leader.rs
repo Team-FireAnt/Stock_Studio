@@ -141,3 +141,16 @@ fn a_code_has_priority_and_invalid_codes_cannot_be_aliases() {
     }
     catalog.validate(&source("3세대 기업")).unwrap();
 }
+
+#[test]
+fn the_name_example_can_be_replayed_without_a_catalog() {
+    let catalog =
+        StockCatalog::from_json(include_str!("../../examples/leader-by-name/stocks.json")).unwrap();
+    let named = include_str!("../../examples/leader-by-name/chart.alc");
+    let saved = catalog.resolve_source(named).unwrap();
+    assert!(saved.contains(r#"leader = "005930""#));
+    assert_eq!(
+        catalog.compile(named).unwrap().module.to_text(),
+        compile(&saved).unwrap().module.to_text()
+    );
+}
